@@ -1433,6 +1433,14 @@ Acceptance runs on a throwaway project `gw-acceptance` with a small Node stack a
 
 ## 21. Review notes
 
+### 2026-12-02: #303 follow-ups integration (#327)
+
+Epic #323's three lanes merged. #324 (PR #328, 2c112fa): `repo-copy`'s two setup-commit diffs run with `--no-renames`. #325 (PR #329, e8d9c5c): the setup skill gives the org login pattern `^[A-Za-z0-9][A-Za-z0-9-]*$` the wizard enforces (`ORG_LOGIN`). #326 (PR #330, a27a593): the failure-alert gating test pins `dispatch-on-main`'s `pull_request` trigger.
+
+14.3 checked against code: `scripts/owner/steps.mjs` passes `--no-renames` in both `git diff --name-only` calls (`inspectClone`, `holdsSetupCommit`), and the 14.3 `repo-copy` paragraph says a rename counts both paths. No drift; 14.3 unchanged. The full suite on Node 24 is green on the merge of main; counts are in the PR evidence.
+
+E5 (#324's commit in a release tag after v0.11.0) waits on the open release PR, which the owner merges. Out-of-epic candidates, neither fixed nor filed: the gating test does not refuse a second top-level `jobs:` key (GitHub already refuses duplicate keys), and for quoted top-level keys its `quotedTopLevelKey` branch repeats a refusal `ALLOWED_LINE` already makes.
+
 ### 2026-11-23: onboarding integration (#276)
 
 Epic #258 joined on paper: [docs/runs/2026-11-23-onboarding-desk-check.md](runs/2026-11-23-onboarding-desk-check.md) traces a fresh clone to `v0.1.0` in a hypothetical second org and one in-place adoption without running either (Q2 C), and lists the improvisation points and what stays unproven. 14.3: the wizard checks the `.git/config` allowlist before any git command (from the PR #296 review), the allowlist wording names `branch.*.remote`, `merge` and `rebase`, and the consent note has no `org` line. Review round 1: `repo-copy` runs `gh repo set-default`, so `gh` and the agent scripts resolve to the org's copy rather than `upstream`, and a missing Git identity names `user.name` and `user.email`. No `bootstrap-sha`: the first release PR of a copied control repo lists upstream history in its changelog, since a `bootstrap-sha` at the clone point would leave only the `chore:` setup commit, which release-please does not release.
