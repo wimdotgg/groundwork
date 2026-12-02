@@ -1439,7 +1439,7 @@ Epic #323's three lanes merged. #324 (PR #328, 2c112fa): `repo-copy`'s two setup
 
 14.3 checked against code: `scripts/owner/steps.mjs` passes `--no-renames` in both `git diff --name-only` calls (`inspectClone`, `holdsSetupCommit`), and the 14.3 `repo-copy` paragraph says a rename counts both paths. No drift; 14.3 unchanged. The full suite on Node 24 is green on the merge of main; counts are in the PR evidence.
 
-E5 (#324's commit in a release tag after v0.11.0) waits on the open release PR, which the owner merges. Out-of-epic candidates, neither fixed nor filed: the gating test does not refuse a second top-level `jobs:` key (GitHub already refuses duplicate keys), and its `quotedTopLevelKey` branch is redundant with `ALLOWED_LINE`.
+E5 (#324's commit in a release tag after v0.11.0) waits on the open release PR, which the owner merges. Out-of-epic candidates, neither fixed nor filed: the gating test does not refuse a second top-level `jobs:` key (GitHub already refuses duplicate keys), and for quoted top-level keys its `quotedTopLevelKey` branch repeats a refusal `ALLOWED_LINE` already makes.
 
 ### 2026-11-23: onboarding integration (#276)
 
