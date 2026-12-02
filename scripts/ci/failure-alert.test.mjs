@@ -38,14 +38,15 @@ const JOB_HEADER_INDENT = 2;
 const JOB_KEY_INDENT = 4;
 const CONDITION_CONTINUATION_INDENT = 6;
 
-// Fails closed: the parser reads job headers at 2 spaces, job keys at 4 and `if` continuations at 6 or more. A quoted
-// or flow-mapping header, or a line at 1, 3 or 5 spaces, is valid YAML it would misread, so the test refuses it.
-function assertReadableJobLine(line) {
+// Fails closed: the parser reads job headers and `on:` triggers at 2 spaces, job keys at 4 and `if` continuations at 6
+// or more. A quoted or flow-mapping key, or a line at 1, 3 or 5 spaces, is valid YAML it would misread, so the test
+// refuses it.
+function assertReadableLine(line) {
   const content = line.trimStart();
   if (content === '' || content.startsWith('#')) return;
   const indent = line.length - content.length;
   const misreadIndent = indent < CONDITION_CONTINUATION_INDENT && indent % 2 === 1;
-  if (misreadIndent || (indent === JOB_HEADER_INDENT && !JOB_HEADER.test(line))) throw new Error(`unreadable job line in release-please.yml: ${line}`);
+  if (misreadIndent || (indent === JOB_HEADER_INDENT && !JOB_HEADER.test(line))) throw new Error(`unreadable line in release-please.yml: ${line}`);
 }
 
 function jobConditions(workflowText) {
@@ -53,7 +54,7 @@ function jobConditions(workflowText) {
   const jobs = new Map();
   let current = null;
   for (const line of jobsText.split(/\r?\n/)) {
-    assertReadableJobLine(line);
+    assertReadableLine(line);
     const jobHeader = JOB_HEADER.exec(line);
     if (jobHeader) {
       current = { condition: '', inCondition: false };
@@ -82,9 +83,42 @@ function readConditionLine(state, line) {
 // comment cannot carry a dispatch term the real condition lacks.
 const PLAIN_TERM = /^[\w.]+( (==|!=) ('[\w-]*'|[\w.]+))?$/;
 
-function runsOnlyOnDispatch(condition) {
+function requiresTerm(condition, requiredTerm) {
   const terms = condition.split('&&').map((term) => term.trim());
-  return terms.every((term) => PLAIN_TERM.test(term)) && terms.includes(DISPATCH_ONLY_TERM);
+  return terms.every((term) => PLAIN_TERM.test(term)) && terms.includes(requiredTerm);
+}
+
+function runsOnlyOnDispatch(condition) {
+  return requiresTerm(condition, DISPATCH_ONLY_TERM);
+}
+
+// Mirrors NOTIFIER_RUN_EVENT in failure-alert.mjs: evaluate keeps the alert open after a success on this event.
+const NOTIFIER_RUN_EVENT = 'pull_request';
+const NOTIFIER_RUN_TERM = `github.event_name == '${NOTIFIER_RUN_EVENT}'`;
+const ON_KEY = /^(["']?)on\1\s*:/;
+const BLOCK_ON_KEY = /^on:\s*(#.*)?$/;
+const TOP_LEVEL_KEY = /^[^\s#]/;
+
+// Reads the keys at 2 spaces between `on:` and the next top-level key. Fails closed: refuses a flow, scalar, quoted
+// or second `on:`.
+function workflowTriggers(workflowText) {
+  const lines = workflowText.split(/\r?\n/);
+  const onLines = lines.filter((line) => ON_KEY.test(line));
+  if (onLines.length !== 1 || !BLOCK_ON_KEY.test(onLines[0])) throw new Error('release-please.yml needs one block-mapping on: key');
+  const triggers = [];
+  for (const line of lines.slice(lines.indexOf(onLines[0]) + 1)) {
+    if (TOP_LEVEL_KEY.test(line)) break;
+    assertReadableLine(line);
+    const trigger = JOB_HEADER.exec(line);
+    if (trigger) triggers.push(trigger[1]);
+  }
+  return triggers;
+}
+
+function assertNotifierRunsOnPullRequest(workflowText) {
+  const condition = jobConditions(workflowText).get(NOTIFIER_JOB) ?? '';
+  if (!requiresTerm(condition, NOTIFIER_RUN_TERM)) throw new Error(`${NOTIFIER_JOB} job can run on an event other than ${NOTIFIER_RUN_EVENT}`);
+  if (!workflowTriggers(workflowText).includes(NOTIFIER_RUN_EVENT)) throw new Error(`release-please.yml on: does not trigger on ${NOTIFIER_RUN_EVENT}`);
 }
 
 test('release-please.yml: the release job runs only on workflow_dispatch and only the notifier can run on pull_request', async () => {
@@ -94,3 +128,31 @@ test('release-please.yml: the release job runs only on workflow_dispatch and onl
   const otherJobs = [...conditions].filter(([job, condition]) => job !== NOTIFIER_JOB && !runsOnlyOnDispatch(condition)).map(([job]) => job);
   assert.deepEqual(otherJobs, [], 'jobs besides the notifier that can run on pull_request');
 });
+
+test('release-please.yml: dispatch-on-main runs only on pull_request and the workflow triggers on pull_request', async () => {
+  const workflowText = await readFile(RELEASE_WORKFLOW_URL, 'utf8');
+  assert.doesNotThrow(() => assertNotifierRunsOnPullRequest(workflowText));
+});
+
+const ON_BLOCK = /^on:.*\n(?:[ #].*\n|\n)*/m;
+const NOTIFIER_REJECTION = /dispatch-on-main job can run on an event other than pull_request/;
+const TRIGGER_REJECTION = /on: does not trigger on pull_request/;
+const ON_FORM_REJECTION = /needs one block-mapping on: key/;
+const NOTIFIER_MUTATIONS = [
+  { name: 'pull_request term removed from the dispatch-on-main if', pattern: /github\.event_name == 'pull_request' &&/, replacement: '', rejection: NOTIFIER_REJECTION },
+  { name: 'pull_request term replaced by push in the dispatch-on-main if', pattern: /github\.event_name == 'pull_request'/, replacement: "github.event_name == 'push'", rejection: NOTIFIER_REJECTION },
+  { name: 'pull_request removed from on:', pattern: /^ {2}pull_request:.*\n(?: {4}.*\n)*/m, replacement: '', rejection: TRIGGER_REJECTION },
+  { name: 'pull_request commented out in on:', pattern: /^ {2}pull_request:/m, replacement: '  # pull_request:', rejection: TRIGGER_REJECTION },
+  { name: 'pull_request renamed to pull_request_target in on:', pattern: /^ {2}pull_request:/m, replacement: '  pull_request_target:', rejection: TRIGGER_REJECTION },
+  { name: 'on: in flow form', pattern: ON_BLOCK, replacement: 'on: [pull_request_target, workflow_dispatch]\n\n', rejection: ON_FORM_REJECTION },
+  { name: 'on: in scalar form', pattern: ON_BLOCK, replacement: 'on: pull_request\n\n', rejection: ON_FORM_REJECTION },
+];
+
+for (const mutation of NOTIFIER_MUTATIONS) {
+  test(`release-please.yml mutation rejected: ${mutation.name}`, async () => {
+    const workflowText = await readFile(RELEASE_WORKFLOW_URL, 'utf8');
+    assert.equal(workflowText.match(new RegExp(mutation.pattern.source, `${mutation.pattern.flags}g`))?.length, 1, 'mutation pattern must match once');
+    const mutated = workflowText.replace(mutation.pattern, mutation.replacement);
+    assert.throws(() => assertNotifierRunsOnPullRequest(mutated), mutation.rejection);
+  });
+}
