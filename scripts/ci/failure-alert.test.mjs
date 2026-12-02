@@ -39,12 +39,13 @@ const JOB_KEY_INDENT = 4;
 const CONDITION_CONTINUATION_INDENT = 6;
 const TOP_LEVEL_KEY = /^[^\s#]/;
 const PLAIN_TOP_LEVEL_KEY = /^[\w-]+:/;
-const OTHER_LINE_BREAK = /\r(?!\n)|[\u0085\u2028\u2029]/;
-const CLOSED_QUOTE = /'[\w-]*'/g;
-const TRAILING_COMMENT = /(^|\s)#.*$/;
-const CLOSED_EXPRESSION = /\$\{\{[^{}]*\}\}/g;
-const CLOSED_FLOW = /\[[^[\]{}]*\]|\{[^[\]{}]*\}/g;
-const OPEN_VALUE_MARK = /["'[\]{}]/;
+const LONE_CR = /\r(?!\n)/;
+const NON_ASCII = /[^\x20-\x7E\r\n]/;
+const BLANK_OR_COMMENT_LINE = /^ *(#.*)?$/;
+const VALUE_TOKEN = String.raw`(?:[\w./@-]+|==|!=|&&|'[\w-]*'|\[[\w, -]*\]|\$\{\{ [\w.-]+ \}\})`;
+const VALUE = String.raw`(?=[\w./$'[])${VALUE_TOKEN}(?: ${VALUE_TOKEN})*`;
+const ENTRY = String.raw`(?:[\w-]+:(?: (?:>-|${VALUE}))?|${VALUE})`;
+const ALLOWED_LINE = new RegExp(String.raw`^(?:  )*(?:- )?${ENTRY}(?: #.*)?$`);
 
 function unreadableLine(line) {
   return new Error(`unreadable line in release-please.yml: ${line}`);
@@ -61,25 +62,18 @@ function assertReadableLine(line) {
   if (misreadIndent || (indent === JOB_HEADER_INDENT && !JOB_HEADER.test(line))) throw unreadableLine(line);
 }
 
-// Fails closed on what would move a key out of a line reader's sight: a line break other than LF or CRLF, a top-level
-// key that is not a plain word, or a flow bracket left open or any quote outside a single-quoted word, since a quote
-// can open a value whose next line would read as a key. Comments go first, so a stripped quote cannot expose a `#`.
+// Allowlist, so a YAML form the line readers would misread refuses by default: ASCII only, LF or CRLF breaks, plain
+// top-level keys, and every other line an even indent, an optional `- `, then `key:`, `key: >-`, `key: value` or a bare
+// value. A value is plain words, `==`, `!=`, `&&`, single-quoted words, `[a, b]` flows and `${{ name }}` expressions,
+// so no quote, flow or block scalar can open a value whose next line would read as a key.
 function assertReadableWorkflow(workflowText) {
-  if (OTHER_LINE_BREAK.test(workflowText)) throw new Error('unreadable line break in release-please.yml');
+  if (LONE_CR.test(workflowText)) throw new Error('unreadable line break in release-please.yml');
+  if (NON_ASCII.test(workflowText)) throw new Error('unreadable character in release-please.yml');
   for (const line of workflowText.split(/\r?\n/)) {
+    if (BLANK_OR_COMMENT_LINE.test(line)) continue;
     const quotedTopLevelKey = TOP_LEVEL_KEY.test(line) && !PLAIN_TOP_LEVEL_KEY.test(line);
-    if (quotedTopLevelKey || OPEN_VALUE_MARK.test(withoutClosedValues(line))) throw unreadableLine(line);
+    if (quotedTopLevelKey || !ALLOWED_LINE.test(line)) throw unreadableLine(line);
   }
-}
-
-function withoutClosedValues(line) {
-  let rest = line.replace(TRAILING_COMMENT, '').replace(CLOSED_QUOTE, '').replace(CLOSED_EXPRESSION, '');
-  let previous;
-  do {
-    previous = rest;
-    rest = rest.replace(CLOSED_FLOW, '');
-  } while (rest !== previous);
-  return rest;
 }
 
 function jobConditions(workflowText) {
@@ -215,6 +209,19 @@ const NOTIFIER_MUTATIONS = [
     replacement: "  dispatch-on-main:\n    &a\" { runs-on: ubuntu-latest, steps: [ { run: echo } ], if: github.event_name == 'push', name: \"x\n    if: github.event_name == 'pull_request'\n    y\" } #\"\n",
     rejection: UNREADABLE_REJECTION,
   },
+  {
+    name: 'pull_request key inside a quote that a same-line flow closes over in on:',
+    pattern: ON_BLOCK,
+    replacement: 'on:\n    { workflow_dispatch: , push: { branches: [ "c ] } }\n  pull_request:\n    d #" ] } }\n\n',
+    rejection: UNREADABLE_REJECTION,
+  },
+  {
+    name: 'pull_request key behind a no-break space before # in on:',
+    pattern: ON_BLOCK,
+    replacement: "on:\n    &a\xa0# { workflow_dispatch: , push: { branches: [ 'c\n  pull_request:\n    d\xa0#' ] } }\n\n",
+    rejection: /unreadable character/,
+  },
+  { name: 'block scalar on the line after on:', pattern: ON_BLOCK, replacement: 'on:\n    |\n  pull_request:\n\n', rejection: UNREADABLE_REJECTION },
   { name: 'lone CR line break in on:', pattern: /^ {2}pull_request:/m, replacement: '  # note\renv:\n  pull_request:', rejection: /unreadable line break/ },
 ];
 
