@@ -181,7 +181,7 @@ function inspectClone(io, note) {
   const outside = (paths) => paths.find((file) => !allowed.has(file));
   const ahead = lines(git(io, 'rev-list', `${baseline}..HEAD`)).length;
   if (ahead > 1) refuseWithRecovery(io, { reason: `HEAD is ${ahead} commits ahead of ${baseline}; repo-copy adds one`, remote, note });
-  const committed = ahead ? outside(lines(git(io, 'diff', '--name-only', `${baseline}...HEAD`))) : undefined;
+  const committed = ahead ? outside(lines(git(io, 'diff', '--name-only', '--no-renames', `${baseline}...HEAD`))) : undefined;
   if (committed !== undefined) refuseWithRecovery(io, { reason: `the commit ahead of ${baseline} changes ${clean(committed)}`, remote, note });
   const changes = localChanges(io);
   const foreign = changes.filter(({ file }) => !allowed.has(file));
@@ -326,7 +326,7 @@ function holdsSetupCommit(io, note) {
   if (sinceUpstream.status !== 0 || lines(sinceUpstream.stdout).length !== 1) return false;
   const allowed = new Set([...COPY_PATHS, note]);
   // Three dots: from the merge base, so kit commits fetched since the setup do not count as changes.
-  const changed = lines(git(io, 'diff', '--name-only', 'refs/remotes/upstream/main...HEAD'));
+  const changed = lines(git(io, 'diff', '--name-only', '--no-renames', 'refs/remotes/upstream/main...HEAD'));
   return changed.every((file) => allowed.has(file));
 }
 
