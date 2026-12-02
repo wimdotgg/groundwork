@@ -58,7 +58,7 @@ Write it with the file tool, never through a shell command line. Shape (spec 14.
 ```
 
 - `classes` is `["wizard"]` for B and `[]` for A. Timestamps are ISO 8601 UTC ending in `Z` (`YYYY-MM-DDTHH:MM:SSZ`, optional `.fff`).
-- `org` stays `null` until `org-create` leaves `pending`; set it (`^[A-Za-z0-9-]+$`) in the same write as that step's entry. The wizard refuses `null` after it.
+- `org` stays `null` until `org-create` leaves `pending`; set it (`^[A-Za-z0-9][A-Za-z0-9-]*$`) in the same write as that step's entry. The wizard refuses `null` after it.
 - Each step entry has exactly `status` (`pending`, `done`, `skipped`), `updatedAt` and `note`, always all three; `note` is `""` when empty. No other keys: the wizard refuses them.
 - Set `consent.endedAt` when `release-merge` turns `done`.
 
@@ -144,7 +144,7 @@ Never ask for, read, store or echo a secret value: App private keys, the agent k
 ### `org-create` (browser)
 
 - URL: https://github.com/account/organizations/new?plan=free
-- Field, value: plan Free; organization name the login the owner chose (`^[A-Za-z0-9-]+$`).
+- Field, value: plan Free; organization name the login the owner chose (`^[A-Za-z0-9][A-Za-z0-9-]*$`).
 - Verify: the new organization page opens. Write `org` with the step entry.
 
 ### `org-2fa` (browser)
