@@ -37,16 +37,20 @@ const JOB_HEADER = /^ {2}([\w-]+):\s*(#.*)?$/;
 const JOB_HEADER_INDENT = 2;
 const JOB_KEY_INDENT = 4;
 const CONDITION_CONTINUATION_INDENT = 6;
+const TOP_LEVEL_KEY = /^[^\s#]/;
+const QUOTED_OR_FLOW_VALUE = /^(- )?([\w-]+:\s+)?["'[{]/;
+const CLOSED_VALUE = /^(- )?([\w-]+:\s+)?("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|\[[^\]]*\]|\{.*\})\s*(#.*)?$/;
 
 // Fails closed: the parser reads job headers and `on:` triggers at 2 spaces, job keys at 4 and `if` continuations at 6
-// or more. A quoted or flow-mapping key, or a line at 1, 3 or 5 spaces, is valid YAML it would misread, so the test
-// refuses it.
+// or more. A quoted or flow-mapping key, a line at 1, 3 or 5 spaces, or a quoted or flow value left open (its next line
+// would read as a key) is valid YAML it would misread, so the test refuses it.
 function assertReadableLine(line) {
   const content = line.trimStart();
   if (content === '' || content.startsWith('#')) return;
   const indent = line.length - content.length;
   const misreadIndent = indent < CONDITION_CONTINUATION_INDENT && indent % 2 === 1;
-  if (misreadIndent || (indent === JOB_HEADER_INDENT && !JOB_HEADER.test(line))) throw new Error(`unreadable line in release-please.yml: ${line}`);
+  const openValue = QUOTED_OR_FLOW_VALUE.test(content) && !CLOSED_VALUE.test(content);
+  if (misreadIndent || openValue || (indent === JOB_HEADER_INDENT && !JOB_HEADER.test(line))) throw new Error(`unreadable line in release-please.yml: ${line}`);
 }
 
 function jobConditions(workflowText) {
@@ -54,6 +58,7 @@ function jobConditions(workflowText) {
   const jobs = new Map();
   let current = null;
   for (const line of jobsText.split(/\r?\n/)) {
+    if (TOP_LEVEL_KEY.test(line)) break;
     assertReadableLine(line);
     const jobHeader = JOB_HEADER.exec(line);
     if (jobHeader) {
@@ -97,7 +102,6 @@ const NOTIFIER_RUN_EVENT = 'pull_request';
 const NOTIFIER_RUN_TERM = `github.event_name == '${NOTIFIER_RUN_EVENT}'`;
 const ON_KEY = /^(["']?)on\1\s*:/;
 const BLOCK_ON_KEY = /^on:\s*(#.*)?$/;
-const TOP_LEVEL_KEY = /^[^\s#]/;
 
 // Reads the keys at 2 spaces between `on:` and the next top-level key. Fails closed: refuses a flow, scalar, quoted
 // or second `on:`.
@@ -138,21 +142,46 @@ const ON_BLOCK = /^on:.*\n(?:[ #].*\n|\n)*/m;
 const NOTIFIER_REJECTION = /dispatch-on-main job can run on an event other than pull_request/;
 const TRIGGER_REJECTION = /on: does not trigger on pull_request/;
 const ON_FORM_REJECTION = /needs one block-mapping on: key/;
+const UNREADABLE_REJECTION = /unreadable line in release-please.yml/;
+const PULL_REQUEST_TRIGGER = /^ {2}pull_request:.*\n(?: {4}.*\n)*/m;
 const NOTIFIER_MUTATIONS = [
   { name: 'pull_request term removed from the dispatch-on-main if', pattern: /github\.event_name == 'pull_request' &&/, replacement: '', rejection: NOTIFIER_REJECTION },
   { name: 'pull_request term replaced by push in the dispatch-on-main if', pattern: /github\.event_name == 'pull_request'/, replacement: "github.event_name == 'push'", rejection: NOTIFIER_REJECTION },
-  { name: 'pull_request removed from on:', pattern: /^ {2}pull_request:.*\n(?: {4}.*\n)*/m, replacement: '', rejection: TRIGGER_REJECTION },
+  { name: 'pull_request removed from on:', pattern: PULL_REQUEST_TRIGGER, replacement: '', rejection: TRIGGER_REJECTION },
   { name: 'pull_request commented out in on:', pattern: /^ {2}pull_request:/m, replacement: '  # pull_request:', rejection: TRIGGER_REJECTION },
   { name: 'pull_request renamed to pull_request_target in on:', pattern: /^ {2}pull_request:/m, replacement: '  pull_request_target:', rejection: TRIGGER_REJECTION },
   { name: 'on: in flow form', pattern: ON_BLOCK, replacement: 'on: [pull_request_target, workflow_dispatch]\n\n', rejection: ON_FORM_REJECTION },
   { name: 'on: in scalar form', pattern: ON_BLOCK, replacement: 'on: pull_request\n\n', rejection: ON_FORM_REJECTION },
+  {
+    name: 'pull_request key inside an open quoted value in on:',
+    pattern: PULL_REQUEST_TRIGGER,
+    replacement: '  workflow_call:\n    inputs:\n      note:\n        description: "first\n  pull_request:\n        second"\n',
+    rejection: UNREADABLE_REJECTION,
+  },
+  {
+    name: 'pull_request if inside an open quoted value in dispatch-on-main',
+    pattern: /^ {4}if: >-\n {6}github\.event_name == 'pull_request' &&/m,
+    replacement: "    name: \"dispatch\n    if: github.event_name == 'pull_request'\n      on main\"\n    if: >-\n      github.event_name == 'push' &&",
+    rejection: UNREADABLE_REJECTION,
+  },
 ];
+
+function replaceOnce(text, pattern, replacement) {
+  assert.equal(text.match(new RegExp(pattern.source, `${pattern.flags}g`))?.length, 1, `mutation pattern ${pattern} must match once`);
+  return text.replace(pattern, replacement);
+}
 
 for (const mutation of NOTIFIER_MUTATIONS) {
   test(`release-please.yml mutation rejected: ${mutation.name}`, async () => {
     const workflowText = await readFile(RELEASE_WORKFLOW_URL, 'utf8');
-    assert.equal(workflowText.match(new RegExp(mutation.pattern.source, `${mutation.pattern.flags}g`))?.length, 1, 'mutation pattern must match once');
-    const mutated = workflowText.replace(mutation.pattern, mutation.replacement);
+    const mutated = replaceOnce(workflowText, mutation.pattern, mutation.replacement);
     assert.throws(() => assertNotifierRunsOnPullRequest(mutated), mutation.rejection);
   });
 }
+
+test('release-please.yml mutation rejected: an if under a top-level key after jobs cannot stand in for the last job', async () => {
+  const workflowText = await readFile(RELEASE_WORKFLOW_URL, 'utf8');
+  const releaseOnPush = replaceOnce(workflowText, /github\.event_name == 'workflow_dispatch'/, "github.event_name == 'push'");
+  const mutated = `${releaseOnPush}env:\n    if: github.event_name == 'workflow_dispatch'\n`;
+  assert.equal(runsOnlyOnDispatch(jobConditions(mutated).get(RELEASE_JOB) ?? ''), false);
+});
