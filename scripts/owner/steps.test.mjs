@@ -302,6 +302,22 @@ test('AC2 a pushed origin/main that is not the one setup commit over upstream re
   assert.doesNotMatch(everything(rerun), REMOVE_ADVICE);
 });
 
+test('a landed setup commit that renames README.md onto the consent note is not treated as landed', async (t) => {
+  const { clone } = await landedFixture(t);
+  git(clone, 'reset', '-q', '--hard', 'refs/remotes/upstream/main');
+  // The reset removed the note and its directory, which git mv does not create.
+  mkdirSync(path.dirname(path.join(clone, NOTE)), { recursive: true });
+  git(clone, 'mv', 'README.md', NOTE);
+  git(clone, 'commit', '-q', '-m', 'rename');
+  git(clone, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const remotesBefore = remoteSnapshot(clone);
+  const rerun = cloneIo(clone, { answers: [...COPY_ANSWERS] });
+  await assert.rejects(repoCopy(rerun), /origin\/main exists but HEAD is not the one setup commit/);
+  assert.deepEqual(writeCalls(rerun), []);
+  assert.ok(!rerun.calls.includes(SET_DEFAULT));
+  assert.equal(remoteSnapshot(clone), remotesBefore);
+});
+
 test('AC2 an unpushed origin beside upstream that is not the org repository refuses with set-url advice and keeps upstream', async (t) => {
   const { clone } = cloneFixture(t);
   git(clone, 'remote', 'rename', 'origin', 'upstream');
@@ -460,6 +476,15 @@ test('AC6 a commit outside repo-copy, or a second commit, refuses and prints the
   const second = cloneIo(clone, { answers: [] });
   await assert.rejects(repoCopy(second), /HEAD is 2 commits ahead/);
   assert.match(second.output.join('\n'), RECOVERY);
+});
+
+test('a commit ahead that renames README.md onto the consent note refuses naming README.md', async (t) => {
+  const { clone } = cloneFixture(t);
+  rmSync(path.join(clone, NOTE));
+  git(clone, 'mv', 'README.md', NOTE);
+  git(clone, 'commit', '-q', '-m', 'rename');
+  const rerun = cloneIo(clone, { answers: [] });
+  await assert.rejects(repoCopy(rerun), /the commit ahead of refs\/remotes\/origin\/main changes README\.md/);
 });
 
 test('consent A refuses repo-copy after the skip prompt, before any write', async () => {
