@@ -38,22 +38,51 @@ const JOB_HEADER_INDENT = 2;
 const JOB_KEY_INDENT = 4;
 const CONDITION_CONTINUATION_INDENT = 6;
 const TOP_LEVEL_KEY = /^[^\s#]/;
-const QUOTED_OR_FLOW_VALUE = /^(- )?([\w-]+:\s+)?["'[{]/;
-const CLOSED_VALUE = /^(- )?([\w-]+:\s+)?("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|\[[^\]]*\]|\{.*\})\s*(#.*)?$/;
+const PLAIN_TOP_LEVEL_KEY = /^[\w-]+:/;
+const OTHER_LINE_BREAK = /\r(?!\n)|[\u0085\u2028\u2029]/;
+const CLOSED_QUOTE = /"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'/g;
+const TRAILING_COMMENT = /(^|\s)#.*$/;
+const CLOSED_EXPRESSION = /\$\{\{[^{}]*\}\}/g;
+const CLOSED_FLOW = /\[[^[\]{}]*\]|\{[^[\]{}]*\}/g;
+const OPEN_VALUE_MARK = /["'[\]{}]/;
+
+function unreadableLine(line) {
+  return new Error(`unreadable line in release-please.yml: ${line}`);
+}
 
 // Fails closed: the parser reads job headers and `on:` triggers at 2 spaces, job keys at 4 and `if` continuations at 6
-// or more. A quoted or flow-mapping key, a line at 1, 3 or 5 spaces, or a quoted or flow value left open (its next line
-// would read as a key) is valid YAML it would misread, so the test refuses it.
+// or more. A quoted or flow-mapping key, or a line at 1, 3 or 5 spaces, is valid YAML it would misread, so the test
+// refuses it.
 function assertReadableLine(line) {
   const content = line.trimStart();
   if (content === '' || content.startsWith('#')) return;
   const indent = line.length - content.length;
   const misreadIndent = indent < CONDITION_CONTINUATION_INDENT && indent % 2 === 1;
-  const openValue = QUOTED_OR_FLOW_VALUE.test(content) && !CLOSED_VALUE.test(content);
-  if (misreadIndent || openValue || (indent === JOB_HEADER_INDENT && !JOB_HEADER.test(line))) throw new Error(`unreadable line in release-please.yml: ${line}`);
+  if (misreadIndent || (indent === JOB_HEADER_INDENT && !JOB_HEADER.test(line))) throw unreadableLine(line);
+}
+
+// Fails closed on what would move a key out of a line reader's sight: a line break other than LF or CRLF, a top-level
+// key that is not a plain word, or a quote or flow bracket left open, whose next line would read as a key.
+function assertReadableWorkflow(workflowText) {
+  if (OTHER_LINE_BREAK.test(workflowText)) throw new Error('unreadable line break in release-please.yml');
+  for (const line of workflowText.split('\n')) {
+    const quotedTopLevelKey = TOP_LEVEL_KEY.test(line) && !PLAIN_TOP_LEVEL_KEY.test(line);
+    if (quotedTopLevelKey || OPEN_VALUE_MARK.test(withoutClosedValues(line))) throw unreadableLine(line);
+  }
+}
+
+function withoutClosedValues(line) {
+  let rest = line.replace(CLOSED_QUOTE, '').replace(TRAILING_COMMENT, '').replace(CLOSED_EXPRESSION, '');
+  let previous;
+  do {
+    previous = rest;
+    rest = rest.replace(CLOSED_FLOW, '');
+  } while (rest !== previous);
+  return rest;
 }
 
 function jobConditions(workflowText) {
+  assertReadableWorkflow(workflowText);
   const jobsText = workflowText.split(/^jobs:\s*$/m)[1] ?? '';
   const jobs = new Map();
   let current = null;
@@ -100,12 +129,13 @@ function runsOnlyOnDispatch(condition) {
 // Mirrors NOTIFIER_RUN_EVENT in failure-alert.mjs: evaluate keeps the alert open after a success on this event.
 const NOTIFIER_RUN_EVENT = 'pull_request';
 const NOTIFIER_RUN_TERM = `github.event_name == '${NOTIFIER_RUN_EVENT}'`;
-const ON_KEY = /^(["']?)on\1\s*:/;
+const ON_KEY = /^on:/;
 const BLOCK_ON_KEY = /^on:\s*(#.*)?$/;
 
-// Reads the keys at 2 spaces between `on:` and the next top-level key. Fails closed: refuses a flow, scalar, quoted
-// or second `on:`.
+// Reads the keys at 2 spaces between `on:` and the next top-level key. Fails closed: refuses a flow, scalar or second
+// `on:`.
 function workflowTriggers(workflowText) {
+  assertReadableWorkflow(workflowText);
   const lines = workflowText.split(/\r?\n/);
   const onLines = lines.filter((line) => ON_KEY.test(line));
   if (onLines.length !== 1 || !BLOCK_ON_KEY.test(onLines[0])) throw new Error('release-please.yml needs one block-mapping on: key');
@@ -159,11 +189,20 @@ const NOTIFIER_MUTATIONS = [
     rejection: UNREADABLE_REJECTION,
   },
   {
-    name: 'pull_request if inside an open quoted value in dispatch-on-main',
-    pattern: /^ {4}if: >-\n {6}github\.event_name == 'pull_request' &&/m,
-    replacement: "    name: \"dispatch\n    if: github.event_name == 'pull_request'\n      on main\"\n    if: >-\n      github.event_name == 'push' &&",
+    name: 'pull_request if inside an open quoted value after the dispatch-on-main if',
+    pattern: /^ {4}if: >-\n {6}github\.event_name == 'pull_request' &&\n((?: {6}.*\n)*)/m,
+    replacement: "    if: >-\n      github.event_name == 'push' &&\n$1    name: \"dispatch\n    if: github.event_name == 'pull_request'\n      on main\"\n",
     rejection: UNREADABLE_REJECTION,
   },
+  {
+    name: 'pull_request key inside a flow sequence left open by a comment in on:',
+    pattern: PULL_REQUEST_TRIGGER,
+    replacement: '  workflow_call:\n    inputs: [a, #]\n  pull_request:\n    ]\n',
+    rejection: UNREADABLE_REJECTION,
+  },
+  { name: 'top-level value left open', pattern: /^name: release-please$/m, replacement: 'name: "release-please', rejection: UNREADABLE_REJECTION },
+  { name: 'quoted top-level key', pattern: /^permissions:/m, replacement: '"permissions":', rejection: UNREADABLE_REJECTION },
+  { name: 'lone CR line break in on:', pattern: /^ {2}pull_request:/m, replacement: '  # note\renv:\n  pull_request:', rejection: /unreadable line break/ },
 ];
 
 function replaceOnce(text, pattern, replacement) {
