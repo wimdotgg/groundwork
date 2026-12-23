@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url';
 export const GUARDED_FILE_STATES = new Set(['tracked']);
 const TOOLS = new Set(['Edit', 'Write', 'MultiEdit']);
 const ISSUE_BRANCH = /^(issue|epic|plan|sync)\/[1-9][0-9]*$/;
-const GIT_ENV_KEYS = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_CEILING_DIRECTORIES', 'GIT_OBJECT_DIRECTORY'];
-const GIT_TIMEOUT_MS = 3000;
+const GIT_ENV_KEYS = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_CEILING_DIRECTORIES', 'GIT_OBJECT_DIRECTORY',
+  'GIT_LITERAL_PATHSPECS', 'GIT_GLOB_PATHSPECS', 'GIT_NOGLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS'];
+const GIT_TIMEOUT_MS = 2000;
 const WARNINGS = {
   input: ['The edit guard received empty or malformed hook input', 'retry the edit; if it repeats, ask the owner to inspect the hook'],
   path: ['The edit guard received no file path', 'retry the edit; if it repeats, ask the owner to inspect the hook configuration'],

@@ -124,7 +124,11 @@ test('external files outside any repository and in another repository are allowe
   allowed(invoke(repo, { cwd: outside, tool_input: { file_path: join(outside, 'file.txt') } }));
   allowed(invoke(repo, { cwd: other.root, tool_input: { file_path: other.file } }));
   allowed(invoke(repo, { tool_name: 'Bash', tool_input: {} }));
-  denied(invoke(repo, {}, { env: { GIT_DIR: join(other.root, '.git') } }), 'main');
+  git(other.root, 'switch', '-c', 'issue/12');
+  git(repo.root, 'add', '--', 'scripts');
+  for (const env of [{ GIT_DIR: join(other.root, '.git') }, { GIT_CEILING_DIRECTORIES: repo.root },
+    { GIT_OBJECT_DIRECTORY: join(repo.parent, 'missing-objects') }, { GIT_LITERAL_PATHSPECS: '1' }])
+    denied(invoke(repo, { tool_input: { file_path: repo.script } }, { env }), 'main');
   const broken = join(repo.parent, 'broken');
   mkdirSync(broken);
   writeFileSync(join(broken, '.git'), 'gitdir: missing');
@@ -141,7 +145,6 @@ test('branch policy leaves new untracked files allowed by the present one-word p
   denied(invoke(policy, { tool_input: { file_path: join(repo.root, 'new.txt') } }), 'main');
   allowed(invoke(policy, { tool_input: { file_path: join(repo.root, '.artifacts', 'issue.md') } }));
 });
-
 test('linked worktree branch is judged both ways', (t) => {
   const repo = fixture(t);
   const linked = join(repo.parent, 'linked [two]');
@@ -153,7 +156,6 @@ test('linked worktree branch is judged both ways', (t) => {
   const reason = denied(invoke(linkedRepo, { cwd: repo.root, tool_input: { file_path: repo.file } }), 'main');
   assert.ok(reason.includes(repo.root.replaceAll('\\', '/')));
 });
-
 test('denies spaces, brackets, Windows letter case and deleted tracked files correctly', (t) => {
   const repo = fixture(t);
   const nested = join(repo.root, 'folder [x]', 'file [1].txt');
@@ -177,7 +179,6 @@ test('denies spaces, brackets, Windows letter case and deleted tracked files cor
   if (['win32', 'darwin'].includes(process.platform)) denied(invoke(repo, { tool_input: { file_path: repo.file.toUpperCase() } }), 'main');
   else denied(invoke(repo), 'main');
 });
-
 test('denies a symlink into the repository and allows an external symlink', (t) => {
   const repo = fixture(t);
   const outside = join(repo.parent, 'outside.txt');
@@ -193,9 +194,9 @@ test('denies a symlink into the repository and allows an external symlink', (t) 
   denied(invoke(repo, { cwd: repo.parent, tool_input: { file_path: join(repo.parent, 'into-repo.txt') } }), 'main');
   allowed(invoke(repo, { tool_input: { file_path: join(repo.root, 'out-of-repo.txt') } }));
 });
-
 test('fail open warnings cover bad input, missing file_path, missing git and injected errors', (t) => {
   const repo = fixture(t);
+  assert.match(readFileSync(source, 'utf8'), /const GIT_TIMEOUT_MS = 2000;/);
   failOpen(invoke(repo, {}, { raw: '' }), 'empty or malformed hook input');
   failOpen(invoke(repo, {}, { raw: '{not json' }), 'empty or malformed hook input');
   failOpen(invoke(repo, { tool_name: undefined }), 'empty or malformed hook input');
