@@ -11,6 +11,7 @@ import {
   isValidAgent,
   isValidSessionId,
   isHotfixLane,
+  isStandaloneTask,
   leaseState,
   loadIssueFacts,
   parseClaimCommit,
@@ -19,6 +20,7 @@ import {
   validateIssueBody,
   validateIssueSyntax,
   validateServesAncestry,
+  validateTaskBody,
 } from './issue-model.mjs';
 
 const config = { limits: { draftLeaseMinutes: 240, claimWithoutPrMinutes: 30 } };
@@ -28,14 +30,14 @@ const minutesAgo = (minutes) => new Date(NOW.getTime() - minutes * 60_000).toISO
 function pr(overrides = {}) {
   return {
     number: 7, state: 'open', merged: false, draft: true, inMergeQueue: false, released: false,
-    headRepo: 'acme/app', createdAt: minutesAgo(10), lastAgentCommentAt: null, ...overrides,
+    headRepo: 'acme/app', createdAt: minutesAgo(10), lastAgentCommentAt: null, labels: [], ...overrides,
   };
 }
 
 function facts(overrides = {}) {
   return {
     number: 5, title: 't', type: 'Feature', state: 'open', stateReason: null, author: 'owner', body: '',
-    labels: [], validLabels: [],
+    labels: [], validLabels: [], subIssueCount: 0,
     ancestors: [{ number: 1, type: 'Epic', validLabels: ['accepted'] }],
     blockedBy: [], branch: { exists: false, sha: null }, claimCommentAt: null, claimCommitAt: null, pr: null,
     ...overrides,
@@ -167,6 +169,19 @@ test('validateIssueBody and validateIssueSyntax both reject duplicate criterion 
   };
   for (const validate of [validateIssueBody, validateIssueSyntax]) {
     assert.deepEqual(validate(issue), { ok: false, errors: ['Acceptance criteria: duplicate criterion AC1'] });
+  }
+});
+
+test('validateTaskBody checks Serves against ancestors only for children', () => {
+  const ancestors = [{ number: 2, type: 'Epic', validLabels: [], criterionIds: ['E1'] }];
+  for (const type of ['Feature', 'Bug', 'Chore', 'Spike']) {
+    for (const serves of ['', ',', 'E9']) {
+      const result = validateTaskBody({ type, body: bodyFor(type, { overrides: { Serves: serves } }), ancestors });
+      assert.equal(result.ok, false, `${type}: ${serves}`);
+    }
+    const child = { type, body: bodyFor(type), ancestors };
+    assert.deepEqual(validateTaskBody(child), { ok: true, errors: [] }, type);
+    assert.deepEqual(validateTaskBody({ ...child, ancestors: [] }), { ok: true, errors: [] }, type);
   }
 });
 
@@ -311,6 +326,22 @@ test('deriveStatus: parentless task types without priority:p0 are proposed', () 
   }
 });
 
+test('standalone tasks need a parentless type, one small size and no sub-issues', () => {
+  for (const type of ['Feature', 'Bug', 'Chore', 'Spike']) {
+    for (const size of ['size:S', 'size:M']) {
+      const standalone = { type, ancestors: [], validLabels: [size], subIssueCount: 0 };
+      assert.equal(isStandaloneTask(facts(standalone)), true, `${type} ${size}`);
+      assert.deepEqual(deriveStatus(facts(standalone), { config, now: NOW }), { status: 'ready', reason: 'standalone task' });
+    }
+  }
+  for (const validLabels of [[], ['size:L'], ['size:S', 'size:M'], ['size:S', 'size:L']]) {
+    assert.equal(isStandaloneTask(facts({ ancestors: [], validLabels })), false);
+  }
+  assert.equal(isStandaloneTask(facts({ ancestors: [], validLabels: ['size:S'], subIssueCount: null })), false);
+  assert.equal(isStandaloneTask(facts({ ancestors: [], validLabels: ['size:S'], subIssueCount: 1 })), false);
+  assert.equal(isStandaloneTask(facts({ validLabels: ['size:S'] })), false);
+});
+
 test('deriveStatus: proposed covers epics and unaccepted ancestors', () => {
   assert.equal(status({ type: 'Epic', ancestors: [] }), 'proposed');
   const nested = [{ number: 2, type: 'Feature', validLabels: [] }, { number: 1, type: 'Epic', validLabels: ['accepted'] }];
@@ -431,7 +462,7 @@ const load = (overrides) => loadIssueFacts(
 test('loadIssueFacts: bare issue with no branch, parent or PR', async () => {
   assert.deepEqual(await load(), {
     number: 5, title: 'feat: thing', type: 'Feature', state: 'open', stateReason: null, author: 'owner1', body: 'body',
-    labels: [], validLabels: [], ancestors: [], blockedBy: [], branch: { exists: false, sha: null },
+    labels: [], validLabels: [], subIssueCount: null, ancestors: [], blockedBy: [], branch: { exists: false, sha: null },
     claimCommentAt: null, claimCommitAt: null, pr: null,
   });
 });
@@ -526,6 +557,7 @@ test('loadIssueFacts: draft PR with agent comments and the released marker', asy
       {
         number: 7, state: 'open', draft: true, merged_at: null, created_at: '2026-01-01T02:00:00Z',
         head: { ref: 'issue/5', repo: { full_name: 'fork/app' } }, body: 'state\n<!-- groundwork:released -->',
+        labels: [{ name: 'needs-decision' }],
       },
     ]),
     [`GET ${REPO}/issues/7/comments?per_page=100`]: found([
@@ -537,7 +569,7 @@ test('loadIssueFacts: draft PR with agent comments and the released marker', asy
   });
   assert.deepEqual(facts.pr, {
     number: 7, state: 'open', merged: false, draft: true, inMergeQueue: false, released: true,
-    headRepo: 'fork/app', createdAt: '2026-01-01T02:00:00Z', lastAgentCommentAt: '2026-01-01T05:00:00Z',
+    headRepo: 'fork/app', createdAt: '2026-01-01T02:00:00Z', lastAgentCommentAt: '2026-01-01T05:00:00Z', labels: ['needs-decision'],
   });
   assert.equal(facts.claimCommitAt, null);
 });
@@ -555,7 +587,7 @@ test('loadIssueFacts: merged PR is closed and merged, and skips the merge-queue 
   const facts = await loadIssueFacts(client, { owner: 'acme', repo: 'app', number: 5 }, { config: loadConfig });
   assert.deepEqual(facts.pr, {
     number: 7, state: 'closed', merged: true, draft: false, inMergeQueue: false, released: false,
-    headRepo: '', createdAt: '2026-01-01T02:00:00Z', lastAgentCommentAt: null,
+    headRepo: '', createdAt: '2026-01-01T02:00:00Z', lastAgentCommentAt: null, labels: [],
   });
   assert.ok(!calls.includes('/graphql'));
 });

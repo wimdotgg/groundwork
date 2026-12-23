@@ -20,27 +20,28 @@ const OK_BODY = [
 ].map((heading) => `## ${heading}\n${BODY_TEXT[heading] ?? 'x'}\n`).join('\n');
 const OLD = minutesAgo(600);
 
-function labeledEvents(labels) {
+function labeledEvents(labels, actor = OWNER) {
   return labels
     .filter((label) => label === 'accepted' || label.startsWith('priority:'))
-    .map((label) => ({ event: 'labeled', label: { name: label }, actor: { login: OWNER }, created_at: OLD }));
+    .map((label) => ({ event: 'labeled', label: { name: label }, actor: { login: actor }, created_at: OLD }));
 }
 
 // One issue's worth of fixtures for `loadIssueFacts`.
 function issueRoutes(issue) {
-  const { number, parent = null, labels = [], ref = null, pr = null, type = 'Feature' } = issue;
+  const { number, parent = null, labels = [], ref = null, pr = null, type = 'Feature', subIssueCount = 0 } = issue;
   const own = `${BASE}/issues/${number}`;
   const routes = {
     [`GET ${own}`]: { status: 200, data: {
       number, title: `task ${number}`, type: { name: type }, state: 'open', user: { login: issue.author ?? OWNER },
-      body: issue.body ?? OK_BODY, labels: labels.map((name) => ({ name })),
+      body: issue.body ?? OK_BODY, labels: labels.map((name) => ({ name })), parent_issue_url: parent ? `${BASE}/issues/${parent.number}` : null,
+      sub_issues_summary: subIssueCount === null ? {} : { total: subIssueCount },
     } },
-    [`GET ${own}/timeline?per_page=100`]: { status: 200, data: labeledEvents(labels) },
-    ...(parent ? { [`GET ${BASE}/issues/${parent.number}/timeline?per_page=100`]: { status: 200, data: labeledEvents(parent.labels) } } : {}),
+    [`GET ${own}/timeline?per_page=100`]: { status: 200, data: labeledEvents(labels, issue.labelActor) },
+    ...(parent ? { [`GET ${BASE}/issues/${parent.number}/timeline?per_page=100`]: { status: 200, data: labeledEvents(parent.labels, issue.parentActor ?? OWNER) } } : {}),
     [`GET ${own}/parent`]: parent
       ? { status: 200, data: {
         number: parent.number, repository_url: `https://api.github.com${BASE}`, type: { name: 'Epic' },
-        labels: parent.labels.map((name) => ({ name })),
+        labels: parent.labels.map((name) => ({ name })), body: '## Success criteria\n- [ ] E1 done\n',
       } }
       : { status: 404, data: {} },
     [`GET ${own}/dependencies/blocked_by?per_page=100`]: { status: 200, data: issue.blockedBy ?? [] },
@@ -48,7 +49,7 @@ function issueRoutes(issue) {
     [`GET ${own}/comments?per_page=100`]: { status: 200, data: [] },
     [`GET ${BASE}/pulls?head=wimdotgg%3Aissue%2F${number}&per_page=100&state=all`]: { status: 200, data: pr ? [{
       number: 900 + number, state: 'open', draft: pr.draft ?? true, head: { ref: `issue/${number}`, repo: { full_name: 'wimdotgg/groundwork' } },
-      created_at: pr.createdAt, body: pr.released ? '<!-- groundwork:released -->' : '',
+      created_at: pr.createdAt, body: pr.released ? '<!-- groundwork:released -->' : '', labels: (pr.labels ?? []).map((name) => ({ name })),
     }] : [] },
   };
   if (ref) {
@@ -58,18 +59,21 @@ function issueRoutes(issue) {
   return routes;
 }
 
-// `epics`: [{ number, labels, children: [issue] }]; a child with `children` is a grouping issue; `bugs`: top-level p0 Bug issues.
+// `epics`: [{ number, labels, children: [issue] }]; `tasks` and `bugs` join the one open-issue listing.
 // A closed, Epic or untrusted child gets no issue routes: loading its facts would throw, which proves it was skipped from the list.
-function world({ epics = [], bugs = [], onCall }) {
+function world({ epics = [], bugs = [], tasks = [], onCall }) {
   const userOf = (issue) => ({ login: issue.author ?? OWNER });
+  const listed = (issue) => ({
+    number: issue.number, type: { name: issue.type ?? 'Feature' }, user: userOf(issue), labels: (issue.labels ?? []).map((name) => ({ name })),
+    parent_issue_url: issue.parent ? `${BASE}/issues/${issue.parent.number}` : null,
+    sub_issues_summary: issue.listSubIssueCount === null ? {} : { total: issue.listSubIssueCount ?? issue.subIssueCount ?? 0 },
+    issue_dependencies_summary: issue.issue_dependencies_summary,
+  });
   const routes = {
     [`GET ${BASE}/issues?per_page=100&state=open&type=Epic`]: { status: 200, data: epics.map((epic) => ({
       number: epic.number, labels: epic.labels.map((name) => ({ name })),
     })) },
-    [`GET ${BASE}/issues?labels=priority%3Ap0&per_page=100&state=open&type=Bug`]: { status: 200, data: bugs.map((bug) => ({
-      number: bug.number, type: { name: 'Bug' }, user: userOf(bug),
-      issue_dependencies_summary: bug.issue_dependencies_summary,
-    })) },
+    [`GET ${BASE}/issues?per_page=100&state=open`]: { status: 200, data: [...bugs, ...tasks].map(listed) },
   };
   const graphql = [];
   const addIssue = (issue) => {
@@ -95,9 +99,9 @@ function world({ epics = [], bugs = [], onCall }) {
     addIssue({ ...epic, type: 'Epic' });
     addChildren(epic);
   }
-  for (const bug of bugs) {
-    addIssue(bug);
-    if (bug.parent) routes[`GET ${BASE}/issues/${bug.parent.number}/parent`] = { status: 404, data: {} };
+  for (const issue of [...bugs, ...tasks]) {
+    addIssue(issue);
+    if (issue.parent) routes[`GET ${BASE}/issues/${issue.parent.number}/parent`] = { status: 404, data: {} };
   }
   if (graphql.length > 0) routes['POST /graphql'] = graphql;
   return createFixtureClient(routes, { onCall });
@@ -107,6 +111,11 @@ const run = (spec) => rankCandidates({ client: world(spec), repoRef, config, now
 const order = ({ ranked }) => ranked.map((entry) => entry.pick.number);
 const sized = (extra = []) => ['size:M', ...extra];
 const task = (number, extra = {}) => ({ number, labels: sized(), ...extra });
+const BUG_BODY = `${OK_BODY}\n## Reproduction\nx\n\n## Expected vs actual\nx\n`;
+const SPIKE_BODY = ['Question', 'Serves', 'Timebox', 'Output'].map((heading) => `## ${heading}\n${heading === 'Serves' ? 'E1' : 'x'}\n`).join('\n');
+const standalone = (number, type = 'Feature', extra = {}) => task(number, {
+  type, body: type === 'Bug' ? BUG_BODY : type === 'Spike' ? SPIKE_BODY : OK_BODY, ...extra,
+});
 const accepted = (number, children, extra = []) => ({ number, labels: ['accepted', ...extra], children });
 const dependencySummary = (blockedBy, totalBlockedBy = blockedBy) => ({
   issue_dependencies_summary: { blocked_by: blockedBy, total_blocked_by: totalBlockedBy },
@@ -377,7 +386,9 @@ test('AC3: a takeover candidate is not blocked by its own PR', async () => {
 });
 
 async function readinessOf(spec) {
-  const client = createFixtureClient({ ...issueRoutes(spec), [`GET ${BASE}/issues/${spec.parent.number}/parent`]: { status: 404, data: {} } });
+  const routes = issueRoutes(spec);
+  if (spec.parent) routes[`GET ${BASE}/issues/${spec.parent.number}/parent`] = { status: 404, data: {} };
+  const client = createFixtureClient(routes);
   const facts = await loadIssueFacts(client, { ...repoRef, number: spec.number }, { config });
   return unmetReadiness(facts, { config, now: NOW });
 }
@@ -395,4 +406,79 @@ test('readiness: names the first unmet item (proposed ancestor, open blocker, mi
     [{ number: 5, labels: sized(), parent, author: 'stranger' }, 'untrusted-author'],
   ];
   for (const [spec, code] of cases) assert.equal((await readinessOf(spec))?.code, code);
+});
+
+test('standalone: all four task types with size S or M rank and pass readiness', async () => {
+  const types = ['Feature', 'Bug', 'Chore', 'Spike'];
+  const tasks = types.flatMap((type, index) => ['size:S', 'size:M'].map((size, offset) => (
+    standalone(index * 2 + offset + 1, type, { labels: [size] })
+  )));
+  const result = await run({ tasks });
+  assert.deepEqual(order(result), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.ok(result.ranked.every((entry) => entry.pick.reason === 'standalone task'));
+  for (const spec of tasks) assert.equal(await readinessOf(spec), null, spec.type);
+});
+
+test('standalone: unsafe or incomplete tasks are refused with actionable reasons', async () => {
+  const stale = { createdAt: minutesAgo(300) };
+  const result = await run({
+    epics: [accepted(9, [task(19, { ref: true, pr: stale, subIssueCount: 1, listSubIssueCount: 0 })])],
+    tasks: [
+      standalone(10, 'Feature', { author: 'stranger' }), standalone(11, 'Feature', { labels: ['size:L'] }),
+      standalone(12, 'Feature', { labels: [] }), standalone(13, 'Feature', { labels: ['size:S', 'size:M'] }),
+      standalone(14, 'Feature', dependencySummary(1)), standalone(15, 'Feature', { labels: sized(['needs-decision']) }),
+      standalone(16, 'Feature', { listSubIssueCount: 1 }), standalone(17, 'Feature', { subIssueCount: null }),
+      standalone(18, 'Feature', { subIssueCount: 1, listSubIssueCount: 0 }),
+    ],
+  });
+  assert.deepEqual(result.skipped.map(({ number, code }) => [number, code]), [
+    [19, 'grouping'], [10, 'untrusted-author'], [11, 'proposed'], [12, 'proposed'], [13, 'proposed'],
+    [14, 'blocked'], [15, 'needs-decision'], [16, 'grouping'], [17, 'proposed'], [18, 'grouping'],
+  ]);
+  for (const [number, text] of [[11, 'size:L'], [12, 'size:S or size:M'], [16, 'sub-issues'], [17, 'unknown sub-issue'], [19, 'sub-issues']]) {
+    assert.match(result.skipped.find((entry) => entry.number === number).reason, new RegExp(text));
+  }
+});
+
+test('standalone: children still require known nearest-Epic Serves ids, Bugs included', async () => {
+  const invalid = (number, type, serves) => standalone(number, type, {
+    body: (type === 'Bug' ? BUG_BODY : OK_BODY).replace('## Serves\nE1', `## Serves\n${serves}`),
+  });
+  const result = await run({ epics: [accepted(10, [invalid(11, 'Bug', ''), invalid(12, 'Feature', ','), invalid(13, 'Feature', 'E9'), task(14)])] });
+  assert.deepEqual(order(result), [14]);
+  assert.deepEqual(result.skipped.map(({ number, code }) => [number, code]), [[11, 'needs-format'], [12, 'needs-format'], [13, 'needs-format']]);
+});
+
+test('standalone: released and expired PR-only needs-decision takeovers lose to fresh task 3', async () => {
+  for (const pr of [{ createdAt: minutesAgo(10), released: true }, { createdAt: minutesAgo(300) }]) {
+    const result = await run({ tasks: [standalone(1, 'Feature', { ref: true, pr: { ...pr, labels: ['needs-decision'] } }), standalone(3)] });
+    assert.deepEqual(order(result), [3]);
+    assert.deepEqual(result.skipped, [{ number: 1, code: 'needs-decision', reason: 'PR #901 carries needs-decision' }]);
+  }
+});
+
+test('standalone: non-numeric blocked_by loads facts instead of guessing', async () => {
+  const calls = [];
+  const parented = standalone(2, 'Feature', { parent: { number: 9, labels: ['accepted'] } });
+  const result = await run({ onCall: (call) => calls.push(call), tasks: [standalone(1, 'Feature', dependencySummary('unknown')), parented] });
+  assert.deepEqual(order(result), [1]);
+  assert.deepEqual(result.skipped, []);
+  assert.equal(factLoads(calls, 1), 1);
+  assert.equal(factLoads(calls, 2), 0);
+});
+
+test('standalone: a wrong-actor priority:p0 Bug gets no hotfix rank', async () => {
+  const result = await run({ tasks: [
+    standalone(1, 'Bug', { labels: sized(['priority:p0']), labelActor: 'stranger' }),
+    standalone(2, 'Feature', { labels: sized(['priority:p1']) }),
+  ] });
+  assert.deepEqual(order(result), [2, 1]);
+});
+
+test('standalone: own priority follows epics of equal priority, then issue number', async () => {
+  const result = await run({
+    epics: [accepted(10, [task(11)], ['priority:p1'])],
+    tasks: [standalone(30, 'Feature', { labels: sized(['priority:p1']) }), standalone(20, 'Feature', { labels: sized(['priority:p2']) }), standalone(40)],
+  });
+  assert.deepEqual(order(result), [11, 30, 20, 40]);
 });
