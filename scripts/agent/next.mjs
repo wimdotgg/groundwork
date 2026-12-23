@@ -41,11 +41,15 @@ async function listIssues(client, repoRef, query) {
   return issues.filter((issue) => !issue.pull_request);
 }
 
-// Epics and untrusted authors are skipped from the list payload, so their facts are never loaded.
+// Epics, untrusted authors and blocked tasks are skipped from the list payload, so their facts are never loaded.
 function candidateFrom(issue, { epic, position }, config) {
   const ineligible = ineligibleReason({ type: issue.type?.name, author: issue.user?.login }, config);
   const candidate = { number: issue.number, epic, position };
-  return ineligible ? { ...candidate, skipEntry: { number: issue.number, ...ineligible } } : candidate;
+  if (ineligible) return { ...candidate, skipEntry: { number: issue.number, ...ineligible } };
+  const openBlockers = issue.issue_dependencies_summary?.blocked_by ?? 0;
+  if (openBlockers <= 0) return candidate;
+  const reason = `${openBlockers} open blocker${openBlockers === 1 ? '' : 's'}`;
+  return { ...candidate, skipEntry: { number: issue.number, code: 'blocked', reason } };
 }
 
 // Depth-first, so the counter follows the order of sub-issues under the parent (6.2). An issue that has
