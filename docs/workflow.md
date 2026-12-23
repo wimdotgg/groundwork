@@ -35,7 +35,7 @@ flowchart TD
 
 ## The worker scripts
 
-A worker session runs these as `node scripts/agent/token.mjs exec -- node scripts/agent/<name>.mjs` on Node 24+. Every GitHub call, reads included, goes through `node scripts/agent/token.mjs exec -- `, so GitHub sees the agent App and never your login. A bare `gh` or `gh.exe` is denied outright. Stage 1a (#349, #350, #351) changes diagnostics and adds the `release --decision` refusal for an issue without `needs-decision`; acceptance, branch targets, required checks and owner permissions remain unchanged.
+A worker session runs these as `node scripts/agent/token.mjs exec -- node scripts/agent/<name>.mjs` on Node 24+. Every GitHub call, reads included, goes through `node scripts/agent/token.mjs exec -- `, so GitHub sees the agent App and never your login. A bare `gh` or `gh.exe` is denied outright. Stage 1a (#349, #350, #351) changes diagnostics, makes `next` skip blocked tasks from the list payload, and adds the `release --decision` refusal for an issue without `needs-decision`; acceptance, branch targets, required checks and owner permissions remain unchanged.
 
 | Step | Command | Does |
 |---|---|---|
