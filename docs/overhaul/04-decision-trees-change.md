@@ -160,4 +160,3 @@ flowchart TD
 - The rule "no owner login reachable by agents" holds after setup too.
 - During the `Q3 = A` broken-Gate recovery, the repository is explicitly not On. The gap and linked repair issue are recorded.
 - A failed drift drill rolls settings back and names the repair PR.
-

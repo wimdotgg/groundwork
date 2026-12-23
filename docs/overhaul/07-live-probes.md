@@ -125,7 +125,7 @@ Agent first copies `scripts/agent/`, `scripts/lib/`, and `.github/groundwork/` i
 
 #### A4: native hierarchy on free accounts
 
-1. On each intended account kind (public org Free, public personal Free, and private personal Free if evaluated), run:
+1. On each intended account kind (public org Free, public personal Free, and private personal Free if evaluated), run the commands below. On the personal repository the wrapper cannot mint a token before #418, so the owner creates that parent and child on the issue pages (#360 governs):
    ```sh
    node scripts/agent/token.mjs exec -- gh issue create --title parent --body test
    node scripts/agent/token.mjs exec -- gh issue create --title child --body test --parent PARENT_NUMBER
@@ -331,4 +331,3 @@ jobs:
 2. Owner creates a disposable copy of `winzelle-projects` on the personal account with no deploy secrets and deploy workflows disabled.
 3. Agent adds sample issues (untyped, with parent, with project labels), then runs Look, install PR, On rules, one issue pick-up (adding headings around original text), and the exported rollback test, twice.
 4. **Pass:** after every step, the issue export is byte-identical for all issues except the picked-up one, and rollback restores exported rulesets, labels, and settings cleanly. **Fail / fallback:** make zero changes to real `winzelle-projects`; fix the defect in `S6A` via a new standalone issue, or park `S6C`.
-

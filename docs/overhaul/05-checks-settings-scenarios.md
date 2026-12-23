@@ -140,4 +140,3 @@ The table below maps fixed principles `P1` to `P8` and agreed answers `1` to `4`
 | **Answer 4:** “never switch off traceability, passing checks, independent exceptions” | These rules and their supporting protections have no Off setting while no owner login is reachable by agents. Look is pre-adoption, not a weaker On mode. `Q3 = A` governs any broken-Gate recovery gap, during which the repository is explicitly not On. | GitHub plus keeper Gate; owner uninstall or chosen recovery is outside On |
 
 Chat evidence is deliberately narrow: the issue and its App author prove that the agent recorded a request at a time. They do not prove the owner wrote it. A disputed request is closed before merge or reverted through a new issue after merge. GitHub cannot settle what happened in chat.
-

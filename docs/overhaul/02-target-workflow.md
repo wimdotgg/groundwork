@@ -102,4 +102,3 @@ Platform facts (`B2-3` in `Context part 09: Platform facts and rejected ideas`, 
 Moving from three Apps to two (`Q7 = A`) drops the admin App and separate admin control plane. The `controlRepo` key remains as the kit source for `kit-update`, settings, and config loading. What two Apps gives up: settings changes are no longer applied by a separate App after an approval, so the owner applies them by hand (by importing the ruleset file on GitHub, probe `A19`); and one keeper key covers both judging Gate and releasing, so compromise of that key affects both capabilities rather than one. This is acceptable because the keeper key opens only in a `main`-only Actions environment, no agent, laptop or cloud session holds it, and any PR changing that workflow requires owner `CODEOWNERS` approval. Settings remain kept in the repo and checked for drift (`A18`).
 
 The setup steps are listed under **Today and this design** above.
-

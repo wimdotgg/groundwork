@@ -372,5 +372,6 @@ Estimates use `wc -l` at `ea45538`, recent PR sizes (`#330` 164 lines, `#312` 27
 
 ## Open questions still for the owner
 
-1. **Live probe and admin-apply authorizations:** No answer needed to begin. The default (each disposable probe or apply sitting is authorized at its stage gate, so a failed earlier probe can change or park later work) already applies; pre-authorizing all sittings stays available to the owner. Earlier stages proceed normally; the relevant probe or apply task pauses on `needs-decision` until its owner sitting begins.
+The epic's `## Open questions` section is the current list. The entry below is the one recorded on 2026-12-22.
 
+1. **Live probe and admin-apply authorizations:** No answer needed to begin. The default (each disposable probe or apply sitting is authorized at its stage gate, so a failed earlier probe can change or park later work) already applies; pre-authorizing all sittings stays available to the owner. Earlier stages proceed normally; the relevant probe or apply task pauses on `needs-decision` until its owner sitting begins.

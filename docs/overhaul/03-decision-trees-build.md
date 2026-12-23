@@ -188,4 +188,3 @@ flowchart TD
 - Takeover covers stale drafts, branches without a PR, ready PRs that are red, conflicted or behind, and green children unmerged for `staleHours`.
 - Taking over a branch without a PR starts by opening its PR with `Now`, `Next`, `Tried`; the new session continues from saved state and never restarts or force-pushes.
 - If GitHub is down, options stay local until they can be posted.
-

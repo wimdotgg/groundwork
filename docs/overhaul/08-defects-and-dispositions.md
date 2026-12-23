@@ -169,4 +169,3 @@ These 16 baseline items (`U1` through `U16`) require live observation rather tha
 - **`U14` (other `#333` refresh routes):** verify whether `edited`/`labeled` vs. `@dependabot rebase` checks out `S3-2` base (`S3-C` uses `@dependabot rebase`).
 - **`U15` (`K2` rollout):** verify zero `startup_failure` on a public generated project after `S1B-K2` policy apply.
 - **`U16` (untargeted workflow policy):** on a disposable repo with the `K2` policy active, confirm a second untargeted `pull_request_target` workflow remains blocked.
-

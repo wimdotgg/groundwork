@@ -167,4 +167,3 @@ All 19 live assumptions (`A1` through `A19`) are summarized here with full probe
 ### Fixed boundaries (changes require a new owner principle or decision)
 
 Do not introduce any of these without an explicit owner decision: one shared App for agent and `Gate`; merging to covered branches without a linked issue; an `off` switch for required checks; agent-approved exceptions; mandatory owner review on every epic child; native stacked PRs; private Free `On` without required rulesets/reviews; or weakened epic/release approval gates.
-

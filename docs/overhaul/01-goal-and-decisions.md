@@ -74,7 +74,7 @@ This section records the owner's decisions of 2026-12-22; "Further dated owner d
 - **Incremental project opt-in (`D4 = A`, roadmap decision 4):** Existing generated projects opt in one at a time via their own Chore issues after stage releases, rather than bulk-migrating all projects at once.
 - **Public repositories for enforced `On` (`Q1 = A`, design question 1):** Enforced `On` mode targets public GitHub repositories so free GitHub controls cover all requirements; private Free repositories remain unadopted after read-only `Look`.
 - **Versioned releases only (`Q2 = A`, design question 2):** Explicit release approval applies to versioned or tagged releases only, while keeping any existing project deployment gate.
-- **Broken Gate recovery (`Q3 = A`, design question 3):** If a broken Gate rule blocks its own repair on `main`, the owner sets the rulesets off for one linked repair PR, records the gap, turns them back on, and reruns the drill.
+- **Broken Gate recovery (`Q3 = A`, design question 3):** If a broken Gate rule blocks its own repair on `main`, the owner sets only the affected ruleset off for one linked repair PR, records the gap, turns it back on, and reruns the drill.
 - **Two epic approvals (`Q4 = A`, design question 4):** Every epic requires an explicit owner OK on its plan and an explicit owner OK at landing.
 - **Protected-work timing (`Q6 = B`, design question 6):** Owner approval for protected files happens on the PR with the real diff in view; work may start before approval, but cannot merge without it. (Under agreed answer 2, protected children of an epic merge into the epic branch on checks and receive their one owner approval at epic landing.)
 - **Two Apps with repo-stored settings (`Q7 = A`, design question 7):** Recommend and use two Apps (agent and keeper) once migration finishes, keeping settings in the repository and checked for drift (`A18`, live probe for keeper read-only drift checks), with the owner importing ruleset files on GitHub (`A19`, live probe for in-place ruleset import).
@@ -136,5 +136,6 @@ Hard additive-only constraints:
 
 ## Open questions still waiting for the owner
 
-1. **Live probe and admin-apply authorizations:** No answer needed to begin. The default (authorizing each disposable probe or settings sitting at its stage gate) already applies; pre-authorizing all sittings stays available to the owner. Earlier stages proceed; the relevant probe or apply task pauses with `needs-decision` until its owner sitting begins. A failed earlier probe can change or park later work.
+The epic's `## Open questions` section is the current list. The entry below is the one recorded on 2026-12-22.
 
+1. **Live probe and admin-apply authorizations:** No answer needed to begin. The default (authorizing each disposable probe or settings sitting at its stage gate) already applies; pre-authorizing all sittings stays available to the owner. Earlier stages proceed; the relevant probe or apply task pauses with `needs-decision` until its owner sitting begins. A failed earlier probe can change or park later work.
