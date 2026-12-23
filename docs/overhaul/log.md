@@ -56,3 +56,36 @@ Two items stay open. A lag in GitHub's dependency summary was not observed, and 
 **Owner steps:** none in stage 1a; next is the drill repository in stage 1b.
 
 **Release:** release may go; stage 1a holds nothing back (B28). No agent merges a release PR. No release PR was open on 2026-12-23. This session closes #336 as completed after PR #448 merges.
+
+## 2026-12-23T18:27:02Z: stage 1b gate
+
+S1B-1 [#353](https://github.com/wimdotgg/groundwork/issues/353), [PR #449](https://github.com/wimdotgg/groundwork/pull/449). Stage 1a [#336](https://github.com/wimdotgg/groundwork/issues/336) closed completed at 2026-12-23T18:16:44Z; #349, #350, #351 and [#352](https://github.com/wimdotgg/groundwork/issues/352) closed completed, and the [stage 1a entry](#2026-12-23t171528z-stage-1a) holds its seven invariant answers.
+Bases: `epic/334` `098f4a72a9be546a232e72d823b694a1cc79d640`; `main` `ea4553817f56eee70614b9ffd25901169e0cba28`, unchanged. In these task bodies, `main` reads `epic/334` under the one-branch rule.
+
+| Task | Touches | Estimate | ACs | Open blockers | Exceptions found |
+|---|---|---:|---:|---|---|
+| [#353](https://github.com/wimdotgg/groundwork/issues/353) | 5/5 present | 320 lines, 5 files | 7 | none; #352 closed | Code references match |
+| [#354](https://github.com/wimdotgg/groundwork/issues/354) | 9/9 present | 160 lines, 9 files | 6 | #353 | Code references match |
+| [#355](https://github.com/wimdotgg/groundwork/issues/355) | 9/9 present | 400 lines, 9 files | 8 | #354 | `next.mjs:79` candidate listing now starts at `:82`; `:103` takeover reason now `:107` |
+| [#356](https://github.com/wimdotgg/groundwork/issues/356) | 4 present, 2 marked new | 310 lines, 6 files | 8 | #355 | `kit-update.mjs:18` list start is `:16`; `claim.mjs:49` usage now `:50` |
+| [#357](https://github.com/wimdotgg/groundwork/issues/357) | 2 present, 1 marked new | 250 lines, 4 files | 8 | #356 | `edit-guard.test.mjs` is absent and not marked new; settings references match |
+| [#358](https://github.com/wimdotgg/groundwork/issues/358) | 10/10 present | 390 lines, 10 files | 8 | #355 | Code references match; moved scope names recorded below |
+| [#359](https://github.com/wimdotgg/groundwork/issues/359) | 4/4 present | 120 lines, 4 files | 6 | #357, #358 | Code references match |
+
+All code references not named above still point to the named code. #357 and #358 can run side by side: their Touches have no shared path.
+
+**Bridges confirmed as acceptance criteria:** B4 #353 AC4 and #355 AC2; B5 #355 AC3; B18 #353 AC6 and #354 AC3; B21 #353 AC1; B24 #358 AC3, with the later drill in #370; B25 #357 AC2; B28 #359 AC6.
+
+**plan-lint 334:** run 2026-12-23 at about 18:20Z, exit 0; `ok:true`, 95 tasks, width 5, `failures:[]`.
+
+**Owner steps and entry conditions:** none before #359. At #359 the owner creates the drill repository in `wimdotgg`, adds it to the agent App installation, and seeds its `main` from `epic/334`. The per-task code-owner reviews named in the bodies are unnecessary on `epic/334` and come at landing #426. The stage gets one second-agent review at #359.
+
+**#358 reading:** #358 stays unedited. Its #370 handoff is the drill-repository policy apply; the live apply is #389, as #359 and #389 say. Its Stage 4B protected-label deletion and Stage 3 PR #333 references now belong to #397 and #389 respectively.
+
+**Follow-up:** `scripts/groundwork/bootstrap-repo.mjs:480` counts open issues failing issue-format with strict `validateIssueBody`. After #353, that count includes parentless Feature, Chore and Spike issues with empty `Serves` that issue-format accepts. This is outside #353's Touches; raise it with the stage 6A baseline tasks.
+
+**Correction to [stage 1a review finding 1](https://github.com/wimdotgg/groundwork/pull/448#pullrequestreview-6484113921):** `checkpoint --json reports a failure on stdout and one matching stderr line` passes only `--not-a-flag`, so it covers the unknown-flag usage failure. No test runs the checkpoint command line under `--json` for a runtime failure or exit 3; the stage 1a rejected push is a runtime case. Add a wrong-session `--json` test when checkpoint next changes.
+
+**Settled finding 2:** with owner approval on 2026-12-23, #384 AC7 covers the legacy Epic exemption, #389 AC8 covers bypass lists and `require_extra_approval_for_unattributed_changes`, and #362 AC8 restricts claim to `refs/heads/issue/N`.
+
+**Unproven and due after merge:** this gate proves no implementation, final-head check, owner step, drill, or settings apply. Add the dated line to #334's `## Decisions` after PR #449 merges (AC7). #359 owes the stage evidence and review, #370 the drill K2 apply/read-back, and #389 the live apply.
