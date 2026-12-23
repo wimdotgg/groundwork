@@ -86,7 +86,7 @@ async function push({ git, branch }) {
   const { code, stderr } = await git(['push', 'origin', branch]);
   if (code === 0) return;
   const lines = stderr.trim().split(/\r?\n/).map((line) => line.trim());
-  const selected = lines.find((line) => /^! \[(?:rejected|remote rejected)\]/.test(line))
+  const selected = lines.find((line) => /^! \[(?:rejected|remote rejected|remote failure)\]/.test(line))
     ?? lines.find((line) => /^remote:\s*\S/.test(line))
     ?? lines.find((line) => line.startsWith('fatal:'))
     ?? lines[0];

@@ -176,6 +176,7 @@ test('checkpoint reports the rejected Git line', async () => {
 test('checkpoint chooses remote, fatal, or fallback Git error lines', async () => {
   const cases = [
     ['To origin\n ! [remote rejected] issue/87 -> issue/87 (stale info)\n', '! [remote rejected] issue/87 -> issue/87 (stale info)'],
+    ['To origin\n ! [remote failure] issue/87 -> issue/87 (remote failed to report status)\n', '! [remote failure] issue/87 -> issue/87 (remote failed to report status)'],
     ['To origin\nremote:   \nremote: quota exceeded\nfatal: later\n', 'remote: quota exceeded'],
     ['To origin\n fatal: the remote end hung up \n', 'fatal: the remote end hung up'],
     [' first failure \nsecond failure\n', 'first failure'],
