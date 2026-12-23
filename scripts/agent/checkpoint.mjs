@@ -85,7 +85,12 @@ async function findPullRequest({ client, repo, branch }) {
 async function push({ git, branch }) {
   const { code, stderr } = await git(['push', 'origin', branch]);
   if (code === 0) return;
-  throw new CheckpointError(`push of ${branch} was rejected: ${stderr.trim().split('\n')[0] || `git exit ${code}`}`);
+  const lines = stderr.trim().split(/\r?\n/).map((line) => line.trim());
+  const selected = lines.find((line) => /^! \[(?:rejected|remote rejected)\]/.test(line))
+    ?? lines.find((line) => /^remote:\s*\S/.test(line))
+    ?? lines.find((line) => line.startsWith('fatal:'))
+    ?? lines[0];
+  throw new CheckpointError(`push of ${branch} was rejected: ${selected || `git exit ${code}`}`);
 }
 
 async function readInput(file) {
@@ -266,6 +271,6 @@ if (import.meta.main) {
       ? error.message.split(/\r?\n/)[0] : 'checkpoint: failed';
     process.exitCode = error.exitCode ?? EXIT_ERROR;
     if (wantsJson) process.stdout.write(`${JSON.stringify({ ok: false, reason })}\n`);
-    else console.error(reason);
+    console.error(reason);
   }
 }

@@ -109,6 +109,7 @@ function report({ exitCode, result }, json) {
   else if (result.lines) process.stdout.write(result.lines.map((line) => `${line}\n`).join(''));
   else if (result.alreadyResolved) process.stdout.write(`${result.threadId} already resolved\n`);
   else process.stdout.write(`${result.threadId}\n`);
+  if (json && !result.ok) console.error(result.reason);
   return exitCode;
 }
 

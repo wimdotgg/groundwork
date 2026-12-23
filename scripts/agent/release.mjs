@@ -69,6 +69,11 @@ async function releaseDecision(context, number, session) {
     });
   }
   if (pull.state !== 'open') throw new ReleaseRefusal(`PR #${pull.number} is not open`);
+  const issuePath = apiPath(`${REPO_PATH}/issues/{number}`, { ...repo, number });
+  const issue = (await client.request('GET', issuePath)).data;
+  if (!issue.labels?.some((label) => label.name === 'needs-decision')) {
+    throw new ReleaseRefusal('explain the question in a comment on the issue, apply `needs-decision` to the issue, then rerun');
+  }
   const convert = pull.draft !== true;
   if (convert) await client.graphql(CONVERT_TO_DRAFT, { id: pull.node_id });
   if (hasMarker(pull.body ?? '', RELEASED_MARKER)) return convert;
@@ -208,6 +213,7 @@ function report({ json, exitCode, payload }) {
   if (json) console.log(JSON.stringify(payload));
   else if (payload.ok) console.log(`#${payload.number} ${payload.mode}: ${payload.changed ? 'done' : 'already done'}`);
   else console.error(payload.reason);
+  if (json && !payload.ok) console.error(payload.reason);
   return exitCode;
 }
 
@@ -222,7 +228,8 @@ async function main(argv, env) {
     const result = await release({ client: createClient({ env }), repo, config, handoverTemplate }, request);
     return report({ json, exitCode: 0, payload: result });
   } catch (error) {
-    const payload = { ok: false, reason: error.message, ...(error.session === undefined ? {} : { session: error.session }) };
+    const reason = error.message.split(/\r?\n/)[0];
+    const payload = { ok: false, reason, ...(error.session === undefined ? {} : { session: error.session }) };
     return report({ json, exitCode: error.exitCode ?? EXIT_REFUSED, payload });
   }
 }
