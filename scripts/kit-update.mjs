@@ -28,6 +28,8 @@ export const KIT_PATHS = [
   'scripts/admin/',
   'scripts/ci/',
   'scripts/lib/',
+  'scripts/gw.mjs',
+  'scripts/gw.test.mjs',
   'scripts/kit-update.mjs',
   '.claude/skills/groundwork-*/',
 ];

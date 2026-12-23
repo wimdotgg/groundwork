@@ -104,6 +104,7 @@ const execute = (project, client, tag = NEW_TAG) => run({
 const OLD_TREE = {
   'scripts/lib/a.mjs': 'a-old\n',
   'scripts/lib/gone.mjs': 'gone\n',
+  'scripts/gw.mjs': 'gw old\n',
   'scripts/verify': 'old verify\n',
   'AGENTS.md': 'agents old\n',
   'CLAUDE.md': 'claude old\n',
@@ -120,6 +121,8 @@ function configWith(edit) {
 const NEW_TREE = {
   'scripts/lib/a.mjs': 'a-new\n',
   'scripts/agent/fresh.mjs': { text: 'fresh\n', mode: '100755' },
+  'scripts/gw.mjs': 'gw new\n',
+  'scripts/gw.test.mjs': 'gw test new\n',
   'scripts/verify': 'new verify\n',
   'AGENTS.md': 'agents new\n',
   'CLAUDE.md': 'claude new\n',
@@ -134,6 +137,7 @@ const NEW_TREE = {
 const PROJECT_FILES = {
   'scripts/lib/a.mjs': 'a-old\n',
   'scripts/lib/gone.mjs': 'gone\n',
+  'scripts/gw.mjs': 'gw old\n',
   'scripts/lib/project-only.mjs': 'mine\n',
   'scripts/verify': 'project verify\n',
   'AGENTS.md': 'agents old\n',
@@ -155,12 +159,16 @@ test('AC1 run updates kit files, keeps project files and merges config.json by k
       '.github/groundwork/kit-version.txt',
       'AGENTS.md',
       'scripts/agent/fresh.mjs',
+      'scripts/gw.mjs',
+      'scripts/gw.test.mjs',
       'scripts/lib/a.mjs',
       'scripts/lib/gone.mjs',
     ]);
     assert.deepEqual(result.skipped, ['CLAUDE.md']);
     assert.equal(await readProject(project, 'scripts/lib/a.mjs'), 'a-new\n');
     assert.equal(await readProject(project, 'scripts/agent/fresh.mjs'), 'fresh\n');
+    assert.equal(await readProject(project, 'scripts/gw.mjs'), 'gw new\n');
+    assert.equal(await readProject(project, 'scripts/gw.test.mjs'), 'gw test new\n');
     await assert.rejects(readProject(project, 'scripts/lib/gone.mjs'), { code: 'ENOENT' });
     assert.equal(await readProject(project, 'scripts/lib/project-only.mjs'), 'mine\n');
     assert.equal(await readProject(project, 'scripts/verify'), 'project verify\n');
