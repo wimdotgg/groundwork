@@ -196,6 +196,7 @@ test('validateServesAncestry nearest Epic rejects empty, unknown and invalid Ser
   const ancestors = [{ number: 2, type: 'Epic', validLabels: [], criterionIds: ['E1'] }];
   const cases = [
     { name: 'empty child Serves', type: 'Bug', serves: '', ancestors, error: /Epic #2/ },
+    { name: 'separators only', type: 'Feature', serves: ',', ancestors, error: /at least one criterion of Epic #2/ },
     { name: 'unknown id', type: 'Feature', serves: 'E9', ancestors, error: /Epic #2.*E9/ },
     { name: 'invalid id', type: 'Spike', serves: 'AC1', ancestors, error: /Epic #2.*AC1/ },
     { name: 'no Epic ancestor', type: 'Chore', serves: 'E1', ancestors: [{ number: 3, type: 'Feature' }], error: /Epic ancestor/ },

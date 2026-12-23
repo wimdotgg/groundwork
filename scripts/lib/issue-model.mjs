@@ -138,11 +138,10 @@ export function validateServesAncestry({ type, body, ancestors }) {
   const epic = ancestors.find((ancestor) => ancestor.type === 'Epic');
   if (!epic) return { ok: false, errors: ['Serves requires an Epic ancestor'] };
   const { byName } = parseSections(normalizeIssueBody(type, body));
-  const serves = sectionContent(byName, 'Serves');
-  if (serves === '') {
+  const tokens = sectionContent(byName, 'Serves').split(/[\s,]+/).filter(Boolean);
+  if (tokens.length === 0) {
     return { ok: false, errors: [`Serves must name at least one criterion of Epic #${epic.number} (E<n>)`] };
   }
-  const tokens = serves.split(/[\s,]+/).filter(Boolean);
   const invalid = tokens.filter((token) => !EPIC_ID.test(token));
   if (invalid.length > 0) {
     return { ok: false, errors: [`Serves for Epic #${epic.number} lists only E<n> IDs; found ${invalid.join(', ')}`] };
