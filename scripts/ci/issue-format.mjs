@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { runValidator } from '../lib/ci.mjs';
 import { apiPath } from '../lib/github.mjs';
-import { validateIssueBody } from '../lib/issue-model.mjs';
+import { validateIssueSyntax } from '../lib/issue-model.mjs';
 import { hasMarker } from '../lib/markdown.mjs';
 import { sameLogin } from '../lib/trust.mjs';
 
@@ -82,7 +82,7 @@ export function evaluate(facts) {
   if (isSkipped(facts.eventName, facts.action, issue.author)) {
     return result('skip', `Nothing to check for ${facts.eventName} ${facts.action}.`);
   }
-  const validation = validateIssueBody({ type: issue.type, body: issue.body });
+  const validation = validateIssueSyntax({ type: issue.type, body: issue.body });
   if (!validation.ok) return invalidResult(issue.number, validation.errors);
   // Always clear: the payload labels can be stale, and applyActions tolerates a missing label (404).
   const actions = [{ kind: 'remove-label', number: issue.number, label: NEEDS_FORMAT_LABEL }];
