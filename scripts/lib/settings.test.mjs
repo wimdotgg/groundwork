@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.mjs';
 import { GitHubError, createFixtureClient } from './github.mjs';
 import {
-  SettingsError, appliesToKind, assertionState, compareStates, loadDesiredState, readLiveState, readSignals, repoKind, resolvePlaceholders,
+  PROTECTED_LABELS_EVENT_POLICY as EVENT_POLICY, SettingsError, appliesToKind, assertionState, compareStates, loadDesiredState,
+  readLiveState, readSignals, repoKind, resolvePlaceholders,
 } from './settings.mjs';
 
 const REAL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -171,6 +172,23 @@ test('loadDesiredState rejects a placeholder outside bypass actor ids', () => as
 }, /placeholder/));
 test('loadDesiredState rejects a missing settings file', () => assertLoadFails((files) => { delete files['settings.json']; }, /file not found/));
 
+test('loadDesiredState refuses any broadened protected-labels event policy', async () => {
+  const mutations = [
+    (policy) => { policy.conditions.workflow_path.include.push('.github/workflows/other.yml'); },
+    (policy) => { policy.rules[0].parameters.allowed_events.push('workflow_dispatch'); },
+    (policy) => { policy.rules[0].parameters.allowed_actors = ['owner']; },
+    (policy) => { policy.name = 'other'; },
+    (policy) => { policy.rules.push({ type: 'restrict_actions_actors', parameters: { allowed_actors: ['owner'] } }); },
+    (policy) => [policy, structuredClone(policy)],
+  ];
+  for (const mutate of mutations) {
+    await assertLoadFails((files) => {
+      const policy = structuredClone(EVENT_POLICY);
+      files['settings.json'].actions = { eventPolicies: mutate(policy) ?? [policy] };
+    }, /exact protected-labels-events policy/);
+  }
+});
+
 test('resolvePlaceholders resolves an app id through the fixture client and copies', async () => {
   const config = await loadConfig({ root: CONFIG_ROOT });
   const client = createFixtureClient({ 'GET /apps/wimdotgg-release': { status: 200, data: { id: 4242 } } });
@@ -220,6 +238,39 @@ test('assertionState: deployReady follows deploy mode and the pass 2 signals', (
 
 test('assertionState throws on an unknown assertWhen', () => {
   assert.throws(() => assertionState('always', { config: CONFIG, signals: { kitInstalled: true, pass2Ran: true } }), SettingsError);
+});
+
+test('compareStates: event policies match by content and fail closed on drift or ambiguous identity', () => {
+  const desired = desiredState();
+  desired.settings.actions.eventPolicies = [EVENT_POLICY];
+  const live = liveState();
+  const matching = () => ({ id: 7, ...structuredClone(EVENT_POLICY), source_type: 'Repository' });
+  const result = () => find(compareStates(desired, live, { repoKind: 'control', config: CONFIG, signals: SIGNALS }),
+    'actions', 'eventPolicies.protected-labels-events').result;
+  const detail = matching();
+  detail.rules[0].parameters.allowed_events.reverse();
+  live.actions.value.eventPolicies = [detail];
+  assert.equal(result(), 'match');
+  const withActors = matching();
+  withActors.rules[0].parameters.allowed_actors = ['owner'];
+  for (const policies of [
+    [withActors], [{ ...matching(), source_type: 'Organization' }], [matching(), matching()],
+  ]) {
+    live.actions.value.eventPolicies = policies;
+    assert.equal(result(), 'differ');
+  }
+  const extraRule = matching();
+  extraRule.rules.push({ type: 'other' });
+  live.actions.value.eventPolicies = [extraRule];
+  assert.equal(result(), 'differ');
+  live.actions.value.eventPolicies = [];
+  assert.equal(result(), 'missing');
+  live.actions.value.eventPolicies = [{ ...matching(), name: 'Protected-Labels-Events' }];
+  assert.equal(result(), 'differ');
+  live.actions.value.eventPolicies = null;
+  assert.equal(result(), 'unreadable');
+  live.actions = { readable: false, status: 403 };
+  assert.equal(result(), 'unreadable');
 });
 
 test('compareStates: everything matching yields only match rows, tolerant of OrganizationAdmin null id', () => {
@@ -510,6 +561,8 @@ function liveRoutes(desired) {
     [`GET ${R}/actions/permissions`]: ok({ ...settings.actions.permissions, extra: 1 }),
     [`GET ${R}/actions/permissions/workflow`]: ok(settings.actions.workflow),
     [`GET ${R}/actions/permissions/fork-pr-contributor-approval`]: ok(settings.actions.fork_pr_contributor_approval),
+    [`GET ${R}/actions/policies?has_parents=false&per_page=100`]: ok({ policies: [{ id: 7, name: EVENT_POLICY.name, source_type: 'Repository' }] }),
+    [`GET ${R}/actions/policies/7`]: ok({ id: 7, ...settings.actions.eventPolicies[0], source_type: 'Repository' }),
     [`GET ${R}/actions/variables?per_page=100`]: ok({ variables: [
       { name: 'GROUNDWORK_READY', value: 'true' }, { name: 'DEPLOY_ENABLED', value: 'true' },
     ] }),
@@ -570,7 +623,7 @@ test('readLiveState: every section is readable and has the documented shape', as
 
 test('readLiveState output feeds compareStates unchanged and matches the real desired state', async () => {
   const desired = await resolvedDesiredState();
-  const live = await readLive();
+  const live = await readLive({}, { eventPolicies: true });
   const context = { repoKind: 'control', config: CONFIG, signals: SIGNALS };
   const rows = compareStates(desired, live, context);
   assert.ok(rows.length > 40);
@@ -613,6 +666,30 @@ for (const [name, route] of Object.entries(SECTION_FAILURE_ROUTES)) {
     await assert.rejects(readLive({ [route]: failure(500) }), (error) => error instanceof GitHubError && error.status === 500);
   });
 }
+
+test('readLiveState: denied policy lists and details leave Actions readable but policy rows unreadable', async () => {
+  const desired = await resolvedDesiredState();
+  const list = `GET ${R}/actions/policies?has_parents=false&per_page=100`;
+  const detail = `GET ${R}/actions/policies/7`;
+  for (const status of [403, 404]) {
+    for (const route of [list, detail]) {
+      const live = await readLive({ [route]: failure(status) }, { sections: ['actions'], eventPolicies: true });
+      assert.equal(live.actions.readable, true);
+      assert.equal(live.actions.value.workflow.default_workflow_permissions, 'read');
+      assert.equal(live.actions.value.eventPolicies, null);
+      const rows = compareStates(desired, live, { repoKind: 'control', config: CONFIG, signals: SIGNALS });
+      assert.equal(find(rows, 'actions', 'eventPolicies.protected-labels-events').result, 'unreadable');
+    }
+  }
+});
+
+test('readLiveState: no eventPolicies option means no policy request', async () => {
+  const desired = await resolvedDesiredState();
+  const calls = [];
+  const client = createFixtureClient(liveRoutes(desired), { onCall: (record) => calls.push(record.path) });
+  await readLiveState(client, REPO, { sections: ['actions'] });
+  assert.equal(calls.some((call) => call.includes('/actions/policies')), false);
+});
 
 test('readLiveState: vulnerability-alerts 404 is disabled, 204 is enabled', async () => {
   const disabled = await readLive({ [`GET ${R}/vulnerability-alerts`]: failure(404) });

@@ -41,7 +41,27 @@
     },
     "fork_pr_contributor_approval": {
       "approval_policy": "all_external_contributors"
-    }
+    },
+    "eventPolicies": [
+      {
+        "name": "protected-labels-events",
+        "enforcement": "active",
+        "conditions": {
+          "workflow_path": {
+            "include": [".github/workflows/protected-labels.yml"],
+            "exclude": []
+          }
+        },
+        "rules": [
+          {
+            "type": "restrict_action_events",
+            "parameters": {
+              "allowed_events": ["issues", "pull_request_target"]
+            }
+          }
+        ]
+      }
+    ]
   },
   "variables": {
     "GROUNDWORK_READY": { "value": "true", "assertWhen": "kitInstalled" },
