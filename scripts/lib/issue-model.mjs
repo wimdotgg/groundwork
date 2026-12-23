@@ -8,7 +8,7 @@ import { normalizeLabel, sameLogin, validLabels } from './trust.mjs';
  *   released: boolean, headRepo: string, createdAt: string, lastAgentCommentAt: string|null }} PullFacts */
 /** @typedef {{ number: number, title: string, type: string|null, state: 'open'|'closed', stateReason: string|null,
  *   author: string, body: string, labels: string[], validLabels: string[],
- *   ancestors: Array<{ number: number, type: string|null, validLabels: string[] }>,
+ *   ancestors: Array<{ number: number, type: string|null, validLabels: string[], criterionIds?: string[] }>,
  *   blockedBy: Array<{ number: number, state: 'open'|'closed' }>,
  *   branch: { exists: boolean, sha: string|null }, claimCommentAt: string|null, claimCommitAt: string|null, pr: PullFacts|null }} IssueFacts
  *   ancestors are nearest first.
@@ -91,11 +91,12 @@ function checkServes(type, byName) {
   return invalid.length === 0 ? [] : [`Serves lists only E<n> IDs; found ${invalid.join(', ')}`];
 }
 
-/**
- * @param {{ type: IssueType|null, body: string }} issue
- * @returns {{ ok: boolean, errors: string[] }}
- */
-export function validateIssueBody({ type, body }) {
+function checkSyntaxServes(type, byName) {
+  if (sectionContent(byName, 'Serves') === '') return [];
+  return checkServes(type, byName);
+}
+
+function validateIssue({ type, body }, servesCheck) {
   if (!type) return { ok: false, errors: ['Issue type is missing'] };
   if (!ISSUE_TYPES.includes(type)) return { ok: false, errors: [`Unknown issue type ${type}`] };
   const { sections, byName, duplicates } = parseSections(normalizeIssueBody(type, body));
@@ -107,8 +108,51 @@ export function validateIssueBody({ type, body }) {
   }
   if (errors.length > 0) return { ok: false, errors };
   errors.push(...checkCriteria(type, byName));
-  if (type !== 'Epic') errors.push(...checkServes(type, byName));
+  if (type !== 'Epic') errors.push(...servesCheck(type, byName));
   return { ok: errors.length === 0, errors };
+}
+
+/**
+ * @param {{ type: IssueType|null, body: string }} issue
+ * @returns {{ ok: boolean, errors: string[] }}
+ */
+export function validateIssueBody(issue) {
+  return validateIssue(issue, checkServes);
+}
+
+/**
+ * For callers without parent data. Readiness and merge checks need `validateIssueBody`.
+ * @param {{ type: IssueType|null, body: string }} issue
+ * @returns {{ ok: boolean, errors: string[] }}
+ */
+export function validateIssueSyntax(issue) {
+  return validateIssue(issue, checkSyntaxServes);
+}
+
+/**
+ * @param {{ type: IssueType, body: string,
+ *   ancestors: Array<{ number: number, type: string|null, criterionIds?: string[] }> }} issue
+ * @returns {{ ok: boolean, errors: string[] }}
+ */
+export function validateServesAncestry({ type, body, ancestors }) {
+  const epic = ancestors.find((ancestor) => ancestor.type === 'Epic');
+  if (!epic) return { ok: false, errors: ['Serves requires an Epic ancestor'] };
+  const { byName } = parseSections(normalizeIssueBody(type, body));
+  const serves = sectionContent(byName, 'Serves');
+  if (serves === '') {
+    return { ok: false, errors: [`Serves must name at least one criterion of Epic #${epic.number} (E<n>)`] };
+  }
+  const tokens = serves.split(/[\s,]+/).filter(Boolean);
+  const invalid = tokens.filter((token) => !EPIC_ID.test(token));
+  if (invalid.length > 0) {
+    return { ok: false, errors: [`Serves for Epic #${epic.number} lists only E<n> IDs; found ${invalid.join(', ')}`] };
+  }
+  const known = new Set(epic.criterionIds ?? []);
+  const unknown = [...new Set(tokens.filter((token) => !known.has(token)))];
+  if (unknown.length > 0) {
+    return { ok: false, errors: [`Serves for Epic #${epic.number} has unknown criterion IDs: ${unknown.join(', ')}`] };
+  }
+  return { ok: true, errors: [] };
 }
 
 const hasLabel = (labels, name) => labels.some((label) => normalizeLabel(label) === normalizeLabel(name));
@@ -300,7 +344,13 @@ async function loadAncestors(client, repoRef, issue, config) {
     if (seen.has(parent.number)) throw new GitHubError(`issue #${issue.number} has a parent cycle at #${parent.number}`);
     seen.add(parent.number);
     const { valid } = await loadLabels(client, repoRef, parent, config);
-    ancestors.push({ number: parent.number, type: parent.type?.name ?? null, validLabels: valid });
+    const type = parent.type?.name ?? null;
+    const ancestor = { number: parent.number, type, validLabels: valid };
+    if (type === 'Epic') {
+      const { byName } = parseSections(normalizeIssueBody(type, parent.body ?? ''));
+      ancestor.criterionIds = criterionIds(sectionContent(byName, 'Success criteria'), 'E');
+    }
+    ancestors.push(ancestor);
     child = parent;
   }
 }

@@ -17,6 +17,8 @@ import {
   parseConventionalTitle,
   parseFooter,
   validateIssueBody,
+  validateIssueSyntax,
+  validateServesAncestry,
 } from './issue-model.mjs';
 
 const config = { limits: { draftLeaseMinutes: 240, claimWithoutPrMinutes: 30 } };
@@ -144,6 +146,67 @@ test('validateIssueBody lets a Bug leave Serves empty', () => {
   assert.equal(validateIssueBody({ type: 'Bug', body: bodyFor('Bug', { overrides: { Serves: 'nope' } }) }).ok, false);
 });
 
+test('validateIssueSyntax accepts empty Serves without relaxing strict validation', () => {
+  for (const type of ['Feature', 'Chore', 'Spike']) {
+    for (const serves of ['', '_No response_']) {
+      const issue = { type, body: bodyFor(type, { overrides: { Serves: serves } }) };
+      assert.equal(validateIssueBody(issue).ok, false, `${type} strict ${serves}`);
+      assert.deepEqual(validateIssueSyntax(issue), { ok: true, errors: [] }, `${type} syntax ${serves}`);
+    }
+  }
+  for (const type of ['Feature', 'Bug', 'Chore', 'Spike']) {
+    const issue = { type, body: bodyFor(type, { overrides: { Serves: 'AC1' } }) };
+    assert.equal(validateIssueSyntax(issue).ok, false, type);
+  }
+});
+
+test('validateIssueBody and validateIssueSyntax both reject duplicate criterion ids', () => {
+  const issue = {
+    type: 'Feature',
+    body: bodyFor('Feature', { overrides: { 'Acceptance criteria': '- [ ] AC1 a\n- [ ] AC1 b' } }),
+  };
+  for (const validate of [validateIssueBody, validateIssueSyntax]) {
+    assert.deepEqual(validate(issue), { ok: false, errors: ['Acceptance criteria: duplicate criterion AC1'] });
+  }
+});
+
+test('validateServesAncestry at depth 3 uses E ids from the nearest Epic', () => {
+  const ancestors = [
+    { number: 3, type: 'Feature', validLabels: [] },
+    { number: 2, type: 'Epic', validLabels: [], criterionIds: ['E1', 'E2'] },
+    { number: 1, type: 'Epic', validLabels: [], criterionIds: ['E9'] },
+  ];
+  const issue = { type: 'Chore', body: bodyFor('Chore', { overrides: { Serves: 'E2' } }), ancestors };
+  assert.deepEqual(validateServesAncestry(issue), { ok: true, errors: [] });
+});
+
+test('validateServesAncestry nearest Epic rejects an id defined only by a distant Epic', () => {
+  const ancestors = [
+    { number: 3, type: 'Feature', validLabels: [] },
+    { number: 2, type: 'Epic', validLabels: [], criterionIds: ['E1'] },
+    { number: 1, type: 'Epic', validLabels: [], criterionIds: ['E9'] },
+  ];
+  const issue = { type: 'Feature', body: bodyFor('Feature', { overrides: { Serves: 'E9' } }), ancestors };
+  const result = validateServesAncestry(issue);
+  assert.equal(result.ok, false);
+  assert.match(result.errors[0], /Epic #2.*E9/);
+});
+
+test('validateServesAncestry nearest Epic rejects empty, unknown and invalid Serves and no Epic', () => {
+  const ancestors = [{ number: 2, type: 'Epic', validLabels: [], criterionIds: ['E1'] }];
+  const cases = [
+    { name: 'empty child Serves', type: 'Bug', serves: '', ancestors, error: /Epic #2/ },
+    { name: 'unknown id', type: 'Feature', serves: 'E9', ancestors, error: /Epic #2.*E9/ },
+    { name: 'invalid id', type: 'Spike', serves: 'AC1', ancestors, error: /Epic #2.*AC1/ },
+    { name: 'no Epic ancestor', type: 'Chore', serves: 'E1', ancestors: [{ number: 3, type: 'Feature' }], error: /Epic ancestor/ },
+  ];
+  for (const { name, type, serves, ancestors: chain, error } of cases) {
+    const result = validateServesAncestry({ type, body: bodyFor(type, { overrides: { Serves: serves } }), ancestors: chain });
+    assert.equal(result.ok, false, name);
+    assert.match(result.errors.join(' '), error, name);
+  }
+});
+
 test('validateIssueBody accepts form-generated level-3 bodies', () => {
   const body = bodyFor('Bug', { level: '###', overrides: { Serves: '_No response_', Context: '_No response_' } });
   assert.deepEqual(validateIssueBody({ type: 'Bug', body }), { ok: true, errors: [] });
@@ -239,6 +302,12 @@ test('deriveStatus: precedence conflicts', () => {
 test('deriveStatus: labels come from validLabels only', () => {
   assert.equal(status({ labels: ['needs-decision'] }), 'ready');
   assert.equal(status({ ancestors: [{ number: 1, type: 'Epic', validLabels: [] }], labels: ['accepted'] }), 'proposed');
+});
+
+test('deriveStatus: parentless task types without priority:p0 are proposed', () => {
+  for (const type of ['Feature', 'Bug', 'Chore', 'Spike']) {
+    assert.equal(status({ type, ancestors: [], validLabels: [] }), 'proposed', type);
+  }
 });
 
 test('deriveStatus: proposed covers epics and unaccepted ancestors', () => {
@@ -370,13 +439,15 @@ test('loadIssueFacts: two-level parent chain, nearest first, ends on 404', async
   const facts = await load({
     [`GET ${REPO}/issues/5/parent`]: found(issueData({ number: 3, type: { name: 'Feature' }, labels: [{ name: 'size:s' }] })),
     [`GET ${REPO}/issues/3/timeline?per_page=100`]: found([]),
-    [`GET ${REPO}/issues/3/parent`]: found(issueData({ number: 1, type: { name: 'Epic' }, labels: [{ name: 'accepted' }] })),
+    [`GET ${REPO}/issues/3/parent`]: found(issueData({
+      number: 1, type: { name: 'Epic' }, body: bodyFor('Epic'), labels: [{ name: 'accepted' }],
+    })),
     [`GET ${REPO}/issues/1/timeline?per_page=100`]: found([labeledBy('accepted', 'OWNER1')]),
     [`GET ${REPO}/issues/1/parent`]: missing,
   });
   assert.deepEqual(facts.ancestors, [
     { number: 3, type: 'Feature', validLabels: ['size:s'] },
-    { number: 1, type: 'Epic', validLabels: ['accepted'] },
+    { number: 1, type: 'Epic', validLabels: ['accepted'], criterionIds: ['E1', 'E2'] },
   ]);
 });
 
