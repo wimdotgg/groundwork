@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { createFixtureClient } from '../lib/github.mjs';
 import { hasMarker } from '../lib/markdown.mjs';
 import { parseArguments, release, ReleaseRefusal } from './release.mjs';
@@ -56,11 +58,30 @@ function recordingClient(routes) {
 
 const context = (client) => ({ client, repo: REPO, config, handoverTemplate });
 const run = (client, mode) => release(context(client), { number: 89, mode, session: SESSION });
+const decisionClient = (routes) => recordingClient({
+  'GET /repos/o/r/issues/89': ok({ labels: [{ name: 'needs-decision' }] }), ...routes,
+});
+const SCRIPT = fileURLToPath(new URL('./release.mjs', import.meta.url));
+
+function runScript(args, fixture = {}) {
+  const stub = `
+    const routes = ${JSON.stringify(fixture)};
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(input);
+      const route = routes[\`\${init.method} \${url.pathname}\${url.search}\`];
+      if (!route) throw new Error(\`no fixture for \${init.method} \${url.pathname}\${url.search}\`);
+      return new Response(JSON.stringify(route.data), { status: route.status });
+    };`;
+  return spawnSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(stub)}`, SCRIPT, ...args], {
+    env: { ...process.env, GH_TOKEN: 'test', GITHUB_ACTIONS: 'true', GITHUB_TOKEN: 'test', GITHUB_REPOSITORY: 'o/r' },
+    encoding: 'utf8',
+  });
+}
 const refusalWith = (exitCode, pattern) => (error) => error instanceof ReleaseRefusal
   && error.exitCode === exitCode && pattern.test(error.message);
 
-test('decision: puts the released marker above the footer, keeps the State, writes one PATCH with only body', async () => {
-  const { client, writes } = recordingClient({ [PULLS]: ok([pull()]), [PATCH_PULL]: ok({}) });
+test('decision label: a labelled issue releases as before, with one PATCH containing only body', async () => {
+  const { client, writes } = decisionClient({ [PULLS]: ok([pull()]), [PATCH_PULL]: ok({}) });
   const result = await run(client, 'decision');
   assert.deepEqual(result, { ok: true, number: 89, mode: 'decision', changed: true });
   assert.equal(writes.length, 1);
@@ -73,7 +94,7 @@ test('decision: puts the released marker above the footer, keeps the State, writ
 });
 
 test('decision: a ready PR is converted to draft first, then marked', async () => {
-  const { client, writes } = recordingClient({
+  const { client, writes } = decisionClient({
     [PULLS]: ok([pull({ draft: false })]), 'POST /graphql': ok({ data: {} }), [PATCH_PULL]: ok({}),
   });
   const result = await run(client, 'decision');
@@ -84,12 +105,12 @@ test('decision: a ready PR is converted to draft first, then marked', async () =
 
 test('decision: a rerun changes nothing', async () => {
   const marked = prBody().replace('---', `${MARKER}\n\n---`);
-  const { client, writes } = recordingClient({ [PULLS]: ok([pull({ body: marked })]) });
+  const { client, writes } = decisionClient({ [PULLS]: ok([pull({ body: marked })]) });
   assert.equal((await run(client, 'decision')).changed, false);
   assert.deepEqual(writes, []);
 });
 
-test('decision: another session in the footer exits 3 before any write, ready PR or not', async () => {
+test('decision label: the wrong session still exits 3 before the issue read or any write, ready PR or not', async () => {
   for (const draft of [true, false]) {
     const { client, writes } = recordingClient({ [PULLS]: ok([pull({ draft, body: prBody('other-1') })]) });
     await assert.rejects(run(client, 'decision'), (error) => refusalWith(3, /other-1/)(error) && error.session === 'other-1');
@@ -103,6 +124,27 @@ test('decision: refuses a closed PR with exit 1', async () => {
   assert.deepEqual(writes, []);
 });
 
+test('decision label: an unlabelled issue is refused before any write', async () => {
+  for (const draft of [true, false]) {
+    const { client, writes } = decisionClient({
+      [PULLS]: ok([pull({ draft })]),
+      'GET /repos/o/r/issues/89': ok({ labels: [] }),
+      'POST /graphql': ok({ data: {} }),
+    });
+    await assert.rejects(run(client, 'decision'), refusalWith(1,
+      /issue #89 has no `needs-decision` label: explain the question in a comment on the issue, apply `needs-decision` to it, then rerun/));
+    assert.deepEqual(writes, []);
+  }
+});
+
+test('decision label: a label only on the PR does not satisfy the issue check', async () => {
+  const { client, writes } = decisionClient({
+    [PULLS]: ok([pull({ labels: [{ name: 'needs-decision' }] })]), 'GET /repos/o/r/issues/89': ok({ labels: [] }),
+  });
+  await assert.rejects(run(client, 'decision'), refusalWith(1, /apply `needs-decision` to it/));
+  assert.deepEqual(writes, []);
+});
+
 test('merged: refuses an unmerged PR with exit 1', async () => {
   const { client, writes } = recordingClient({ [PULLS]: ok([pull()]) });
   await assert.rejects(run(client, 'merged'), refusalWith(1, /not merged/));
@@ -110,6 +152,24 @@ test('merged: refuses an unmerged PR with exit 1', async () => {
 });
 
 const featureIssue = ok({ number: 89, type: { name: 'Feature' } });
+
+test('release --merged not-merged failures write matching JSON and stderr in --json mode', () => {
+  const reason = 'PR #7 is not merged';
+  for (const json of [true, false]) {
+    const result = runScript(['89', '--merged', '--session', SESSION, ...(json ? ['--json'] : [])], { [PULLS]: ok([pull()]) });
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(result.stderr, `${reason}\n`);
+    if (json) assert.deepEqual(JSON.parse(result.stdout), { ok: false, reason });
+    else assert.equal(result.stdout, '');
+  }
+});
+
+test('release --json keeps a multiline failure reason on one line', () => {
+  const result = runScript(['89', '--decision', '--session', 'bad\nid', '--json']);
+  assert.equal(result.status, 1);
+  assert.deepEqual(JSON.parse(result.stdout), { ok: false, reason: 'invalid session id: bad' });
+  assert.equal(result.stderr, 'invalid session id: bad\n');
+});
 
 test('merged: posts the handover from the template and ignores a marker from another author', async () => {
   const { client, writes } = recordingClient({

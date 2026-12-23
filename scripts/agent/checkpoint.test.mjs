@@ -20,7 +20,9 @@ const FIELDS = {
 };
 const NOW = () => new Date('2026-11-20T12:34:56Z');
 
-function setup({ branch = 'issue/87', pr = { number: 5, draft: true, body: PR_BODY }, pushCode = 0, commentStatus = 201 } = {}) {
+function setup({
+  branch = 'issue/87', pr = { number: 5, draft: true, body: PR_BODY }, pushCode = 0, pushStderr = 'rejected: non-fast-forward\n', commentStatus = 201,
+} = {}) {
   const calls = [];
   const gitCalls = [];
   const routes = {
@@ -38,7 +40,7 @@ function setup({ branch = 'issue/87', pr = { number: 5, draft: true, body: PR_BO
   const git = async (args) => {
     gitCalls.push(args.join(' '));
     if (args[0] === 'rev-parse') return { code: 0, stdout: `${branch}\n`, stderr: '' };
-    return { code: pushCode, stdout: '', stderr: pushCode === 0 ? '' : 'rejected: non-fast-forward\n' };
+    return { code: pushCode, stdout: '', stderr: pushCode === 0 ? '' : pushStderr };
   };
   return { calls, gitCalls, bodies, client, git };
 }
@@ -83,6 +85,18 @@ test('AC3: --auto with no session in env or stdin exits 0 and writes nothing', (
     const result = runScript(input);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(JSON.parse(result.stdout), { ok: true, skipped: 'no session id' });
+  }
+});
+
+test('checkpoint --json reports a failure on stdout and one matching stderr line', () => {
+  for (const json of [true, false]) {
+    const result = spawnSync(process.execPath, [SCRIPT, '--not-a-flag', ...(json ? ['--json'] : [])], { encoding: 'utf8' });
+    assert.equal(result.status, 1);
+    const reason = json ? JSON.parse(result.stdout).reason : result.stderr.trim();
+    assert.match(reason, /Unknown option '--not-a-flag'/);
+    assert.equal(result.stderr, `${reason}\n`);
+    if (json) assert.deepEqual(JSON.parse(result.stdout), { ok: false, reason });
+    else assert.equal(result.stdout, '');
   }
 });
 
@@ -145,6 +159,33 @@ test('AC3: a rejected push exits non-zero before the PR is edited', async () => 
     assert.deepEqual(env.calls.filter((call) => !call.startsWith('GET')), []);
     assert.equal(existsSync(file), true);
   });
+});
+
+test('checkpoint reports the rejected Git line', async () => {
+  const stderr = 'To origin\n ! [rejected] issue/2 -> issue/2 (non-fast-forward)\nerror: failed to push some refs\n';
+  for (const auto of [false, true]) {
+    const env = setup({ pushCode: 1, pushStderr: stderr });
+    await withInput(valid, async (file) => {
+      await assert.rejects(run(env, options(file, { auto })), (error) => error.message
+        === 'push of issue/87 was rejected: ! [rejected] issue/2 -> issue/2 (non-fast-forward)');
+      assert.equal(existsSync(file), true);
+    });
+  }
+});
+
+test('checkpoint chooses remote, fatal, or fallback Git error lines', async () => {
+  const cases = [
+    ['To origin\n ! [remote rejected] issue/87 -> issue/87 (stale info)\n', '! [remote rejected] issue/87 -> issue/87 (stale info)'],
+    ['To origin\n ! [remote failure] issue/87 -> issue/87 (remote failed to report status)\n', '! [remote failure] issue/87 -> issue/87 (remote failed to report status)'],
+    ['To origin\nremote:   \nremote: quota exceeded\nfatal: later\n', 'remote: quota exceeded'],
+    ['To origin\n fatal: the remote end hung up \n', 'fatal: the remote end hung up'],
+    [' first failure \nsecond failure\n', 'first failure'],
+    [' \n', 'git exit 1'],
+  ];
+  for (const [pushStderr, expected] of cases) {
+    await assert.rejects(run(setup({ pushCode: 1, pushStderr }), options('unused.json', { auto: true })),
+      (error) => error.message === `push of issue/87 was rejected: ${expected}`);
+  }
 });
 
 test('AC4: --auto skips with no write off an issue branch, with no PR, or on a ready PR', async () => {

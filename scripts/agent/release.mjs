@@ -18,6 +18,7 @@ const NOT_FOUND = 404;
 const REPO_PATH = '/repos/{owner}/{repo}';
 const SESSION_VARIABLE = 'GROUNDWORK_SESSION';
 const RELEASED_MARKER = 'released';
+const NEEDS_DECISION_LABEL = 'needs-decision';
 const HANDOVER_MARKER = 'handover';
 const HANDOVER_TEMPLATE_FILE = 'templates/handover-comment.md';
 const ALLOWED_FLAGS = ['--decision', '--merged', '--json'];
@@ -69,6 +70,11 @@ async function releaseDecision(context, number, session) {
     });
   }
   if (pull.state !== 'open') throw new ReleaseRefusal(`PR #${pull.number} is not open`);
+  const issuePath = apiPath(`${REPO_PATH}/issues/{number}`, { ...repo, number });
+  const issue = (await client.request('GET', issuePath)).data;
+  if (!issue.labels?.some((label) => label.name === NEEDS_DECISION_LABEL)) {
+    throw new ReleaseRefusal(`issue #${number} has no \`${NEEDS_DECISION_LABEL}\` label: explain the question in a comment on the issue, apply \`${NEEDS_DECISION_LABEL}\` to it, then rerun`);
+  }
   const convert = pull.draft !== true;
   if (convert) await client.graphql(CONVERT_TO_DRAFT, { id: pull.node_id });
   if (hasMarker(pull.body ?? '', RELEASED_MARKER)) return convert;
@@ -207,7 +213,7 @@ export function parseArguments(argv, env) {
 function report({ json, exitCode, payload }) {
   if (json) console.log(JSON.stringify(payload));
   else if (payload.ok) console.log(`#${payload.number} ${payload.mode}: ${payload.changed ? 'done' : 'already done'}`);
-  else console.error(payload.reason);
+  if (!payload.ok) console.error(payload.reason);
   return exitCode;
 }
 
@@ -222,7 +228,8 @@ async function main(argv, env) {
     const result = await release({ client: createClient({ env }), repo, config, handoverTemplate }, request);
     return report({ json, exitCode: 0, payload: result });
   } catch (error) {
-    const payload = { ok: false, reason: error.message, ...(error.session === undefined ? {} : { session: error.session }) };
+    const reason = error.message.split(/\r?\n/)[0];
+    const payload = { ok: false, reason, ...(error.session === undefined ? {} : { session: error.session }) };
     return report({ json, exitCode: error.exitCode ?? EXIT_REFUSED, payload });
   }
 }

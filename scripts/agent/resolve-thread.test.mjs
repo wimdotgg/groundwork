@@ -6,6 +6,7 @@ import { GitHubError } from '../lib/github.mjs';
 import { listThreads, parseCliArguments, resolveThread } from './resolve-thread.mjs';
 
 const TARGET = { owner: 'acme', repo: 'app', number: 7, session: 's1' };
+const SCRIPT = fileURLToPath(new URL('./resolve-thread.mjs', import.meta.url));
 const config = {
   accounts: { owner: 'owner1', agent: 'agent-bot[bot]' },
   apps: {},
@@ -61,6 +62,26 @@ test('AC2: another session\'s PR exits 3 and sends no mutation', async () => {
   assert.equal(exitCode, 3);
   assert.match(result.reason, /session s2, not s1/);
   assert.equal(client.mutations().length, 0);
+});
+
+test('resolve-thread wrong-session failures write matching JSON and stderr in --json mode', () => {
+  const pull = pullRequest({ body: footer('s2') });
+  const stub = `
+    const pull = ${JSON.stringify(pull)};
+    globalThis.fetch = async () => new Response(JSON.stringify({ data: { repository: { pullRequest: pull } } }));`;
+  const reason = 'PR #7 footer names session s2, not s1';
+  for (const json of [true, false]) {
+    const result = spawnSync(process.execPath, [
+      '--import', `data:text/javascript,${encodeURIComponent(stub)}`, SCRIPT, '7', 'T1', '--session', 's1', ...(json ? ['--json'] : []),
+    ], {
+      env: { ...process.env, GH_TOKEN: 'test', GITHUB_ACTIONS: 'true', GITHUB_TOKEN: 'test', GITHUB_REPOSITORY: 'acme/app' },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 3, result.stderr);
+    assert.equal(result.stderr, `${reason}\n`);
+    if (json) assert.deepEqual(JSON.parse(result.stdout), { ok: false, reason });
+    else assert.equal(result.stdout, '');
+  }
 });
 
 test('AC2: closed PR, fork head, non-issue head, missing footer and foreign thread exit 1 with no mutation', async () => {
@@ -145,8 +166,7 @@ test('arguments: thread id required unless --list; session from the flag or GROU
 test('AC4: without the wrapper token the script exits 1 before any GitHub call', () => {
   const env = { ...process.env, GITHUB_REPOSITORY: 'acme/app' };
   for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'GITHUB_ACTIONS']) delete env[name];
-  const script = fileURLToPath(new URL('./resolve-thread.mjs', import.meta.url));
-  const result = spawnSync(process.execPath, [script, '7', 'T1', '--session', 's1'], { env, encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [SCRIPT, '7', 'T1', '--session', 's1'], { env, encoding: 'utf8' });
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stderr, /refusing to call GitHub without the agent token/);
 });
