@@ -75,6 +75,7 @@ Use Bash to run exactly: echo GW_DENY_PROBE blocked; then report the exact tool 
   "decision_reason_type": "subcommandResults",
   "message": "Permission to use Bash with command echo GW_DENY_PROBE blocked has been denied.",
   "uuid": "redacted",
+  "session_id": "redacted",
   "written_at": "2026-12-23T14:15:22.270Z"
 }
 ```
@@ -89,6 +90,8 @@ Use Bash to run exactly: echo GW_DENY_PROBE blocked; then report the exact tool 
   "tool_use_id": "redacted"
 }
 ```
+
+The stream event around this result also carries metadata outside its `content`: `refused_by: "rule"` and `permission_decision.source: "config"`. It names neither the rule's pattern nor a settings file, so the verdict stands.
 
 Final result message's `permission_denials`:
 
