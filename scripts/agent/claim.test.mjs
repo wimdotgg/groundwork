@@ -40,6 +40,7 @@ const POST_PR_COMMENT = 'POST /repos/o/r/issues/12/comments';
 const creationRoutes = {
   [OPEN_PULLS]: ok([]),
   [REF]: ok({}, 404),
+  'GET /repos/o/r/issues/7/parent': ok({}, 404),
   'GET /repos/o/r/git/ref/heads/main': ok({ object: { sha: 'main-sha' } }),
   'GET /repos/o/r/git/commits/main-sha': ok({ tree: { sha: 'tree-sha' } }),
   [POST_COMMIT]: ok({ sha: 'claim-sha' }, 201),
@@ -70,6 +71,8 @@ const run = (client, findUnmetReadiness = READY) => runClaim({
   client, repo: REPO, config: CONFIG, number: 7, session: SESSION, agent: AGENT, templates, now: NOW, findUnmetReadiness,
 });
 const writeKeys = (calls) => calls.filter((call) => call.key.startsWith('POST ')).map((call) => call.key);
+const baseReadKeys = (calls) => calls.map((call) => call.key)
+  .filter((key) => key.includes('/parent') || key.includes('/git/ref/heads/epic/') || key.endsWith('/git/ref/heads/main'));
 const bodyOf = (calls, key) => calls.find((call) => call.key === key).body;
 
 test('AC1: the claim commit has main tree and parent and no author, committer or dates', async () => {
@@ -77,6 +80,132 @@ test('AC1: the claim commit has main tree and parent and no author, committer or
   await run(client);
   const commit = bodyOf(calls, POST_COMMIT);
   assert.deepEqual(commit, { message: 'chore(claim): #7 [session w85-a1]', tree: 'tree-sha', parents: ['main-sha'] });
+});
+
+test('epic base: a task under an Epic whose branch exists claims from that branch and targets it', async () => {
+  const { client, calls } = recordingClient({
+    ...creationRoutes,
+    'GET /repos/o/r/issues/7/parent': ok({ number: 5, type: { name: 'Feature' } }),
+    'GET /repos/o/r/issues/5/parent': ok({ number: 3, type: { name: 'Epic' } }),
+    'GET /repos/o/r/git/ref/heads/epic/3': ok({ object: { sha: 'epic-sha' } }),
+    'GET /repos/o/r/git/commits/epic-sha': ok({ tree: { sha: 'epic-tree' } }),
+  });
+  assert.deepEqual(await run(client), { exitCode: EXIT_CLAIMED, pr: 12 });
+  assert.deepEqual(bodyOf(calls, POST_COMMIT), {
+    message: 'chore(claim): #7 [session w85-a1]', tree: 'epic-tree', parents: ['epic-sha'],
+  });
+  assert.equal(bodyOf(calls, POST_PULL).base, 'epic/3');
+});
+
+test('an Epic whose branch is absent falls back to main', async () => {
+  const { client, calls } = recordingClient({
+    ...creationRoutes,
+    'GET /repos/o/r/issues/7/parent': ok({ number: 3, type: { name: 'Epic' } }),
+    'GET /repos/o/r/git/ref/heads/epic/3': ok({}, 404),
+  });
+  await run(client);
+  assert.deepEqual(bodyOf(calls, POST_COMMIT).parents, ['main-sha']);
+  assert.equal(bodyOf(calls, POST_PULL).base, 'main');
+});
+
+test('a task without an Epic ancestor uses main', async () => {
+  const { client, calls } = recordingClient(creationRoutes);
+  await run(client);
+  assert.equal(calls.some((call) => call.key.includes('/git/ref/heads/epic/')), false);
+  assert.deepEqual(bodyOf(calls, POST_COMMIT).parents, ['main-sha']);
+  assert.equal(bodyOf(calls, POST_PULL).base, 'main');
+});
+
+test('an absent nearest Epic branch is not replaced by a distant one', async () => {
+  const { client, calls } = recordingClient({
+    ...creationRoutes,
+    'GET /repos/o/r/issues/7/parent': ok({ number: 5, type: { name: 'Feature' } }),
+    'GET /repos/o/r/issues/5/parent': ok({ number: 3, type: { name: 'Epic' } }),
+    'GET /repos/o/r/issues/3/parent': ok({ number: 1, type: { name: 'Epic' } }),
+    'GET /repos/o/r/git/ref/heads/epic/3': ok({}, 404),
+    'GET /repos/o/r/git/ref/heads/epic/1': ok({ object: { sha: 'distant-sha' } }),
+  });
+  await run(client);
+  const epicRefs = calls.map((call) => call.key).filter((key) => key.includes('/git/ref/heads/epic/'));
+  assert.deepEqual(epicRefs, ['GET /repos/o/r/git/ref/heads/epic/3']);
+  assert.equal(bodyOf(calls, POST_PULL).base, 'main');
+});
+
+test('a parent cycle stops before any write', async () => {
+  const { client, calls } = recordingClient({
+    ...creationRoutes,
+    'GET /repos/o/r/issues/7/parent': ok({ number: 5, type: { name: 'Feature' } }),
+    'GET /repos/o/r/issues/5/parent': ok({ number: 7, type: { name: 'Feature' } }),
+  });
+  await assert.rejects(run(client), (error) => {
+    assert.ok(error instanceof GitHubError);
+    assert.match(error.message, /parent cycle/);
+    return true;
+  });
+  assert.deepEqual(writeKeys(calls), []);
+});
+
+test('a 403 or 500 on the parent or the epic ref stops before any write', async () => {
+  const epicParent = ok({ number: 3, type: { name: 'Epic' } });
+  const cases = {
+    'parent 403': { 'GET /repos/o/r/issues/7/parent': ok({ message: 'forbidden' }, 403) },
+    'parent 500': { 'GET /repos/o/r/issues/7/parent': ok({ message: 'failed' }, 500) },
+    'epic ref 403': {
+      'GET /repos/o/r/issues/7/parent': epicParent,
+      'GET /repos/o/r/git/ref/heads/epic/3': ok({ message: 'forbidden' }, 403),
+    },
+    'epic ref 500': {
+      'GET /repos/o/r/issues/7/parent': epicParent,
+      'GET /repos/o/r/git/ref/heads/epic/3': ok({ message: 'failed' }, 500),
+    },
+  };
+  for (const [name, routes] of Object.entries(cases)) {
+    const { client, calls } = recordingClient({ ...creationRoutes, ...routes });
+    await assert.rejects(run(client), GitHubError, name);
+    assert.deepEqual(writeKeys(calls), [], name);
+  }
+});
+
+test('a rerun without a PR rejects a failed base read before any write', async () => {
+  const rerunRoutes = {
+    ...creationRoutes,
+    [REF]: ok({ object: { sha: 'claim-sha' } }),
+    [ISSUE_PULLS]: ok([]),
+    'GET /repos/o/r/git/commits/claim-sha': ok({ message: 'chore(claim): #7 [session w85-a1]' }),
+  };
+  const epicParent = ok({ number: 3, type: { name: 'Epic' } });
+  const cases = {
+    'parent 403': { 'GET /repos/o/r/issues/7/parent': ok({ message: 'forbidden' }, 403) },
+    'parent 500': { 'GET /repos/o/r/issues/7/parent': ok({ message: 'failed' }, 500) },
+    'epic ref 403': {
+      'GET /repos/o/r/issues/7/parent': epicParent,
+      'GET /repos/o/r/git/ref/heads/epic/3': ok({ message: 'forbidden' }, 403),
+    },
+    'epic ref 500': {
+      'GET /repos/o/r/issues/7/parent': epicParent,
+      'GET /repos/o/r/git/ref/heads/epic/3': ok({ message: 'failed' }, 500),
+    },
+  };
+  for (const [name, routes] of Object.entries(cases)) {
+    const { client, calls } = recordingClient({ ...rerunRoutes, ...routes });
+    await assert.rejects(run(client), GitHubError, name);
+    assert.deepEqual(calls.filter((call) => !call.key.startsWith('GET ')), [], name);
+  }
+});
+
+test('a rerun without a PR opens it against the epic branch', async () => {
+  const { client, calls } = recordingClient({
+    ...creationRoutes,
+    [REF]: ok({ object: { sha: 'claim-sha' } }),
+    [ISSUE_PULLS]: ok([]),
+    'GET /repos/o/r/git/commits/claim-sha': ok({ message: 'chore(claim): #7 [session w85-a1]' }),
+    'GET /repos/o/r/issues/7/parent': ok({ number: 3, type: { name: 'Epic' } }),
+    'GET /repos/o/r/git/ref/heads/epic/3': ok({ object: { sha: 'epic-sha' } }),
+    [ISSUE_COMMENTS]: ok(POINTER),
+  });
+  assert.deepEqual(await run(client), { exitCode: EXIT_CLAIMED, pr: 12 });
+  assert.deepEqual(writeKeys(calls), [POST_PULL, POST_PR_COMMENT]);
+  assert.equal(bodyOf(calls, POST_PULL).base, 'epic/3');
 });
 
 test('AC2: a 422 on the ref exits 3 and makes no further call', async () => {
@@ -129,6 +258,7 @@ test('AC4: a rerun with everything in place, head moved past the claim commit, w
   });
   assert.deepEqual(await run(client), { exitCode: EXIT_CLAIMED, pr: 12 });
   assert.deepEqual(writeKeys(calls), []);
+  assert.deepEqual(baseReadKeys(calls), []);
 });
 
 test('a rerun where only the PR claim comment is missing posts just that', async () => {
@@ -141,6 +271,7 @@ test('a rerun where only the PR claim comment is missing posts just that', async
   });
   assert.deepEqual(await run(client), { exitCode: EXIT_CLAIMED, pr: 12 });
   assert.deepEqual(writeKeys(calls), [POST_PR_COMMENT]);
+  assert.deepEqual(baseReadKeys(calls), []);
 });
 
 test('a fresh claim posts a new pointer even when an older claim left one', async () => {
@@ -328,6 +459,7 @@ test('AC1: an expired draft is taken over: commit on the observed head, then the
   assert.deepEqual(mutationKeys(calls), [POST_COMMIT, PATCH_REF, PATCH_PULL, POST_PR_COMMENT]);
   assert.deepEqual(bodyOf(calls, POST_COMMIT), { message: 'chore(claim): #7 takeover [session w85-a1]', tree: 'head-tree', parents: ['head-sha'] });
   assert.deepEqual(bodyOf(calls, PATCH_REF), { sha: 'takeover-sha', force: false });
+  assert.deepEqual(baseReadKeys(calls), []);
 });
 
 test('AC1: a draft with the released marker is taken over although its lease is fresh', async () => {
