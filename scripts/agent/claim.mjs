@@ -22,7 +22,8 @@ import './token.mjs'; // exits on an unsupported Node before the script runs
 export const EXIT_CLAIMED = 0;
 export const EXIT_ERROR = 1;
 export const EXIT_HELD = 3;
-const BASE_BRANCH = 'main';
+const DEFAULT_BRANCH = 'main';
+const EPIC_TYPE = 'Epic';
 const NOT_FOUND = 404;
 const UNPROCESSABLE = 422;
 const CREATED = 201;
@@ -138,16 +139,51 @@ async function branchBelongsToSession(context, sha, openPull) {
   return headIsOwnClaimCommit(context, sha);
 }
 
+/** @returns {Promise<number|null>} the nearest ancestor of type Epic, or null when there is none */
+async function findNearestEpic({ client, repo, number }) {
+  const seen = new Set([number]);
+  let child = number;
+  for (;;) {
+    const response = await client.request('GET', apiPath(`${REPO_PATH}/issues/{child}/parent`, repoParams(repo, { child })), {
+      okStatuses: [NOT_FOUND],
+    });
+    if (response.status === NOT_FOUND) return null;
+    const parent = response.data;
+    if (parent.type?.name === EPIC_TYPE) return parent.number;
+    if (seen.has(parent.number)) throw new GitHubError(`claim: #${number} has a parent cycle at #${parent.number}`);
+    seen.add(parent.number);
+    child = parent.number;
+  }
+}
+
+async function findEpicBase(context) {
+  const { client, repo } = context;
+  const epic = await findNearestEpic(context);
+  if (epic === null) return null;
+  const response = await client.request('GET', apiPath(`${REPO_PATH}/git/ref/heads/epic/{epic}`, repoParams(repo, { epic })), {
+    okStatuses: [NOT_FOUND],
+  });
+  return response.status === NOT_FOUND ? null : { name: `epic/${epic}`, sha: response.data.object.sha };
+}
+
+/** @returns {Promise<{ name: string, sha: string }>} the nearest Epic's `epic/E` when that branch exists, else main */
+async function selectBase(context) {
+  const epicBase = await findEpicBase(context);
+  if (epicBase) return epicBase;
+  const { client, repo } = context;
+  const response = await client.request('GET', apiPath(`${REPO_PATH}/git/ref/heads/{branch}`, repoParams(repo, { branch: DEFAULT_BRANCH })));
+  return { name: DEFAULT_BRANCH, sha: response.data.object.sha };
+}
+
 /**
- * The lock: one commit from main's tree and parent, no author or committer (GitHub stamps the dates),
+ * The lock: one commit from the base's tree and parent, no author or committer (GitHub stamps the dates),
  * then a ref create. Only 201 claims.
  * @returns {Promise<boolean>} true when this call created the ref
  */
-async function createClaimRef({ client, repo, number, session }) {
-  const mainSha = (await client.request('GET', apiPath(`${REPO_PATH}/git/ref/heads/{base}`, repoParams(repo, { base: BASE_BRANCH })))).data.object.sha;
-  const tree = (await client.request('GET', apiPath(`${REPO_PATH}/git/commits/{mainSha}`, repoParams(repo, { mainSha })))).data.tree.sha;
+async function createClaimRef({ client, repo, number, session }, baseSha) {
+  const tree = (await client.request('GET', apiPath(`${REPO_PATH}/git/commits/{sha}`, repoParams(repo, { sha: baseSha })))).data.tree.sha;
   const commit = await client.request('POST', apiPath(`${REPO_PATH}/git/commits`, repoParams(repo)), {
-    body: { message: claimCommitMessage({ number, session }), tree, parents: [mainSha] },
+    body: { message: claimCommitMessage({ number, session }), tree, parents: [baseSha] },
   });
   try {
     const ref = await client.request('POST', apiPath(`${REPO_PATH}/git/refs`, repoParams(repo)), {
@@ -258,9 +294,9 @@ function renderPosts(context, issue, prefix) {
   };
 }
 
-async function createDraftPull({ client, repo, number }, { prTitle, prBody }) {
+async function createDraftPull({ client, repo, number }, { prTitle, prBody, baseName }) {
   const response = await client.request('POST', apiPath(`${REPO_PATH}/pulls`, repoParams(repo)), {
-    body: { title: prTitle, head: issueBranch(number), base: BASE_BRANCH, body: prBody, draft: true },
+    body: { title: prTitle, head: issueBranch(number), base: baseName, body: prBody, draft: true },
   });
   return response.data.number;
 }
@@ -309,10 +345,13 @@ export async function runClaim(context) {
   if (!branch.exists) {
     const unmet = await context.findUnmetReadiness(number);
     if (unmet) return { exitCode: EXIT_HELD, reason: `#${number} is not ready (${unmet.code}): ${unmet.reason}` };
-    if (!await createClaimRef(context)) return { exitCode: EXIT_HELD, reason: `${issueBranch(number)} is already claimed` };
+  }
+  const base = openPull ? null : await selectBase(context);
+  if (!branch.exists && !await createClaimRef(context, base.sha)) {
+    return { exitCode: EXIT_HELD, reason: `${issueBranch(number)} is already claimed` };
   }
   const resume = branch.exists ? { pull: openPull } : null;
-  return { exitCode: EXIT_CLAIMED, pr: await completeClaim(context, posts, resume) };
+  return { exitCode: EXIT_CLAIMED, pr: await completeClaim(context, { ...posts, baseName: base?.name }, resume) };
 }
 
 function parseCli(argv, env) {
