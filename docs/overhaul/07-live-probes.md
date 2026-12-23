@@ -11,7 +11,7 @@ Task identifiers used here match the stage plan: `S0-2` (Stage 0 local baseline 
 
 Run by any maintainer in the repository worktree with Node 24+ first on `PATH`. No GitHub token is required.
 
-1. Run `git rev-parse HEAD`. Pass: output starts with `ea45538` (or the current `main` baseline recorded in `S0-2`). Fail: stop; verify the baseline revision before claiming file-line parity.
+1. Run `git rev-parse HEAD`. Pass: output starts with `ea45538` (or the current `epic/334` head recorded in `S0-2`). Fail: stop; verify the baseline revision before claiming file-line parity.
 2. Run `node --version`. Pass: `v24` or later. Fail: select Node 24+ and rerun.
 3. Run `node --test scripts/lib/ci.test.mjs scripts/lib/issue-model.test.mjs scripts/agent/next.test.mjs scripts/ci/pr-metadata.test.mjs`. Pass: exit 0. Fail: preserve the test and stderr; repair that defect first.
 4. Run `node --test "scripts/**/*.test.mjs"`. Pass: exit 0. Fail: name the failing suite and do not call the baseline green.
@@ -59,10 +59,10 @@ Every probe record in `docs/overhaul/probes/` contains: probe ID, UTC timestamp 
 | `A11` squash message | `S2-P` | `S2-7` | Empty PR body produces title + blank body; deliberate **Release notes** contain no copied evidence | Merge call supplies explicit title and body |
 | `A14` rival claims | `S2-P` | `S2` build | Exactly one clone wins `issue/1`; loser gets readable error and overwrites nothing | First linked PR is the lock; loser closes as duplicate |
 | `A3` auto-merge off `main` | `S2-P` | Nothing | Armed auto-merge merges `topic -> epic/1` once required check passes | Agent App merges green children directly after checks pass |
-| `A6` signal and judge | `S4A-P1` | `S4A` build (**hard**) | Both bases and `merge_group` receive keeper-authored `Gate`; `main` judge mints keeper token; PR copy gets no secret; missing signal stays detectable | Owner allows `pull_request_target` for that exact signal path on the Actions policy page named for `K2` in Context part 08, then retries once; if both fail, park `S4A`, `S4B`, `S5`, and all of `S6A` to `S6D` except `S6D-10` and `S6D-F`; with the owner's yes, follow Epic resume step 12 as "stop after stage 3" |
+| `A6` signal and judge | `S4A-P1` | `S4A` build (**hard**) | Both bases and `merge_group` receive keeper-authored `Gate`; `main` judge mints keeper token; PR copy gets no secret; missing signal stays detectable | Owner allows `pull_request_target` for that exact signal path on the Actions policy page named for `K2` in Context part 08, then retries once; if both fail, park `S4A`, `S4B`, `S5`, and all of `S6A` to `S6D` except `S6D-F`; with the owner's yes, follow Epic resume step 12 as "stop after stage 3" |
 | `A12` Apps and environment | `S4A-P1` | `S4A` build | Manifest install, exact permissions, and `main`-only secret isolation work on both org and personal accounts | Use manual App pages; any unsupported account kind remains unadopted |
 | `A17` repository secrets | `S4A-P1` | `S4A` build | Record whether a harmless repo-level secret is visible to a branch workflow (never print its value) | Repo-level secrets must move to `main`-only environments before **On** |
-| `A7` approval after update | `S4A-P2` | `S4A` build | Clean base update keeps approval or behaves as recorded; own-diff edit voids approval | Both owner approval and second-agent review must be fresh after every base update (`B13`). Tasks carrying A7: `S4A-4`, `S4A-6`, `S4A-Q1`, `S5-3`, `S5-LD`; no edit is needed where a task already carries the fallback as a condition |
+| `A7` approval after update | `S4A-P2` | `S4A` build | Clean base update keeps approval or behaves as recorded; own-diff edit voids approval | Both owner approval and second-agent review must be fresh after every base update (`B13`). Tasks carrying A7: `S4A-4`, `S4A-Q1`, `S5-3`; no edit is needed where a task already carries the fallback as a condition |
 | `A9` base change | `S4A-P2` | `S4A` build | Observed whether same-head check runs and approvals carry across base retargeting | Require fresh checks and fresh review after every base change |
 | `A19` ruleset import | `S4A-P2` | `S6A-6`, `S6B-5` | Re-importing exported ruleset JSON updates existing ruleset without duplicating it | Owner edits named ruleset in UI, deletes duplicate after import, or runs printed command; drift flags duplicates |
 | `A8` sweep | `S5-P` | `S5-3`, `S5-4` | Keeper posts missing-signal `Gate` failure, updates behind PR, merges approved green PR, stops on conflict | Sweep reports only; `S5-3` keeps the merge queue and strict updates stay off |
@@ -209,7 +209,7 @@ jobs:
 
 4. Owner merges that fixture, then agent opens PRs to `main` and `epic/1`, queues the `main` PR, approves one from a phone, removes the signal on a test branch, and inspects run refs, workflow copies, and check authors.
 5. **Pass:** both bases and a `merge_group` SHA receive the keeper-authored fixed `Gate`; the `main` judge mints the keeper credential; no PR copy receives its key; removing the signal is observed as a missing run for `A8`.
-6. **Fail / fallback:** the owner allows `pull_request_target` only for that exact signal workflow path on the Actions policy page named for `K2` in Context part 08, then repeats the probe. If it fails again, park `S4A`, `S4B`, `S5`, and all of `S6A` to `S6D` except `S6D-10` and `S6D-F`; every other Stage 6 task is blocked by stage 5. With the owner's yes, follow Epic resume step 12 as "stop after stage 3". No task ACs need editing for the owner-repair-and-rerun attempt.
+6. **Fail / fallback:** the owner allows `pull_request_target` only for that exact signal workflow path on the Actions policy page named for `K2` in Context part 08, then repeats the probe. If it fails again, park `S4A`, `S4B`, `S5`, and all of `S6A` to `S6D` except `S6D-F`; every other Stage 6 task is blocked by stage 5. With the owner's yes, follow Epic resume step 12 as "stop after stage 3". No task ACs need editing for the owner-repair-and-rerun attempt.
 
 #### A12: Apps and environment on intended accounts
 

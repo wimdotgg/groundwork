@@ -36,7 +36,7 @@ On the Stage 6 conversion target:
 ## Agreed answers
 
 1. Asking in chat counts as approval for ordinary work ("yes i agree with this in a sense"). Epics, protected areas and releases need an explicit OK. GitHub cannot verify chat.
-2. Child PRs merge into an epic branch on checks alone. The owner reviews protected changes once, on the epic PR. Under the later stage-batching answer, build children of stages 3, 4A, 5, 6A, and 6B likewise merge on checks alone into their stage branch, with one owner review on the stage landing.
+2. Child PRs merge into an epic branch on checks alone. The owner reviews protected changes once, on the epic PR. All stages of this epic merge on checks alone into `epic/334`, and the owner approves two landings.
 3. A small standalone issue may merge straight to `main`.
 4. A project may never switch off: every merge traces to an issue; checks must pass; agents cannot approve their own exceptions.
 
@@ -66,7 +66,7 @@ This section records the owner's decisions of 2026-12-22; "Further dated owner d
 - **Temporary public repository and test Apps (`D1`, roadmap decision 1 on disposable live test resources):** "Yes, plan for it (Recommended)" (**D1 = A**). The owner creates and deletes the disposable test repositories and test Apps, guided step by step.
 - **Pre-publish review:** "Show me first (Recommended)". Nothing goes on GitHub before the owner has seen the drafts and approved publishing.
 - **Protected-labels event policy (`K2`, the defect where public-repository event policies block `protected-labels` PR runs):** "Policy kept as code (Recommended)". This overrides the roadmap suggestion to skip or defer K2, and brings policy-as-code into Stage 1b so an early settings apply does not overwrite a manual policy.
-- **Low-exposure defect dispositions (`C7`, stale protected-label event race; `C9`, additions-only threshold file edits; `C10`, removing `integrity-exception` without rerunning CI; `C11`, older deploy rerun closing a newer failure alert):** "Accept all four (Recommended)". No repair task is created for these four; `C7` and `C10` disappear when Stage 4 removes `protected-labels` automation.
+- **Low-exposure defect dispositions (`C7`, stale protected-label event race; `C9`, additions-only threshold file edits; `C10`, removing `integrity-exception` without rerunning CI; `C11`, older deploy rerun closing a newer failure alert):** "Accept all four (Recommended)". No repair task is created for these four; `C7` and `C10` disappear when `S4B-9` (`#397`) deletes `protected-labels` automation (moved to Stage 6D on 2026-12-23).
 
 ### Scope and design questions (from "the whole plan and optional stages as suggested")
 
@@ -84,8 +84,8 @@ This section records the owner's decisions of 2026-12-22; "Further dated owner d
 - One epic, 12 stage issues of type Feature under it, and tasks under those stage issues (respecting the 12-child-per-parent limit and depth-3 allowance past 12 tasks).
 - The epic body carries the goal, decisions, workflow summary, stage order, and step-by-step resume instructions so any session on any device can continue from the epic link alone.
 - The detailed design parts are posted as context comments on the epic and committed to `docs/overhaul/` by the first task (`S0-1`).
-- All issues exist from the start; later stages are locked by blocker edges until the preceding stage finishes and passes its checks. Each stage opens with a gate check (or a probe/rehearsal task carrying the gate check) that re-reads its tasks against current `main`.
-- Applying the `accepted` label to the epic approves the plan. Protected PRs, settings runs, releases, and live probes still go to the owner when reached.
+- All issues exist from the start; later stages are locked by blocker edges until the preceding stage finishes and passes its checks. Each stage opens with a gate check (or a probe/rehearsal task carrying the gate check) that re-reads its tasks against current `epic/334`.
+- Applying the `accepted` label to the epic approves the plan. Landings, settings runs, releases, and live probes still go to the owner when reached; since 2026-12-23 protected child PRs merge on checks alone.
 
 ### Six further answers (2026-12-22)
 
@@ -100,7 +100,7 @@ Asked with a recommendation each; the owner answered verbatim: `"1. yes 2. yes 3
 
 ### Stage reviews, legacy readiness, and context documents
 
-- **One owner review per stage where safe:** Yes. Stages 3, 4A, 5, 6A, and 6B collect build tasks on `epic/<stage issue number>` and land through one reviewed squash. Stages 0, 1a, 1b, 2, 4B, 6C, and 6D stay on `main`; stage-specific exceptions stay there too. The owner accepted that during stages 3 and 4A a branch task could change checks later children use, so the landing review explicitly covers workflows, validators, local rules, tests, and evidence.
+- **One owner review per stage where safe:** Yes. Stages 3, 4A, 5, 6A, and 6B collect build tasks on `epic/<stage issue number>` and land through one reviewed squash. Stages 0, 1a, 1b, 2, 4B, 6C, and 6D stay on `main`; stage-specific exceptions stay there too. The owner accepted that during stages 3 and 4A a branch task could change checks later children use, so the landing review explicitly covers workflows, validators, local rules, tests, and evidence. Replaced on 2026-12-23: one branch `epic/334`, two landings.
 - **Keep this epic's `accepted` label valid:** Yes. The protected `legacyEpics` list carries the existing label through Gate readiness migration, and `S6D-F` removes that bridge last.
 - **Commit the context documents as one PR:** Yes. `S0-1` commits the overhaul documents together and the owner applies one `size-exception` to that pull request. The alternative split is no longer an open choice.
 
@@ -109,6 +109,12 @@ Asked with a recommendation each; the owner answered verbatim: `"1. yes 2. yes 3
 - 2026-12-22: Work may start on protected files before approval, other work continues while one item waits, an oversized task becomes an epic, and one child of an epic may be dropped with a reason.
 - 2026-12-23: The owner approved publishing this epic and applied `accepted`.
 - 2026-12-23: The body of epic #334 was rewritten so that it is a complete briefing on its own, after a new session used most of its context reading the comments.
+- 2026-12-23: Owner: one branch `epic/334` collects every task, starting with PR `#441`. It replaces the stage-branch part of "One owner review per stage from stage 3 where safe".
+- 2026-12-23: Stage branches of this epic are dropped. Not planned: `#368`, `#378`, `#386`, `#407`, `#417`, `#439`.
+- 2026-12-23: `main` receives this epic twice: `#426` just before the conversion, because that needs a release, and `#440` at the end. The Gate cutover is drilled in the drill repository and switched on here in `#389`, after `#426`. `#397` then deletes the old checks.
+- 2026-12-23: `epic/*` is protected now by a manually imported ruleset, and merge commits are allowed for syncs.
+- 2026-12-23: Children merge on checks alone; each stage gets one second-agent review at its closing task; the owner approves landings.
+- 2026-12-23: PR `#333` waits for `#426` and is recovered in `#389`.
 
 ## Stage 6 conversion target: `wianvdm/winzelle-projects`
 

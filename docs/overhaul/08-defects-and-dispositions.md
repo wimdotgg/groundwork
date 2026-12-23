@@ -9,7 +9,7 @@ On 2026-12-22, the owner settled all defect decisions (formerly decision items `
 
 - **`K2` event policy (`D1 = A`):** keep the narrow Actions policy as code (`S1B-K2`, moved into Stage 1b so it lands before the first settings apply), paired with manual policy creation on GitHub for immediate recovery.
 - **`C1` test-integrity fix (`D2 = A`):** close test-declaration decoy gaps on guarded test paths in `S3-3`; exact failing fixtures belong in that repair PR.
-- **`C7`, `C9`, `C10`, `C11` (`D3 = B`, `D4 = B`, `D5 = B`, `D6 = B`):** owner accepted all four as-is. `C7` (stale label-event race) and `C10` (removing `integrity-exception` leaves a green `Check`) disappear when `S4B-11` deletes protected-label automation. `C9` (additions-only threshold edits) and `C11` (older deploy rerun closing a newer failure alert) stay deferred without repair tasks.
+- **`C7`, `C9`, `C10`, `C11` (`D3 = B`, `D4 = B`, `D5 = B`, `D6 = B`):** owner accepted all four as-is. `C7` (stale label-event race) and `C10` (removing `integrity-exception` leaves a green `Check`) disappear when `S4B-9` (#397) deletes protected-label automation in Stage 6D. `C9` (additions-only threshold edits) and `C11` (older deploy rerun closing a newer failure alert) stay deferred without repair tasks.
 - **All remaining defects (`K1`, `C2`..`C6`, `C8`, `C12`, `SS-1`..`SS-8`):** fixed in their assigned overhaul tasks (`S1A-2`, `S1B-3`, `S2-5`, `S3-2`..`S3-7`, `S5-5`, `S6B-2`, `S6B-4`).
 
 ## All 22 reviewed defects
@@ -19,17 +19,17 @@ On 2026-12-22, the owner settled all defect decisions (formerly decision items `
 | ID | Severity | Defect summary at `ea45538` | Owner disposition | Contract task | Repair summary |
 |---|---|---|---|---|---|
 | `K1` | medium | Dependabot update-type classification can reject valid minor/patch updates | Fix | `S3-2` | Classifies Dependabot updates from commit `updated-dependencies` trailers with fail-closed cross-checks |
-| `K2` | medium | Public-repo Actions policy blocks `protected-labels.yml` PR runs (`startup_failure`); `validLabels` still prevents wrong-actor labels from counting | Fix as code + manual recovery (`D1 = A`) | `S1B-K2` (deleted in `S4B-11`) | Declare `protected-labels-events` in `settings.json`, teach `apply-settings` to manage only that policy, render policy GETs `unreadable` in `settings-plan`, and apply manually during recovery |
+| `K2` | medium | Public-repo Actions policy blocks `protected-labels.yml` PR runs (`startup_failure`); `validLabels` still prevents wrong-actor labels from counting | Fix as code + manual recovery (`D1 = A`) | `S1B-K2` (deleted in `S4B-9`, #397, in Stage 6D) | Declare `protected-labels-events` in `settings.json`, teach `apply-settings` to manage only that policy, render policy GETs `unreadable` in `settings-plan`, and apply manually during recovery |
 | `C1` | medium | Test-declaration decoy gap on guarded test paths | Fix (`D2 = A`) | `S3-3` | Closes test-declaration decoy gaps on guarded test paths; exact failing fixtures stay in the repair PR |
 | `C2` | low | Unclosed line-start HTML comments can obscure required issue content | Fix | `S3-4` | Masks unclosed line-start HTML comments through end of document for headings and closing references |
 | `C3` | low | Writable ruleset drift (such as `required_reviewers`) compares as `match` | Fix | `S6B-2` | Distinguish writable extras from known read-only API defaults without creating false drift |
 | `C4` | low | Extra Integration bypass actors receive a placeholder-only label | Fix | `S6B-2` | Compare Integration actor counts and pairwise non-ID fields before reporting match |
 | `C5` | low | Glob hotspot paths load silently without holding conflicting work | Fix | `S3-4` | Reject glob metacharacters and empty entries in `loadHotspots` with `ConfigError` |
 | `C6` | low | Permission-redacted security fields (`security_and_analysis: null`) report `missing` | Fix | `S6B-2` | Produce `unreadable` when the parent security object is redacted/null |
-| `C7` | low | Stale `protected-labels` events can delete a newer valid owner label (~12s median, 81s max) | Accepted (`D3 = B`); disappears in `S4B` | `S4B-11` | No repair task; vanishes when protected-label automation is deleted |
+| `C7` | low | Stale `protected-labels` events can delete a newer valid owner label (~12s median, 81s max) | Accepted (`D3 = B`); disappears in Stage 6D | `S4B-9` (#397) | No repair task; vanishes when protected-label automation is deleted |
 | `C8` | medium | Skip/todo option gap on guarded test paths | Fix | `S3-3` | Closes skip/todo option gaps on guarded test paths; exact failing fixtures stay in the repair PR |
 | `C9` | low | Additions-only threshold edits can weaken project coverage config | Accepted (`D4 = B`) | — | No repair task; retain existing numeric-diff checks (this repo has no threshold file) |
-| `C10` | low | Removing `integrity-exception` leaves a green `Check` without rerunning CI | Accepted (`D5 = B`); disappears in `S4B` | `S4B-11` | No repair task; `Gate` replaces label-based integrity exceptions in `S4B` |
+| `C10` | low | Removing `integrity-exception` leaves a green `Check` without rerunning CI | Accepted (`D5 = B`); disappears in Stage 6D | `S4B-9` (#397) | No repair task; `Gate` replaces label-based integrity exceptions in `S4B` |
 | `C11` | low | An older successful deploy rerun can close a newer failure alert | Accepted (`D6 = B`) | — | No repair task; retain close-on-any-success |
 | `C12` | low | First-push `gitleaks` scan checks only the tip commit when `before` is all zeros | Fix | `S5-5` | Scan complete `after` commit history when `before` is all zero |
 | `SS-1` | medium | `plan-lint` drops top-level directory `Touches` (e.g. `scripts/`) before overlap checks | Fix | `S2-5` | Validate path syntax before stripping trailing slashes so `scripts/` vs `scripts/agent/next.mjs` flags `touches-overlap` |
@@ -72,12 +72,12 @@ The owner manages this policy on **Settings -> Actions -> Policies** (the Action
 
 State on 2026-12-22: Dependabot PR `#333`, base `main`, head `78a32fb75bd10c58f2e8b443d3c03a13011be023`, touching 11 protected workflow files (including `ci.yml`, `reusable-security.yml`, and `protected-labels.yml`), blocked by `PR metadata`.
 
-1. **Before `S3-2` merges:** leave PR `#333` alone. Do not rerun `PR metadata` (rerunning uses its old `pull_request.base.sha` without `S3-2`) and do not click **Update branch** (that adds a non-Dependabot merge commit, failing the every-commit author check).
+1. **Before `#389` recovers it:** leave PR `#333` alone. `S3-C` records it as waiting for `#426` and recovery in `#389`. Do not rerun `PR metadata` before the `#426` landing (rerunning uses its old `pull_request.base.sha` without `S3-2`) and do not click **Update branch** (that adds a non-Dependabot merge commit, failing the every-commit author check).
 2. **Immediate manual `K2` policy (`S1B-K2` also puts it in code):** the owner opens **Settings -> Actions -> Policies** on `wimdotgg/groundwork` (or calls owner-only `POST /repos/wimdotgg/groundwork/actions/policies` with Administration write), creates `protected-labels-events` as **Active** with the JSON above and no actor allowlist, and reads back `GET .../actions/policies/{policy_id}`. In CI, `settings-plan` has no Administration permission and must report `unreadable`.
-3. **After `S3-2` merges:** owner comments `@dependabot rebase` on PR `#333`.
-4. **Agent verification on the new head:** confirm base contains `S3-2`, every commit is Dependabot-authored, all five minor/patch commit trailers classify as `minor`, required checks (`Check`, `PR metadata`, `pr-size`) are green, and `protected-labels` runs jobs rather than `startup_failure`.
-5. **Owner approval and enqueue:** owner reviews and approves all 11 workflow files on the new head; a separate-session reviewer verifies current-head rules and enqueues via `node scripts/agent/token.mjs exec -- gh pr merge 333 --auto --squash`.
-6. **`S3-C` records the outcome** (merged, or closed/replaced by Dependabot with link). If `#333` is still open when `S4B-8` arrives, resolve it before `S4B-8` merges. If `S3` is parked earlier, `#333` stays open and blocked and the park line in `## Decisions` notes it.
+3. **In `#389`, after `#426` and Gate activation:** owner comments `@dependabot rebase` on PR `#333`.
+4. **Agent verification on the new head:** confirm every commit is Dependabot-authored, all five updates classify as minor or patch, current checks and Gate are green, and `protected-labels` runs jobs rather than `startup_failure`.
+5. **Owner approval and merge:** owner reviews and approves all 11 workflow files on the current head; a separate-session reviewer verifies current-head rules. Merge on Gate with both reviews via `node scripts/agent/token.mjs exec -- gh pr merge 333 --squash`.
+6. **`#389` records the outcome** (merged, or closed/replaced by Dependabot with link). If recovery fails, `#389` records why and proves `main` with a small standalone Chore instead. If `S3` is parked earlier, `#333` stays open and blocked and the park line in `## Decisions` notes it.
 
 ### `K3` (informational, no defect task)
 
@@ -134,7 +134,7 @@ These numbered items from the baseline audit are distinct from design questions 
 | Generic admin `script.mjs`, test, `admin-ops/repo-info.mjs` | 419 | Deleted in `S6D-2` |
 | `docs/runs/*.md` historical logs | 1,241 | Kept as historical audit record |
 | `failure-alert` script, workflow, and fixtures | 1,428 | Kept (`C11` and `K3` deferred) |
-| `protected-labels` script, workflow, tests, fixture | 922 | Fixed (`K2`) in `S1B-K2`; deleted in `S4B-11` after `Gate` cutover |
+| `protected-labels` script, workflow, tests, fixture | 922 | Fixed (`K2`) in `S1B-K2`; deleted in `S4B-9` (#397) after `Gate` cutover |
 | `settings-plan` script, job, tests, fixture | 1,357 | Kept local validation; live drift check moves to `S6B-5` |
 | Repetitive CI fixtures (`scripts/ci/fixtures/*.json` rest) | 5,197 | Kept (generating them adds churn without daily relief) |
 | `docs/spec.md` sections 19–21 | ~306 | Kept (historical verification stays) |
@@ -157,7 +157,7 @@ These 16 baseline items (`U1` through `U16`) require live observation rather tha
 - **`U2` (ruleset bypass actors):** owner reads repository rulesets with `ADMIN_WRITE` to confirm `OrganizationAdmin` and Integration IDs (covered in `S2-C`, `S4B-A`, `S6B-P`).
 - **`U3` (security redaction):** compare `ADMIN_READ` vs. `settings-plan` token on `.security_and_analysis` (verifies `C6` in `S6B-2`).
 - **`U4` (`C3` PUT semantics):** on a disposable repo, add `required_reviewers`, run `apply-settings` omitting it, and read back with `ADMIN_WRITE` to verify clearing vs. preservation.
-- **`U5` (`C10` queue behavior):** pass `Check` with `integrity-exception`, enqueue, remove label without pushing, observe run and queue status (retired with `S4B-11`).
+- **`U5` (`C10` queue behavior):** pass `Check` with `integrity-exception`, enqueue, remove label without pushing, observe run and queue status (retired with `S4B-9`, #397).
 - **`U6` (`C12` actual scan):** run pinned `gitleaks --log-opts="$AFTER"` on a two-commit first-push repo containing a synthetic secret in the older commit (`S5-5`).
 - **`U7` (live REST planning/inbox):** run wrapped `plan-lint <epic> --json` and `inbox --json` on a disposable repo.
 - **`U8` (real Windows ConPTY):** run `scripts/owner/setup.mjs` with `fake-gh.exe` first on `PATH` (retired in `S6D-1`).
@@ -166,6 +166,6 @@ These 16 baseline items (`U1` through `U16`) require live observation rather tha
 - **`U11` (trusted-workspace approval):** run `claude -p 'Run: node scripts/agent/token.mjs exec -- node scripts/agent/next.mjs --json'` in a disposable trusted workspace to record permission prompts.
 - **`U12` (real hooks):** trigger `Stop` and `PreCompact` in a local Claude worker against a bare sandbox origin (`S3-7`).
 - **`U13` (PowerShell 7):** compare `SS-8` JSON commands in PowerShell 7 vs. Git Bash (`S3-6` promises Git Bash only).
-- **`U14` (other `#333` refresh routes):** verify whether `edited`/`labeled` vs. `@dependabot rebase` checks out `S3-2` base (`S3-C` uses `@dependabot rebase`).
+- **`U14` (other `#333` refresh routes):** verify whether `edited`/`labeled` vs. `@dependabot rebase` checks out the landed `S3-2` base (`#389` uses `@dependabot rebase`).
 - **`U15` (`K2` rollout):** verify zero `startup_failure` on a public generated project after `S1B-K2` policy apply.
 - **`U16` (untargeted workflow policy):** on a disposable repo with the `K2` policy active, confirm a second untargeted `pull_request_target` workflow remains blocked.
