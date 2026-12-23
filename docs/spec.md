@@ -205,10 +205,12 @@ In `groundwork`, caller workflows reference reusable workflows locally (`./.gith
 | Type | Parent | Closed by | Notes |
 |---|---|---|---|
 | Epic | none | you, manually | A delegated goal. Carries `accepted` and `priority:*`. |
-| Feature | Epic (or Feature at depth 3) | its PR | New behavior. |
-| Bug | Epic, or none for the hotfix lane (4.6) | its PR | Requires a failing test first. |
-| Chore | Epic | its PR | Maintenance, dependencies, refactors without behavior change. |
-| Spike | Epic | its PR | Investigation. Claimed like any task (ref and draft PR). Output is a decision record `docs/decisions/<N>-<slug>.md`, merged with a `docs(spike): ...` title. After merge the agent appends one dated line linking the record to the epic's `## Decisions`. |
+| Feature | Epic (or Feature at depth 3), or none when standalone | its PR | New behavior. |
+| Bug | Epic, or none when standalone or a hotfix (4.6) | its PR | Requires a failing test first. |
+| Chore | Epic, or none when standalone | its PR | Maintenance, dependencies, refactors without behavior change. |
+| Spike | Epic, or none when standalone | its PR | Investigation. Claimed like any task (ref and draft PR). Output is a decision record `docs/decisions/<N>-<slug>.md`, merged with a `docs(spike): ...` title. After merge the agent appends one dated line linking the record to the epic's `## Decisions`. |
+
+A standalone task is a parentless Feature, Bug, Chore or Spike with no sub-issues and exactly one of `size:S` or `size:M`, without `size:L`.
 
 - Depth 2 by default. Depth 3 only when an epic exceeds 12 tasks: an intermediate Feature groups tasks.
 - At most 12 sub-issues per parent.
@@ -226,7 +228,7 @@ Decision records (`docs/decisions/<N>-<slug>.md`) hold spike output and any othe
 
 - Epic success criteria: `E1`, `E2`, ... unique within the epic.
 - Task acceptance criteria: `AC1`, `AC2`, ... unique within the task.
-- A task's `## Serves` names the epic criteria it advances (`E2`).
+- A child's `## Serves` names criteria of its nearest Epic (`E2`). A standalone task may leave it empty.
 
 ### 4.3 Required body format
 
@@ -254,7 +256,7 @@ Issue forms (`.github/ISSUE_TEMPLATE/*.yml`) serve the web UI and set the issue 
 ## Context             files, links, prior decisions
 ```
 
-**Bug** adds `## Reproduction` and `## Expected vs actual` to the Feature format. In the web form `Serves` is optional (hotfix lane, 4.6).
+**Bug** adds `## Reproduction` and `## Expected vs actual` to the Feature format. In all four task web forms `Serves` is optional for standalone tasks and the hotfix lane (4.6).
 
 Issues created from the web forms render answers as `### <label>` headings and empty optional fields as `_No response_`. `issue-format` and `validateIssueBody` accept level-3 headings for form-generated bodies and treat `_No response_` as empty.
 **Spike** uses `## Question`, `## Serves`, `## Timebox`, `## Output` (what the decision record at `docs/decisions/<N>-<slug>.md` must answer).
@@ -271,21 +273,23 @@ No status labels. `scripts/lib/issue-model.mjs` computes status from facts; `nex
 | in review | PR marked ready for review |
 | claimed | `issue/N` ref exists (draft PR, or no PR yet within the claim window measured from the issue pointer comment or else the claim commit, 6.3) |
 | orphaned | `issue/N` ref exists, the issue is open, and its PR is not open (closed unmerged); shown in `inbox`, cleared by deleting the branch |
-| proposed | epic, or task under an epic, without a valid `accepted` (section 5) |
+| proposed | epic or child without a valid `accepted`, or a parentless task that fails the standalone rules |
 | blocked | an open issue in its `blocked-by` |
-| ready | accepted ancestor (or hotfix lane), not blocked, no `issue/N` ref |
+| ready | accepted ancestor, hotfix lane or standalone task; not blocked; no `issue/N` ref |
 
 An Epic carrying a valid `accepted` is never `proposed`: it is `blocked` or `ready`. `next` excludes Epics from claim candidates. Only ancestors of type Epic supply `accepted`.
 
 ### 4.5 Checklists
 
 **Definition of Ready** (checked by `next` before claim)
-- Accepted ancestor epic (or hotfix lane)
-- Required sections present; `needs-format` absent; parent present and depth within limits (except hotfix lane)
+- Accepted ancestor epic, hotfix lane, or standalone task
+- Required sections present; `needs-format` absent; parent and depth rules met; no task with sub-issues is ready, including children, standalone tasks and hotfixes
 - Every AC is observable
 - No open blockers
-- `size:S` or `size:M`
+- Exactly one of `size:S` or `size:M`; no `size:L`
 - Author is a trusted account (D16)
+
+Standalone tasks still require `size:L` splitting, one issue per PR, second-agent review, and the required `Check`, `PR metadata` and `pr-size` checks.
 
 **Definition of Done** (checked by `PR metadata` and the reviewer)
 - Every AC mapped to evidence in the PR
@@ -369,7 +373,7 @@ Roles are prompts packaged as `.claude/skills/groundwork-*` and described in `AG
 
 ### 6.3 Worker loop
 
-1. `node scripts/agent/token.mjs exec -- node scripts/agent/next.mjs` returns the next eligible task: ready status, Definition of Ready met, hotspot not held by any open PR's actual changed files. Takeover candidates (6.4) rank before fresh tasks. Order after that: `priority:p0` hotfixes, then epic priority (ties by epic number), then sub-issue order. A takeover is offered only while the task passes every status check except `claimed`; format and size are not re-checked (6.4).
+1. `node scripts/agent/token.mjs exec -- node scripts/agent/next.mjs` returns the next eligible task: ready status, Definition of Ready met, hotspot not held by any open PR's actual changed files. Takeover candidates (6.4) rank before fresh tasks. Order after that: `priority:p0` hotfixes, then epic priority (ties by epic number), then sub-issue order. Standalone tasks use their own valid priority, follow epics of equal priority, and tie by issue number. An open draft PR carrying `needs-decision` is not a takeover candidate. A takeover is offered only while the task passes every status check except `claimed`; format is not re-checked, and size is re-checked only for standalone tasks (6.4).
 2. `node scripts/agent/token.mjs exec -- node scripts/agent/claim.mjs N --session <id> --agent <model>/<harness>` (13):
    - creates an empty commit `chore(claim): #N [session <id>]` through the API (`POST /git/commits` with the tree and SHA of `main` as tree and parent), so the claim does not depend on local checkout state. `claim.mjs` never sends `author` or `committer` dates, so GitHub stamps the committer date server-side; this agent-created API commit is the only place a commit date is trusted (6.4);
    - creates `refs/heads/issue/N` via `POST /repos/{o}/{r}/git/refs`. **Only HTTP 201 counts as claimed**; any other response (422 when the ref exists) means "not claimed, try the next candidate";
@@ -390,11 +394,11 @@ Roles are prompts packaged as `.claude/skills/groundwork-*` and described in `AG
 - A draft lease expires after the configured lease (default 4 hours) without agent activity, measured by the server-side `created_at` of the latest PR comment authored by the agent account (claim, checkpoint and takeover each post one), falling back to the PR's `created_at`. PR `updated_at` is not used: any outside commenter can bump it on a public repo. Commit dates are client-controlled and not used either, with one exception: before a PR or pointer comment exists, the claim window runs from the claim commit's committer date, which GitHub stamps because `claim.mjs` creates that commit through the API and never sends dates (6.3).
 - Takeover is compare-and-swap: the new worker reads the branch head SHA, creates a takeover commit `chore(claim): #N takeover [session <id>]` with that SHA as parent (`POST /git/commits`), and moves the branch with a plain fast-forward update (`PATCH /git/refs/heads/issue/N` with `force: false`). If the head moved in between, the update is not a fast-forward and fails; the loser of the race moves on. The winner posts a takeover comment, which restarts the lease.
 - Rival-takeover window: until that comment exists the lease is not restarted, so a head that is another session's takeover commit (for this issue) with a GitHub-stamped committer date younger than `claimWithoutPrMinutes` holds the PR, and a second `claim` exits 3. Like the claim commit it is an agent-created API commit, so its date is server-stamped; a missing date counts as recent.
-- `next` offers a takeover only while the task passes every status check except `claimed` (4.4), so format and size are not re-checked. A direct `claim N` on a takeover candidate does not re-check readiness (accepted gap).
+- `next` offers a takeover only while the task passes every status check except `claimed` (4.4). Format is not re-checked; size is re-checked only for standalone tasks. A direct `claim N` on a takeover candidate does not re-check readiness (accepted gap).
 - Workers never force-push in any form (no `--force` or its lease variant, no `+` refspec, no `force: true`), and the `issue-branches` ruleset (9.5) rejects non-fast-forward updates for everyone, so a revived worker's stale push is rejected. A revived worker runs `resume` first and stops if the PR footer names another session.
 - Takeover continues from `resume` output; it never restarts the task.
 - `needs-decision` releases the claim: comment the question and options on the issue, apply `needs-decision` to the issue, then run `node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --decision --session <id>`. After the footer session check (exit 3 on a mismatch), `release --decision` exits 1 and changes nothing until the issue carries the label; a label on the PR does not count. A ready PR is converted back to draft (a `needs-decision` raised after 3 review rounds must still be takeable; a closed PR is refused), the PR stays open with its `## State`, the PR body gets the marker `<!-- groundwork:released -->` above the footer break, and the worker takes other work. Once you remove `needs-decision`, the marker makes the PR a takeover candidate immediately; takeover removes the marker.
-- Takeover candidates for `next`: draft PRs with an expired lease or a released marker, and no `needs-decision` label.
+- Takeover candidates for `next`: draft PRs with an expired lease or a released marker, and no `needs-decision` on the issue or PR.
 
 ### 6.5 Context preservation
 
@@ -550,8 +554,8 @@ The validator scripts and `.github/groundwork/config.json` are checked out from 
 
 `PR metadata` fails unless:
 - Exactly one closing reference `Closes #N` (outside HTML comments and code fences), to an open issue in this repo.
-- The issue is valid (`needs-format` absent), authored by a trusted account, under an epic with a valid `accepted` (or hotfix lane), with no open blockers.
-- Branch is `issue/N` and the head repository is this repository (no forks).
+- The issue is valid (`needs-format` absent), authored by a trusted account, under an epic with a valid `accepted`, a hotfix, or a standalone task, with no open blockers. A child names known criteria of its nearest Epic in `Serves`.
+- Branch is `issue/N` and the head repository is this repository (no forks). A PR closing a standalone task other than a hotfix targets `main`.
 - Title is a Conventional Commit and its type matches the issue type.
 - Every AC ID in the issue appears in the `## Evidence` table with non-empty evidence.
 - `## State` exists, has no template placeholders, and lists no criterion as proven without evidence (ready-for-review PRs only; drafts get a warning).
@@ -1102,10 +1106,10 @@ Behaviour shared by all transports: `request` rejects a path that does not start
 /** @typedef {'Epic'|'Feature'|'Bug'|'Chore'|'Spike'} IssueType */
 /** @typedef {'done'|'needs-decision'|'queued'|'in-review'|'claimed'|'orphaned'|'proposed'|'blocked'|'ready'} Status */
 /** @typedef {{ number: number, state: 'open'|'closed', merged: boolean, draft: boolean, inMergeQueue: boolean,
- *   released: boolean, headRepo: string, createdAt: string, lastAgentCommentAt: string|null }} PullFacts */
+ *   released: boolean, headRepo: string, createdAt: string, lastAgentCommentAt: string|null, labels: string[] }} PullFacts */
 /** @typedef {{ number: number, title: string, type: string|null, state: 'open'|'closed', stateReason: string|null,
- *   author: string, body: string, labels: string[], validLabels: string[],
- *   ancestors: Array<{ number: number, type: string|null, validLabels: string[] }>,   nearest first
+ *   author: string, body: string, labels: string[], validLabels: string[], subIssueCount: number|null,
+ *   ancestors: Array<{ number: number, type: string|null, validLabels: string[], criterionIds?: string[] }>,   nearest first
  *   blockedBy: Array<{ number: number, state: 'open'|'closed' }>,
  *   branch: { exists: boolean, sha: string|null }, claimCommentAt: string|null, claimCommitAt: string|null, pr: PullFacts|null }} IssueFacts
  *   claimCommentAt: server created_at of the newest issue comment by the agent account carrying marker `claim` (6.3)
@@ -1118,6 +1122,8 @@ Behaviour shared by all transports: `request` rejects a path that does not start
 | `TITLE_TYPES: Record<IssueType, { types: string[], scope: string \| null }>` | Section 7 mapping; Spike is `{ types: ['docs'], scope: 'spike' }`. |
 | `parseConventionalTitle(title) → { type, scope, breaking, summary } \| null` | `null` when the title is not a Conventional Commit with a section 7 type. |
 | `validateIssueBody({ type, body }) → { ok: boolean, errors: string[] }` | Type present and known; each required heading exactly once; criterion IDs unique; Epic has at least one `E` ID; Feature, Bug, Chore have at least one `AC` ID; `## Serves` lists only `E<n>` IDs. |
+| `validateTaskBody({ type, body, ancestors }) → { ok: boolean, errors: string[] }` | Syntax first; a child must name known `E` IDs of its nearest Epic. Standalone tasks may leave `Serves` empty. |
+| `STANDALONE_TYPES: IssueType[]`; `isStandaloneTask(facts) → boolean` | Parentless Feature, Bug, Chore or Spike; zero known sub-issues; exactly one valid `size:S` or `size:M`, and no `size:L`. |
 | `loadIssueFacts(client, { owner, repo, number }, { config }) → Promise<IssueFacts>` | Reads the issue, its timeline (label validity), its parent chain (`GET .../issues/{n}/parent`, 404 ends the chain; a parent in another repository, or a 404 while the child has `parent_issue_url`, throws `GitHubError`), `blocked_by` dependencies, `git/ref/heads/issue/{n}` (404 = no branch), the issue PR (head `issue/{n}`, filtered on `head.ref`; the open one when it exists, else the newest by `created_at`), its merge-queue state (GraphQL `isInMergeQueue`), the newest PR comment by the agent account, the newest issue comment by the agent account with marker `claim`, and the ref head commit (`git/commits/{sha}`) for `claimCommitAt`. Throws `GitHubError`. |
 | `claimCommitMessage({ number, session, kind? }) → string` | `chore(claim): #N [session <id>]`; `kind: 'takeover'` gives `chore(claim): #N takeover [session <id>]`. The only builder; `claim.mjs` uses it for the commit it creates. `session` must pass `isValidSessionId`. |
 | `parseClaimCommit(message) → { number, session, kind: 'claim'\|'takeover' } \| null` | Inverse of the builder, reading the first line only. The only parser; `loadIssueFacts` uses it for `claimCommitAt`. |
@@ -1181,7 +1187,7 @@ Pass-through is decided in `collect`: for an event the row below maps to `skip`,
 ```js
 /** @typedef {{ filename: string, previousFilename: string|null, status: string, additions: number, deletions: number, patch: string|null }} PrFile   patch null when GitHub omits it */
 /** @typedef {{ number: number, title: string, body: string, draft: boolean, author: string, headRef: string,
- *   headRepo: string, headSha: string, labels: string[], validLabels: string[] }} PrFacts   headRepo is owner/name */
+ *   headRepo: string, headSha: string, baseRef: string|null, labels: string[], validLabels: string[] }} PrFacts   headRepo is owner/name */
 /** @typedef {{ eventName: string, action?: string|null, repo: string, pr: PrFacts|null, closingRefs: Array<{ keyword: string, owner: string|null, repo: string|null, number: number }>,
  *   issue: IssueFacts|null, noIssueLabeledAt: string|null, headArrivedAt: string|null, files: PrFile[], stateTemplate: string|null }} PrMetadataFacts
  *   issue: the single closing reference's issue, else null; files: only for Spike issues, else []; headArrivedAt: the newest arrival on the PR branch (repository activity timestamp; its SHA must be the head), or a later head_ref_force_pushed, reopened, base_ref_changed or automatic_base_change_succeeded event, read only when no-issue is present on a PR whose head repository is this one; action: the payload action, `synchronize` and `reopened` void no-issue */
@@ -1432,6 +1438,10 @@ Acceptance runs on a throwaway project `gw-acceptance` with a small Node stack a
 ---
 
 ## 21. Review notes
+
+### 2026-12-23: standalone tasks (#355)
+
+Trusted parentless tasks with size S or M can be claimed and merged without an epic. Child Serves checks, hotfixes, required reviews and checks stay strict. Standalone PRs target `main`.
 
 ### 2026-12-23: stage 1a diagnostics (#352)
 

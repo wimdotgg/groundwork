@@ -12,9 +12,21 @@ const cases = JSON.parse(await readFile(new URL('./fixtures/pr-metadata.json', i
 const config = await loadConfig({ root: configRoot });
 const REPO = { owner: 'wimdotgg', repo: 'groundwork' };
 
+function withEpicCriteria(facts) {
+  if (!facts.issue) return facts;
+  const ancestors = facts.issue.ancestors.map((ancestor) => (
+    ancestor.type === 'Epic' && !Object.hasOwn(ancestor, 'criterionIds') ? { ...ancestor, criterionIds: ['E1'] } : ancestor
+  ));
+  return { ...facts, issue: { ...facts.issue, ancestors } };
+}
+
 async function factsFor(testCase) {
-  if (testCase.facts) return testCase.facts;
-  const client = testCase.routes ? createFixtureClient(testCase.routes) : undefined;
+  if (testCase.facts) return withEpicCriteria(testCase.facts);
+  const routes = structuredClone(testCase.routes);
+  for (const response of Object.values(routes ?? {})) {
+    if (response.data?.type?.name === 'Epic' && !response.data.body) response.data.body = '## Success criteria\n- [ ] E1 done\n';
+  }
+  const client = routes ? createFixtureClient(routes) : undefined;
   const { eventName, payload, env } = testCase;
   return collect({ eventName, payload, env, repo: REPO, client, config, root });
 }
@@ -38,6 +50,13 @@ for (const testCase of cases) {
     assert.deepEqual(result.actions, testCase.expected.actions);
   });
 }
+
+test('collect reads baseRef from the live pull', async () => {
+  const testCase = structuredClone(cases.find((entry) => entry.description.startsWith('end-to-end: ready PR')));
+  const pull = testCase.routes['GET /repos/wimdotgg/groundwork/pulls/7'];
+  pull.data.base = { ref: 'main' };
+  assert.equal((await factsFor(testCase)).pr.baseRef, 'main');
+});
 
 const UPDATE_TYPE_CASES = [
   ['single patch pair', 'Bump a from 1.2.3 to 1.2.4', '', 'patch'],

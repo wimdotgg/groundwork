@@ -5,9 +5,9 @@ import { normalizeLabel, sameLogin, validLabels } from './trust.mjs';
 /** @typedef {'Epic'|'Feature'|'Bug'|'Chore'|'Spike'} IssueType */
 /** @typedef {'done'|'needs-decision'|'queued'|'in-review'|'claimed'|'orphaned'|'proposed'|'blocked'|'ready'} Status */
 /** @typedef {{ number: number, state: 'open'|'closed', merged: boolean, draft: boolean, inMergeQueue: boolean,
- *   released: boolean, headRepo: string, createdAt: string, lastAgentCommentAt: string|null }} PullFacts */
+ *   released: boolean, headRepo: string, createdAt: string, lastAgentCommentAt: string|null, labels: string[] }} PullFacts */
 /** @typedef {{ number: number, title: string, type: string|null, state: 'open'|'closed', stateReason: string|null,
- *   author: string, body: string, labels: string[], validLabels: string[],
+ *   author: string, body: string, labels: string[], validLabels: string[], subIssueCount: number|null,
  *   ancestors: Array<{ number: number, type: string|null, validLabels: string[], criterionIds?: string[] }>,
  *   blockedBy: Array<{ number: number, state: 'open'|'closed' }>,
  *   branch: { exists: boolean, sha: string|null }, claimCommentAt: string|null, claimCommitAt: string|null, pr: PullFacts|null }} IssueFacts
@@ -121,12 +121,19 @@ export function validateIssueBody(issue) {
 }
 
 /**
- * For callers without parent data. Readiness and merge checks need `validateIssueBody`.
+ * For callers without parent data. Readiness and merge checks need `validateTaskBody`.
  * @param {{ type: IssueType|null, body: string }} issue
  * @returns {{ ok: boolean, errors: string[] }}
  */
 export function validateIssueSyntax(issue) {
   return validateIssue(issue, checkSyntaxServes);
+}
+
+/** Readiness and merge checks allow empty Serves only for a standalone task. */
+export function validateTaskBody({ type, body, ancestors }) {
+  const syntax = validateIssueSyntax({ type, body });
+  if (!syntax.ok || ancestors.length === 0) return syntax;
+  return validateServesAncestry({ type, body, ancestors });
 }
 
 /**
@@ -264,6 +271,28 @@ function claimStatus(facts, { config, now }) {
   return { status: 'claimed', reason: `issue/${facts.number} has no PR yet, within the claim window` };
 }
 
+/** @type {IssueType[]} */
+export const STANDALONE_TYPES = ['Feature', 'Bug', 'Chore', 'Spike'];
+
+function smallSizeLabels(labels) {
+  return labels.map(normalizeLabel).filter((label) => label === 'size:s' || label === 'size:m');
+}
+
+export function isStandaloneTask(facts) {
+  const sizes = smallSizeLabels(facts.validLabels);
+  return STANDALONE_TYPES.includes(facts.type) && facts.ancestors.length === 0 && facts.subIssueCount === 0
+    && sizes.length === 1 && !hasLabel(facts.validLabels, 'size:L');
+}
+
+function standaloneRefusal(facts) {
+  if (facts.subIssueCount > 0) return 'standalone task has sub-issues; claim one of its sub-issues';
+  if (hasLabel(facts.validLabels, 'size:L')) return 'standalone task has size:L; split it first';
+  const sizes = smallSizeLabels(facts.validLabels);
+  if (sizes.length !== 1) return `standalone task needs ${sizes.length === 0 ? 'size:S or size:M' : 'exactly one of size:S or size:M'}`;
+  if (facts.subIssueCount === null || facts.subIssueCount === undefined) return 'standalone task has an unknown sub-issue count';
+  return 'no accepted ancestor';
+}
+
 function acceptance(facts, config) {
   if (facts.type === 'Epic') {
     return hasLabel(facts.validLabels, 'accepted')
@@ -273,7 +302,9 @@ function acceptance(facts, config) {
   const acceptedEpic = facts.ancestors.some((ancestor) => ancestor.type === 'Epic' && hasLabel(ancestor.validLabels, 'accepted'));
   if (acceptedEpic) return { accepted: true, reason: 'accepted ancestor' };
   if (isHotfixLane(facts, config)) return { accepted: true, reason: 'hotfix lane' };
-  return { accepted: false, reason: 'no accepted ancestor' };
+  if (isStandaloneTask(facts)) return { accepted: true, reason: 'standalone task' };
+  const detail = facts.ancestors.length === 0 && STANDALONE_TYPES.includes(facts.type) ? `; ${standaloneRefusal(facts)}` : '';
+  return { accepted: false, reason: `no accepted ancestor${detail}` };
 }
 
 /**
@@ -392,6 +423,7 @@ async function loadPullFacts(client, repoRef, number, config) {
     inMergeQueue: state === 'open' && await isInMergeQueue(client, repoRef, newest.number),
     released: hasMarker(newest.body ?? '', 'released'),
     headRepo: newest.head?.repo?.full_name ?? '',
+    labels: (newest.labels ?? []).map(labelName).filter(Boolean),
     createdAt: newest.created_at,
     lastAgentCommentAt: newestCreatedAt(comments, (comment) => sameLogin(comment.user?.login, config.accounts.agent)),
   };
@@ -426,6 +458,7 @@ export async function loadIssueFacts(client, { owner, repo, number }, { config }
     body: issue.body ?? '',
     labels,
     validLabels: valid,
+    subIssueCount: typeof issue.sub_issues_summary?.total === 'number' ? issue.sub_issues_summary.total : null,
     ancestors,
     blockedBy: blockers.map((blocker) => ({ number: blocker.number, state: openOrClosed(blocker.state) })),
     branch,

@@ -1,7 +1,7 @@
 import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.mjs';
 import { loadConfig, loadHotspots, repoRoot } from '../lib/config.mjs';
 import {
-  deriveStatus, isHotfixLane, leaseState, loadIssueFacts, normalizeIssueBody, validateIssueBody,
+  STANDALONE_TYPES, deriveStatus, isHotfixLane, leaseState, loadIssueFacts, normalizeIssueBody, validateTaskBody,
 } from '../lib/issue-model.mjs';
 import { parseSections } from '../lib/markdown.mjs';
 import { isTrustedAuthor, normalizeLabel, validLabels } from '../lib/trust.mjs';
@@ -21,6 +21,7 @@ const NO_PRIORITY = 4;
 const PRIORITY_LABEL = /^priority:p([0-3])$/;
 const TASK_SIZES = ['size:s', 'size:m'];
 const LOAD_CONCURRENCY = 4;
+const GROUPING_REASON = 'grouping issue; claim one of its sub-issues';
 
 const hasLabel = (labels, name) => labels.some((label) => normalizeLabel(label) === name);
 const labelName = (label) => (typeof label === 'string' ? label : label?.name);
@@ -47,7 +48,7 @@ function candidateFrom(issue, { epic, position }, config) {
   const candidate = { number: issue.number, epic, position };
   if (ineligible) return { ...candidate, skipEntry: { number: issue.number, ...ineligible } };
   const openBlockers = issue.issue_dependencies_summary?.blocked_by ?? 0;
-  if (openBlockers <= 0) return candidate;
+  if (typeof openBlockers !== 'number' || !(openBlockers > 0)) return candidate;
   const reason = `${openBlockers} open blocker${openBlockers === 1 ? '' : 's'}`;
   return { ...candidate, skipEntry: { number: issue.number, code: 'blocked', reason } };
 }
@@ -79,7 +80,14 @@ async function epicPriority({ client, repoRef, config }, epic) {
   return priorityRank(validLabels({ labels, timeline }, config));
 }
 
-/** Open sub-issues of every open Epic, then open Bugs labelled `priority:p0` that no epic walk reached. */
+function isOutsideEpicCandidate(issue) {
+  const type = issue.type?.name;
+  const standalone = issue.parent_issue_url == null && STANDALONE_TYPES.includes(type);
+  const hotfix = type === 'Bug' && hasLabel((issue.labels ?? []).map(labelName).filter(Boolean), 'priority:p0');
+  return standalone || hotfix;
+}
+
+/** Open sub-issues of every open Epic, then eligible standalone tasks and hotfixes not reached by a walk. */
 async function findCandidates(context) {
   const { client, repoRef, config } = context;
   const candidates = [];
@@ -89,14 +97,19 @@ async function findCandidates(context) {
     await collectChildren(context, { parent: epic.number, depth: 1 }, { epic: epic.number, position: 0, found: candidates });
   }
   const seen = new Set(candidates.map((candidate) => candidate.number));
-  for (const bug of await listIssues(client, repoRef, { type: 'Bug', labels: 'priority:p0' })) {
-    if (!seen.has(bug.number)) candidates.push(candidateFrom(bug, { epic: null, position: bug.number }, config));
+  for (const issue of await listIssues(client, repoRef, {})) {
+    if (seen.has(issue.number) || !isOutsideEpicCandidate(issue)) continue;
+    const candidate = candidateFrom(issue, { epic: null, position: issue.number }, config);
+    if (issue.sub_issues_summary?.total > 0 && !candidate.skipEntry) {
+      candidate.skipEntry = { number: issue.number, code: 'grouping', reason: GROUPING_REASON };
+    }
+    candidates.push(candidate);
   }
   return { candidates, epicRanks };
 }
 
 function skipReasonForFresh(facts) {
-  const body = validateIssueBody({ type: facts.type, body: facts.body });
+  const body = validateTaskBody({ type: facts.type, body: facts.body, ancestors: facts.ancestors });
   if (hasLabel(facts.labels, 'needs-format')) return { code: 'needs-format', reason: 'needs-format label' };
   if (!body.ok) return { code: 'needs-format', reason: body.errors[0] };
   const sizeCount = TASK_SIZES.filter((size) => hasLabel(facts.validLabels, size)).length;
@@ -113,9 +126,13 @@ function takeoverReason(facts, { config, now }) {
 }
 
 const withoutClaim = (facts) => ({ ...facts, branch: { exists: false, sha: null }, pr: null });
+const groupingRefusal = (facts) => facts.subIssueCount > 0
+  ? { code: 'grouping', reason: GROUPING_REASON } : null;
 
 /** A takeover must still meet everything except the claim itself. */
 function unmetWithoutClaim(facts, context) {
+  const grouping = groupingRefusal(facts);
+  if (grouping) return grouping;
   const { status, reason } = deriveStatus(withoutClaim(facts), context);
   return status === 'ready' ? null : { code: status, reason };
 }
@@ -129,9 +146,18 @@ function unmetWithoutClaim(facts, context) {
 export function unmetReadiness(facts, context) {
   const ineligible = ineligibleReason({ type: facts.type, author: facts.author }, context.config);
   if (ineligible) return ineligible;
+  const grouping = groupingRefusal(facts);
+  if (grouping) return grouping;
   const { status, reason } = deriveStatus(facts, context);
   if (status !== 'ready') return { code: status, reason };
   return skipReasonForFresh(facts);
+}
+
+function rankKey(candidate, hotfix, takeover) {
+  const { facts, epic, position, epicRank } = candidate;
+  if (hotfix) return [takeover ? 0 : 1, 0, 0, epic ?? 0, position];
+  const rank = epic === null ? priorityRank(facts.validLabels) : epicRank;
+  return [takeover ? 0 : 1, 1, rank, epic ?? Number.MAX_SAFE_INTEGER, position];
 }
 
 /**
@@ -144,8 +170,11 @@ export function classify({ facts, epic, position, epicRank }, context) {
   const ineligible = ineligibleReason({ type: facts.type, author: facts.author }, context.config);
   if (ineligible) return skip(ineligible.code, ineligible.reason);
   const hotfix = isHotfixLane(facts, context.config);
-  if (epic === null && !hotfix) return skip('proposed', 'p0 Bug with a parent outside an open epic');
+  if (epic === null && !hotfix && facts.ancestors.length > 0) return skip('proposed', 'p0 Bug with a parent outside an open epic');
   const { status, reason } = deriveStatus(facts, context);
+  if (status === 'claimed' && hasLabel(facts.pr?.labels ?? [], 'needs-decision')) {
+    return skip('needs-decision', `PR #${facts.pr.number} carries needs-decision`);
+  }
   const takeover = status === 'claimed' ? takeoverReason(facts, context) : null;
   const unmet = takeover ? unmetWithoutClaim(facts, context) : unmetReadiness(facts, context);
   if (unmet) return skip(unmet.code, unmet.reason);
@@ -153,7 +182,7 @@ export function classify({ facts, epic, position, epicRank }, context) {
     kind: takeover ? 'takeover' : 'fresh', number: facts.number, pr: facts.pr?.number ?? null, epic, title: facts.title,
     reason: takeover ?? reason,
   };
-  const key = [takeover ? 0 : 1, hotfix ? 0 : 1, hotfix ? 0 : epicRank, epic ?? 0, position];
+  const key = rankKey({ facts, epic, position, epicRank }, hotfix, takeover);
   const touches = parseSections(normalizeIssueBody(facts.type, facts.body)).byName.Touches ?? '';
   return { ranked: { pick, key, touches } };
 }

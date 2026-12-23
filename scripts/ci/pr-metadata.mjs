@@ -5,7 +5,7 @@ import { runValidator } from '../lib/ci.mjs';
 import { CONFIG_DIR } from '../lib/config.mjs';
 import { GitHubError, apiPath } from '../lib/github.mjs';
 import {
-  ISSUE_TYPES, TITLE_TYPES, isHotfixLane, loadIssueFacts, normalizeIssueBody, parseConventionalTitle, validateIssueBody,
+  ISSUE_TYPES, TITLE_TYPES, isHotfixLane, isStandaloneTask, loadIssueFacts, normalizeIssueBody, parseConventionalTitle, validateTaskBody,
 } from '../lib/issue-model.mjs';
 import {
   criterionIds, findClosingRefs, parseSections, parseTable,
@@ -19,7 +19,7 @@ import {
 /** @typedef {import('../lib/issue-model.mjs').IssueFacts} IssueFacts */
 /** @typedef {{ filename: string, previousFilename: string|null, status: string, additions: number, deletions: number, patch: string|null }} PrFile */
 /** @typedef {{ number: number, title: string, body: string, draft: boolean, author: string, headRef: string,
- *   headRepo: string, headSha: string, labels: string[], validLabels: string[] }} PrFacts   headRepo is owner/name */
+ *   headRepo: string, headSha: string, baseRef: string|null, labels: string[], validLabels: string[] }} PrFacts   headRepo is owner/name */
 /** @typedef {{ eventName: string, action?: string|null, repo: string, pr: PrFacts|null, closingRefs: Array<{ keyword: string, owner: string|null, repo: string|null, number: number }>,
  *   issue: IssueFacts|null, noIssueLabeledAt: string|null, headArrivedAt: string|null, files: PrFile[], stateTemplate: string|null,
  *   commitAuthors: string[], renamedBy: string[] }} PrMetadataFacts
@@ -218,6 +218,7 @@ export async function collect(ctx) {
     headRef: pull.head.ref,
     headRepo: pull.head.repo?.full_name ?? '',
     headSha: pull.head.sha,
+    baseRef: livePull.base?.ref ?? null,
     labels,
     validLabels: validLabels({ labels, timeline }, ctx.config),
   };
@@ -366,14 +367,14 @@ function closingRefErrors(facts) {
 
 function isAccepted(issue, config) {
   const acceptedEpic = issue.ancestors.some((ancestor) => ancestor.type === 'Epic' && hasLabel(ancestor.validLabels, ACCEPTED_LABEL));
-  return acceptedEpic || isHotfixLane(issue, config);
+  return acceptedEpic || isHotfixLane(issue, config) || isStandaloneTask(issue);
 }
 
 // The needs-format label is set by a workflow that can lag or be removed, so the body is validated here too.
 // Validation messages can quote issue text, hence the code spans. Unsupported types are reported by the caller.
 function bodyErrors(issue) {
   if (!ISSUE_TYPES.includes(issue.type)) return [];
-  const validation = validateIssueBody({ type: issue.type, body: issue.body });
+  const validation = validateTaskBody({ type: issue.type, body: issue.body, ancestors: issue.ancestors });
   return validation.errors.map((error) => `Issue #${issue.number} body is invalid: ${inlineCode(error)}`);
 }
 
@@ -386,10 +387,18 @@ function issueErrors(issue, config) {
   if (hasLabel(issue.labels, NEEDS_FORMAT_LABEL)) errors.push(`${ref} is marked needs-format`);
   errors.push(...bodyErrors(issue));
   if (!isTrustedAuthor({ login: issue.author, kind: 'issue' }, config)) errors.push(`${ref} was authored by ${inlineCode(issue.author)}, not a trusted account`);
-  if (!isAccepted(issue, config)) errors.push(`${ref} has no ancestor epic with a valid accepted label and is not a hotfix`);
+  if (!isAccepted(issue, config)) {
+    errors.push(`${ref} has no ancestor epic with a valid accepted label and is not a hotfix or standalone task with exactly one of size:S or size:M, no size:L and no sub-issues`);
+  }
   const openBlockers = issue.blockedBy.filter((blocker) => blocker.state === 'open');
   if (openBlockers.length > 0) errors.push(`${ref} is blocked by open ${openBlockers.map((blocker) => `#${blocker.number}`).join(', ')}`);
   return errors;
+}
+
+function standaloneBaseErrors(facts, config) {
+  const { issue } = facts;
+  if (!issue || !isStandaloneTask(issue) || isHotfixLane(issue, config) || facts.pr.baseRef === 'main') return [];
+  return [`Issue #${issue.number} is standalone; the PR base must be main`];
 }
 
 function dependabotIssueErrors(issue) {
@@ -532,7 +541,7 @@ export function evaluate(facts, config) {
   const isDependabot = isDependabotAuthor(facts.pr.author, config);
   const evidence = evidenceTable(facts.pr.body);
   const errors = [...staleNoIssueError(facts), ...dependabotTamperErrors(facts, config), ...closingRefErrors(facts)];
-  if (facts.issue) errors.push(...issueErrors(facts.issue, config));
+  if (facts.issue) errors.push(...issueErrors(facts.issue, config), ...standaloneBaseErrors(facts, config));
   if (isDependabot) errors.push(...dependabotIssueErrors(facts.issue));
   if (!isDependabot) errors.push(...branchErrors(facts));
   errors.push(...headRepoErrors(facts));

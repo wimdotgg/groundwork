@@ -13,6 +13,7 @@ Canonical rules for every agent harness in this repo. Spec: [docs/spec.md](docs/
 - Act only as the agent App bot (`accounts.agent` in `.github/groundwork/config.json`). Never write to GitHub under another login, whatever `gh` or Git are logged in as.
 - Every GitHub write goes through `node scripts/agent/token.mjs exec -- <gh or git command>`, enqueue and `gh pr ready` included. It mints an installation token and sets the bot name and noreply email on commits. A bare `git push` and every bare `gh` or `gh.exe` call, reads included, are denied outright. `gh api` writes are forbidden even through the wrapper. That means no `-X`, `--method`, `-f`, `-F`, `--field`, `--raw-field` or `--input`: use the `gh` subcommand (`gh issue edit --type`, `--parent`, `--add-blocked-by`; `gh pr review --comment --body-file`) or stop and ask. GraphQL reads go through the scripts' client, not `gh api`.
 - Pace writes: at most 5 issue creations and 10 comments per minute, a pause between bulk writes, no polling loops against the API.
+- Chat intake: before editing a tracked file for a plain work request, reuse a suitable open issue or create one from its template with `node scripts/agent/token.mjs exec -- gh issue create`. If the agent identity is missing, keep the draft issue text, show the setup instruction `token.mjs` prints, and never use the owner login.
 
 ## Never
 
@@ -36,7 +37,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
 | Merge release PRs or push tags | Tags: `.github/groundwork/rulesets/release-tag-creation.json` lets only the release App create `v*` tags; `release-tag-immutability.json` blocks delete and update. Release PRs: `rulesets/main.json` requires code-owner review, and release PRs edit `version.txt` and `.release-please-manifest.json` (`.github/CODEOWNERS`). Tags outside `v*`, and an agent enqueuing a release PR once the owner has approved it: none, text only. |
 | Close epics | none, text only |
 | Change secrets, rulesets, environments or repo settings through the API | `.claude/settings.json` denies `gh api` writes under `token.mjs exec` whose command contains `rulesets`, `environments` or `secrets`. Server side, the agent App has no Administration, Secrets, Variables or Environments permission (spec 2.2). `gh secret set`, `gh variable set` and `gh repo edit` match no deny rule. `.github/groundwork/` PRs need owner review (`.github/CODEOWNERS`). |
-| Stack PRs | `.claude/settings.json` denies `gh stack`. No check rejects a PR whose base is not `main`: otherwise none, text only. |
+| Stack PRs | `.claude/settings.json` denies `gh stack`. `PR metadata` fails a standalone, non-hotfix PR whose base is not `main`; other PRs stay text only. |
 | Delete or skip tests, lower thresholds or add suppressions without `integrity-exception` | `test-integrity` job in `.github/workflows/ci.yml` runs `scripts/ci/test-integrity.mjs`; the required `Check` job needs it. Patterns and globs: `testIntegrity` in `.github/groundwork/config.json`. |
 | Push to `main`; push forced | `.claude/settings.json` denies an unwrapped `git push` or `git -C * push` outright. Under `token.mjs exec`, also with `git -C <dir>`, it denies a push with `-f`, any `--force` flag or a `+` refspec, and one naming `main` as `origin main` right after `push`, as the last argument, as `:main` or as `refs/heads/main`. Other forms match no rule, such as `git push upstream main --tags` and `git push origin HEAD` on `main`. Server side: `rulesets/main.json` (pull request required, `non_fast_forward`) refuses any push to `main`, and `rulesets/issue-branches.json` (`non_fast_forward`) a forced push to `issue/*`; both also stop `force: true` API calls on those refs. Other branches have no server check. |
 | Rebase | `.claude/settings.json` denies `git rebase` and `git pull --rebase`, plain or under `token.mjs exec`; `git pull -r` and `git -C <dir> rebase` match no rule. Server side: `rulesets/issue-branches.json` refuses the push of a rebased `issue/*` only when pushed history is rewritten; a rebase of unpushed commits onto the remote `issue/N` pushes as a fast-forward and passes. |
@@ -76,7 +77,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
 ## Issue model (4)
 
 - Types: Epic, Feature, Bug, Chore, Spike (4.1). Depth 2, depth 3 only past 12 tasks. Max 12 sub-issues per parent.
-- Criterion IDs: epic `E1..`, task `AC1..`; `## Serves` names the epic IDs (4.2).
+- Criterion IDs: epic `E1..`, task `AC1..`; a child's `## Serves` names its nearest epic's IDs, and a standalone task may leave it empty (4.2).
 - Create issues from the markdown twins in `.github/groundwork/templates/`. Forms do not apply to API or CLI issues (4.3).
 - Required headings (4.3):
   - Epic: `## Goal`, `## Success criteria`, `## Constraints`, `## Plan`, `## Decisions`, `## Open questions`.
@@ -84,7 +85,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
   - Bug: Feature headings plus `## Reproduction` and `## Expected vs actual`.
   - Spike: `## Question`, `## Serves`, `## Timebox`, `## Output`.
 - Status is derived from facts, not labels (4.4).
-- Definition of Ready (checked before claim): accepted ancestor epic (or hotfix lane); required sections present, `needs-format` absent, parent present, depth within limits; every AC observable; no open blockers; `size:S` or `size:M`; trusted author.
+- Definition of Ready (checked before claim): accepted ancestor epic, hotfix lane, or parentless standalone task; required sections present, `needs-format` absent, parent and depth rules met, no sub-issues; every AC observable; no open blockers; exactly one of `size:S` or `size:M`, no `size:L`; trusted author.
 - Definition of Done: every AC mapped to evidence in the PR; `Check` green, tests added, failing test first for bugs; docs updated where behavior changed; no changes outside scope; every review finding fixed or answered; `## State` complete and handover comment posted (4.5).
 - Bugs start with a failing test. A `priority:p0` bug applied by the owner is the hotfix lane (4.6).
 - Spike output is `docs/decisions/<N>-<slug>.md`, title `docs(spike): ...`; after merge append a dated line to the epic's `## Decisions`.
@@ -101,7 +102,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
 
 Run every script as `node scripts/agent/token.mjs exec -- node scripts/agent/<name>.mjs`. Since #225 each one refuses to call GitHub without the wrapper's token, reads included (`next`, `resume`, `review-queue`, `plan-lint`; the hooks already do). Exit codes: 0 done, 1 error or refusal, 3 held by another session.
 
-1. `node scripts/agent/token.mjs exec -- node scripts/agent/next.mjs`: ready task, Definition of Ready met, hotspot free. Takeover candidates first, then `priority:p0`, epic priority (ties by epic number), sub-issue order. Nothing ready: stop and report the skipped reasons.
+1. `node scripts/agent/token.mjs exec -- node scripts/agent/next.mjs`: ready task, Definition of Ready met, hotspot free. Takeover candidates first, then `priority:p0`, epic priority (ties by epic number), sub-issue order. Standalone tasks use their own priority after epics of equal priority, then issue number. Nothing ready: stop and report the skipped reasons.
 2. `claim N --session <id> --agent <model>/<harness>`:
    - empty commit `chore(claim): #N [session <id>]` via `POST /git/commits` (tree and parent from `main`), no author or committer dates;
    - `POST /git/refs` for `refs/heads/issue/N`. Only HTTP 201 means claimed;
@@ -122,10 +123,10 @@ Run every script as `node scripts/agent/token.mjs exec -- node scripts/agent/<na
 - A claim is a lease only while the PR is draft. Ready, queued and awaiting-owner PRs never expire.
 - Lease expires after the configured lease (`limits.draftLeaseMinutes`, default 4 hours) without an agent-account PR comment (claim, checkpoint, takeover each post one), falling back to the PR `created_at`. PR `updated_at` and commit dates are not used.
 - A ref with no PR expires 15 minutes after the pointer comment, or when there is none, after the claim commit's committer date (GitHub stamps it, since `claim` creates it through the API).
-- Takeover candidates: draft PRs with an expired lease or the `<!-- groundwork:released -->` body marker, and no `needs-decision` label. Release adds the marker; takeover removes it.
+- Takeover candidates: draft PRs with an expired lease or the `<!-- groundwork:released -->` body marker, and no `needs-decision` on the issue or PR. Release adds the marker; takeover removes it.
 - Takeover is compare-and-swap: read head SHA, create `chore(claim): #N takeover [session <id>]` with that parent, then `PATCH /git/refs/heads/issue/N` with `force: false`. If the head moved, the update fails; move on. Winner posts a takeover comment.
 - A head that is another session's takeover commit, younger than `claimWithoutPrMinutes` (15), holds the PR: `claim` exits 3.
-- `next` offers a takeover only while the task passes every status check except `claimed` (format and size are not re-checked). A direct `claim N` on a takeover candidate does not re-check it (accepted gap).
+- `next` offers a takeover only while the task passes every status check except `claimed`. Format is not re-checked; size is re-checked only for standalone tasks. A direct `claim N` on a takeover candidate does not re-check it (accepted gap).
 - A revived worker runs `resume` first and stops if the PR footer names another session.
 - Takeover continues from `resume` output; never restart the task.
 - `needs-decision` releases the claim: comment the question and options on the issue, apply the label to the issue, then run `node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --decision --session <id>`. It exits 1 and changes nothing without the issue label; a PR label does not count. A ready PR turns back to draft, the PR stays open with its `## State`, and the released marker makes it a takeover candidate.
