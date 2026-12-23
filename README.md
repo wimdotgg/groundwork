@@ -27,6 +27,8 @@ node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs bootstrap --
 
 Part 2 of `docs/setup.md` has the full per-project path, including pass 2 and updating a project with `node scripts/agent/token.mjs exec -- node scripts/kit-update.mjs <vX.Y.Z>`.
 
+For chat intake, `node scripts/gw.mjs start --type Feature --size S --title "Add example" --body-file draft.md` validates a draft from `.github/groundwork/templates/`, then creates it through the agent App wrapper. Reuse an issue explicitly with `node scripts/gw.mjs start --issue N`; `--type Feature` also checks its type. Both paths print the claim command. This is only the intake helper, never a general-purpose CLI.
+
 To turn a repository you already have into a project in place, see [docs/adopt.md](docs/adopt.md).
 
 ## Docs
