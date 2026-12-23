@@ -145,6 +145,17 @@ test('summary is appended to the file, or written to stdout when GITHUB_STEP_SUM
   });
 });
 
+test('runValidator prints rendered failure reasons to the job log', async () => {
+  await withFixture(async (fixture) => {
+    let printed = '';
+    const outcome = result('fail', { errors: ['bad metadata', 'add Closes #N'] });
+    const code = await run(validatorReturning(outcome), fixture, { stdout: (value) => { printed += value; } });
+    assert.equal(code, 1);
+    assert.match(printed, /bad metadata/);
+    assert.match(printed, /add Closes #N/);
+  });
+});
+
 test('result.log lines go to stdout even when the summary goes to the file', async () => {
   await withFixture(async (fixture) => {
     let printed = '';
