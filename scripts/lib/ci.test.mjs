@@ -69,7 +69,9 @@ test('exit codes: pass and skip are 0, fail is 1, thrown error is 2', async () =
     assert.equal(await run(validatorReturning(result('skip')), fixture), 0);
     assert.equal(await run(validatorReturning(result('fail', { errors: ['bad'] })), fixture), 1);
     const throwing = validatorReturning(null, { collect: async () => { throw new GitHubError('boom\nsecond line'); } });
-    assert.equal(await run(throwing, fixture), 2);
+    let printed = '';
+    assert.equal(await run(throwing, fixture, { stdout: (value) => { printed += value; } }), 2);
+    assert.match(printed, /boom second line/);
     const summary = await readFile(fixture.summaryPath, 'utf8');
     assert.match(summary, /boom second line/);
   });
@@ -148,11 +150,52 @@ test('summary is appended to the file, or written to stdout when GITHUB_STEP_SUM
 test('runValidator prints rendered failure reasons to the job log', async () => {
   await withFixture(async (fixture) => {
     let printed = '';
-    const outcome = result('fail', { errors: ['bad metadata', 'add Closes #N'] });
+    const outcome = result('fail', {
+      errors: ['bad metadata', 'add Closes #N'],
+      warnings: ['warning text'],
+      log: ['validator log line'],
+    });
     const code = await run(validatorReturning(outcome), fixture, { stdout: (value) => { printed += value; } });
+    const rendered = `${renderSummary('demo', outcome)}\n`;
     assert.equal(code, 1);
     assert.match(printed, /bad metadata/);
     assert.match(printed, /add Closes #N/);
+    assert.equal(printed, `validator log line\n${rendered}`);
+    for (const text of ['bad metadata', 'add Closes #N', 'warning text', 'validator log line']) {
+      assert.equal(printed.split(text).length - 1, 1, text);
+    }
+    assert.equal(await readFile(fixture.summaryPath, 'utf8'), rendered);
+  });
+});
+
+test('no summary file prints the complete failure summary exactly once', async () => {
+  await withFixture(async (fixture) => {
+    let printed = '';
+    const outcome = result('fail', { errors: ['bad metadata', 'add Closes #N'], log: ['not printed locally'] });
+    const env = baseEnv(fixture, { GITHUB_STEP_SUMMARY: undefined });
+    const code = await run(validatorReturning(outcome), fixture, { env, stdout: (value) => { printed += value; } });
+    assert.equal(code, 1);
+    assert.equal(printed, `${renderSummary('demo', outcome)}\n`);
+  });
+});
+
+test('Actions job log output stops workflow commands from rendered reasons', async () => {
+  await withFixture(async (fixture) => {
+    let printed = '';
+    const outcome = result('fail', { errors: ['bad metadata\n::error::injected\nprefix ##[warning] injected'] });
+    const env = baseEnv(fixture, { GITHUB_ACTIONS: 'true' });
+    const code = await run(validatorReturning(outcome), fixture, { env, stdout: (value) => { printed += value; } });
+    assert.equal(code, 1);
+    const lines = printed.trimEnd().split('\n');
+    const stop = lines[0].match(/^::stop-commands::([0-9a-f-]+)$/);
+    assert.ok(stop);
+    assert.equal(lines.at(-1), `::${stop[1]}::`);
+    for (const text of ['::error::injected', 'prefix ##[warning] injected']) {
+      const index = lines.indexOf(text);
+      assert.ok(index > 0, text);
+      assert.ok(index < lines.length - 1, text);
+    }
+    assert.doesNotMatch(await readFile(fixture.summaryPath, 'utf8'), /stop-commands/);
   });
 });
 
@@ -322,16 +365,19 @@ test('error summary has Conclusion error; an action failure keeps the validator 
   });
 });
 
-test('a failing summary write falls back to stdout and exits 2', async () => {
+test('summary write failed output includes reasons and makes no GitHub writes', async () => {
   await withFixture(async (fixture) => {
     let printed = '';
-    const code = await run(validatorReturning(result('pass')), fixture, {
+    const { client, calls } = recorder({});
+    const outcome = result('fail', { errors: ['bad metadata'], log: ['validator log line'] });
+    const code = await run(validatorReturning(outcome), fixture, {
+      createClient: () => client,
       appendFile: async () => { throw new Error('disk full'); },
       stdout: (value) => { printed += value; },
     });
     assert.equal(code, 2);
-    assert.match(printed, /## demo/);
-    assert.match(printed, /disk full/);
+    assert.equal(printed, `validator log line\n${renderSummary('demo', outcome)}\nsummary write failed: disk full\n`);
+    assert.deepEqual(calls, []);
   });
 });
 
