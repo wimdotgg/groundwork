@@ -74,6 +74,9 @@ function readRoutes(repo, { kitInstalled = true, setupState = 'configured', live
     const refs = policies[name] ?? [];
     routes[`GET ${base}/environments/${name}/deployment-branch-policies?per_page=100`] = { status: 200, data: { branch_policies: refs } };
   }
+  const eventPolicy = { id: 7, ...EVENT_POLICY, source_type: 'Repository' };
+  routes[`GET ${base}/actions/policies?has_parents=false&per_page=100`] = { status: 200, data: { policies: [eventPolicy] } };
+  routes[`GET ${base}/actions/policies/7`] = { status: 200, data: eventPolicy };
   return routes;
 }
 
@@ -120,6 +123,82 @@ function succeeded(outcome) {
 const body = (events, line) => events.find((event) => event.line === line)?.body;
 
 const SMALL_LABELS = [{ name: 'accepted', color: '0e8a16', description: 'Epic authorized by the owner' }];
+const EVENT_POLICY = {
+  name: 'protected-labels-events', enforcement: 'active',
+  conditions: { workflow_path: { include: ['.github/workflows/protected-labels.yml'], exclude: [] } },
+  rules: [{ type: 'restrict_action_events', parameters: { allowed_events: ['issues', 'pull_request_target'] } }],
+};
+
+test('applies only the protected-labels event policy', async () => {
+  const root = await makeRoot({ settings: { schemaVersion: 1, actions: { eventPolicies: [EVENT_POLICY] } } });
+  const base = repoPath(CONTROL);
+  const list = `GET ${base}/actions/policies?has_parents=false&per_page=100`;
+  const create = `POST ${base}/actions/policies`;
+  const update = `PUT ${base}/actions/policies/7`;
+  const unrelated = { ...EVENT_POLICY, id: 8, name: 'protected-labels-events-old', source_type: 'Repository' };
+  const summary = { id: 7, ...EVENT_POLICY, source_type: 'Repository' };
+  const reads = (policies, detail = summary) => ({
+    ...readRoutes(CONTROL), [list]: { status: 200, data: { policies } },
+    [`GET ${base}/actions/policies/7`]: { status: 200, data: detail },
+  });
+
+  const created = succeeded(await runOp({ root, groups: ['settings'], reads: reads([unrelated]), writes: okWrites([create]) }));
+  assert.deepEqual(body(created.events, create), EVENT_POLICY);
+  assert.match(created.result.summary, /actions: .*1 created/);
+
+  const updated = succeeded(await runOp({
+    root, groups: ['settings'],
+    reads: reads([unrelated, summary], { ...summary, enforcement: 'evaluate' }), writes: okWrites([update]),
+  }));
+  assert.deepEqual(body(updated.events, update), EVENT_POLICY);
+  assert.match(updated.result.summary, /actions: .*1 updated/);
+
+  const unchanged = succeeded(await runOp({ root, groups: ['settings'], reads: reads([unrelated, summary]) }));
+  assert.match(unchanged.result.summary, /actions: .*1 unchanged/);
+  for (const [outcome, expected] of [[created, [create]], [updated, [update]], [unchanged, []]]) {
+    const writes = outcome.events.filter((event) => event.line.includes('/actions/policies')).map((event) => event.line);
+    assert.deepEqual(writes, expected);
+    assert.equal(outcome.events.some((event) => event.line.startsWith('DELETE')), false);
+  }
+});
+
+test('denied or ambiguous event policy reads stop before every write', async () => {
+  const root = await makeRoot({
+    settings: { schemaVersion: 1, repository: { has_issues: true }, actions: { eventPolicies: [EVENT_POLICY] } },
+  });
+  const base = repoPath(CONTROL);
+  const list = `GET ${base}/actions/policies?has_parents=false&per_page=100`;
+  const detail = `GET ${base}/actions/policies/7`;
+  const summary = { id: 7, ...EVENT_POLICY, source_type: 'Repository' };
+  const response = (data) => ({ status: 200, data });
+  const denied = (status) => ({ status, data: { message: 'denied' } });
+  const cases = [
+    ['list 403', denied(403)], ['list 404', denied(404)],
+    ['detail 403', response({ policies: [summary] }), denied(403)], ['detail 404', response({ policies: [summary] }), denied(404)],
+    ['duplicate', response({ policies: [summary, summary] })],
+    ['case-only', response({ policies: [{ ...summary, name: 'Protected-Labels-Events' }] })],
+    ['non-repository', response({ policies: [{ ...summary, source_type: 'Organization' }] })],
+    ['non-integer id', response({ policies: [{ ...summary, id: '7' }] })],
+    ['detail renamed', response({ policies: [summary] }), response({ ...summary, name: 'other' })],
+    ['detail non-repository', response({ policies: [summary] }), response({ ...summary, source_type: 'Organization' })],
+  ];
+  for (const [name, listResult, detailResult] of cases) {
+    const reads = { ...readRoutes(CONTROL), [list]: listResult };
+    if (detailResult) reads[detail] = detailResult;
+    const outcome = await runOp({ root, groups: ['settings'], reads, writes: okWrites([`PATCH ${base}`]) });
+    assert.ok(outcome.error, name);
+    assert.deepEqual(outcome.events, [], name);
+  }
+});
+
+test('an empty event policy list sends no policy request and reports endpoints only', async () => {
+  const root = await makeRoot({ settings: { schemaVersion: 1, actions: { eventPolicies: [] } } });
+  const reads = readRoutes(CONTROL);
+  delete reads[`GET ${repoPath(CONTROL)}/actions/policies?has_parents=false&per_page=100`];
+  const outcome = succeeded(await runOp({ root, groups: ['settings'], reads }));
+  assert.match(outcome.result.summary, /actions: 0 endpoint\(s\) applied$/m);
+  assert.equal(outcome.events.some((event) => event.line.startsWith('DELETE')), false);
+});
 
 test('exports the admin op contract', () => {
   assert.equal(OP, 'apply-settings');
