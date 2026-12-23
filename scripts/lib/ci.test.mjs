@@ -179,6 +179,14 @@ test('no summary file prints the complete failure summary exactly once', async (
   });
 });
 
+function guardedBlock(printed) {
+  const lines = printed.trimEnd().split('\n');
+  const stop = lines[0].match(/^::stop-commands::([0-9a-f-]+)$/);
+  assert.ok(stop);
+  assert.equal(lines.at(-1), `::${stop[1]}::`);
+  return { lines, token: stop[1] };
+}
+
 test('Actions job log output stops workflow commands from rendered reasons', async () => {
   await withFixture(async (fixture) => {
     let printed = '';
@@ -186,16 +194,58 @@ test('Actions job log output stops workflow commands from rendered reasons', asy
     const env = baseEnv(fixture, { GITHUB_ACTIONS: 'true' });
     const code = await run(validatorReturning(outcome), fixture, { env, stdout: (value) => { printed += value; } });
     assert.equal(code, 1);
-    const lines = printed.trimEnd().split('\n');
-    const stop = lines[0].match(/^::stop-commands::([0-9a-f-]+)$/);
-    assert.ok(stop);
-    assert.equal(lines.at(-1), `::${stop[1]}::`);
+    const block = guardedBlock(printed);
     for (const text of ['::error::injected', 'prefix ##[warning] injected']) {
-      const index = lines.indexOf(text);
+      const index = block.lines.indexOf(text);
       assert.ok(index > 0, text);
-      assert.ok(index < lines.length - 1, text);
+      assert.ok(index < block.lines.length - 1, text);
     }
     assert.doesNotMatch(await readFile(fixture.summaryPath, 'utf8'), /stop-commands/);
+  });
+});
+
+test('Actions pass log lines use fresh stop-commands tokens', async () => {
+  await withFixture(async (fixture) => {
+    const outcome = result('pass', { log: ['validator log line'] });
+    const env = baseEnv(fixture, { GITHUB_ACTIONS: 'true' });
+    const tokens = [];
+    for (let runIndex = 0; runIndex < 2; runIndex += 1) {
+      let printed = '';
+      const code = await run(validatorReturning(outcome), fixture, { env, stdout: (value) => { printed += value; } });
+      assert.equal(code, 0);
+      const block = guardedBlock(printed);
+      assert.deepEqual(block.lines.slice(1, -1), ['validator log line']);
+      tokens.push(block.token);
+    }
+    assert.notEqual(tokens[0], tokens[1]);
+  });
+});
+
+test('Actions execution errors use the stop-commands guard', async () => {
+  await withFixture(async (fixture) => {
+    let printed = '';
+    const throwing = validatorReturning(null, { collect: async () => { throw new Error('boom'); } });
+    const env = baseEnv(fixture, { GITHUB_ACTIONS: 'true' });
+    const code = await run(throwing, fixture, { env, stdout: (value) => { printed += value; } });
+    assert.equal(code, 2);
+    assert.ok(guardedBlock(printed).lines.includes('boom'));
+  });
+});
+
+test('Actions summary write failures use the stop-commands guard', async () => {
+  await withFixture(async (fixture) => {
+    let printed = '';
+    const outcome = result('pass', { log: ['validator log line'] });
+    const env = baseEnv(fixture, { GITHUB_ACTIONS: 'true' });
+    const code = await run(validatorReturning(outcome), fixture, {
+      env,
+      appendFile: async () => { throw new Error('disk full'); },
+      stdout: (value) => { printed += value; },
+    });
+    assert.equal(code, 2);
+    const block = guardedBlock(printed);
+    assert.ok(block.lines.includes('validator log line'));
+    assert.equal(block.lines.at(-2), 'summary write failed: disk full');
   });
 });
 
@@ -362,6 +412,19 @@ test('error summary has Conclusion error; an action failure keeps the validator 
     assert.equal(await run(failing, fixture), 2);
     const summary = await readFile(fixture.summaryPath, 'utf8');
     for (const text of ['bad title', 'w1', 'the details', 'no fixture for POST']) assert.ok(summary.includes(text), text);
+  });
+});
+
+test('a failing summary write falls back to stdout and exits 2', async () => {
+  await withFixture(async (fixture) => {
+    let printed = '';
+    const outcome = result('pass');
+    const code = await run(validatorReturning(outcome), fixture, {
+      appendFile: async () => { throw new Error('disk full'); },
+      stdout: (value) => { printed += value; },
+    });
+    assert.equal(code, 2);
+    assert.equal(printed, `${renderSummary('demo', outcome)}\nsummary write failed: disk full\n`);
   });
 });
 
