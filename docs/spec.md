@@ -228,7 +228,7 @@ Decision records (`docs/decisions/<N>-<slug>.md`) hold spike output and any othe
 
 - Epic success criteria: `E1`, `E2`, ... unique within the epic.
 - Task acceptance criteria: `AC1`, `AC2`, ... unique within the task.
-- A child's `## Serves` names criteria of its nearest Epic (`E2`). It is empty for a standalone task.
+- A child's `## Serves` names criteria of its nearest Epic (`E2`). A standalone task may leave it empty.
 
 ### 4.3 Required body format
 

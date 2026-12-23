@@ -77,7 +77,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
 ## Issue model (4)
 
 - Types: Epic, Feature, Bug, Chore, Spike (4.1). Depth 2, depth 3 only past 12 tasks. Max 12 sub-issues per parent.
-- Criterion IDs: epic `E1..`, task `AC1..`; a child's `## Serves` names its nearest epic's IDs, and a standalone task leaves it empty (4.2).
+- Criterion IDs: epic `E1..`, task `AC1..`; a child's `## Serves` names its nearest epic's IDs, and a standalone task may leave it empty (4.2).
 - Create issues from the markdown twins in `.github/groundwork/templates/`. Forms do not apply to API or CLI issues (4.3).
 - Required headings (4.3):
   - Epic: `## Goal`, `## Success criteria`, `## Constraints`, `## Plan`, `## Decisions`, `## Open questions`.
