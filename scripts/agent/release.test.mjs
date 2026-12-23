@@ -125,19 +125,23 @@ test('decision: refuses a closed PR with exit 1', async () => {
 });
 
 test('decision label: an unlabelled issue is refused before any write', async () => {
-  const { client, writes } = decisionClient({
-    [PULLS]: ok([pull()]), 'GET /repos/o/r/issues/89': ok({ labels: [] }),
-  });
-  await assert.rejects(run(client, 'decision'), refusalWith(1,
-    /explain the question in a comment on the issue.*apply `needs-decision` to the issue.*then rerun/));
-  assert.deepEqual(writes, []);
+  for (const draft of [true, false]) {
+    const { client, writes } = decisionClient({
+      [PULLS]: ok([pull({ draft })]),
+      'GET /repos/o/r/issues/89': ok({ labels: [] }),
+      'POST /graphql': ok({ data: {} }),
+    });
+    await assert.rejects(run(client, 'decision'), refusalWith(1,
+      /issue #89 has no `needs-decision` label: explain the question in a comment on the issue, apply `needs-decision` to it, then rerun/));
+    assert.deepEqual(writes, []);
+  }
 });
 
 test('decision label: a label only on the PR does not satisfy the issue check', async () => {
   const { client, writes } = decisionClient({
     [PULLS]: ok([pull({ labels: [{ name: 'needs-decision' }] })]), 'GET /repos/o/r/issues/89': ok({ labels: [] }),
   });
-  await assert.rejects(run(client, 'decision'), refusalWith(1, /apply `needs-decision` to the issue/));
+  await assert.rejects(run(client, 'decision'), refusalWith(1, /apply `needs-decision` to it/));
   assert.deepEqual(writes, []);
 });
 

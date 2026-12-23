@@ -105,11 +105,10 @@ export function parseCliArguments(argv, env) {
 
 function report({ exitCode, result }, json) {
   if (json) process.stdout.write(`${JSON.stringify(result)}\n`);
-  else if (!result.ok) console.error(result.reason);
-  else if (result.lines) process.stdout.write(result.lines.map((line) => `${line}\n`).join(''));
-  else if (result.alreadyResolved) process.stdout.write(`${result.threadId} already resolved\n`);
-  else process.stdout.write(`${result.threadId}\n`);
-  if (json && !result.ok) console.error(result.reason);
+  else if (result.ok && result.lines) process.stdout.write(result.lines.map((line) => `${line}\n`).join(''));
+  else if (result.ok && result.alreadyResolved) process.stdout.write(`${result.threadId} already resolved\n`);
+  else if (result.ok) process.stdout.write(`${result.threadId}\n`);
+  if (!result.ok) console.error(result.reason);
   return exitCode;
 }
 

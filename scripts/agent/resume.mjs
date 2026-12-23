@@ -256,8 +256,7 @@ function parseCliArguments(argv, env) {
 function report({ exitCode, result }, json) {
   if (json) process.stdout.write(`${JSON.stringify(result)}\n`);
   else if (result.ok) process.stdout.write(`${result.briefing}\n`);
-  else console.error(result.reason);
-  if (json && !result.ok) console.error(result.reason);
+  if (!result.ok) console.error(result.reason);
   return exitCode;
 }
 
