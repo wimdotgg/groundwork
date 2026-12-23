@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createFixtureClient } from '../lib/github.mjs';
 import { resume } from './resume.mjs';
 
@@ -57,6 +59,24 @@ function routes(overrides = {}) {
 }
 
 const run = (overrides, target = TARGET, cfg = config) => resume(createFixtureClient(routes(overrides)), target, { config: cfg });
+const SCRIPT = fileURLToPath(new URL('./resume.mjs', import.meta.url));
+
+function runScript(args) {
+  const stub = `
+    const routes = ${JSON.stringify(routes())};
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(input);
+      const route = routes[\`\${init.method} \${url.pathname}\${url.search}\`]
+        ?? routes[\`\${init.method} \${url.pathname}\${decodeURIComponent(url.search)}\`];
+      if (!route) throw new Error(\`no fixture for \${init.method} \${url.pathname}\${url.search}\`);
+      const response = Array.isArray(route) ? route[0] : route;
+      return new Response(JSON.stringify(response.data), { status: response.status });
+    };`;
+  return spawnSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(stub)}`, SCRIPT, ...args], {
+    env: { ...process.env, GH_TOKEN: 'test', GITHUB_ACTIONS: 'true', GITHUB_TOKEN: 'test', GITHUB_REPOSITORY: 'acme/app' },
+    encoding: 'utf8',
+  });
+}
 
 test('AC1: the briefing holds all eight parts', async () => {
   const { exitCode, result } = await run();
@@ -134,6 +154,17 @@ test('AC4: a PR footer naming another session exits 3', async () => {
   assert.deepEqual([mismatch.result.ok, mismatch.result.session], [false, 's1']);
   assert.equal((await run({}, { ...TARGET, session: 's1' })).exitCode, 0);
   assert.equal((await run()).exitCode, 0);
+});
+
+test('resume wrong-session failures write matching JSON and stderr in --json mode', () => {
+  const reason = 'PR #7 footer names session s1, not other';
+  for (const json of [true, false]) {
+    const result = runScript(['5', '--session', 'other', ...(json ? ['--json'] : [])]);
+    assert.equal(result.status, 3, JSON.stringify({ stdout: result.stdout, stderr: result.stderr }));
+    assert.equal(result.stderr, `${reason}\n`);
+    if (json) assert.deepEqual(JSON.parse(result.stdout), { ok: false, reason, number: 5, session: 's1' });
+    else assert.equal(result.stdout, '');
+  }
 });
 
 test('AC2: with --session, a PR without a footer exits 1 with one reason line; without --session it still resumes', async () => {
