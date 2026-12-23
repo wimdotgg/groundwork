@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 export const GUARDED_FILE_STATES = new Set(['tracked']);
 const TOOLS = new Set(['Edit', 'Write', 'MultiEdit']);
 const ISSUE_BRANCH = /^(issue|epic|plan|sync)\/[1-9][0-9]*$/;
-const GIT_ENV_KEYS = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR'];
+const GIT_ENV_KEYS = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_CEILING_DIRECTORIES', 'GIT_OBJECT_DIRECTORY'];
 const GIT_TIMEOUT_MS = 3000;
 const WARNINGS = {
   input: ['The edit guard received empty or malformed hook input', 'retry the edit; if it repeats, ask the owner to inspect the hook'],
@@ -58,22 +58,30 @@ function resolveTarget(filePath, cwd) {
   if (!statSync(existing).isDirectory()) return { directory: dirname(existing), target: existing };
   return { directory: existing, target: join(existing, ...missing) };
 }
-function isExternalError(error) {
+function isExternalError(error, directory) {
   const text = String(error?.stderr).toLowerCase();
-  return text.includes('not a git repository') || text.includes('must be run in a work tree');
+  if (text.includes('must be run in a work tree')) return true;
+  if (!text.includes('not a git repository')) return false;
+  let current = directory;
+  while (!existsSync(join(current, '.git'))) {
+    const parent = dirname(current);
+    if (parent === current) return true;
+    current = parent;
+  }
+  return false;
 }
 async function repository(directory, run) {
   try {
     const [common, root] = (await run(directory, ['rev-parse', '--path-format=absolute', '--git-common-dir', '--show-toplevel'])).split(/\r?\n/);
     return { common: realpathSync.native(common), root };
   } catch (error) {
-    if (isExternalError(error)) return null;
+    if (isExternalError(error, directory)) return null;
     throw error;
   }
 }
 async function branch(directory, run) {
   try {
-    return await run(directory, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
+    return await run(directory, ['symbolic-ref', '--quiet', 'HEAD']).then((ref) => ref.replace(/^refs\/heads\//, ''));
   } catch (error) {
     if (error.code === 1 && !error.stdout && !error.stderr) return null;
     throw error;
@@ -84,7 +92,8 @@ function samePath(left, right) {
   return normalize(left) === normalize(right);
 }
 async function fileState(directory, file, run) {
-  const tracked = await run(directory, ['--literal-pathspecs', 'ls-files', '--cached', '--', file]);
+  const magic = ['win32', 'darwin'].includes(process.platform) ? ':(literal,icase)' : ':(literal)';
+  const tracked = await run(directory, ['ls-files', '--cached', '--', `${magic}${file}`]);
   if (tracked) return 'tracked';
   try {
     await run(directory, ['check-ignore', '-q', '--', file]);
@@ -94,6 +103,11 @@ async function fileState(directory, file, run) {
     throw error;
   }
 }
+function gwCommand(root, guardFile) {
+  if (existsSync(join(root, 'scripts', 'gw.mjs'))) return 'node scripts/gw.mjs';
+  const fallback = resolve(dirname(guardFile), '..', 'gw.mjs').split(sep).join('/');
+  return `node "${fallback}"`;
+}
 function denyReason(repo, target, currentBranch, sessionId) {
   const file = relative(repo.root, target) || basename(target);
   const location = currentBranch ? `on branch '${currentBranch}'` : 'on a detached HEAD';
@@ -101,12 +115,14 @@ function denyReason(repo, target, currentBranch, sessionId) {
   return `Blocked the edit of ${file} in checkout ${repo.root}.\n`
     + `The checkout is ${location}, not on an issue branch. Every change to a tracked file needs an issue first; nothing was written.\n`
     + 'Next steps, run in that checkout folder:\n'
-    + '1. For an existing issue, run `node scripts/gw.mjs start --issue N`. Otherwise, write the issue text to `.artifacts/issue.md` '
+    + `1. For an existing issue, run \`${repo.gw} start --issue N\`. Otherwise, write the issue text to \`.artifacts/issue.md\` `
     + '(that folder is ignored, so this guard allows it), copy the headings from `.github/groundwork/templates/`, then run '
-    + '`node scripts/gw.mjs start --type Feature --size S --title "TITLE" --body-file .artifacts/issue.md`. '
+    + `\`${repo.gw} start --type Feature --size S --title "TITLE" --body-file .artifacts/issue.md\`. `
     + 'Type is Feature, Bug, Chore or Spike; size is S or M.\n'
-    + `2. Run the claim command it prints, replacing SESSION_ID with ${session}.\n`
-    + '3. Run `git fetch origin`, then `git switch issue/N`, and repeat the edit.';
+    + `2. Run the claim command it prints, replacing SESSION_ID with ${session} and MODEL/HARNESS with this session's model and harness `
+    + '(for example claude-opus-5-6/claude-code).\n'
+    + '3. Run `git fetch origin`, then `git switch issue/N`, and repeat the edit. If git refuses the switch, '
+    + 'commit or move the changes it names, or continue in the worktree it names.';
 }
 
 export async function check(input, { guardFile = fileURLToPath(import.meta.url), runGit: run = runGit } = {}) {
@@ -122,10 +138,11 @@ export async function check(input, { guardFile = fileURLToPath(import.meta.url),
   const gitPath = relative(repo.root, target).split(sep).join('/');
   if (!GUARDED_FILE_STATES.has(await fileState(repo.root, gitPath, run))) return null;
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny',
-    permissionDecisionReason: denyReason(repo, target, currentBranch, input.session_id) } };
+    permissionDecisionReason: denyReason({ ...repo, gw: gwCommand(repo.root, guardFile) }, target, currentBranch, input.session_id) } };
 }
 
 async function readStdin() {
+  process.stdin.setEncoding('utf8');
   let text = '';
   for await (const chunk of process.stdin) text += chunk;
   return text;

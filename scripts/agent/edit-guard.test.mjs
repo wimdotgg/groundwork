@@ -13,6 +13,7 @@ const copyGuard = (root) => {
   const script = join(root, 'scripts', 'agent', 'edit-guard.mjs');
   mkdirSync(dirname(script), { recursive: true });
   copyFileSync(source, script);
+  writeFileSync(join(root, 'scripts', 'gw.mjs'), '');
   return script;
 };
 function git(root, ...args) {
@@ -39,22 +40,23 @@ function childEnv(path = process.env.PATH ?? process.env.Path ?? '') {
 function invoke(repo, changes = {}, options = {}) {
   const input = { session_id: session, cwd: repo.root, tool_name: 'Edit', tool_input: { file_path: repo.file }, ...changes };
   return spawnSync(process.execPath, [repo.script], { input: options.raw ?? JSON.stringify(input), encoding: 'utf8', timeout: 10000,
-    env: childEnv(options.path) });
+    env: { ...childEnv(options.path), ...options.env } });
 }
 function allowed(result) {
   assert.equal(result.status, 0);
   assert.equal(result.stdout, '');
   assert.equal(result.stderr, '');
 }
-function denied(result, branch) {
+function denied(result, branch, { gw = 'node scripts/gw.mjs start', sessionId = session } = {}) {
   assert.equal(result.status, 0);
   assert.equal(result.stderr, '');
   const decision = JSON.parse(result.stdout).hookSpecificOutput;
+  assert.equal(decision.hookEventName, 'PreToolUse');
   assert.equal(decision.permissionDecision, 'deny');
   const reason = decision.permissionDecisionReason;
   const location = branch ? `on branch '${branch}'` : 'on a detached HEAD';
   assert.ok(reason.includes(`The checkout is ${location}, not on an issue branch.`));
-  for (const text of ['node scripts/gw.mjs start', 'git switch issue/N', session]) assert.ok(reason.includes(text), text);
+  for (const text of [gw, 'git switch issue/N', sessionId, 'MODEL/HARNESS', 'worktree it names']) assert.ok(reason.includes(text), text);
   return reason;
 }
 function failOpen(result, problem) {
@@ -71,14 +73,20 @@ function failOpen(result, problem) {
 
 test('denies tracked edits on main, detached HEAD and a feature branch for Edit, Write and MultiEdit', (t) => {
   const repo = fixture(t);
+  const hostile = 'bad"\nSESSION';
+  const hostileReason = denied(invoke(repo, { session_id: hostile }), 'main', { sessionId: 'your session id' });
+  assert.ok(!hostileReason.includes(hostile));
   denied(invoke(repo), 'main');
   for (const branch of ['main', 'feature/work', null]) {
     if (branch && branch !== 'main') git(repo.root, 'switch', '-c', branch);
     else if (!branch) git(repo.root, 'checkout', '--detach');
     for (const tool_name of ['Edit', 'Write', 'MultiEdit']) denied(invoke(repo, { tool_name }), branch);
   }
+  rmSync(join(repo.root, 'scripts', 'gw.mjs'));
+  const gw = `node "${join(repo.root, 'scripts', 'gw.mjs').replaceAll('\\', '/')}" start`;
+  const reason = denied(invoke(repo), null, { gw });
+  assert.ok(reason.includes(`${gw} --issue N`) && reason.includes(`${gw} --type Feature`));
 });
-
 test('branch allowlist accepts four prefixes, denies near misses and never calls gh', (t) => {
   const repo = fixture(t);
   const bin = join(repo.parent, 'bin');
@@ -90,16 +98,16 @@ test('branch allowlist accepts four prefixes, denies near misses and never calls
   const path = `${bin}${process.platform === 'win32' ? ';' : ':'}${process.env.PATH}`;
   for (const name of ['issue/12', 'epic/12', 'plan/12', 'sync/12']) {
     git(repo.root, 'switch', '-c', name);
+    if (name === 'issue/12') git(repo.root, 'tag', 'issue/12');
     allowed(invoke(repo, {}, { path }));
     assert.equal(git(repo.root, 'branch', '--show-current'), name);
   }
-  for (const name of ['issue/x', 'issue/12-foo', 'issues/12', 'feature/issue/12']) {
+  for (const name of ['issue/x', 'issue/12-foo', 'issues/12', 'feature/issue/12', 'issue/0']) {
     git(repo.root, 'switch', '-c', name);
     denied(invoke(repo, {}, { path }), name);
   }
   assert.equal(existsSync(marker), false);
 });
-
 test('ignored files are allowed but tracked wins over an ignore rule', (t) => {
   const repo = fixture(t);
   writeFileSync(join(repo.root, '.gitignore'), 'tracked.txt\nignored.log\n');
@@ -107,7 +115,6 @@ test('ignored files are allowed but tracked wins over an ignore rule', (t) => {
   allowed(invoke(repo, { tool_input: { file_path: join(repo.root, 'ignored.log') } }));
   denied(invoke(repo), 'main');
 });
-
 test('external files outside any repository and in another repository are allowed; non-file tools are ignored', (t) => {
   const repo = fixture(t);
   const other = fixture(t);
@@ -117,8 +124,12 @@ test('external files outside any repository and in another repository are allowe
   allowed(invoke(repo, { cwd: outside, tool_input: { file_path: join(outside, 'file.txt') } }));
   allowed(invoke(repo, { cwd: other.root, tool_input: { file_path: other.file } }));
   allowed(invoke(repo, { tool_name: 'Bash', tool_input: {} }));
+  denied(invoke(repo, {}, { env: { GIT_DIR: join(other.root, '.git') } }), 'main');
+  const broken = join(repo.parent, 'broken');
+  mkdirSync(broken);
+  writeFileSync(join(broken, '.git'), 'gitdir: missing');
+  failOpen(invoke(repo, { cwd: broken, tool_input: { file_path: join(broken, 'file.txt') } }), 'Git refused the repository');
 });
-
 test('branch policy leaves new untracked files allowed by the present one-word policy', (t) => {
   const repo = fixture(t);
   assert.deepEqual([...GUARDED_FILE_STATES], ['tracked']);
@@ -150,9 +161,21 @@ test('denies spaces, brackets, Windows letter case and deleted tracked files cor
   writeFileSync(nested, 'nested');
   git(repo.root, 'add', '--', 'folder [x]/file [1].txt');
   denied(invoke(repo, { tool_input: { file_path: nested } }), 'main');
+  allowed(invoke(repo, { tool_input: { file_path: join(repo.root, 'literal [x]*:.txt') } }));
   if (process.platform === 'win32') denied(invoke(repo, { tool_input: { file_path: repo.file.toUpperCase() } }), 'main');
+  const unicode = join(repo.root, 'tråck😀.txt');
+  writeFileSync(unicode, 'unicode');
+  git(repo.root, 'add', '--', 'tråck😀.txt');
+  const head = `{"session_id":"${session}","cwd":${JSON.stringify(repo.root)},"tool_name":"Write","tool_input":{"content":"`;
+  const middle = '","file_path":';
+  const pathStart = JSON.stringify(join(repo.root, 'tråck'));
+  const length = 65534 - Buffer.byteLength(head + middle + pathStart);
+  const content = '😀'.repeat(Math.floor(length / 4)) + 'x'.repeat(length % 4);
+  const raw = `${head}${content}${middle}${JSON.stringify(unicode)}}}`;
+  denied(invoke(repo, {}, { raw }), 'main');
   rmSync(repo.file);
-  denied(invoke(repo), 'main');
+  if (['win32', 'darwin'].includes(process.platform)) denied(invoke(repo, { tool_input: { file_path: repo.file.toUpperCase() } }), 'main');
+  else denied(invoke(repo), 'main');
 });
 
 test('denies a symlink into the repository and allows an external symlink', (t) => {
