@@ -1,0 +1,148 @@
+import { execFile } from 'node:child_process';
+import { existsSync, realpathSync, statSync } from 'node:fs';
+import { dirname, basename, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const GUARDED_FILE_STATES = new Set(['tracked']);
+const TOOLS = new Set(['Edit', 'Write', 'MultiEdit']);
+const ISSUE_BRANCH = /^(issue|epic|plan|sync)\/[1-9][0-9]*$/;
+const GIT_ENV_KEYS = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR'];
+const GIT_TIMEOUT_MS = 3000;
+const WARNINGS = {
+  input: ['The edit guard received empty or malformed hook input', 'retry the edit; if it repeats, ask the owner to inspect the hook'],
+  path: ['The edit guard received no file path', 'retry the edit; if it repeats, ask the owner to inspect the hook configuration'],
+  missingGit: ['Git was not found', 'put git on PATH, then retry the edit'],
+  timeout: ['Git timed out while checking the edit', 'retry the edit; if it repeats, ask the owner to inspect the repository'],
+  git: ['Git refused the repository or failed while checking it', 'run `git status` in that folder, then retry the edit'],
+  other: ['The edit guard hit an unexpected problem', 'retry the edit; if it repeats, ask the owner to inspect the guard'],
+};
+
+function warning(kind) {
+  const [problem, next] = WARNINGS[kind];
+  return { systemMessage: `${problem}. The edit was not checked. Next step: ${next}.` };
+}
+function failure(error) {
+  if (error.name === 'MissingFilePath') return warning('path');
+  if (error.isGitError && error.code === 'ENOENT') return warning('missingGit');
+  if (error.isGitError && error.killed) return warning('timeout');
+  if (error.isGitError) return warning('git');
+  return warning('other');
+}
+
+function gitEnvironment() {
+  const env = { ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0' };
+  for (const key of GIT_ENV_KEYS) delete env[key];
+  return env;
+}
+function runGit(directory, args) {
+  const options = { encoding: 'utf8', env: gitEnvironment(), timeout: GIT_TIMEOUT_MS, windowsHide: true };
+  return new Promise((resolvePromise, reject) => {
+    execFile('git', ['-C', directory, ...args], options, (error, stdout, stderr) => {
+      if (error) reject(Object.assign(error, { stdout, stderr, isGitError: true }));
+      else resolvePromise(stdout.trim());
+    });
+  });
+}
+
+function resolveTarget(filePath, cwd) {
+  const absolute = resolve(cwd, filePath);
+  let current = absolute;
+  const missing = [];
+  while (!existsSync(current) || (missing.length > 0 && !statSync(current).isDirectory())) {
+    missing.unshift(basename(current));
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  const existing = realpathSync.native(current);
+  if (!statSync(existing).isDirectory()) return { directory: dirname(existing), target: existing };
+  return { directory: existing, target: join(existing, ...missing) };
+}
+function isExternalError(error) {
+  const text = String(error?.stderr).toLowerCase();
+  return text.includes('not a git repository') || text.includes('must be run in a work tree');
+}
+async function repository(directory, run) {
+  try {
+    const [common, root] = (await run(directory, ['rev-parse', '--path-format=absolute', '--git-common-dir', '--show-toplevel'])).split(/\r?\n/);
+    return { common: realpathSync.native(common), root };
+  } catch (error) {
+    if (isExternalError(error)) return null;
+    throw error;
+  }
+}
+async function branch(directory, run) {
+  try {
+    return await run(directory, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
+  } catch (error) {
+    if (error.code === 1 && !error.stdout && !error.stderr) return null;
+    throw error;
+  }
+}
+function samePath(left, right) {
+  const normalize = (value) => process.platform === 'win32' ? value.toLowerCase() : value;
+  return normalize(left) === normalize(right);
+}
+async function fileState(directory, file, run) {
+  const tracked = await run(directory, ['--literal-pathspecs', 'ls-files', '--cached', '--', file]);
+  if (tracked) return 'tracked';
+  try {
+    await run(directory, ['check-ignore', '-q', '--', file]);
+    return 'ignored';
+  } catch (error) {
+    if (error.code === 1 && !error.stderr) return 'new';
+    throw error;
+  }
+}
+function denyReason(repo, target, currentBranch, sessionId) {
+  const file = relative(repo.root, target) || basename(target);
+  const location = currentBranch ? `on branch '${currentBranch}'` : 'on a detached HEAD';
+  const session = typeof sessionId === 'string' && /^[A-Za-z0-9._-]+$/.test(sessionId) ? `'${sessionId}'` : 'your session id';
+  return `Blocked the edit of ${file} in checkout ${repo.root}.\n`
+    + `The checkout is ${location}, not on an issue branch. Every change to a tracked file needs an issue first; nothing was written.\n`
+    + 'Next steps, run in that checkout folder:\n'
+    + '1. For an existing issue, run `node scripts/gw.mjs start --issue N`. Otherwise, write the issue text to `.artifacts/issue.md` '
+    + '(that folder is ignored, so this guard allows it), copy the headings from `.github/groundwork/templates/`, then run '
+    + '`node scripts/gw.mjs start --type Feature --size S --title "TITLE" --body-file .artifacts/issue.md`. '
+    + 'Type is Feature, Bug, Chore or Spike; size is S or M.\n'
+    + `2. Run the claim command it prints, replacing SESSION_ID with ${session}.\n`
+    + '3. Run `git fetch origin`, then `git switch issue/N`, and repeat the edit.';
+}
+
+export async function check(input, { guardFile = fileURLToPath(import.meta.url), runGit: run = runGit } = {}) {
+  if (!TOOLS.has(input.tool_name)) return null;
+  if (typeof input.tool_input?.file_path !== 'string') throw Object.assign(new Error(), { name: 'MissingFilePath' });
+  const { directory, target } = resolveTarget(input.tool_input.file_path, input.cwd);
+  const repo = await repository(directory, run);
+  if (!repo) return null;
+  const currentBranch = await branch(directory, run);
+  if (currentBranch && ISSUE_BRANCH.test(currentBranch)) return null;
+  const ownCommon = realpathSync.native(await run(dirname(guardFile), ['rev-parse', '--path-format=absolute', '--git-common-dir']));
+  if (!samePath(repo.common, ownCommon)) return null;
+  const gitPath = relative(repo.root, target).split(sep).join('/');
+  if (!GUARDED_FILE_STATES.has(await fileState(repo.root, gitPath, run))) return null;
+  return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny',
+    permissionDecisionReason: denyReason(repo, target, currentBranch, input.session_id) } };
+}
+
+async function readStdin() {
+  let text = '';
+  for await (const chunk of process.stdin) text += chunk;
+  return text;
+}
+export async function main({ guardFile, runGit: injectedGit } = {}) {
+  let output;
+  try {
+    let input;
+    try { input = JSON.parse(await readStdin()); } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+    if (!input || typeof input !== 'object' || typeof input.tool_name !== 'string') output = warning('input');
+    else output = await check(input, { guardFile, runGit: injectedGit ?? runGit });
+  } catch (error) {
+    output = failure(error);
+  }
+  if (output) process.stdout.write(`${JSON.stringify(output)}\n`);
+  process.exitCode = 0;
+}
+
+// Old Node leaves import.meta.main undefined; testing only true would silently disable the guard there.
+if (import.meta.main !== false) main();
