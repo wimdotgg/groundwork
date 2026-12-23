@@ -18,8 +18,9 @@ import { resolveActor, sameLogin } from './trust.mjs';
  *   teamAccess:   Array<{ team: string, permission: string }>, one entry per team with access to the repo
  *   security:     { private_vulnerability_reporting: boolean, vulnerability_alerts: boolean,
  *                   automated_security_fixes: boolean, code_scanning_default_setup: { state: string } }
- *   actions:      { permissions: object, workflow: object, fork_pr_contributor_approval: object },
- *                 the bodies of the three /actions/permissions endpoints
+ *   actions:      { permissions: object, workflow: object, fork_pr_contributor_approval: object,
+ *                   eventPolicies?: object[]|null }, the three /actions/permissions bodies and, only when requested,
+ *                 full named event-policy details; null means policy reads were denied or missing
  *   variables:    Array<{ name: string, value: string }>, GET /actions/variables `variables`
  *   environments: Array<{ name: string, can_admins_bypass: boolean, prevent_self_review: boolean,
  *                   reviewers: string[], deployment_refs: Array<{ name: string, type: 'branch'|'tag' }>,
@@ -50,6 +51,13 @@ const CODE_SCANNING_RULE = 'code_scanning';
 const CODE_SCANNING_SETUP_KEY = 'code_scanning_default_setup';
 const ORGANIZATION_ADMIN = 'OrganizationAdmin';
 const MAIN_RULESET = 'main';
+
+export const PROTECTED_LABELS_EVENT_POLICY = Object.freeze({
+  name: 'protected-labels-events',
+  enforcement: 'active',
+  conditions: { workflow_path: { include: ['.github/workflows/protected-labels.yml'], exclude: [] } },
+  rules: [{ type: 'restrict_action_events', parameters: { allowed_events: ['issues', 'pull_request_target'] } }],
+});
 
 export class SettingsError extends Error {
   /**
@@ -99,6 +107,11 @@ function checkSettings(file, settings) {
     }
   }
   for (const [name, environment] of Object.entries(settings.environments ?? {})) checkEnvironment(file, name, environment);
+  const policies = settings.actions?.eventPolicies;
+  if (policies === undefined) return;
+  const valid = Array.isArray(policies) && policies.length <= 1 && policies.every((policy) =>
+    covers(policy, PROTECTED_LABELS_EVENT_POLICY) && covers(PROTECTED_LABELS_EVENT_POLICY, policy));
+  if (!valid) throw new SettingsError(`${SETTINGS_FILE}: actions.eventPolicies allows only the exact protected-labels-events policy`, file);
 }
 
 function checkEnvironment(file, name, environment) {
@@ -269,6 +282,17 @@ export function covers(live, desired) {
   return live === desired;
 }
 
+const eventPolicyBody = (policy) => ({
+  name: policy?.name, enforcement: policy?.enforcement, conditions: policy?.conditions, rules: policy?.rules,
+});
+
+export const namedEventPolicies = (policies, name) => policies.filter((policy) => policy?.name?.toLowerCase() === name.toLowerCase());
+
+/** Covers both directions so an extra live rule or pattern is a difference; metadata is ignored. */
+export function sameEventPolicy(live, desired) {
+  return covers(eventPolicyBody(live), eventPolicyBody(desired)) && covers(eventPolicyBody(desired), eventPolicyBody(live));
+}
+
 function coversEach(live, desired) {
   const unused = [...live];
   return desired.every((item) => {
@@ -419,6 +443,19 @@ function compareEnvironments(settings, live, { repoKind: kind, config }) {
   });
 }
 
+function compareEventPolicies(settings, live) {
+  const [desired] = settings.actions?.eventPolicies ?? [];
+  if (!desired) return [];
+  const key = `eventPolicies.${desired.name}`;
+  const read = readableSection(live, 'actions');
+  if (!read || !Array.isArray(read.value.eventPolicies)) return [row('actions', key, desired, null, 'unreadable')];
+  const matches = namedEventPolicies(read.value.eventPolicies, desired.name);
+  if (matches.length === 0) return [row('actions', key, desired, null, 'missing')];
+  const isMatch = matches.length === 1 && matches[0].name === desired.name && matches[0].source_type === 'Repository'
+    && sameEventPolicy(matches[0], desired);
+  return [row('actions', key, desired, matches.length === 1 ? matches[0] : matches, isMatch ? 'match' : 'differ')];
+}
+
 function compareLabels(labels, live) {
   const read = readableSection(live, 'labels');
   if (!read) return unreadableRows('labels', labels.map((label) => ({ key: label.name, desired: label })));
@@ -510,11 +547,13 @@ function compareRulesets(rulesets, live, signals) {
  */
 export function compareStates(desired, live, context) {
   const { settings } = desired;
+  const { eventPolicies: _eventPolicies, ...actions } = settings.actions ?? {};
   return [
     ...compareRepository(settings, live, context),
     ...compareTeamAccess(settings, live),
     ...compareLeaves('security', settings.security, live, context.signals),
-    ...compareLeaves('actions', settings.actions, live, context.signals),
+    ...compareLeaves('actions', actions, live, context.signals),
+    ...compareEventPolicies(settings, live),
     ...compareVariables(settings, live, context),
     ...compareEnvironments(settings, live, context),
     ...compareLabels(desired.labels, live),
@@ -559,11 +598,26 @@ async function readSecurity(client, repo) {
   };
 }
 
-async function readActions(client, repo) {
+async function readEventPolicies(client, repo) {
+  const policies = await list(client, `${REPO_PATH}/actions/policies`, repo, { itemsKey: 'policies', query: { has_parents: false } });
+  const matches = namedEventPolicies(policies, PROTECTED_LABELS_EVENT_POLICY.name);
+  const details = [];
+  for (const policy of matches) details.push((await get(client, `${REPO_PATH}/actions/policies/{id}`, repo, { id: policy.id })).data);
+  return details;
+}
+
+async function readActions(client, repo, { eventPolicies = false } = {}) {
   const permissions = await get(client, `${REPO_PATH}/actions/permissions`, repo);
   const workflow = await get(client, `${REPO_PATH}/actions/permissions/workflow`, repo);
   const approval = await get(client, `${REPO_PATH}/actions/permissions/fork-pr-contributor-approval`, repo);
-  return { permissions: permissions.data, workflow: workflow.data, fork_pr_contributor_approval: approval.data };
+  const actions = { permissions: permissions.data, workflow: workflow.data, fork_pr_contributor_approval: approval.data };
+  if (!eventPolicies) return actions;
+  try {
+    return { ...actions, eventPolicies: await readEventPolicies(client, repo) };
+  } catch (error) {
+    if (error instanceof GitHubError && UNREADABLE_STATUSES.includes(error.status)) return { ...actions, eventPolicies: null };
+    throw error;
+  }
 }
 
 async function readVariables(client, repo) {
@@ -653,15 +707,16 @@ async function readSection(reader, client, repo, options) {
  * 403 and 404 on any request of a section make that section unreadable; other errors throw.
  * @param {import('./github.mjs').GitHubClient} client
  * @param {import('./github.mjs').RepoRef} repo
- * @param {{ sections?: string[], environmentNames?: string[] }} [options] `environmentNames` limits the per-environment
+ * @param {{ sections?: string[], environmentNames?: string[], eventPolicies?: boolean }} [options] `environmentNames` limits the per-environment
  *   sub-requests (branch policies, secrets, variables) to those environments; others come back as `{ name }` only.
+ * `eventPolicies` opts into named policy reads (no requests without it); denied reads give `eventPolicies: null`.
  * @returns {Promise<Record<string, LiveSection>>}
  */
-export async function readLiveState(client, repo, { sections = Object.keys(SECTION_READERS), environmentNames } = {}) {
+export async function readLiveState(client, repo, { sections = Object.keys(SECTION_READERS), environmentNames, eventPolicies } = {}) {
   const unknown = sections.find((name) => !Object.hasOwn(SECTION_READERS, name));
   if (unknown !== undefined) throw new SettingsError(`readLiveState: unknown section "${unknown}"`);
   const live = {};
-  for (const name of sections) live[name] = await readSection(SECTION_READERS[name], client, repo, { environmentNames });
+  for (const name of sections) live[name] = await readSection(SECTION_READERS[name], client, repo, { environmentNames, eventPolicies });
   return live;
 }
 

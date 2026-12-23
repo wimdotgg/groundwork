@@ -140,7 +140,10 @@ export async function runCheck({ client, org, repo, settingsRoot, config }) {
   );
   const kind = repoKind(repo, config);
   const repoRef = { owner: org, repo };
-  const live = await readLiveState(client, repoRef, { environmentNames: applicableEnvironmentNames(desired.settings, kind) });
+  const live = await readLiveState(client, repoRef, {
+    environmentNames: applicableEnvironmentNames(desired.settings, kind),
+    eventPolicies: (desired.settings.actions?.eventPolicies?.length ?? 0) > 0,
+  });
   const signals = await readSignals(client, repoRef, { repoKind: kind });
   const rows = compareStates(desired, live, { repoKind: kind, config, signals });
   for (const [name, section] of Object.entries(live)) {

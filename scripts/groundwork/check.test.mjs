@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createFixtureClient } from '../lib/github.mjs';
+import { PROTECTED_LABELS_EVENT_POLICY as EVENT_POLICY } from '../lib/settings.mjs';
 import { OP, PERMISSIONS, TOKEN_SCOPE, run, runCheck, validateArgs } from './check.mjs';
 
 const OWNER = 'wimdotgg';
@@ -115,6 +116,43 @@ test('runCheck: a control repo matching its desired state passes with only match
     assert.equal(result.ok, true);
     assert.ok(result.rows.length > 0);
     assert.ok(result.rows.every((row) => row.result === 'match'));
+  });
+});
+
+test('runCheck: declared event policy reports match, differ, missing and denied reads', async () => {
+  const files = {
+    ...MATCH_FILES,
+    'settings.json': { ...MATCH_FILES['settings.json'], actions: { eventPolicies: [EVENT_POLICY] } },
+  };
+  const list = `GET ${R}/actions/policies?has_parents=false&per_page=100`;
+  const detail = `GET ${R}/actions/policies/7`;
+  const summary = { id: 7, name: EVENT_POLICY.name, source_type: 'Repository' };
+  const reversed = structuredClone(EVENT_POLICY);
+  reversed.rules[0].parameters.allowed_events.reverse();
+  const cases = [
+    ['match', ok({ policies: [summary] }), ok({ id: 7, ...reversed, source_type: 'Repository' })],
+    ['differ', ok({ policies: [summary] }), ok({ id: 7, ...EVENT_POLICY, enforcement: 'evaluate', source_type: 'Repository' })],
+    ['missing', ok({ policies: [] })], ['unreadable', failure(403)], ['unreadable', failure(404)],
+  ];
+  for (const [expected, listResult, detailResult] of cases) {
+    await withTempRoot(files, async (root) => {
+      const overrides = { [list]: listResult };
+      if (detailResult) overrides[detail] = detailResult;
+      const result = await runCheck(opContext(createFixtureClient(liveRoutes(overrides)), root));
+      const row = result.rows.find((entry) => entry.key === 'eventPolicies.protected-labels-events');
+      assert.equal(row.result, expected);
+      assert.equal(result.ok, expected === 'match');
+    });
+  }
+});
+
+test('runCheck: no declared event policy means no policy request or row', async () => {
+  await withTempRoot(MATCH_FILES, async (root) => {
+    const calls = [];
+    const client = createFixtureClient(liveRoutes(), { onCall: (record) => calls.push(record.path) });
+    const result = await runCheck(opContext(client, root));
+    assert.equal(calls.some((call) => call.includes('/actions/policies')), false);
+    assert.equal(result.rows.some((row) => row.key.startsWith('eventPolicies.')), false);
   });
 });
 
