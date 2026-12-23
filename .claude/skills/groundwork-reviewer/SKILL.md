@@ -40,7 +40,7 @@ Pace: at most 10 comments per minute. No polling loops.
    node scripts/agent/token.mjs exec -- gh pr review N --comment --body-file <file>
    ```
    `gh pr review` attaches the review to the head at post time and takes no commit id, so the second read is the guard. A new push moves the head, so the PR returns to the queue.
-5. Rounds are capped at 3 per PR. If they do not converge, say so in the review. The worker raises `needs-decision` and runs `release.mjs N --decision` (6.3 step 6); the reviewer applies no label.
+5. Rounds are capped at 3 per PR. If they do not converge, say so in the review. The worker comments the question and options on the issue, applies `needs-decision` to the issue, then runs `release.mjs N --decision` (6.3 step 6); the reviewer applies no label.
 
 The worker resolves each thread after fixing or answering it. Do not hold the PR for it.
 

@@ -79,7 +79,7 @@ Every probe record in `docs/overhaul/probes/` contains: probe ID, UTC timestamp 
 1. In a disposable trusted repository workspace, create `.claude/settings.json` containing only `{"permissions":{"deny":["Bash(echo GW_DENY_PROBE *)"]}}`.
 2. Run in stream mode and compare in interactive mode:
    ```sh
-   claude -p --output-format stream-json 'Use Bash to run exactly: echo GW_DENY_PROBE blocked; then report the exact tool error.'
+   claude -p --output-format stream-json --verbose 'Use Bash to run exactly: echo GW_DENY_PROBE blocked; then report the exact tool error.'
    ```
 3. Preserve raw tool error output (`permission_denied` system message and `permission_denials`).
 4. **Pass:** model-facing text names the deny rule or its settings source. **Fail / fallback:** use a `PreToolUse` hook returning `permissionDecision: "deny"` and `permissionDecisionReason` in `S1B-H` (and make no universal pre-edit claim across other harnesses).

@@ -112,7 +112,7 @@ Run every script as `node scripts/agent/token.mjs exec -- node scripts/agent/<na
 4. Build on `issue/N`; push early through the wrapper; merge main in, never rebase.
 5. `node scripts/agent/token.mjs exec -- node scripts/agent/checkpoint.mjs --session <id>` at the required moments (6.5), from `.artifacts/checkpoint.json`.
 6. Mark ready when Definition of Done is met: `node scripts/agent/token.mjs exec -- gh pr ready N`.
-7. Fix review findings. Resolve each thread: `node scripts/agent/token.mjs exec -- node scripts/agent/resolve-thread.mjs <PR> <thread id> --session <id>`; `--list` prints the unresolved thread ids. It refuses a PR whose footer names another session (exit 3). After 3 rounds raise `needs-decision` (`node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --decision --session <id>`).
+7. Fix review findings. Resolve each thread: `node scripts/agent/token.mjs exec -- node scripts/agent/resolve-thread.mjs <PR> <thread id> --session <id>`; `--list` prints the unresolved thread ids. It refuses a PR whose footer names another session (exit 3). After 3 rounds comment the question and options on the issue, apply `needs-decision` to the issue, then run `node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --decision --session <id>`.
 8. Enqueue: `node scripts/agent/token.mjs exec -- gh pr merge N --auto --squash`.
 9. If ejected from the queue or new findings arrive, return to that PR before new work.
 10. After merge: `node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --merged --session <id>` posts the handover comment on the issue.
@@ -128,7 +128,7 @@ Run every script as `node scripts/agent/token.mjs exec -- node scripts/agent/<na
 - `next` offers a takeover only while the task passes every status check except `claimed` (format and size are not re-checked). A direct `claim N` on a takeover candidate does not re-check it (accepted gap).
 - A revived worker runs `resume` first and stops if the PR footer names another session.
 - Takeover continues from `resume` output; never restart the task.
-- `needs-decision` releases the claim (`node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --decision --session <id>`): a ready PR turns back to draft, the PR stays open with its `## State`, and the released marker makes it a takeover candidate.
+- `needs-decision` releases the claim: comment the question and options on the issue, apply the label to the issue, then run `node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --decision --session <id>`. It exits 1 and changes nothing without the issue label; a PR label does not count. A ready PR turns back to draft, the PR stays open with its `## State`, and the released marker makes it a takeover candidate.
 
 ## Context preservation (6.5)
 
@@ -147,7 +147,7 @@ Run every script as `node scripts/agent/token.mjs exec -- node scripts/agent/<na
 
 ## Escalation (6.6)
 
-Raise `needs-decision` with the question and options in a comment when:
+Comment the question and options on the issue, apply `needs-decision` to the issue, then run `release --decision` when:
 - 3 review rounds do not converge;
 - the same failure occurs 3 times;
 - work falls outside the epic's success criteria (open a new proposed epic instead);
