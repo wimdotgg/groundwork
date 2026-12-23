@@ -35,7 +35,7 @@ flowchart TD
 
 ## The worker scripts
 
-A worker session runs these as `node scripts/agent/token.mjs exec -- node scripts/agent/<name>.mjs` on Node 24+. Every GitHub call, reads included, goes through `node scripts/agent/token.mjs exec -- `, so GitHub sees the agent App and never your login. A bare `gh` or `gh.exe` is denied outright.
+A worker session runs these as `node scripts/agent/token.mjs exec -- node scripts/agent/<name>.mjs` on Node 24+. Every GitHub call, reads included, goes through `node scripts/agent/token.mjs exec -- `, so GitHub sees the agent App and never your login. A bare `gh` or `gh.exe` is denied outright. Stage 1a (#349, #350, #351) changes diagnostics and adds the `release --decision` refusal for an issue without `needs-decision`; acceptance, branch targets, required checks and owner permissions remain unchanged.
 
 | Step | Command | Does |
 |---|---|---|
@@ -43,7 +43,7 @@ A worker session runs these as `node scripts/agent/token.mjs exec -- node script
 | Take | `claim N --session <id> --agent <model>/<harness>` | Claim commit, `issue/N`, pointer comment, draft PR; or a takeover of an expired or released draft |
 | Brief | `resume N --session <id>` | Bounded briefing for a takeover or a revived worker; no writes |
 | Save | `checkpoint --session <id>` | Push, rewrite the PR `## State`, post the journal comment. The `Stop` and `PreCompact` hooks run `checkpoint --auto`, which pushes, and also rewrites State and posts the journal when `.artifacts/checkpoint.json` exists |
-| Hand back | `release N --decision --session <id>` | Draft again, released marker; for a `needs-decision` |
+| Hand back | `release N --decision --session <id>` | Comment the question and options on the issue, apply `needs-decision` to the issue, then release: draft again, released marker. The command exits 1 and changes nothing without the issue label; a PR label does not count |
 | Close out | `release N --merged --session <id>` | Handover comment on the issue after the merge |
 
 Marking ready and enqueueing (`gh pr ready`, `gh pr merge N --auto --squash`) also run through the wrapper. The session id is the harness session id, so the hooks match the PR footer. Subagents share their parent's id and fire no hooks; parallel workers are separate top-level sessions. Exit 3 from `resume`, `checkpoint` or `release --decision` means the PR footer names another session: stop. Exit 3 from `claim` means held or not ready: run `next` again. Details in [6.3, 6.4](spec.md) and [13](spec.md).

@@ -24,7 +24,7 @@ The collecting branch is `epic/334`. The task tables below are historical, inclu
 | `E2` | A plain request gets an issue before implementation; a small standalone issue merges without a wrapper epic | `S1B` |
 | `E3` | An epic collects its children on `epic/N` and lands on `main` as one squash | `S2` |
 | `E4` | The reviewed defects are repaired and PR `#333` has an outcome | `S1B` (`S1B-K2`), `S3`, `S6B` (`#389`) |
-| `E5` | One trusted `Gate` check decides merges to `main`, including a second agent's review of the current head; children merge on checks alone | `S4A`, `S4B` |
+| `E5` | One trusted `Gate` check decides merges to `main`, including a second agent's review of the current head; children merge on checks alone | `S4A`, `S4B`, `S6B` (`#389`), `S6D` (`S4B-9`, `#397`) |
 | `E6` | Approved work finishes without an open session | `S5` |
 | `E7` | Any public repository can be checked read-only and adopted additively, with two Apps and visible drift | `S6A`, `S6B` |
 | `E8` | `wianvdm/winzelle-projects` runs on groundwork; no existing issue, label, ruleset, or deploy changed without the owner's per-item decision | `S6C` |
@@ -42,7 +42,7 @@ Compared with earlier drafts, the contract places work where dependencies and sa
 | `A16` (identity per session kind) placed in `S2-P` | Shares the disposable test App created for `A2`; does not delay `S1B` |
 | `A19` (ruleset import) placed in `S4A-P2` | First needed for the `Gate` rulesets |
 | `K2` (`protected-labels` event policy as code) moved from `S3` into `S1B-K2` | Owner selected policy-as-code; must land before the first live settings apply (`#389`) so sync does not overwrite manual policy |
-| `S1A-3` (`next` skips blocked tasks from list payload) added early | Prevents ~1,000 API calls per `next` run across a 94-task epic |
+| `S1A-3` (`next` skips blocked tasks from list payload) added early | Prevents ~1,000 API calls per `next` run across an 89-task epic |
 | Five stage landings and their support tasks added (`S2-8`, `S2-9`, `S4A-6`, five `-LD` tasks) | One owner review per stage from stage 3 where safe; stages 3, 4A, 5, 6A and 6B were to collect build tasks on `epic/<stage>`. Dropped 2026-12-23: every task collects on `epic/334` |
 | `S1B-H` (Claude Code pre-edit hook) approved by owner | Normal task in `S1B`, Claude Code only |
 | `S4` split into `S4A` (build `Gate` off by default) and `S4B` (cutover and delete old jobs/labels) | Respects the 12-child parent limit and isolates cutover risk |
@@ -70,20 +70,20 @@ CI validators run from the PR base commit, so a PR is judged by existing base ru
 | ID | Rule changing | Changed by | Risk to open Epic tasks | Bridge | Carried by |
 |---|---|---|---|---|---|
 | `B1` | `accepted` on ancestor Epic | `S4B-10`, `Gate` | Readiness switches to merged `plan/E` PR; this Epic has none | Config key `legacyEpics: [<epic>]`; open listed Epics still use valid `accepted` label | `S4A-1`, `S4A-3`, `S4B-10`, `S6D-F` |
-| `B2` | `accepted` label in `labels.json` | `S4B-11` | `apply-settings` deletes undeclared labels | Keep `accepted` in `labels.json` and `labelActors` until `S6D-F` | `S4B-11`, `S6D-F` |
-| `B3` | Label validity | `S4B-11` | None (`validLabels` reads timeline actors) | Keep `validLabels` | `S4B-11` |
+| `B2` | `accepted` label in `labels.json` | `S4B-9` (#397) | `apply-settings` deletes undeclared labels | Keep `accepted` in `labels.json` and `labelActors` until `S6D-F` | `S4B-11`, `S6D-F` |
+| `B3` | Label validity | `S4B-9` (#397) | None (`validLabels` reads timeline actors) | Keep `validLabels` | `S4B-11` |
 | `B4` | `Serves` parent check | `S1B-1`, `S1B-3` | Checking `Serves` against direct parent fails on depth-3 stage `Feature` | Check `Serves` against nearest ancestor of type `Epic` | `S1B-3` |
 | `B5` | Standalone tasks in `next` | `S1B-3` | Wider candidate list could offer stage grouping issues | Issues with sub-issues are never offered or claimable | `S1B-3` |
-| `B6` | Branch base in `claim` | `S2-2`, `S2-8` | Hardcoding `epic/<parent>` would break this Epic | Use the existing `epic/E` of the nearest Epic ancestor; otherwise `main`. This epic uses `epic/334`. | `S2-2`, `S2-8` |
-| `B7` | Allowed PR base | `S2-3`, `S2-9`, `S4A-3`, `S4A-6` | Requiring `epic/E` base would reject this Epic's PRs | With `epic/E` present, children target it; only landing tasks target `main` | `S2-3`, `S2-9`, `S4A-3`, `S4A-6` |
-| `B8` | Plan file and landing PR | `S2-1`, `S2-3`, `S2-9` | Could demand `docs/plans/E.md` on non-epic PRs | Epic plan rules apply only to `epic/E`; a grouping Feature's landing needs no plan file because the Epic's `accepted` label, later `legacyEpics`, is its plan approval | `S2-3`, `S2-9` |
+| `B6` | Branch base in `claim` | `S2-2` | Hardcoding `epic/<parent>` would break this Epic | Use the existing `epic/E` of the nearest Epic ancestor; otherwise `main`. This epic uses `epic/334`. | `S2-2` |
+| `B7` | Allowed PR base | `S2-3`, `S2-9`, `S4A-3` | Requiring `epic/E` base would reject this Epic's PRs | With `epic/E` present, children target it; only landing tasks target `main` | `S2-3`, `S2-9`, `S4A-3` |
+| `B8` | Plan file and landing PR | `S2-1`, `S2-3`, `S2-9` | Could demand `docs/plans/E.md` on non-epic PRs | Epic plan rules apply only to `epic/E`; only `#426` and `#440` land on `main`, as `issue/426` and `issue/440`; a listed legacy Epic's landing needs no plan file because the Epic's `accepted` label, later `legacyEpics`, is its plan approval | `S2-3`, `S2-9` |
 | `B9` | Protected `/docs/plans/` | `S2-1` | Putting Epic logs there would require owner review on every gate | Keep overhaul logs and records in `docs/overhaul/` | `S0-1`, `S2-1` |
 | `B10` | Required check names | `S4B-8`, `S4B-A`, `S4B-9` | Removing old jobs or requiring `Gate` out of order blocks all PRs | Merge the rulesets into `epic/334` -> drill them in the drill repository (`S4B-A`) -> land (`#426`) -> switch on here (`#389`) -> delete the old jobs (`S4B-9`). No other PR is open into `epic/334` from `#426` until `#389` closes | `S4B-A`, `S4B-G` |
 | `B11` | `Gate` fault after cutover | `S4B-A` onward | Broken `Gate` blocks its own repair PR | `Q3 = A`: owner temporarily disables ruleset for one recorded repair PR | `S4B-A` |
 | `B12` | Merge queue retirement | `S5-3` | Docs/skills still say "enqueue" | Keep `gh pr merge --auto --squash` (arms auto-merge without queue); update docs in same PR | `S5-3`, `S5-C` |
 | `B13` | Up-to-date `main` branches | `S5-3` | Advancing `main` invalidates reviews (`dismiss_stale_reviews_on_push`) | `S4A-Q1` encodes `A7` clean-update behavior and whether a landing approval survives a sync after `S5-C`; if `A7` fails, request approval again | `S4A-Q1`, `S5-3` |
 | `B14` | Reviewer line | `S4A-Q1`, `S4B-Q2` | Misread line blocks merge after cutover | Keep exact `Reviewer: <model>/<harness> · session <id>` and current-head rule; drill before apply | `S4A-Q1`, `S4B-A` |
-| `B15` | PR size limits (400 lines) | `S2-4`, `S2-9`, `S4A-4`, `S4A-6` | `S0-1`, `S4B-9`, `S6D-1`..`S6D-3` exceed 400 lines; a landing contains the whole epic | `S0-1` and `#426` use owner exceptions on the pull request. Later oversized tasks and `#440` use Gate exceptions | `S2-9`, `S4A-4`, `S4A-6`, `S4B-A` |
+| `B15` | PR size limits (400 lines) | `S2-4`, `S2-9`, `S4A-4` | `S0-1`, `S4B-9`, `S6D-1`..`S6D-3` exceed 400 lines; a landing contains the whole epic | `S0-1` and `#426` use owner exceptions on the pull request. Later oversized tasks and `#440` use Gate exceptions | `S2-9`, `S4A-4`, `S4B-A` |
 | `B16` | Test/fixture deletions | `S4A-4` | `S4B-9`, `S6D-1`..`S6D-3` delete tests/fixtures | `Gate` recorded integrity exception naming deleted files before owner review; landing integrity is judged from `main` over the whole epic | `S4A-4`, `S4B-A` |
 | `B17` | `size:S`, `size:M` | `S5-1` | Renaming strands open tasks | Preserve `size:S` and `size:M` names and semantics | `S5-1` |
 | `B18` | Titles and issue headings | `S1B-1`, `S1B-2`, `S2-1`, `S4A-3` | Adding required headings marks open issues `needs-format` | Only relax; `REQUIRED_HEADINGS`, `TITLE_TYPES`, and State fields gain nothing while Epic is open | `S1B-1`, `S4A-3` |
@@ -226,7 +226,7 @@ Line numbers in `Touches` (`X*` expands to `X.mjs` and `X.test.mjs`) are estimat
 | `S4B-C` | Stage 4 integration and drill (closes `S4B`) | Chore M | 200 | `S4B-11` | `docs/spec.md`, `docs/setup.md`, `docs/workflow.md`, `docs/overhaul/log.md` | 4 PR 13 | `main` |
 
 - **Cutover sequence:** The owner widens the release App into the keeper App in `S4B-G`. After `S4B-6` merges, the owner sets `GATE_MODE=shadow` in the drill repository and reads it back. `S4B-8` records the clean shadow run and read-back before changing any drill ruleset. `S4B-A` then performs the manual import, read-back, and `main` and `epic/*` drills, and writes the runbook for `#389`. No live apply happens here; `#389` repeats the cutover after `#426`.
-- **Owner-label transition at Stage 4B:** `accepted` moves to `plan/E` review (kept for `legacyEpics` via `B1`/`B2`); `priority:*` moves to plan ordering and owner hotfix review; `size-exception`, `no-issue`, and `integrity-exception` are replaced by `Gate` current-head owner review and pre-judged dependency/release issues.
+- **Owner-label transition at `#389`:** `accepted` moves to `plan/E` review (kept for `legacyEpics` via `B1`/`B2`); `priority:*` moves to plan ordering and owner hotfix review; `size-exception`, `no-issue`, and `integrity-exception` are replaced by `Gate` current-head owner review and pre-judged dependency/release issues.
 - **Back-out:** revert child squashes on `epic/334` in reverse. No live ruleset, setting or label machinery changes here, so there is nothing live to restore.
 
 ### Stage 5 (`S5`): Finish work without a session (7 tasks)

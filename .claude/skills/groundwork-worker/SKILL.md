@@ -43,7 +43,7 @@ Pace: at most 5 issue creations and 10 comments per minute. No polling loops.
 
 ## Escalation
 
-Raise `needs-decision` with the question and options in a comment, then `node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --decision --session <id>` (a ready PR turns back to draft), when:
+Comment the question and options on the issue, apply `needs-decision` to the issue, then run `node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --decision --session <id>` (a ready PR turns back to draft). The command exits 1 and changes nothing while the issue lacks the label; a PR label does not count. Raise it when:
 
 - 3 review rounds do not converge;
 - the same failure occurs 3 times;

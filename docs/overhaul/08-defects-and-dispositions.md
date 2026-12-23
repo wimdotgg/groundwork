@@ -29,7 +29,7 @@ On 2026-12-22, the owner settled all defect decisions (formerly decision items `
 | `C7` | low | Stale `protected-labels` events can delete a newer valid owner label (~12s median, 81s max) | Accepted (`D3 = B`); disappears in Stage 6D | `S4B-9` (#397) | No repair task; vanishes when protected-label automation is deleted |
 | `C8` | medium | Skip/todo option gap on guarded test paths | Fix | `S3-3` | Closes skip/todo option gaps on guarded test paths; exact failing fixtures stay in the repair PR |
 | `C9` | low | Additions-only threshold edits can weaken project coverage config | Accepted (`D4 = B`) | — | No repair task; retain existing numeric-diff checks (this repo has no threshold file) |
-| `C10` | low | Removing `integrity-exception` leaves a green `Check` without rerunning CI | Accepted (`D5 = B`); disappears in Stage 6D | `S4B-9` (#397) | No repair task; `Gate` replaces label-based integrity exceptions in `S4B` |
+| `C10` | low | Removing `integrity-exception` leaves a green `Check` without rerunning CI | Accepted (`D5 = B`); disappears in Stage 6D | `S4B-9` (#397) | No repair task; `#389` switches on `Gate`, which replaces label-based integrity exceptions |
 | `C11` | low | An older successful deploy rerun can close a newer failure alert | Accepted (`D6 = B`) | — | No repair task; retain close-on-any-success |
 | `C12` | low | First-push `gitleaks` scan checks only the tip commit when `before` is all zeros | Fix | `S5-5` | Scan complete `after` commit history when `before` is all zero |
 | `SS-1` | medium | `plan-lint` drops top-level directory `Touches` (e.g. `scripts/`) before overlap checks | Fix | `S2-5` | Validate path syntax before stripping trailing slashes so `scripts/` vs `scripts/agent/next.mjs` flags `touches-overlap` |
