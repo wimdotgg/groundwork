@@ -60,7 +60,7 @@ function issueRoutes(issue) {
 
 // `epics`: [{ number, labels, children: [issue] }]; a child with `children` is a grouping issue; `bugs`: top-level p0 Bug issues.
 // A closed, Epic or untrusted child gets no issue routes: loading its facts would throw, which proves it was skipped from the list.
-function world({ epics = [], bugs = [] }) {
+function world({ epics = [], bugs = [], onCall }) {
   const userOf = (issue) => ({ login: issue.author ?? OWNER });
   const routes = {
     [`GET ${BASE}/issues?per_page=100&state=open&type=Epic`]: { status: 200, data: epics.map((epic) => ({
@@ -68,6 +68,7 @@ function world({ epics = [], bugs = [] }) {
     })) },
     [`GET ${BASE}/issues?labels=priority%3Ap0&per_page=100&state=open&type=Bug`]: { status: 200, data: bugs.map((bug) => ({
       number: bug.number, type: { name: 'Bug' }, user: userOf(bug),
+      issue_dependencies_summary: bug.issue_dependencies_summary,
     })) },
   };
   const graphql = [];
@@ -81,6 +82,7 @@ function world({ epics = [], bugs = [] }) {
       data: parent.children.map((child) => ({
         number: child.number, state: child.state ?? 'open', type: { name: child.type ?? 'Feature' }, user: userOf(child),
         sub_issues_summary: { total: child.children?.length ?? 0 },
+        issue_dependencies_summary: child.issue_dependencies_summary,
       })),
     };
     for (const child of parent.children) {
@@ -98,7 +100,7 @@ function world({ epics = [], bugs = [] }) {
     if (bug.parent) routes[`GET ${BASE}/issues/${bug.parent.number}/parent`] = { status: 404, data: {} };
   }
   if (graphql.length > 0) routes['POST /graphql'] = graphql;
-  return createFixtureClient(routes);
+  return createFixtureClient(routes, { onCall });
 }
 
 const run = (spec) => rankCandidates({ client: world(spec), repoRef, config, now: NOW });
@@ -106,6 +108,11 @@ const order = ({ ranked }) => ranked.map((entry) => entry.pick.number);
 const sized = (extra = []) => ['size:M', ...extra];
 const task = (number, extra = {}) => ({ number, labels: sized(), ...extra });
 const accepted = (number, children, extra = []) => ({ number, labels: ['accepted', ...extra], children });
+const dependencySummary = (blockedBy, totalBlockedBy = blockedBy) => ({
+  issue_dependencies_summary: { blocked_by: blockedBy, total_blocked_by: totalBlockedBy },
+});
+const factLoads = (calls, number) => calls.filter(({ method, path }) => method === 'GET' && path === `${BASE}/issues/${number}`).length;
+const allFactLoads = (calls) => calls.filter(({ method, path }) => method === 'GET' && /\/issues\/\d+$/.test(path)).length;
 
 test('AC1: a takeover candidate ranks before every fresh task', async () => {
   const stale = { createdAt: minutesAgo(300) };
@@ -180,6 +187,82 @@ test('AC4: --json prints the shape fixed in spec 13', async () => {
     next: { kind: 'fresh', number: 11, pr: null, epic: 10, title: 'task 11', reason: 'accepted ancestor' },
     skipped: [{ number: 12, code: 'size', reason: 'needs exactly one of size:S or size:M' }],
   });
+});
+
+test('AC1: list payload open blockers skip without loading facts', async () => {
+  const calls = [];
+  const result = await run({ onCall: (call) => calls.push(call), epics: [accepted(10, [
+    task(11, dependencySummary(1)), task(12, dependencySummary(2)), task(13),
+  ])] });
+  assert.deepEqual(order(result), [13]);
+  assert.deepEqual(result.skipped, [
+    { number: 11, code: 'blocked', reason: '1 open blocker' },
+    { number: 12, code: 'blocked', reason: '2 open blockers' },
+  ]);
+  assert.equal(factLoads(calls, 11), 0);
+  assert.equal(factLoads(calls, 12), 0);
+  assert.equal(allFactLoads(calls), 1);
+});
+
+test('AC2: zero summary reaches the readiness loader once', async () => {
+  const calls = [];
+  const result = await run({ onCall: (call) => calls.push(call), epics: [accepted(10, [
+    task(11, dependencySummary(0, 1)),
+  ])] });
+  assert.deepEqual(order(result), [11]);
+  assert.equal(factLoads(calls, 11), 1);
+});
+
+test('AC2: absent summary reaches the readiness loader once', async () => {
+  const calls = [];
+  const result = await run({ onCall: (call) => calls.push(call), epics: [accepted(10, [task(11)])] });
+  assert.deepEqual(order(result), [11]);
+  assert.equal(factLoads(calls, 11), 1);
+});
+
+test('AC3: list blocker skip preserves ordering, epic priority, p0 bugs and grouping', async () => {
+  const calls = [];
+  const body = `${OK_BODY}\n## Reproduction\nx\n\n## Expected vs actual\nx\n`;
+  const bug = (number, extra = {}) => ({ number, type: 'Bug', labels: sized(['priority:p0']), body, ...extra });
+  const result = await run({
+    onCall: (call) => calls.push(call),
+    epics: [
+      accepted(10, [
+        task(11, dependencySummary(1)), task(12, { author: 'stranger', ...dependencySummary(2) }), task(13),
+      ], ['priority:p2']),
+      accepted(20, [{ number: 21, labels: [], children: [task(22)], ...dependencySummary(3) }], ['priority:p1']),
+    ],
+    bugs: [bug(40, dependencySummary(1)), bug(41)],
+  });
+  assert.deepEqual(order(result), [41, 22, 13]);
+  assert.deepEqual(result.skipped.map(({ number, code }) => [number, code]), [
+    [11, 'blocked'], [12, 'untrusted-author'], [40, 'blocked'],
+  ]);
+  assert.equal(factLoads(calls, 12), 0);
+  assert.equal(factLoads(calls, 40), 0);
+});
+
+test('AC5: every candidate blocked formats as ok with null next and all reasons', async () => {
+  const result = await run({ epics: [accepted(10, [task(11, dependencySummary(1)), task(12, dependencySummary(2))])] });
+  const output = JSON.parse(formatOutput(chooseNext(result.ranked, result.skipped), { json: true }));
+  assert.deepEqual(output, {
+    ok: true,
+    next: null,
+    skipped: [
+      { number: 11, code: 'blocked', reason: '1 open blocker' },
+      { number: 12, code: 'blocked', reason: '2 open blockers' },
+    ],
+  });
+});
+
+test('AC6: many list blockers load facts only for unblocked tasks', async () => {
+  const calls = [];
+  const result = await run({ onCall: (call) => calls.push(call), epics: [accepted(10, [
+    task(11, dependencySummary(1)), task(12, dependencySummary(2)), task(13, dependencySummary(3)),
+    task(14, dependencySummary(4)), task(15), task(16, dependencySummary(5)), task(17),
+  ])] });
+  assert.deepEqual(order(result), [15, 17]);
+  assert.equal(allFactLoads(calls), 2);
 });
 
 test('R1: a takeover still needs an accepted epic and no open blockers', async () => {
