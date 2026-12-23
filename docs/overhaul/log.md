@@ -74,7 +74,7 @@ Bases: `epic/334` `098f4a72a9be546a232e72d823b694a1cc79d640`; `main` `ea4553817f
 
 All code references not named above still point to the named code. #357 and #358 can run side by side: their Touches have no shared path.
 
-**Bridges confirmed as acceptance criteria:** B4 #353 AC4 and #355 AC2; B5 #355 AC3; B18 #353 AC6 and #354 AC3; B21 #353 AC1; B24 #358 AC3, with the later drill in #370; B25 #357 AC2; B28 #359 AC6.
+**Bridges confirmed as acceptance criteria:** B4 #353 AC4 and #355 AC2; B5 #355 AC3; B18 #353 AC6 and #354 AC3; B21 #353 AC1; B24 #358 AC3, with the later drill in #370; B25 #357 AC2 to AC4; B28 #359 AC6.
 
 **plan-lint 334:** run 2026-12-23 at about 18:20Z, exit 0; `ok:true`, 95 tasks, width 5, `failures:[]`.
 
