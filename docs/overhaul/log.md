@@ -165,6 +165,6 @@ Stage 2 has eleven tasks: ten open (#360 to #367, #369, #370), while #368 is clo
 - **A11 PASS:** default squash messages dropped PR text and Release notes; explicit subject and body survived exactly. Fallback: supply both explicitly; not needed.
 - **A14 PASS:** every race had one winner and a readable, non-overwriting loser. Fallback: first linked PR is the lock; not needed.
 - **A16 PASS:** desktop and headless wrote only with App setup; cloud refused on Node 22, then missing setup under Node 24. Fallback: require explicit App setup; not needed.
-- **Limits:** A1 server-side freshness refusal alone and release-please's reading of squash messages remain unproven; cloud output came from the owner's paste.
+- **Limits:** A1 server-side freshness refusal alone, release-please's reading of squash messages and explicit squash text through a merge queue remain unproven; cloud output came from the owner's paste.
 - **Cleanup:** PR #28 is `CLOSED`, unmerged; issues #20, #23 and #24 to #26 were completed, #19, #21 and #22 marked not planned; Epic #2, PR #1, repositories, ruleset and branches remain.
 - **Next:** #361 may start once #360 is done.
