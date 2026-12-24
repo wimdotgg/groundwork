@@ -54,7 +54,7 @@ async function findEpicPull(client, repoRef, number) {
   const head = `epic/${number}`;
   const pulls = await client.paginate(apiPath(`${REPO_PATH}/pulls`, repoRef), { query: { head: `${repoRef.owner}:${head}`, state: 'all' } });
   const candidates = pulls.filter((pull) => pull.head?.ref === head && pull.base?.ref === DEFAULT_BASE).sort(newestFirst);
-  return candidates.find((candidate) => candidate.state === 'open') ?? candidates[0] ?? null;
+  return candidates.find((candidate) => candidate.state === 'open') ?? candidates.find((candidate) => candidate.merged_at) ?? candidates[0] ?? null;
 }
 
 /** Puts the marker above the `---` footer break so the footer stays the last line. */
@@ -155,11 +155,11 @@ async function appendSpikeDecision(context, plan) {
   return true;
 }
 
-function validateHeadRepository(pull, repo, { number, branch = `issue/${number}` }) {
+function validateHeadRepository(pull, repo, { number, branch = `issue/${number}`, action = 'close' }) {
   const fullName = pull.head?.repo?.full_name;
   const expected = `${repo.owner}/${repo.repo}`;
   if (String(fullName ?? '').toLowerCase() === expected.toLowerCase()) return;
-  throw new ReleaseRefusal(`PR #${pull.number} head repository ${fullName ?? 'none'} is not ${expected}; nothing was changed; only a PR from ${branch} in this repository can close #${number}`);
+  throw new ReleaseRefusal(`PR #${pull.number} head repository ${fullName ?? 'none'} is not ${expected}; nothing was changed; only a PR from ${branch} in this repository can ${action} #${number}`);
 }
 
 function validateIssueIdentity(issue, repo, number) {
@@ -211,7 +211,7 @@ async function releaseMergedEpic(context, { number, session, issue }) {
   if (!pull) throw new ReleaseRefusal(`no landing pull request for Epic #${number}; merge epic/${number} to main, then rerun release --merged`);
   if (pull.state === 'open') throw new ReleaseRefusal(`PR #${pull.number} is open; merge epic/${number} to main, then rerun release --merged`);
   if (!pull.merged_at) throw new ReleaseRefusal(`PR #${pull.number} is closed unmerged; reopen and merge epic/${number} to main, then rerun release --merged`);
-  validateHeadRepository(pull, repo, { number, branch: `epic/${number}` });
+  validateHeadRepository(pull, repo, { number, branch: `epic/${number}`, action: 'release' });
   validateIssueIdentity(issue, repo, number);
   if (await hasHandover(context, number)) return false;
   const followUps = issue.state === 'closed' ? 'the Epic is already closed; the owner posts or checks the acceptance comment'

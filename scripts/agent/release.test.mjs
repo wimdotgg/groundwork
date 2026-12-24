@@ -380,7 +380,7 @@ test('merged spike: an unreadable ancestor is refused before any write', async (
 const EPIC_PULLS = 'GET /repos/o/r/pulls?head=o%3Aepic%2F89&per_page=100&state=all';
 const landing = (overrides = {}) => mergedPull({ number: 70, head: { ref: 'epic/89', repo: { full_name: 'o/r' } }, body: 'Epic: #89', ...overrides });
 const landingRoutes = ({ pull = landing(), issue = {}, comments = [] } = {}) => ({
-  [PULLS]: ok([]), [EPIC_PULLS]: ok(pull ? [pull] : []),
+  [PULLS]: ok([]), [EPIC_PULLS]: ok([pull].flat().filter(Boolean)),
   'GET /repos/o/r/issues/89': ok({ number: 89, state: 'open', type: { name: 'Epic' }, repository_url: 'https://api.github.com/repos/o/r', ...issue }),
   [ISSUE_COMMENTS]: ok(comments), 'POST /repos/o/r/issues/89/comments': created,
 });
@@ -400,6 +400,16 @@ test('merged epic landing posts once without closing it, and Epic state leaves c
   }
 });
 
+test('merged epic landing selects a merged main PR over later closed and wrong-base PRs', async () => {
+  const closed = landing({ number: 71, created_at: '2026-11-22T09:00:00Z', merged_at: null });
+  const wrongBase = landing({ number: 72, created_at: '2026-11-23T09:00:00Z', base: { ref: 'other' } });
+  for (const pull of [[landing(), closed], [landing(), wrongBase]]) {
+    const { client, writes } = recordingClient(landingRoutes({ pull }));
+    assert.equal((await run(client, 'merged')).changed, true);
+    assert.match(writes[0].body.body, /Handover: #89 merged in PR #70/);
+  }
+});
+
 test('merged epic landing rerun posts nothing', async () => {
   const comments = [{ user: { login: AGENT }, body: '<!-- groundwork:handover -->' }];
   const { client, writes } = recordingClient(landingRoutes({ comments }));
@@ -408,9 +418,10 @@ test('merged epic landing rerun posts nothing', async () => {
 
 for (const [name, pull, issue, pattern] of [
   ['open', landing({ state: 'open', merged_at: null }), {}, /open; merge epic\/89 to main.*rerun/],
+  ['open before a newer merged PR', [landing({ number: 71, state: 'open', merged_at: null, created_at: '2026-11-19T09:00:00Z' }), landing()], {}, /PR #71 is open.*rerun/],
   ['closed unmerged', landing({ merged_at: null }), {}, /closed unmerged.*reopen and merge.*rerun/],
   ['missing PR', null, {}, /no landing pull request.*merge epic\/89 to main.*rerun/],
-  ['foreign head', landing({ head: { ref: 'epic/89', repo: { full_name: 'x/y' } } }), {}, /head repository x\/y.*nothing was changed/],
+  ['foreign head', landing({ head: { ref: 'epic/89', repo: { full_name: 'x/y' } } }), {}, /head repository x\/y.*nothing was changed.*can release #89/],
   ['foreign issue', landing(), { repository_url: 'https://api.github.com/repos/x/y' }, /issue #89 repository.*nothing was changed/],
   ['non-Epic without a PR', null, { type: { name: 'Feature' } }, /no pull request for issue\/89/],
 ]) {

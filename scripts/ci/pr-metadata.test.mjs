@@ -124,6 +124,7 @@ test('landing title ranks feat over fix and other child types', () => {
   for (const [title, children, conclusion, correction] of [
     ['fix: land', [{ number: 10, title: 'feat: child' }], 'fail', 'feat: land'],
     ['feat: land', [{ number: 10, title: 'feat: child' }], 'pass', null],
+    ['docs: land', [{ number: 11, title: 'fix: child' }], 'fail', 'fix: land'],
     ['fix: land', [{ number: 11, title: 'not conventional' }], 'fail', 'correct its title'],
   ]) {
     const input = pair('landing'); input.facts.pr.title = title; input.facts.pair.children = children;
@@ -140,6 +141,7 @@ test('landing title collection reads every page and failed page reads throw', as
   const first = { status: 200, headers: { link: `<${next}>; rel="next"` }, data: [
     { number: 10, title: 'feat: one', merged_at: 'now' }, { number: 9, title: 'fix: open' },
     { number: 8, title: 'docs: plan', merged_at: 'now', head: { ref: 'plan/3' } },
+    { number: 7, title: 'chore: sync', merged_at: 'now', head: { ref: 'sync/3' } },
   ] };
   const second = ok([{ number: 11, title: 'fix: two', merged_at: 'now' }]);
   const routes = { [route]: first, 'GET /repos/wimdotgg/groundwork/pulls?base=epic%2F3&page=2&per_page=100&state=closed': second };
@@ -211,15 +213,26 @@ test('landingSquashMessage returns only deliberate Release notes and survives a 
 test('landing Release notes reject release-please controls and planning residue', () => {
   const lines = ['## Release notes\na\n## Release notes\nb', '## Release notes\n### Evidence', '## Release notes\nDone: x',
     '## Release notes\nCheckpoint 2 · now', '## Release notes\nfeat: split', '## Release notes\nRelease-As: 2.0.0',
-    '## Release notes\nBREAKING-CHANGE: x', '<!-- BEGIN_COMMIT_OVERRIDE -->'];
+    '## Release notes\nfeat(api v2): split', '## Release notes\nfeat(api v2)!: split', '## Release notes\n### Evidence:\nlog',
+    '## Release notes\n### Evidence ###\nlog', '## Release notes\ntext\n  ### Evidence\nlog', '## Release notes\n**Evidence**\nlog',
+    '## Release notes\nEvidence\n---', '## Release notes\n| **AC1** | log |', '## Release notes\n| AC1, AC2 | log |',
+    '## Release notes\n  Checkpoint 2 · now', '## Release notes\nBREAKING-CHANGE: x', '<!-- BEGIN_COMMIT_OVERRIDE -->'];
   for (const body of lines) {
     const input = pair('landing'); input.facts.pr.body = `Epic: #3\n${body}`;
     assert.equal(evaluate(input.facts, config).conclusion, 'fail', body);
   }
+  const titled = pair('landing'); titled.facts.pr.title = 'docs: land BEGIN_NESTED_COMMIT feat: y END_NESTED_COMMIT';
+  assert.equal(evaluate(titled.facts, config).conclusion, 'fail');
+});
+
+test('landing Release notes allow plain prose, bullets and links', () => {
+  const input = pair('landing'); input.facts.pr.body = 'Epic: #3\n## Release notes\nAdded lanes.\n- See [the plan](https://example.test/plan).';
+  assert.equal(evaluate(input.facts, config).conclusion, 'pass');
 });
 
 test('landing squash rejects closing keywords after backticks are removed', () => {
-  for (const [title, note] of [['docs: update `Closes #3`', ''], ['docs: update Epic', '`Closes #3`'], ['docs: update Epic', 'closes GH-3']]) {
+  for (const [title, note] of [['docs: update `Closes #3`', ''], ['docs: update Epic', '`Closes #3`'], ['docs: update Epic', 'closes GH-3'],
+    ['docs: land <!-- closes #3 -->', ''], ['docs: update Epic', 'This closes\n#3'], ['docs: update Epic', '~~Closes~~ #3']]) {
     const input = pair('landing'); Object.assign(input.facts.pr, { title, body: `Epic: #3\n## Release notes\n${note}` });
     assert.match(evaluate(input.facts, config).errors.join('\n'), /closing keyword.*remove.*main.*close/);
   }
@@ -231,9 +244,9 @@ test('landing without a children array fails closed', () => {
 });
 
 test('landing Release notes reject copied Evidence rows and State footers', () => {
-  for (const note of ['| AC1 | done |', 'Agent: a/b · session s1']) {
+  for (const note of ['| AC1 | done |', 'Agent: a/b · session s1', '  Agent: a/b · session s1']) {
     const input = pair('landing'); input.facts.pr.body = `Epic: #3\n## Release notes\n${note}`;
-    assert.match(evaluate(input.facts, config).errors.join('\n'), /copied Evidence or State/);
+    assert.match(evaluate(input.facts, config).errors.join('\n'), /copied Evidence or State.*`.*`; write prose or bullets/);
   }
 });
 

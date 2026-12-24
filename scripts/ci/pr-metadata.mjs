@@ -711,17 +711,18 @@ export function landingSquashMessage({ number, title, body }) {
 function landingMessageErrors(pr) {
   const sections = parseSections(pr.body), notes = sections.byName[RELEASE_NOTES] ?? '', errors = [];
   if (sections.duplicates.includes(RELEASE_NOTES)) errors.push('Landing body repeats ## Release notes; keep exactly one section');
-  const heading = new RegExp(`^#{1,6}[ \\t]+(${FORBIDDEN_NOTES_HEADINGS.join('|')})(?:[ \\t]+\\([^)]*\\))?[ \\t]*$`, 'im').exec(notes);
-  if (heading) errors.push(`Landing Release notes contains forbidden heading ${inlineCode(heading[1])}; move it outside ## Release notes`);
-  const stateLine = new RegExp('^[\\s>*_~`+-]*(?:' + STATE_FIELDS.join('|') + ')[\\s*_~`]*:.*$|^Checkpoint[ \t]+\\d+[ \t]*·.*$', 'im').exec(notes);
-  if (stateLine) errors.push(`Landing Release notes contains State field or checkpoint line ${inlineCode(stateLine[0])}; remove it`);
-  if (/^[ \t]*\|[ \t]*(?:AC|E)\d+[ \t]*\||^Agent: .* · session /im.test(notes)) errors.push('Landing Release notes contains copied Evidence or State; remove it');
-  const conventional = notes.split('\n').find((line) => line === line.trimStart() && parseConventionalTitle(line));
-  if (conventional) errors.push(`Landing Release notes line ${inlineCode(conventional)} parses as a Conventional Commit; rewrite it so release-please cannot split it`);
+  const residue = new RegExp(`^[ \\t]*(?:#{1,6}(?:[ \\t].*)?|\\|.*|(?:[-+*][ \\t]+)?[*_~\`#]*(?:${FORBIDDEN_NOTES_HEADINGS.join('|')})[*_~\`#]*:?[ \\t]*)$`, 'im').exec(notes);
+  if (residue) errors.push(`Landing Release notes contains copied Evidence or State, a heading, a table or a section label at ${inlineCode(residue[0])}; write prose or bullets`);
+  const stateLine = new RegExp('^[\\s>*_~`+-]*(?:' + STATE_FIELDS.join('|') + ')[\\s*_~`]*:.*$|^[ \t]*Checkpoint[ \t]+\\d+[ \t]*·.*$', 'im').exec(notes);
+  if (stateLine) errors.push(`Landing Release notes contains State field or checkpoint line ${inlineCode(stateLine[0])}; write prose or bullets`);
+  const agentLine = /^[ \t]*Agent: .* · session .*$/im.exec(notes);
+  if (agentLine) errors.push(`Landing Release notes contains copied Evidence or State at ${inlineCode(agentLine[0])}; write prose or bullets`);
+  const conventional = /^(?:build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(?:\([^\n]*\))?!?:[ \t]+.*$/im.exec(notes);
+  if (conventional) errors.push(`Landing Release notes line ${inlineCode(conventional[0])} looks like a Conventional Commit to release-please; rewrite it so release-please cannot split it`);
   if (/^[ \t]*(?:Release-As|BREAKING(?:-| )CHANGE):/im.test(notes)) errors.push('Landing Release notes contains a release footer; remove Release-As and BREAKING CHANGE lines');
-  if (COMMIT_MARKERS.test(pr.body)) errors.push('Landing body contains commit override or nested-commit markers; remove them everywhere, comments included');
+  if (COMMIT_MARKERS.test(`${pr.title}\n${pr.body}`)) errors.push('Landing title or body contains commit override or nested-commit markers; remove them everywhere, comments included');
   const message = landingSquashMessage(pr);
-  const closingText = `${message.subject}\n${message.body}`.replaceAll('`', '').replace(/\bGH-(\d+)\b/gi, '#$1');
+  const closingText = `${message.subject}\n${message.body}`.replace(/[`~]|<!--|-->/g, '').replace(/\s+/g, ' ').replace(/\bGH-(\d+)\b/gi, '#$1');
   if (findClosingRefs(closingText).length > 0) errors.push('Landing title or Release notes contains a closing keyword; remove it so the squash on main cannot close the Epic or another issue');
   return errors;
 }
