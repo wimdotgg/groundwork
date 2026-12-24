@@ -156,10 +156,13 @@ function validateHeadRepository(pull, repo, number) {
   throw new ReleaseRefusal(`PR #${pull.number} head repository ${fullName ?? 'none'} is not ${expected}; nothing was changed; only a PR from issue/${number} in this repository can close #${number}`);
 }
 
-function validateIssueForClose(issue, number) {
+function validateIssueForClose(issue, repo, number) {
   if (issue.number !== number) {
     throw new ReleaseRefusal(`issue read for #${number} returned #${issue.number}; verify the issue and repository, then rerun`);
   }
+  const expectedRepository = `/repos/${repo.owner}/${repo.repo}`.toLowerCase();
+  if (!String(issue.repository_url ?? '').toLowerCase().endsWith(expectedRepository)) throw new ReleaseRefusal(`issue #${number} repository ${issue.repository_url ?? 'none'} is not ${repo.owner}/${repo.repo}; nothing was changed; verify the issue repository, then rerun`);
+  if (!['open', 'closed'].includes(issue.state)) throw new ReleaseRefusal(`issue #${number} state ${issue.state ?? 'none'} is neither open nor closed; nothing was changed; verify the issue state, then rerun`);
   if (issue.type === undefined) {
     throw new ReleaseRefusal(`issue #${number} type could not be read; restore the issue type, then rerun`);
   }
@@ -176,7 +179,7 @@ async function planMergedRelease(context, { number, pull }) {
   const isChildBase = base !== DEFAULT_BASE;
   if (isChildBase) {
     validateHeadRepository(pull, repo, number);
-    validateIssueForClose(issue, number);
+    validateIssueForClose(issue, repo, number);
   }
   const needsNearestEpic = isChildBase || issue.type?.name === 'Spike';
   const epicNumber = needsNearestEpic ? await findNearestEpic(client, repo, issue) : null;
@@ -186,6 +189,7 @@ async function planMergedRelease(context, { number, pull }) {
   }
   const spikePlan = issue.type?.name === 'Spike' ? await planSpikeDecision(context, { number, pull, epicNumber }) : null;
   const handoverExists = await hasHandover(context, number);
+  if (isChildBase && issue.state === 'open' && handoverExists) throw new ReleaseRefusal(`issue #${number} is open although its handover is posted; nothing was changed; finish the reopened work or close it by hand`);
   return { close: isChildBase && issue.state === 'open', handoverExists, issuePath, spikePlan };
 }
 

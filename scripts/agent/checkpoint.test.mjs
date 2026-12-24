@@ -190,6 +190,14 @@ test('checkpoint chooses remote, fatal, or fallback Git error lines', async () =
   }
 });
 
+test('checkpoint rejected push stops and asks for an unexpected base without quoting it', async () => {
+  const base = 'main; echo unsafe';
+  const env = setup({ pr: { number: 5, draft: true, body: PR_BODY, base: { ref: base } }, pushCode: 1 });
+  await assert.rejects(run(env, options('unused.json', { auto: true })), (error) => error.message
+    .endsWith('if the remote branch moved, merge origin/issue/87; the PR base is unexpected; stop and ask; never rebase or force')
+    && !error.message.includes(base));
+});
+
 test('AC4: --auto skips with no write off an issue branch, with no PR, or on a ready PR', async () => {
   const skipped = [
     [setup({ branch: 'main' }), /not on an issue/],
@@ -237,7 +245,7 @@ test('checkpoint --json refuses another session in a temporary repository before
       assert.equal(result.status, 0, result.stderr);
     };
     runGit(['init', '--initial-branch', 'issue/87']);
-    runGit(['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-m', 'test']);
+    runGit(['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-m', 'test']);
     const body = PR_BODY.replace(FOOTER, FOOTER.replace('w87-a1', 'other'));
     const routes = {
       'GET /repos/o/r/pulls?head=o%3Aissue%2F87&state=open': {

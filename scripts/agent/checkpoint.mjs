@@ -6,7 +6,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CONFIG_DIR, ConfigError, loadConfig, repoRoot } from '../lib/config.mjs';
 import { apiPath, currentRepo, createClient, GitHubError, repoFromEnv } from '../lib/github.mjs';
-import { isValidSessionId, parseFooter } from '../lib/issue-model.mjs';
+import { DEFAULT_BASE, isValidSessionId, parseFooter } from '../lib/issue-model.mjs';
 import {
   fillTemplate, parseSections, parseStateSection, replaceSection, templatePlaceholders,
 } from '../lib/markdown.mjs';
@@ -90,7 +90,8 @@ async function push({ git, branch, base }) {
     ?? lines.find((line) => /^remote:\s*\S/.test(line))
     ?? lines.find((line) => line.startsWith('fatal:'))
     ?? lines[0];
-  const nextStep = `if the remote branch moved, merge origin/${branch}; update from the base with git merge origin/${base}; never rebase or force`;
+  const baseStep = base === DEFAULT_BASE || /^epic\/\d+$/.test(base) ? `update from the base with git merge origin/${base}` : 'the PR base is unexpected; stop and ask';
+  const nextStep = `if the remote branch moved, merge origin/${branch}; ${baseStep}; never rebase or force`;
   throw new CheckpointError(`push of ${branch} was rejected: ${selected || `git exit ${code}`}; ${nextStep}`);
 }
 

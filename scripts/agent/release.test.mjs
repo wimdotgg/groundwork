@@ -98,8 +98,7 @@ test('decision label: a labelled issue releases as before, with one PATCH contai
 
 test('decision label: matching is case-insensitive', async () => {
   const { client, writes } = decisionClient({
-    [PULLS]: ok([pull({ body: prBody().replace('---', `${MARKER}\n\n---`) })]),
-    'GET /repos/o/r/issues/89': ok({ labels: [{ name: 'Needs-Decision' }] }),
+    [PULLS]: ok([pull({ body: prBody().replace('---', `${MARKER}\n\n---`) })]), 'GET /repos/o/r/issues/89': ok({ labels: [{ name: 'Needs-Decision' }] }),
   });
   assert.equal((await run(client, 'decision')).changed, false);
   assert.deepEqual(writes, []);
@@ -263,55 +262,43 @@ test('merged spike: a rerun adds no second line and no second comment', async ()
 test('merged spike: refuses before posting when the decision file or parent repo is wrong', async () => {
   const noFile = spikeRoutes(epic(EPIC_BODY));
   noFile['GET /repos/o/r/pulls/7/files?per_page=100'] = ok([{ filename: 'README.md' }]);
+  const standaloneNoFile = { ...noFile, 'GET /repos/o/r/issues/89/parent': notFound };
   const cases = [
-    [noFile, /docs\/decisions\/89-<slug>\.md/],
-    [spikeRoutes(epic(EPIC_BODY, { repository_url: 'https://api.github.com/repos/x/y' })), /not in o\/r/],
+    [noFile, refusalWith(1, /docs\/decisions\/89-<slug>\.md/)],
+    [standaloneNoFile, refusalWith(1, /docs\/decisions\/89-<slug>\.md/)],
+    [spikeRoutes(epic(EPIC_BODY, { repository_url: 'https://api.github.com/repos/x/y' })), (error) => /not in o\/r/.test(error.message)],
   ];
-  for (const [routes, pattern] of cases) {
+  for (const [routes, matches] of cases) {
     const { client, writes } = recordingClient(routes);
-    await assert.rejects(run(client, 'merged'), (error) => pattern.test(error.message));
+    await assert.rejects(run(client, 'merged'), matches);
     assert.deepEqual(writes, []);
   }
 });
 
 const epicRoutes = ({ issue = {}, pull: overrides = {}, comments = [], parent = epic(EPIC_BODY) } = {}) => ({
   [PULLS]: ok([mergedPull({ base: { ref: 'epic/74' }, ...overrides })]),
-  'GET /repos/o/r/issues/89': ok({ number: 89, state: 'open', type: { name: 'Feature' }, ...issue }),
+  'GET /repos/o/r/issues/89': ok({ number: 89, state: 'open', type: { name: 'Feature' }, repository_url: 'https://api.github.com/repos/o/r', ...issue }),
   'GET /repos/o/r/issues/89/parent': parent,
   [ISSUE_COMMENTS]: ok(comments),
   'POST /repos/o/r/issues/89/comments': created,
   'PATCH /repos/o/r/issues/89': ok({}),
 });
 
-test('merged epic child: closes with the exact body before handover and never writes the Epic', async () => {
-  const { client, writes } = recordingClient(epicRoutes());
-  assert.equal((await run(client, 'merged')).changed, true);
-  assert.deepEqual(writes.map((write) => [write.method, write.path]), [
-    ['PATCH', '/repos/o/r/issues/89'], ['POST', '/repos/o/r/issues/89/comments'],
-  ]);
-  assert.deepEqual(writes[0].body, { state: 'closed', state_reason: 'completed' });
-  assert.equal(epicWrite(writes), undefined);
-});
-
-test('merged epic child: already closed after a failed handover posts only the handover', async () => {
-  const { client, writes } = recordingClient(epicRoutes({ issue: { state: 'closed', state_reason: 'not planned' } }));
-  assert.equal((await run(client, 'merged')).changed, true);
-  assert.deepEqual(writes.map((write) => [write.method, write.path]), [['POST', '/repos/o/r/issues/89/comments']]);
-});
-
-test('merged epic child: a rerun after success writes nothing', async () => {
-  const comments = [{ user: { login: AGENT }, body: '<!-- groundwork:handover -->' }];
-  const { client, writes } = recordingClient(epicRoutes({ issue: { state: 'closed' }, comments }));
-  assert.equal((await run(client, 'merged')).changed, false);
-  assert.deepEqual(writes, []);
-});
-
-test('merged epic child: a typeless issue can close', async () => {
-  const comments = [{ user: { login: AGENT }, body: '<!-- groundwork:handover -->' }];
-  const { client, writes } = recordingClient(epicRoutes({ issue: { type: null }, comments }));
-  assert.equal((await run(client, 'merged')).changed, true);
-  assert.deepEqual(writes.map((write) => write.path), ['/repos/o/r/issues/89']);
-});
+const childCases = [
+  ['closes with the exact body before handover', {}, [], true, [['PATCH', '/repos/o/r/issues/89'], ['POST', '/repos/o/r/issues/89/comments']]],
+  ['already closed after a failed handover posts only the handover', { issue: { state: 'closed', state_reason: 'not planned' } }, [], true, [['POST', '/repos/o/r/issues/89/comments']]],
+  ['a rerun after success writes nothing', { issue: { state: 'closed' } }, [{ user: { login: AGENT }, body: '<!-- groundwork:handover -->' }], false, []],
+  ['a typeless issue can close', { issue: { type: null, repository_url: 'HTTPS://API.GITHUB.COM/REPOS/O/R' } }, [], true, [['PATCH', '/repos/o/r/issues/89'], ['POST', '/repos/o/r/issues/89/comments']]],
+];
+for (const [name, options, comments, changed, expectedWrites] of childCases) {
+  test(`merged epic child: ${name}`, async () => {
+    const { client, writes } = recordingClient(epicRoutes({ ...options, comments }));
+    assert.equal((await run(client, 'merged')).changed, changed);
+    assert.deepEqual(writes.map((write) => [write.method, write.path]), expectedWrites);
+    if (writes[0]?.method === 'PATCH') assert.deepEqual(writes[0].body, { state: 'closed', state_reason: 'completed' });
+    assert.equal(epicWrite(writes), undefined);
+  });
+}
 
 const epicRefusals = [
   ['another Epic base', { pull: { base: { ref: 'epic/75' } } }, /PR #7 base epic\/75 does not match expected epic\/74; nothing was changed; check the parent link of #89 and which branch PR #7 was merged into, then ask the owner if both are right/],
@@ -321,6 +308,10 @@ const epicRefusals = [
   ['an Epic issue', { issue: { type: { name: 'Epic' } } }, /issue #89 is an Epic/],
   ['a missing issue type', { issue: { type: undefined } }, /issue #89 type could not be read/],
   ['a mismatched issue number', { issue: { number: 90 } }, /issue read for #89 returned #90/],
+  ['a reopened issue with a handover', { comments: [{ user: { login: AGENT }, body: '<!-- groundwork:handover -->' }] }, /issue #89 is open although its handover is posted; nothing was changed; finish the reopened work or close it by hand/],
+  ['a foreign issue repository', { issue: { repository_url: 'https://api.github.com/repos/x/y' } }, /issue #89 repository .* is not o\/r; nothing was changed/],
+  ['a missing issue repository', { issue: { repository_url: undefined } }, /issue #89 repository none is not o\/r; nothing was changed/],
+  ['an invalid issue state', { issue: { state: 'reopened' } }, /issue #89 state reopened is neither open nor closed; nothing was changed/],
 ];
 for (const [name, options, pattern] of epicRefusals) {
   test(`merged epic child: refuses ${name} before any write`, async () => {
@@ -331,8 +322,10 @@ for (const [name, options, pattern] of epicRefusals) {
 }
 
 for (const state of ['open', 'closed']) {
-  test(`merged epic child: refuses ${state} unmerged PR before any write`, async () => {
-    const { client, writes } = recordingClient(epicRoutes({ pull: { state, merged_at: null } }));
+  test(`merged: refuses an older merged PR plus a newer ${state} unmerged PR before any write`, async () => {
+    const routes = epicRoutes({ pull: { state, merged_at: null, created_at: '2026-11-22T09:00:00Z' } });
+    routes[PULLS] = ok([mergedPull(), ...routes[PULLS].data]);
+    const { client, writes } = recordingClient(routes);
     await assert.rejects(run(client, 'merged'), refusalWith(1, /PR #7 is not merged/));
     assert.deepEqual(writes, []);
   });
@@ -371,8 +364,7 @@ test('merged spike: depth 3 resolves the Epic through a Feature group', async ()
 test('merged spike: standalone posts handover without an Epic decision line', async () => {
   const { client, writes } = recordingClient(spikeRoutes(notFound));
   assert.equal((await run(client, 'merged')).changed, true);
-  assert.deepEqual(writes.map((write) => write.path), ['/repos/o/r/issues/89/comments']);
-  assert.equal(epicWrite(writes), undefined);
+  assert.deepEqual([writes.map((write) => write.path), epicWrite(writes)], [['/repos/o/r/issues/89/comments'], undefined]);
 });
 
 test('merged spike: an unreadable ancestor is refused before any write', async () => {
