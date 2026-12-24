@@ -121,3 +121,37 @@ Bug and Spike merges were not run, and their empty-`Serves` coverage remains par
 **Owner steps:** [#370](https://github.com/wimdotgg/groundwork/issues/370) owes the drill K2 apply and read-back; [#389](https://github.com/wimdotgg/groundwork/issues/389) owes the live apply and bypass-list reads. The Dependency graph setup fix belongs to stage 6A. The drill Epic [#2](https://github.com/wimdotgg/groundwork-drill/issues/2) stays open, because only the owner closes epics.
 
 **Release:** release may go; stage 1b holds nothing back (B28). No agent merges a release PR. No release PR was open. This session will mark [#337](https://github.com/wimdotgg/groundwork/issues/337) as completed after [PR #455](https://github.com/wimdotgg/groundwork/pull/455) merges.
+
+## 2026-12-24T09:21:06Z: stage 2 gate
+
+Gate checked from 09:14:56Z. S1B-C #359 and stage 1b #337 read back closed as completed at `2026-12-24T09:08:18Z`; the API gives that same `closedAt` for #337. The previous entry holds the seven invariant answers.
+**Merged bases:** `origin/main` `ea4553817f56eee70614b9ffd25901169e0cba28` and `origin/epic/334` `de39b8b29a1743b82c0c7fd893422eaefd416374` are ancestors of `issue/360`.
+Stage 2 has eleven tasks: ten open (#360 to #367, #369, #370), while #368 is closed as not planned. The nine tasks below were re-checked. All are children of #338, with `size:M` except `size:S` on #369. Acceptance criteria counts and wording were re-read; none need pre-probe edits.
+
+| Task | Touches | Estimate | Blockers | Note |
+|---|---|---:|---|---|
+| #361 | Existing except new `docs/plans/README.md` | 300 lines | #360 | A2, A4, A5, A11; references unchanged |
+| #362 | All present | 380 lines | #361 | A2; #442 replaced `claim.mjs:25,147` with local helpers; `next.mjs:210 -> 243`; `issue-model.mjs:287 -> 361` |
+| #363 | All present | 400 lines | #362 | A4, A11, A14; names its split; `issue-model.mjs:287 -> 361`; `pr-metadata.mjs:357 -> 358`, `400 -> 409`, `414 -> 423` |
+| #364 | All present | 240 lines | #363 | B15; references unchanged |
+| #365 | All present | 400 lines | #362 | Names its split; `release.mjs:152 -> 158`; `checkpoint.mjs:141 -> 146`; landing finding below |
+| #366 | Existing except new `.github/groundwork/rulesets/epic-branches.json` | 360 lines | #364 | A1, A2; references unchanged |
+| #367 | All present | 400 lines | #365, #366 | A5, A11; names its split; `pr-metadata.mjs` moves as for #363; `release.mjs:152 -> 158` |
+| #369 | All present | `size:S` | #367 | AC2 document-scope finding below |
+| #370 | All present | 120 lines | #369 | B24; references unchanged; drill findings below |
+
+**Bridges:** B6 (#362); B7 and B8 (#363, #367); B9 and B18 (#361); B15 (#364); B24 (#370); B28 (#367 and the closing task); B29 (#365); B21 (every claim, resume and ready). B33, B34 and B35 dropped with the stage branches on 2026-12-23.
+
+**plan-lint 334:** about 09:14Z, exit 0; `ok:true`, 95 tasks, width 5, `failures:[]`.
+
+**Ruleset:** the proposed JSON matches the file the owner imported on 2026-12-23. Live ruleset 30325801 additionally reads back `require_extra_approval_for_unattributed_changes:true`, `required_reviewers:[]` and disabled `dismissal_restriction`.
+
+**Findings:**
+- #365 Context still says `main`; the one-branch rule makes the landing target `epic/334`. Its AC3 already names child base `epic/E`.
+- #369 AC2 changes `review-queue`, but Touches names no document describing it. Settle that scope before the task starts.
+- #361: `docs/spec.md:374` and `AGENTS.md:106` still base claims on `main`; the task edits both.
+- #370: drill `main` has its own merges `73504578` and `5dce2017` and is no longer an ancestor of `epic/334`, so the plain refresh push would be refused. Its rule is a new drill repository, never a forced push; settle this before the task starts.
+- #370: importing the final `epic-branches` file may duplicate the imported ruleset because A19 runs only in stage 4A. Its runbook must replace or edit the first one.
+- `docs/overhaul/06-stages-and-changeover.md` still shows `main`, S2-8 and S2-9 for stage 2; #334 and the task bodies govern. #338 says about ten owner steps versus seven in part 06; the #360 runbook sets the real count.
+
+**Owner steps:** one probe sitting for #360, whose exact steps are with the owner for a decision, and one drill-repository sitting for #370. No child approvals.
