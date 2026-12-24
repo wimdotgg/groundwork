@@ -440,6 +440,36 @@ const issueData = (overrides = {}) => ({
 });
 const mergeQueueReply = (isInMergeQueue) => found({ data: { repository: { pullRequest: { isInMergeQueue } } } });
 
+const baseRepo = { owner: 'acme', repo: 'app' };
+test('resolveBase uses an Epic branch, main after its 404, and main without an Epic', async () => {
+  assert.equal(model.DEFAULT_BASE, 'main');
+  const cases = [[3, 200, { name: 'epic/3', sha: 'epic-sha' }], [3, 404, { name: 'main', sha: 'main-sha' }],
+    [null, 200, { name: 'main', sha: 'main-sha' }]];
+  for (const [epic, status, expected] of cases) {
+    const client = createFixtureClient({
+      [`GET ${REPO}/git/ref/heads/epic/3`]: { status, data: { object: { sha: 'epic-sha' } }, headers: {} },
+      [`GET ${REPO}/git/ref/heads/main`]: found({ object: { sha: 'main-sha' } }),
+    });
+    assert.deepEqual(await model.resolveBase(client, baseRepo, epic), expected);
+  }
+});
+
+test('resolveBase failures retain the original fields and name the branch and next action', async () => {
+  const cases = [[3, 403, 'epic/3'], [3, 500, 'epic/3'], [null, 404, 'main'], [null, 500, 'main'], [3, 0, 'epic/3']];
+  for (const [epic, status, branch] of cases) {
+    const path = `${REPO}/git/ref/heads/${branch}`;
+    const original = { status, method: 'GET', path, apiMessage: 'denied' };
+    const client = status === 0 ? { request: async () => { throw new GitHubError('offline', original); } }
+      : createFixtureClient({ [`GET ${path}`]: { status, data: { message: 'denied' }, headers: {} } });
+    await assert.rejects(model.resolveBase(client, baseRepo, epic), (error) => {
+      assert.ok(error instanceof GitHubError);
+      assert.deepEqual([error.status, error.method, error.path, error.apiMessage], [status, 'GET', path, 'denied']);
+      assert.match(error.message, new RegExp(`${branch}.*${status === 0 ? 'offline' : 'denied'}.*then rerun; no base was chosen`));
+      return true;
+    });
+  }
+});
+
 function issueRoutes(overrides = {}) {
   return {
     [`GET ${REPO}/issues/5`]: found(issueData()),
