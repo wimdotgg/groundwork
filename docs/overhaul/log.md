@@ -154,4 +154,4 @@ Stage 2 has eleven tasks: ten open (#360 to #367, #369, #370), while #368 is clo
 - #370: importing the final `epic-branches` file may duplicate the imported ruleset because A19 runs only in stage 4A. Its runbook must replace or edit the first one.
 - `docs/overhaul/06-stages-and-changeover.md` still shows `main`, S2-8 and S2-9 for stage 2; #334 and the task bodies govern. #338 says about ten owner steps versus seven in part 06; the #360 runbook sets the real count.
 
-**Owner steps:** one probe sitting for #360, whose exact steps are with the owner for a decision, and one drill-repository sitting for #370. No child approvals.
+**Owner steps:** one probe sitting for #360, with six departures and five steps taking about 12 minutes approved by the owner on 2026-12-24, and one drill-repository sitting for #370. No child approvals.
