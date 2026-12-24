@@ -1,13 +1,13 @@
 import { execFile } from 'node:child_process';
-import { existsSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, basename, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const GUARDED_FILE_STATES = new Set(['tracked']);
 const TOOLS = new Set(['Edit', 'Write', 'MultiEdit']);
 const ISSUE_BRANCH = /^(issue|epic|plan|sync)\/[1-9][0-9]*$/;
-const GIT_ENV_KEYS = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_CEILING_DIRECTORIES', 'GIT_OBJECT_DIRECTORY',
-  'GIT_LITERAL_PATHSPECS', 'GIT_GLOB_PATHSPECS', 'GIT_NOGLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS'];
+const GIT_ENV_KEYS = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_CEILING_DIRECTORIES', 'GIT_OBJECT_DIRECTORY'];
+const SETUP_FILES = new Set(['.github/groundwork/config.json', '.github/CODEOWNERS', '.release-please-manifest.json', 'version.txt', 'CHANGELOG.md']);
+const SETUP_DOC = /^docs\/runs\/\d{4}-\d{2}-\d{2}-setup-consent\.md$/;
 const GIT_TIMEOUT_MS = 2000;
 const WARNINGS = {
   input: ['The edit guard received empty or malformed hook input', 'retry the edit; if it repeats, ask the owner to inspect the hook'],
@@ -17,7 +17,6 @@ const WARNINGS = {
   git: ['Git refused the repository or failed while checking it', 'run `git status` in that folder, then retry the edit'],
   other: ['The edit guard hit an unexpected problem', 'retry the edit; if it repeats, ask the owner to inspect the guard'],
 };
-
 function warning(kind) {
   const [problem, next] = WARNINGS[kind];
   return { systemMessage: `${problem}. The edit was not checked. Next step: ${next}.` };
@@ -29,7 +28,6 @@ function failure(error) {
   if (error.isGitError) return warning('git');
   return warning('other');
 }
-
 function gitEnvironment() {
   const env = { ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0' };
   for (const key of GIT_ENV_KEYS) delete env[key];
@@ -44,10 +42,8 @@ function runGit(directory, args) {
     });
   });
 }
-
 function resolveTarget(filePath, cwd) {
-  const absolute = resolve(cwd, filePath);
-  let current = absolute;
+  let current = resolve(cwd, filePath);
   const missing = [];
   while (!existsSync(current) || (missing.length > 0 && !statSync(current).isDirectory())) {
     missing.unshift(basename(current));
@@ -81,28 +77,29 @@ async function repository(directory, run) {
   }
 }
 async function branch(directory, run) {
+  try { return await run(directory, ['symbolic-ref', '--quiet', 'HEAD']).then((ref) => ref.replace(/^refs\/heads\//, '')); }
+  catch (error) { if (error.code === 1 && !error.stdout && !error.stderr) return null; throw error; }
+}
+async function ignored(directory, file, run) {
   try {
-    return await run(directory, ['symbolic-ref', '--quiet', 'HEAD']).then((ref) => ref.replace(/^refs\/heads\//, ''));
+    await run(directory, ['check-ignore', '-q', '--', `./${file}`]);
+    return true;
   } catch (error) {
-    if (error.code === 1 && !error.stdout && !error.stderr) return null;
+    if (error.code === 1 && !error.stderr) return false;
     throw error;
   }
 }
-function samePath(left, right) {
-  const normalize = (value) => process.platform === 'win32' ? value.toLowerCase() : value;
-  return normalize(left) === normalize(right);
-}
-async function fileState(directory, file, run) {
-  const magic = ['win32', 'darwin'].includes(process.platform) ? ':(literal,icase)' : ':(literal)';
-  const tracked = await run(directory, ['ls-files', '--cached', '--', `${magic}${file}`]);
-  if (tracked) return 'tracked';
+function setupAllowed(file, env = process.env) {
+  if (!SETUP_FILES.has(file) && !SETUP_DOC.test(file)) return false;
+  const stateFile = env.GROUNDWORK_SETUP_STATE_FILE
+    || (process.platform === 'win32' && env.APPDATA ? join(env.APPDATA, 'groundwork', 'setup-state.json') : null);
+  if (!stateFile) return false;
   try {
-    await run(directory, ['check-ignore', '-q', '--', file]);
-    return 'ignored';
-  } catch (error) {
-    if (error.code === 1 && !error.stderr) return 'new';
-    throw error;
-  }
+    const state = JSON.parse(readFileSync(stateFile, 'utf8'));
+    if (state?.schemaVersion !== 1 || !state.steps || typeof state.steps !== 'object' || Array.isArray(state.steps)) return false;
+    const step = state.steps['repo-copy'];
+    return step === undefined || step?.status === 'pending';
+  } catch { return false; }
 }
 function gwCommand(root, guardFile) {
   if (existsSync(join(root, 'scripts', 'gw.mjs'))) return 'node scripts/gw.mjs';
@@ -114,18 +111,19 @@ function denyReason(repo, target, currentBranch, sessionId) {
   const location = currentBranch ? `on branch '${currentBranch}'` : 'on a detached HEAD';
   const session = typeof sessionId === 'string' && /^[A-Za-z0-9._-]+$/.test(sessionId) ? `'${sessionId}'` : 'your session id';
   return `Blocked the edit of ${file} in checkout ${repo.root}.\n`
-    + `The checkout is ${location}, not on an issue branch. Every change to a tracked file needs an issue first; nothing was written.\n`
+    + `The checkout is ${location}, not on an issue branch. Every change to this repository, new files included, needs an `
+    + 'issue first; nothing was written.\n'
     + 'Next steps, run in that checkout folder:\n'
-    + `1. For an existing issue, run \`${repo.gw} start --issue N\`. Otherwise, write the issue text to \`.artifacts/issue.md\` `
-    + '(that folder is ignored, so this guard allows it), copy the headings from `.github/groundwork/templates/`, then run '
+    + `1. If the issue exists, run \`${repo.gw} start --issue N\`. If not, write a draft with the headings from `
+    + `\`.github/groundwork/templates/\` to \`.artifacts/issue.md\`, then run `
     + `\`${repo.gw} start --type Feature --size S --title "TITLE" --body-file .artifacts/issue.md\`. `
-    + 'Type is Feature, Bug, Chore or Spike; size is S or M.\n'
+    + 'Type is Feature, Bug, Chore or Spike; size is S or M. If Git does not ignore `.artifacts/` here, keep the draft '
+    + 'outside the repository and pass that path instead.\n'
     + `2. Run the claim command it prints, replacing SESSION_ID with ${session} and MODEL/HARNESS with this session's model and harness `
     + '(for example claude-opus-5-6/claude-code).\n'
     + '3. Run `git fetch origin`, then `git switch issue/N`, and repeat the edit. If git refuses the switch, '
     + 'commit or move the changes it names, or continue in the worktree it names.';
 }
-
 export async function check(input, { guardFile = fileURLToPath(import.meta.url), runGit: run = runGit } = {}) {
   if (!TOOLS.has(input.tool_name)) return null;
   if (typeof input.tool_input?.file_path !== 'string') throw Object.assign(new Error(), { name: 'MissingFilePath' });
@@ -135,32 +133,30 @@ export async function check(input, { guardFile = fileURLToPath(import.meta.url),
   const currentBranch = await branch(directory, run);
   if (currentBranch && ISSUE_BRANCH.test(currentBranch)) return null;
   const ownCommon = realpathSync.native(await run(dirname(guardFile), ['rev-parse', '--path-format=absolute', '--git-common-dir']));
-  if (!samePath(repo.common, ownCommon)) return null;
+  if (relative(repo.common, ownCommon) !== '') return null;
   const gitPath = relative(repo.root, target).split(sep).join('/');
-  if (!GUARDED_FILE_STATES.has(await fileState(repo.root, gitPath, run))) return null;
+  if (setupAllowed(gitPath) || await ignored(repo.root, gitPath, run)) return null;
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny',
     permissionDecisionReason: denyReason({ ...repo, gw: gwCommand(repo.root, guardFile) }, target, currentBranch, input.session_id) } };
 }
-
 async function readStdin() {
   process.stdin.setEncoding('utf8');
   let text = '';
   for await (const chunk of process.stdin) text += chunk;
   return text;
 }
-export async function main({ guardFile, runGit: injectedGit } = {}) {
+export async function main({ runGit: injectedGit } = {}) {
   let output;
   try {
     let input;
     try { input = JSON.parse(await readStdin()); } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
     if (!input || typeof input !== 'object' || typeof input.tool_name !== 'string') output = warning('input');
-    else output = await check(input, { guardFile, runGit: injectedGit ?? runGit });
+    else output = await check(input, { runGit: injectedGit ?? runGit });
   } catch (error) {
     output = failure(error);
   }
   if (output) process.stdout.write(`${JSON.stringify(output)}\n`);
   process.exitCode = 0;
 }
-
 // Old Node leaves import.meta.main undefined; testing only true would silently disable the guard there.
 if (import.meta.main !== false) main();

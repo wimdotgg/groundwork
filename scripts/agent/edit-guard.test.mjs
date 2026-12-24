@@ -1,11 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { GUARDED_FILE_STATES } from './edit-guard.mjs';
 
 const source = fileURLToPath(new URL('./edit-guard.mjs', import.meta.url));
 const session = 'session.test-1';
@@ -35,43 +34,38 @@ function fixture(t) {
 }
 function childEnv(path = process.env.PATH ?? process.env.Path ?? '') {
   const entries = Object.entries(process.env).filter(([key]) => key.toLowerCase() !== 'path');
-  return { ...Object.fromEntries(entries), PATH: path };
+  return { ...Object.fromEntries(entries), PATH: path, GROUNDWORK_SETUP_STATE_FILE: join(tmpdir(), `missing-setup-${process.pid}.json`) };
 }
 function invoke(repo, changes = {}, options = {}) {
   const input = { session_id: session, cwd: repo.root, tool_name: 'Edit', tool_input: { file_path: repo.file }, ...changes };
-  return spawnSync(process.execPath, [repo.script], { input: options.raw ?? JSON.stringify(input), encoding: 'utf8', timeout: 10000,
-    env: { ...childEnv(options.path), ...options.env } });
+  const env = { ...childEnv(options.path), ...options.env };
+  if (options.unsetSetup) delete env.GROUNDWORK_SETUP_STATE_FILE;
+  return spawnSync(process.execPath, [repo.script], { input: options.raw ?? JSON.stringify(input), encoding: 'utf8', timeout: 10000, env });
 }
 function allowed(result) {
-  assert.equal(result.status, 0);
-  assert.equal(result.stdout, '');
-  assert.equal(result.stderr, '');
+  assert.deepEqual([result.status, result.stdout, result.stderr], [0, '', '']);
 }
 function denied(result, branch, { gw = 'node scripts/gw.mjs start', sessionId = session } = {}) {
-  assert.equal(result.status, 0);
-  assert.equal(result.stderr, '');
+  assert.deepEqual([result.status, result.stderr], [0, '']);
   const decision = JSON.parse(result.stdout).hookSpecificOutput;
-  assert.equal(decision.hookEventName, 'PreToolUse');
-  assert.equal(decision.permissionDecision, 'deny');
+  assert.deepEqual([decision.hookEventName, decision.permissionDecision], ['PreToolUse', 'deny']);
   const reason = decision.permissionDecisionReason;
   const location = branch ? `on branch '${branch}'` : 'on a detached HEAD';
   assert.ok(reason.includes(`The checkout is ${location}, not on an issue branch.`));
-  for (const text of [gw, 'git switch issue/N', sessionId, 'MODEL/HARNESS', 'worktree it names']) assert.ok(reason.includes(text), text);
+  for (const text of [gw, 'git switch issue/N', sessionId, 'MODEL/HARNESS', 'worktree it names', 'new files included',
+    'outside the repository']) assert.ok(reason.includes(text), text);
   return reason;
 }
 function failOpen(result, problem) {
-  assert.equal(result.status, 0);
-  assert.equal(result.stderr, '');
+  assert.deepEqual([result.status, result.stderr], [0, '']);
   const output = JSON.parse(result.stdout);
   assert.deepEqual(Object.keys(output), ['systemMessage']);
   assert.ok(output.systemMessage.includes(problem));
   assert.match(output.systemMessage, /edit was not checked/i);
-  assert.ok(!output.systemMessage.includes('fake secret'));
-  assert.ok(!output.systemMessage.includes('code null'));
+  assert.ok(!output.systemMessage.includes('fake secret') && !output.systemMessage.includes('code null'));
   assert.ok(!/stack trace|\n\s+at\s/.test(output.systemMessage));
 }
-
-test('denies tracked edits on main, detached HEAD and a feature branch for Edit, Write and MultiEdit', (t) => {
+test('denies tracked edits and new file creation on main, detached HEAD and a feature branch for Edit, Write and MultiEdit', (t) => {
   const repo = fixture(t);
   const hostile = 'bad"\nSESSION';
   const hostileReason = denied(invoke(repo, { session_id: hostile }), 'main', { sessionId: 'your session id' });
@@ -81,6 +75,7 @@ test('denies tracked edits on main, detached HEAD and a feature branch for Edit,
     if (branch && branch !== 'main') git(repo.root, 'switch', '-c', branch);
     else if (!branch) git(repo.root, 'checkout', '--detach');
     for (const tool_name of ['Edit', 'Write', 'MultiEdit']) denied(invoke(repo, { tool_name }), branch);
+    denied(invoke(repo, { tool_name: 'Write', tool_input: { file_path: join(repo.root, 'new.txt') } }), branch);
   }
   rmSync(join(repo.root, 'scripts', 'gw.mjs'));
   const gw = `node "${join(repo.root, 'scripts', 'gw.mjs').replaceAll('\\', '/')}" start`;
@@ -100,6 +95,7 @@ test('branch allowlist accepts four prefixes, denies near misses and never calls
     git(repo.root, 'switch', '-c', name);
     if (name === 'issue/12') git(repo.root, 'tag', 'issue/12');
     allowed(invoke(repo, {}, { path }));
+    allowed(invoke(repo, { tool_name: 'Write', tool_input: { file_path: join(repo.root, 'new.txt') } }, { path }));
     assert.equal(git(repo.root, 'branch', '--show-current'), name);
   }
   for (const name of ['issue/x', 'issue/12-foo', 'issues/12', 'feature/issue/12', 'issue/0']) {
@@ -110,9 +106,8 @@ test('branch allowlist accepts four prefixes, denies near misses and never calls
 });
 test('ignored files are allowed but tracked wins over an ignore rule', (t) => {
   const repo = fixture(t);
-  writeFileSync(join(repo.root, '.gitignore'), 'tracked.txt\nignored.log\n');
-  writeFileSync(join(repo.root, 'ignored.log'), 'log');
-  allowed(invoke(repo, { tool_input: { file_path: join(repo.root, 'ignored.log') } }));
+  writeFileSync(join(repo.root, '.gitignore'), 'tracked.txt\n.artifacts/\n');
+  allowed(invoke(repo, { tool_name: 'Write', tool_input: { file_path: join(repo.root, '.artifacts', 'issue.md') } }));
   denied(invoke(repo), 'main');
 });
 test('external files outside any repository and in another repository are allowed; non-file tools are ignored', (t) => {
@@ -120,30 +115,43 @@ test('external files outside any repository and in another repository are allowe
   const other = fixture(t);
   const outside = join(repo.parent, 'outside');
   mkdirSync(outside);
-  writeFileSync(join(outside, 'file.txt'), 'outside');
-  allowed(invoke(repo, { cwd: outside, tool_input: { file_path: join(outside, 'file.txt') } }));
+  allowed(invoke(repo, { cwd: outside, tool_name: 'Write', tool_input: { file_path: join(outside, 'file.txt') } }));
   allowed(invoke(repo, { cwd: other.root, tool_input: { file_path: other.file } }));
   allowed(invoke(repo, { tool_name: 'Bash', tool_input: {} }));
   git(other.root, 'switch', '-c', 'issue/12');
   git(repo.root, 'add', '--', 'scripts');
   for (const env of [{ GIT_DIR: join(other.root, '.git') }, { GIT_CEILING_DIRECTORIES: repo.root },
-    { GIT_OBJECT_DIRECTORY: join(repo.parent, 'missing-objects') }, { GIT_LITERAL_PATHSPECS: '1' }])
+    { GIT_OBJECT_DIRECTORY: join(repo.parent, 'missing-objects') }])
     denied(invoke(repo, { tool_input: { file_path: repo.script } }, { env }), 'main');
   const broken = join(repo.parent, 'broken');
-  mkdirSync(broken);
-  writeFileSync(join(broken, '.git'), 'gitdir: missing');
+  mkdirSync(broken); writeFileSync(join(broken, '.git'), 'gitdir: missing');
   failOpen(invoke(repo, { cwd: broken, tool_input: { file_path: join(broken, 'file.txt') } }), 'Git refused the repository');
 });
-test('branch policy leaves new untracked files allowed by the present one-word policy', (t) => {
+test('new file setup exemption allows only the paths of an unfinished repo-copy step', (t) => {
   const repo = fixture(t);
-  assert.deepEqual([...GUARDED_FILE_STATES], ['tracked']);
-  allowed(invoke(repo, { tool_input: { file_path: join(repo.root, 'new.txt') } }));
-  writeFileSync(join(repo.root, '.gitignore'), '.artifacts/\n');
-  const flipped = join(dirname(repo.script), 'flipped.mjs');
-  writeFileSync(flipped, readFileSync(source, 'utf8').replace("new Set(['tracked'])", "new Set(['tracked', 'new'])"));
-  const policy = { ...repo, script: flipped };
-  denied(invoke(policy, { tool_input: { file_path: join(repo.root, 'new.txt') } }), 'main');
-  allowed(invoke(policy, { tool_input: { file_path: join(repo.root, '.artifacts', 'issue.md') } }));
+  const state = join(repo.parent, 'state.json');
+  const env = { GROUNDWORK_SETUP_STATE_FILE: state };
+  const paths = ['.github/groundwork/config.json', '.github/CODEOWNERS', '.release-please-manifest.json', 'version.txt', 'CHANGELOG.md',
+    'docs/runs/2026-12-23-setup-consent.md'];
+  const target = (file = paths[0]) => ({ tool_name: 'Write', tool_input: { file_path: join(repo.root, file) } });
+  for (const steps of [{}, { 'repo-copy': { status: 'pending' } }]) {
+    writeFileSync(state, JSON.stringify({ schemaVersion: 1, steps }));
+    for (const file of paths) allowed(invoke(repo, target(file), { env }));
+  }
+  denied(invoke(repo, target('README.md'), { env }), 'main');
+  const invalid = [{ schemaVersion: 1, steps: { 'repo-copy': { status: 'done' } } },
+    { schemaVersion: 1, steps: { 'repo-copy': { status: 'skipped' } } }, { schemaVersion: 2, steps: {} },
+    { schemaVersion: 1 }, { schemaVersion: 1, steps: [] }, { schemaVersion: 1, steps: { 'repo-copy': { status: 'unknown' } } }, '{', null];
+  for (const value of invalid) {
+    if (value === null) rmSync(state); else writeFileSync(state, typeof value === 'string' ? value : JSON.stringify(value));
+    denied(invoke(repo, target(), { env }), 'main');
+  }
+  if (process.platform === 'win32') {
+    const appdata = join(repo.parent, 'appdata');
+    const defaultState = join(appdata, 'groundwork', 'setup-state.json');
+    mkdirSync(dirname(defaultState), { recursive: true }); writeFileSync(defaultState, JSON.stringify({ schemaVersion: 1, steps: {} }));
+    allowed(invoke(repo, target(), { env: { APPDATA: appdata }, unsetSetup: true }));
+  }
 });
 test('linked worktree branch is judged both ways', (t) => {
   const repo = fixture(t);
@@ -163,11 +171,10 @@ test('denies spaces, brackets, Windows letter case and deleted tracked files cor
   writeFileSync(nested, 'nested');
   git(repo.root, 'add', '--', 'folder [x]/file [1].txt');
   denied(invoke(repo, { tool_input: { file_path: nested } }), 'main');
-  allowed(invoke(repo, { tool_input: { file_path: join(repo.root, 'literal [x]*:.txt') } }));
+  denied(invoke(repo, { tool_input: { file_path: join(repo.root, 'literal [x]*:.txt') } }), 'main');
   if (process.platform === 'win32') denied(invoke(repo, { tool_input: { file_path: repo.file.toUpperCase() } }), 'main');
   const unicode = join(repo.root, 'tråck😀.txt');
-  writeFileSync(unicode, 'unicode');
-  git(repo.root, 'add', '--', 'tråck😀.txt');
+  writeFileSync(unicode, 'unicode'); git(repo.root, 'add', '--', 'tråck😀.txt');
   const head = `{"session_id":"${session}","cwd":${JSON.stringify(repo.root)},"tool_name":"Write","tool_input":{"content":"`;
   const middle = '","file_path":';
   const pathStart = JSON.stringify(join(repo.root, 'tråck'));
@@ -196,7 +203,6 @@ test('denies a symlink into the repository and allows an external symlink', (t) 
 });
 test('fail open warnings cover bad input, missing file_path, missing git and injected errors', (t) => {
   const repo = fixture(t);
-  assert.match(readFileSync(source, 'utf8'), /const GIT_TIMEOUT_MS = 2000;/);
   failOpen(invoke(repo, {}, { raw: '' }), 'empty or malformed hook input');
   failOpen(invoke(repo, {}, { raw: '{not json' }), 'empty or malformed hook input');
   failOpen(invoke(repo, { tool_name: undefined }), 'empty or malformed hook input');
