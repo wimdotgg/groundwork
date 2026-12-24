@@ -197,15 +197,15 @@ for (const [description, title, body, expected] of UPDATE_TYPE_CASES) {
 const execute = promisify(execFile);
 
 test('landingSquashMessage returns only deliberate Release notes and survives a real Git commit', async (t) => {
-  for (const [body, notes] of [['', ''], ['Epic: #3\n## Release notes\nAdded the lane.', 'Added the lane.'],
-    ['## Release notes\nKept.\n## Evidence\nno\n## State\nDone: no\n## Review log\nno\n---\nAgent: a/b · session s1', 'Kept.']]) {
+  for (const [body, notes] of [['', ''], ['Epic: #3\n## Release notes\n- Added the lane.', '- Added the lane.'],
+    ['## Release notes\n- Kept.\n## Evidence\nno\n## State\nDone: no\n## Review log\nno\n---\nAgent: a/b · session s1', '- Kept.']]) {
     assert.deepEqual(landingSquashMessage({ number: 7, title: 'feat: land', body }), { subject: 'feat: land (#7)', body: notes });
   }
   const dir = await mkdtemp(path.join(os.tmpdir(), 'landing-message-')); t.after(() => rm(dir, { recursive: true, force: true }));
   const git = async (...args) => (await execute('git', args, { cwd: dir })).stdout.trim();
   await git('init'); await git('config', 'user.name', 'Test'); await git('config', 'user.email', 'test@example.com');
   await writeFile(path.join(dir, 'file'), 'x'); await git('add', 'file');
-  const message = landingSquashMessage({ number: 7, title: 'feat: land', body: '## Release notes\nOne clean note.' });
+  const message = landingSquashMessage({ number: 7, title: 'feat: land', body: '## Release notes\n- One clean note.' });
   await git('commit', '-m', message.subject, '-m', message.body);
   assert.equal(await git('log', '-1', '--format=%B'), `${message.subject}\n\n${message.body}`);
 });
@@ -216,23 +216,38 @@ test('landing Release notes reject release-please controls and planning residue'
     '## Release notes\nfeat(api v2): split', '## Release notes\nfeat(api v2)!: split', '## Release notes\n### Evidence:\nlog',
     '## Release notes\n### Evidence ###\nlog', '## Release notes\ntext\n  ### Evidence\nlog', '## Release notes\n**Evidence**\nlog',
     '## Release notes\nEvidence\n---', '## Release notes\n| **AC1** | log |', '## Release notes\n| AC1, AC2 | log |',
-    '## Release notes\n  Checkpoint 2 · now', '## Release notes\nBREAKING-CHANGE: x', '<!-- BEGIN_COMMIT_OVERRIDE -->'];
+    '## Release notes\n  Checkpoint 2 · now', '## Release notes\nBREAKING-CHANGE: x', '<!-- BEGIN_COMMIT_OVERRIDE -->',
+    'Note!: rerun setup.', 'API(v2)!: x', 'Note: x', 'deps: bump', 'Release-As #9.0.0', 'BREAKING CHANGE #x', '**Evidence:**',
+    '1. Evidence', '- ### Evidence', '> ### Evidence', 'What changed\n---', 'a | b\n---|---', '- Checkpoint 2 · now',
+    '**Checkpoint 2** · now', '- Agent: a/b · session s', 'setup(foo, bar()) now works.', 'a plain prose line',
+    '  an indented continuation line', '- Evidence', '- Evidence: log', '- Next: ship it', '- `Evidence`: log', '- AC1 done',
+    '- E2 done', '- 1. Evidence', '- 1) Evidence', '- BREAKING CHANGE: x', '- Release-As: 9.9.9'];
   for (const body of lines) {
-    const input = pair('landing'); input.facts.pr.body = `Epic: #3\n${body}`;
+    const input = pair('landing');
+    input.facts.pr.body = `Epic: #3\n${body.startsWith('##') || body.startsWith('<!--') ? body : `## Release notes\n${body}`}`;
     assert.equal(evaluate(input.facts, config).conclusion, 'fail', body);
   }
-  const titled = pair('landing'); titled.facts.pr.title = 'docs: land BEGIN_NESTED_COMMIT feat: y END_NESTED_COMMIT';
-  assert.equal(evaluate(titled.facts, config).conclusion, 'fail');
+  for (const title of ['docs: land release-as whatever', 'docs: land breaking change whatever', 'docs: land breaking-change whatever',
+    'docs: land BEGIN_NESTED_COMMIT feat: y END_NESTED_COMMIT']) {
+    const input = pair('landing'); input.facts.pr.title = title;
+    assert.equal(evaluate(input.facts, config).conclusion, 'fail', title);
+  }
+  const control = pair('landing'); control.facts.pr.body = 'Epic: #3\n## Release notes\n- BREAKING CHANGE: x';
+  assert.match(evaluate(control.facts, config).errors.join('\n'), /release footer.*`!` in the landing title, not in the notes/);
 });
 
-test('landing Release notes allow plain prose, bullets and links', () => {
-  const input = pair('landing'); input.facts.pr.body = 'Epic: #3\n## Release notes\nAdded lanes.\n- See [the plan](https://example.test/plan).';
-  assert.equal(evaluate(input.facts, config).conclusion, 'pass');
+test('landing Release notes allow safe bullets and links', () => {
+  for (const notes of ['- State machine added\n- Added: lanes\n- See [the plan](https://example.test/plan) with `inline code`.',
+    '- See [the plan](https://example.test/plan).', '- Note!: x', '- feat: x', '- setup(foo, bar()) now works.']) {
+    const input = pair('landing'); input.facts.pr.body = `Epic: #3\n## Release notes\n${notes}`;
+    assert.equal(evaluate(input.facts, config).conclusion, 'pass', notes);
+  }
 });
 
 test('landing squash rejects closing keywords after backticks are removed', () => {
   for (const [title, note] of [['docs: update `Closes #3`', ''], ['docs: update Epic', '`Closes #3`'], ['docs: update Epic', 'closes GH-3'],
-    ['docs: land <!-- closes #3 -->', ''], ['docs: update Epic', 'This closes\n#3'], ['docs: update Epic', '~~Closes~~ #3']]) {
+    ['docs: land <!-- closes #3 -->', ''], ['docs: land <!<!---- closes #3 --->->', ''], ['docs: update Epic', 'This closes\n#3'],
+    ['docs: update Epic', '~~Closes~~ #3']]) {
     const input = pair('landing'); Object.assign(input.facts.pr, { title, body: `Epic: #3\n## Release notes\n${note}` });
     assert.match(evaluate(input.facts, config).errors.join('\n'), /closing keyword.*remove.*main.*close/);
   }
@@ -246,7 +261,7 @@ test('landing without a children array fails closed', () => {
 test('landing Release notes reject copied Evidence rows and State footers', () => {
   for (const note of ['| AC1 | done |', 'Agent: a/b · session s1', '  Agent: a/b · session s1']) {
     const input = pair('landing'); input.facts.pr.body = `Epic: #3\n## Release notes\n${note}`;
-    assert.match(evaluate(input.facts, config).errors.join('\n'), /copied Evidence or State.*`.*`; write prose or bullets/);
+    assert.match(evaluate(input.facts, config).errors.join('\n'), /bullets only.*rewrite it like `- Added the lane board\.`/);
   }
 });
 

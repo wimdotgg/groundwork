@@ -96,7 +96,6 @@ const STATE_FIELD_LINE = /^[\s>*_~`+-]*([A-Za-z][A-Za-z ]*?)[\s*_~`]*:[\s*_~`]*(
 const RELEASE_TYPE_RANK = { feat: 2, fix: 1 };
 const RELEASE_NOTES = 'Release notes';
 const FORBIDDEN_NOTES_HEADINGS = ['Evidence', 'State', 'Review log', 'Executed checks', 'Unexecuted checks', 'Summary', 'Risk and rollback'];
-const STATE_FIELDS = ['Done', 'In progress', 'Next', 'Proven', 'Unproven', 'Rejected', 'Gotchas', 'Open'];
 const COMMIT_MARKERS = /BEGIN_COMMIT_OVERRIDE|END_COMMIT_OVERRIDE|BEGIN_NESTED_COMMIT|END_NESTED_COMMIT/;
 const MERGE_METHOD_TEXT = { merge: 'merge commit; never squash or rebase.', squash: 'squash.' };
 
@@ -708,21 +707,29 @@ export function landingSquashMessage({ number, title, body }) {
   return { subject: `${title} (#${number})`, body: parseSections(body ?? '').byName[RELEASE_NOTES] ?? '' };
 }
 
+function firstInvalidLandingNoteLine(notes) {
+  const forbidden = new RegExp(`^(?:${FORBIDDEN_NOTES_HEADINGS.join('|')})(?:\\s*:|$)`, 'i');
+  const state = /^(?:Done|In progress|Next|Proven|Unproven|Rejected|Gotchas|Open)\s*:/i;
+  for (const line of notes.split('\n')) {
+    if (!line.trim()) continue;
+    if (!/^- [\p{L}\p{N}`\[]/u.test(line)) return line;
+    const text = line.slice(2).replaceAll('`', '').trimEnd();
+    if (forbidden.test(text) || state.test(text) || /^Checkpoint \d+/i.test(text) || /^Agent\s*:/i.test(text)
+      || /^(?:AC|E)\d+\b/i.test(text) || /^\d+[.)]/.test(text)) return line;
+  }
+  return null;
+}
+
 function landingMessageErrors(pr) {
   const sections = parseSections(pr.body), notes = sections.byName[RELEASE_NOTES] ?? '', errors = [];
   if (sections.duplicates.includes(RELEASE_NOTES)) errors.push('Landing body repeats ## Release notes; keep exactly one section');
-  const residue = new RegExp(`^[ \\t]*(?:#{1,6}(?:[ \\t].*)?|\\|.*|(?:[-+*][ \\t]+)?[*_~\`#]*(?:${FORBIDDEN_NOTES_HEADINGS.join('|')})[*_~\`#]*:?[ \\t]*)$`, 'im').exec(notes);
-  if (residue) errors.push(`Landing Release notes contains copied Evidence or State, a heading, a table or a section label at ${inlineCode(residue[0])}; write prose or bullets`);
-  const stateLine = new RegExp('^[\\s>*_~`+-]*(?:' + STATE_FIELDS.join('|') + ')[\\s*_~`]*:.*$|^[ \t]*Checkpoint[ \t]+\\d+[ \t]*·.*$', 'im').exec(notes);
-  if (stateLine) errors.push(`Landing Release notes contains State field or checkpoint line ${inlineCode(stateLine[0])}; write prose or bullets`);
-  const agentLine = /^[ \t]*Agent: .* · session .*$/im.exec(notes);
-  if (agentLine) errors.push(`Landing Release notes contains copied Evidence or State at ${inlineCode(agentLine[0])}; write prose or bullets`);
-  const conventional = /^(?:build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(?:\([^\n]*\))?!?:[ \t]+.*$/im.exec(notes);
-  if (conventional) errors.push(`Landing Release notes line ${inlineCode(conventional[0])} looks like a Conventional Commit to release-please; rewrite it so release-please cannot split it`);
-  if (/^[ \t]*(?:Release-As|BREAKING(?:-| )CHANGE):/im.test(notes)) errors.push('Landing Release notes contains a release footer; remove Release-As and BREAKING CHANGE lines');
+
+  const offending = firstInvalidLandingNoteLine(notes);
+  if (offending !== null) errors.push(`Landing Release notes line ${inlineCode(offending)} is refused: Release notes on a landing are bullets only (\`- text\`, one line each) because the text becomes the commit on main and release-please reads it; rewrite it like \`- Added the lane board.\`. Declare a breaking change with \`!\` in the landing title, not in the notes`);
+  if (/Release-As|BREAKING(?:-| )CHANGE/i.test(`${pr.title}\n${notes}`)) errors.push('Landing title or Release notes contains a release footer; remove Release-As and BREAKING CHANGE text. Use bullets like `- Added the lane board.`; declare a breaking change with `!` in the landing title, not in the notes');
   if (COMMIT_MARKERS.test(`${pr.title}\n${pr.body}`)) errors.push('Landing title or body contains commit override or nested-commit markers; remove them everywhere, comments included');
   const message = landingSquashMessage(pr);
-  const closingText = `${message.subject}\n${message.body}`.replace(/[`~]|<!--|-->/g, '').replace(/\s+/g, ' ').replace(/\bGH-(\d+)\b/gi, '#$1');
+  const closingText = `${message.subject}\n${message.body}`.replace(/[`~]|<!--|-->/g, ' ').replace(/\s+/g, ' ').replace(/\bGH-(\d+)\b/gi, '#$1');
   if (findClosingRefs(closingText).length > 0) errors.push('Landing title or Release notes contains a closing keyword; remove it so the squash on main cannot close the Epic or another issue');
   return errors;
 }
