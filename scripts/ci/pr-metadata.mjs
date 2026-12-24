@@ -1,14 +1,17 @@
-import { readFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runValidator } from '../lib/ci.mjs';
 import { CONFIG_DIR } from '../lib/config.mjs';
 import { GitHubError, apiPath } from '../lib/github.mjs';
 import {
-  ISSUE_TYPES, TITLE_TYPES, isHotfixLane, isStandaloneTask, loadIssueFacts, normalizeIssueBody, parseConventionalTitle, validateTaskBody,
+  ISSUE_TYPES, TITLE_TYPES, findNearestEpic, isHotfixLane, isStandaloneTask, loadIssueFacts, normalizeIssueBody,
+  parseConventionalTitle, resolveBase, validateIssueBody, validateTaskBody,
 } from '../lib/issue-model.mjs';
 import {
-  criterionIds, findClosingRefs, parseSections, parseTable,
+  criterionIds, findClosingRefs, parseSections, parseTable, stripCommentsAndFences,
 } from '../lib/markdown.mjs';
 import {
   isTrustedAuthor, latestLabeledEvent, normalizeLabel, resolveActor, sameLogin, validLabels,
@@ -21,9 +24,10 @@ import {
 /** @typedef {{ number: number, title: string, body: string, draft: boolean, author: string, headRef: string,
  *   headRepo: string, headSha: string, baseRef: string|null, labels: string[], validLabels: string[] }} PrFacts   headRepo is owner/name */
 /** @typedef {{ eventName: string, action?: string|null, repo: string, pr: PrFacts|null, closingRefs: Array<{ keyword: string, owner: string|null, repo: string|null, number: number }>,
- *   issue: IssueFacts|null, noIssueLabeledAt: string|null, headArrivedAt: string|null, files: PrFile[], stateTemplate: string|null,
+ *   issue: IssueFacts|null, pair: object|null, expectedBase: string|null, noIssueLabeledAt: string|null, headArrivedAt: string|null, files: PrFile[], stateTemplate: string|null,
  *   commitAuthors: string[], renamedBy: string[] }} PrMetadataFacts
- *   repo is owner/name. issue: the single same-repository closing reference's issue, else null; files: only for Spike issues, else [];
+ *   repo is owner/name. issue: the single same-repository closing reference's issue, else null; files: only for Spike issues and plan PRs, else [];
+ *   pair: the Epic pair with its issue, planExists and sync measurement, null for other heads; expectedBase: nearest Epic's base, null without one;
  *   headArrivedAt: the newest arrival on the PR branch (repository activity timestamp; its SHA must be the head), or a later head_ref_force_pushed,
  *   reopened, base_ref_changed or automatic_base_change_succeeded event (timeline and issue events), read only when no-issue is present on a PR from this repository; commitAuthors: one login per PR commit, read only for Dependabot PRs;
  *   renamedBy: actor of every `renamed` timeline event; action: the payload action, absent in older facts */
@@ -71,6 +75,8 @@ const VOIDING_EVENTS = [FORCE_PUSH_EVENT, REOPENED_EVENT, BASE_CHANGED_EVENT, AU
 const RENAMED_EVENT = 'renamed';
 const NOREPLY_EMAIL = /^(?:\d+\+)?(.+)@users\.noreply\.github\.com$/i;
 const BRANCH_PATTERN = /^issue\/\d+$/;
+const PAIR_PATTERN = /^(plan|sync|epic)\/([1-9]\d*)$/;
+const PLAN_PATH = (epic) => `docs/plans/${epic}.md`;
 const UPDATE_PAIR = /\bfrom\s+(\S+)\s+to\s+(\S+)/gi;
 const LINK_SYNTAX = /\[([^\]]*)\]\([^)]*\)/g;
 const HTML_TAG = /<\/?[A-Za-z][^<>]*>/g;
@@ -182,6 +188,31 @@ async function loadFiles(ctx, params) {
   }));
 }
 
+function pairFor(headRef) {
+  const match = PAIR_PATTERN.exec(headRef);
+  return match ? { kind: match[1] === 'epic' ? 'landing' : match[1], epic: Number(match[2]) } : null;
+}
+async function loadPair(ctx, pair, pr, params) {
+  let epic = null;
+  try {
+    epic = await loadIssueFacts(ctx.client, { ...ctx.repo, number: pair.epic }, { config: ctx.config });
+  } catch (error) {
+    if (!(error instanceof GitHubError && error.status === NOT_FOUND)) throw error;
+  }
+  const expectedBase = pair.kind === 'landing' ? 'main' : `epic/${pair.epic}`, result = { ...pair, issue: epic, planExists: null, sync: null };
+  const usable = sameLogin(pr.headRepo, `${ctx.repo.owner}/${ctx.repo.repo}`) && pr.baseRef === expectedBase;
+  if (!usable) return { pair: result, files: [] };
+  if (pair.kind === 'plan') return { pair: result, files: await loadFiles(ctx, params) };
+  if (pair.kind === 'sync') {
+    const remoteUrl = `${ctx.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${ctx.repo.owner}/${ctx.repo.repo}.git`;
+    result.sync = await measureSyncMerge({ remoteUrl, epic: pair.epic, headSha: pr.headSha, token: ctx.env.GITHUB_TOKEN });
+    return { pair: result, files: [] };
+  }
+  const planPath = PLAN_PATH(pair.epic), contentPath = apiPath('/repos/{owner}/{repo}/contents/{path}', { ...ctx.repo, path: planPath });
+  const response = await ctx.client.request('GET', contentPath, { okStatuses: [NOT_FOUND], query: { ref: pr.headSha } });
+  result.planExists = response.status !== NOT_FOUND && response.data?.type === 'file';
+  return { pair: result, files: [] };
+}
 async function readStateTemplate(root) {
   const file = path.join(root, CONFIG_DIR, ...TEMPLATE_PATH);
   try {
@@ -205,6 +236,7 @@ export async function collect(ctx) {
   if (livePull.head?.sha !== pull.head.sha) {
     throw new Error(`stale run: the PR head is ${livePull.head?.sha} but this run is for ${pull.head.sha}; wait for the run of the new head`);
   }
+  if (typeof livePull.base?.ref !== 'string') throw new Error(`live PR #${pull.number} has no string base.ref; rerun when GitHub returns it`);
   const live = (await ctx.client.request('GET', apiPath(ISSUE_PATH, params))).data;
   const timeline = await ctx.client.paginate(apiPath(TIMELINE_PATH, params));
   const labels = (live.labels ?? []).map((label) => label.name);
@@ -223,7 +255,12 @@ export async function collect(ctx) {
     validLabels: validLabels({ labels, timeline }, ctx.config),
   };
   const closingRefs = findClosingRefs(pr.body);
-  const issue = await loadClosedIssue(ctx, closingRefs);
+  const pair = pairFor(pr.headRef);
+  const pairFacts = pair ? await loadPair(ctx, pair, pr, params) : null;
+  const issue = pair ? null : await loadClosedIssue(ctx, closingRefs);
+  const epicNumber = issue?.ancestors.some((ancestor) => ancestor.type === 'Epic')
+    ? await findNearestEpic(ctx.client, ctx.repo, issue) : null;
+  const expectedBase = epicNumber === null ? null : (await resolveBase(ctx.client, ctx.repo, epicNumber)).name;
   const hasNoIssue = hasLabel(labels, NO_ISSUE_LABEL);
   return {
     eventName: ctx.eventName,
@@ -232,15 +269,90 @@ export async function collect(ctx) {
     pr,
     closingRefs,
     issue,
+    pair: pairFacts?.pair ?? null,
+    expectedBase,
     noIssueLabeledAt: hasNoIssue ? latestLabeledEvent(timeline, NO_ISSUE_LABEL)?.createdAt ?? null : null,
     headArrivedAt: hasNoIssue && sameLogin(pr.headRepo, `${ctx.repo.owner}/${ctx.repo.repo}`) ? await loadHeadArrival(ctx, pr, timeline) : null,
-    files: issue?.type === SPIKE_TYPE ? await loadFiles(ctx, params) : [],
+    files: pairFacts?.files ?? (issue?.type === SPIKE_TYPE ? await loadFiles(ctx, params) : []),
     stateTemplate: await readStateTemplate(ctx.root),
     commitAuthors: isDependabotAuthor(author, ctx.config) ? await loadCommitAuthors(ctx, params) : [],
     renamedBy: timeline.filter((item) => item.event === RENAMED_EVENT).map((item) => item.actor?.login ?? ''),
   };
 }
-
+function gitEnvironment(token) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+  Object.assign(env, {
+    GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : os.devNull, GIT_ATTR_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0',
+    GIT_CONFIG_COUNT: token ? '1' : '0',
+  });
+  if (token) {
+    env.GIT_CONFIG_KEY_0 = 'http.extraHeader';
+    env.GIT_CONFIG_VALUE_0 = `Authorization: Basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}`;
+  }
+  return env;
+}
+async function runGit({ cwd, args, env, step }) {
+  try {
+    return await new Promise((resolve, reject) => {
+      execFile('git', args, { cwd, env, encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
+        if (error) reject(Object.assign(error, { stdout, stderr }));
+        else resolve(stdout);
+      });
+    });
+  } catch (error) {
+    const encoded = env.GIT_CONFIG_VALUE_0?.split(' ')[2];
+    let detail = String(error.message);
+    for (const secret of [encoded, encoded && Buffer.from(encoded, 'base64').toString().replace(/^x-access-token:/, '')]) {
+      if (secret) detail = detail.replaceAll(secret, '[redacted]');
+    }
+    throw Object.assign(new Error(`${step} failed: ${detail}`), { code: error.code, stdout: error.stdout });
+  }
+}
+function decodeGit(buffer, step) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch (error) {
+    throw new Error(`${step} returned invalid UTF-8: ${error.message}`);
+  }
+}
+/** Recompute a sync's merge in an empty bare repository, without checking out or exposing fetched HEAD content. */
+export async function measureSyncMerge({ remoteUrl, epic, headSha, token }) {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), 'groundwork-sync-')), cwd = path.join(temporary, 'repo');
+  const env = gitEnvironment(token), git = (args, step) => runGit({ cwd, args, env, step });
+  try {
+    await mkdir(path.join(temporary, 'empty-template'));
+    await runGit({ cwd: temporary, args: ['init', '--bare', `--template=${path.join(temporary, 'empty-template')}`, 'repo'], env, step: 'init' });
+    await mkdir(path.join(cwd, 'info')); await writeFile(path.join(cwd, 'info', 'attributes'), '* diff\n');
+    const gitVersion = decodeGit(await git(['--version'], 'git version'), 'git version').trim();
+    await git(['fetch', '--no-tags', '--no-recurse-submodules', '--no-auto-maintenance', '--no-write-fetch-head', remoteUrl,
+      'refs/heads/main:refs/private/main', `refs/heads/epic/${epic}:refs/private/epic`, `${headSha}:refs/private/head`], 'fetch refs');
+    const mergeBase = async (branch) => {
+      const output = decodeGit(await git(['merge-base', '--all', 'refs/private/head', `refs/private/${branch}`], `merge-base ${branch}`), `merge-base ${branch}`);
+      const bases = output.trim().split('\n').filter(Boolean);
+      if (bases.length !== 1) throw new Error(`merge-base ${branch} returned ${bases.length} commits; recreate the sync with one merge`);
+      return bases[0];
+    };
+    const epicBase = await mergeBase('epic'), mainBase = await mergeBase('main');
+    let mergeOutput;
+    try {
+      mergeOutput = await git(['merge-tree', '--write-tree', '-z', '--name-only', '--no-messages', epicBase, mainBase], 'merge-tree');
+    } catch (error) {
+      if (error.code !== 1) throw error;
+      mergeOutput = error.stdout;
+    }
+    const mergeParts = decodeGit(mergeOutput, 'merge-tree').split('\0');
+    const tree = mergeParts.shift(), conflicted = mergeParts.filter(Boolean);
+    const diff = decodeGit(await git(['diff', '--numstat', '-z', '--no-renames', '--no-ext-diff', '--no-textconv', tree, 'refs/private/head'], 'diff merged tree'), 'diff merged tree');
+    const changed = diff.split('\0').filter(Boolean).map((row) => {
+      const [additions, deletions, ...rest] = row.split('\t');
+      if (!/^\d+$/.test(additions) || !/^\d+$/.test(deletions)) throw new Error(`diff merged tree returned non-numeric counts for ${inlineCode(rest.join('\t'))}`);
+      return { path: rest.join('\t'), lines: Number(additions) + Number(deletions) };
+    });
+    return { conflicted, changed, gitVersion };
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+}
 // Untrusted text reaches the job summary, so it goes in a code span: mentions, links and HTML stay inert.
 function inlineCode(text) {
   const flat = String(text).replace(/\s+/g, ' ').replaceAll('`', "'");
@@ -401,6 +513,17 @@ function standaloneBaseErrors(facts, config) {
   return [`Issue #${issue.number} is standalone; the PR base must be main`];
 }
 
+function taskBaseErrors(facts) {
+  const { issue, expectedBase, pr } = facts;
+  if (!issue) return [];
+  if (issue.ancestors.length === 0) {
+    if (!pr.baseRef?.startsWith('epic/')) return [];
+    return [`Issue #${issue.number} has no Epic ancestor; retarget from ${inlineCode(pr.baseRef)} with gh pr edit ${pr.number} --base main`];
+  }
+  if (!expectedBase || pr.baseRef === expectedBase) return [];
+  return [`Issue #${issue.number} belongs to an Epic; base must be ${inlineCode(expectedBase)}, not ${inlineCode(pr.baseRef)}. Retarget with gh pr edit ${pr.number} --base ${expectedBase}`];
+}
+
 function dependabotIssueErrors(issue) {
   if (issue === null || issue.type === DEPENDABOT_REQUIRED_ISSUE_TYPE) return [];
   return [`A Dependabot PR must close a ${DEPENDABOT_REQUIRED_ISSUE_TYPE} issue; #${issue.number} is ${inlineCode(issue.type ?? 'untyped')}`];
@@ -523,6 +646,52 @@ function spikeErrors(facts) {
   if (facts.files.length === 1 && file.status === 'added' && expected.test(file.filename)) return [];
   return [`Spike PR must add exactly one file docs/decisions/${facts.issue.number}-<slug>.md and nothing else`];
 }
+function syncErrors(facts, config) {
+  const { sync } = facts.pair;
+  if (!sync) return facts.pair.kind === 'sync' ? ['Sync merge was not measured; rerun the validator'] : [];
+  const errors = [];
+  const conflicted = new Set(sync.conflicted);
+  for (const { path } of sync.changed.filter((file) => !conflicted.has(file.path))) {
+    errors.push(`Sync changed non-conflicted ${inlineCode(path)}: move your edit to its own issue/N PR; if Git merged it differently, merge again using default configuration and commit normally, or restore the file (validator ${inlineCode(sync.gitVersion)})`);
+  }
+  const declared = new Set((parseSections(facts.pr.body).byName.Conflicts ?? '').split('\n')
+    .map((line) => /^- `(.*)`$/.exec(line)?.[1]).filter(Boolean));
+  for (const path of sync.conflicted.filter((name) => !declared.has(name))) {
+    errors.push(`Sync conflict ${inlineCode(path)} is undeclared; add a ## Conflicts section with one bullet: - ${inlineCode(path)}`);
+  }
+  const lines = sync.changed.reduce((total, file) => total + file.lines, 0);
+  const paths = sync.conflicted.map(inlineCode).join(', ') || 'none';
+  if (lines > config.limits.prChangedLines) errors.push(`Sync conflict resolutions have ${lines} lines over limit ${config.limits.prChangedLines}; reduce them or split the Epic work: ${paths}`);
+  if (sync.conflicted.length > config.limits.prFiles) errors.push(`Sync has ${sync.conflicted.length} conflicted files over limit ${config.limits.prFiles}; reduce them or split the Epic work: ${paths}`);
+  return errors;
+}
+function pairErrors(facts, config) {
+  const { pair, pr } = facts;
+  const epic = pair.issue;
+  const expectedBase = pair.kind === 'landing' ? 'main' : `epic/${pair.epic}`, errors = [...headRepoErrors(facts), ...titleErrors(pr.title, null)];
+  if (pr.baseRef !== expectedBase) errors.push(`Pair base must be ${inlineCode(expectedBase)}; retarget with gh pr edit ${pr.number} --base ${expectedBase}`);
+  if (findClosingRefs(pr.body).length > 0) errors.push('Pair body contains a closing keyword; remove it and use `Epic: #E` where required');
+  if (!epic) return [...errors, `Epic #${pair.epic} was not found; create it or fix the head branch`];
+  if (epic.state !== 'open') errors.push(`Epic #${epic.number} is not open; reopen it before merging this pair`);
+  if (epic.type !== 'Epic') errors.push(`Issue #${epic.number} must have type Epic; correct its type`);
+  if (!isTrustedAuthor({ login: epic.author, kind: 'issue' }, config)) errors.push(`Epic #${epic.number} was authored by ${inlineCode(epic.author)}, not a trusted account; recreate it from a trusted report`);
+  if (pair.kind !== 'plan' && !hasLabel(epic.validLabels, ACCEPTED_LABEL)) errors.push(`Epic #${epic.number} needs its own valid accepted label, applied by the owner`);
+  if (pair.kind === 'plan') {
+    errors.push(...validateIssueBody(epic).errors.map((error) => `Epic #${epic.number} body is invalid: ${inlineCode(error)}; fix the Epic body`));
+  }
+  if (pair.kind !== 'sync') {
+    const wanted = `Epic: #${pair.epic}`;
+    const count = stripCommentsAndFences(pr.body).split('\n').filter((line) => line.trim() === wanted).length;
+    if (count !== 1) errors.push(`Pair body needs exactly one line ${inlineCode(wanted)} outside comments and fences; found ${count}`);
+  }
+  if (pair.kind === 'plan') {
+    const planPath = PLAN_PATH(pair.epic);
+    const valid = facts.files.length === 1 && facts.files[0].filename === planPath && ['added', 'modified'].includes(facts.files[0].status);
+    if (!valid) errors.push(`Plan PR must add or modify only ${planPath}; offending paths: ${facts.files.map((file) => inlineCode(file.filename)).join(', ') || 'none'}; move other changes`);
+  }
+  if (pair.kind === 'landing' && pair.planExists !== true) errors.push(`Landing requires ${PLAN_PATH(pair.epic)} as a file at the head SHA; add it through the plan PR`);
+  return [...errors, ...syncErrors(facts, config)];
+}
 
 function result(conclusion, { errors = [], warnings = [], details = '' } = {}) {
   return { conclusion, errors, warnings, details, actions: [] };
@@ -539,9 +708,14 @@ export function evaluate(facts, config) {
   const exemption = exemptionReason(facts, config);
   if (exemption !== null) return result('pass', { details: `Exempt: ${exemption}.` });
   const isDependabot = isDependabotAuthor(facts.pr.author, config);
+  if (facts.pair) {
+    const errors = [...staleNoIssueError(facts), ...pairErrors(facts, config)];
+    return result(errors.length === 0 ? 'pass' : 'fail', { errors, details: `Epic ${facts.pair.kind} for #${facts.pair.epic}.` });
+  }
   const evidence = evidenceTable(facts.pr.body);
   const errors = [...staleNoIssueError(facts), ...dependabotTamperErrors(facts, config), ...closingRefErrors(facts)];
   if (facts.issue) errors.push(...issueErrors(facts.issue, config), ...standaloneBaseErrors(facts, config));
+  if (!isDependabot) errors.push(...taskBaseErrors(facts));
   if (isDependabot) errors.push(...dependabotIssueErrors(facts.issue));
   if (!isDependabot) errors.push(...branchErrors(facts));
   errors.push(...headRepoErrors(facts));
