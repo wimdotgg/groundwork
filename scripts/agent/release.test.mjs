@@ -266,7 +266,7 @@ test('merged spike: refuses before posting when the decision file or parent repo
   const cases = [
     [noFile, refusalWith(1, /docs\/decisions\/89-<slug>\.md/)],
     [standaloneNoFile, refusalWith(1, /docs\/decisions\/89-<slug>\.md/)],
-    [spikeRoutes(epic(EPIC_BODY, { repository_url: 'https://api.github.com/repos/x/y' })), (error) => /not in o\/r/.test(error.message)],
+    [spikeRoutes(epic(EPIC_BODY, { repository_url: 'https://api.github.com/repos/x/y' })), (error) => error.name === 'GitHubError' && /not in o\/r/.test(error.message)],
   ];
   for (const [routes, matches] of cases) {
     const { client, writes } = recordingClient(routes);
@@ -308,7 +308,8 @@ const epicRefusals = [
   ['an Epic issue', { issue: { type: { name: 'Epic' } } }, /issue #89 is an Epic/],
   ['a missing issue type', { issue: { type: undefined } }, /issue #89 type could not be read/],
   ['a mismatched issue number', { issue: { number: 90 } }, /issue read for #89 returned #90/],
-  ['a reopened issue with a handover', { comments: [{ user: { login: AGENT }, body: '<!-- groundwork:handover -->' }] }, /issue #89 is open although its handover is posted; nothing was changed; finish the reopened work or close it by hand/],
+  ['a reopened issue with a handover', { comments: [{ user: { login: AGENT }, body: '<!-- groundwork:handover -->' }] }, /issue #89 was reopened after its release; nothing was changed; finish the reopened work or close it by hand/],
+  ['a reopened issue without a handover', { issue: { state_reason: 'reopened' } }, /issue #89 was reopened after its release; nothing was changed; finish the reopened work or close it by hand/],
   ['a foreign issue repository', { issue: { repository_url: 'https://api.github.com/repos/x/y' } }, /issue #89 repository .* is not o\/r; nothing was changed/],
   ['a missing issue repository', { issue: { repository_url: undefined } }, /issue #89 repository none is not o\/r; nothing was changed/],
   ['an invalid issue state', { issue: { state: 'reopened' } }, /issue #89 state reopened is neither open nor closed; nothing was changed/],
@@ -321,10 +322,10 @@ for (const [name, options, pattern] of epicRefusals) {
   });
 }
 
-for (const state of ['open', 'closed']) {
-  test(`merged: refuses an older merged PR plus a newer ${state} unmerged PR before any write`, async () => {
-    const routes = epicRoutes({ pull: { state, merged_at: null, created_at: '2026-11-22T09:00:00Z' } });
-    routes[PULLS] = ok([mergedPull(), ...routes[PULLS].data]);
+for (const [name, pulls] of [...['open', 'closed'].map((state) => [`older merged plus newer ${state} unmerged`, [mergedPull(), pull({ state, merged_at: null, created_at: '2026-11-22T09:00:00Z' })]]), ['older open plus newer merged', [pull({ created_at: '2026-11-20T08:00:00Z' }), mergedPull({ created_at: '2026-11-22T09:00:00Z' })]]]) {
+  test(`merged: refuses ${name} PRs before any write`, async () => {
+    const routes = epicRoutes();
+    routes[PULLS] = ok(pulls);
     const { client, writes } = recordingClient(routes);
     await assert.rejects(run(client, 'merged'), refusalWith(1, /PR #7 is not merged/));
     assert.deepEqual(writes, []);
