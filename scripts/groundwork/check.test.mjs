@@ -110,6 +110,12 @@ test('validateArgs accepts no keys and rejects unknown ones', () => {
   assert.deepEqual(validateArgs(['dry']), ['args must be a JSON object']);
 });
 
+test('#366 AC3: the real settings enable squash and merge commits', () => {
+  const settings = JSON.parse(readFileSync(new URL('../../.github/groundwork/settings.json', import.meta.url), 'utf8'));
+  assert.equal(settings.repository.allow_merge_commit, true);
+  assert.equal(settings.repository.allow_squash_merge, true);
+});
+
 test('runCheck: a control repo matching its desired state passes with only match rows', async () => {
   await withTempRoot(MATCH_FILES, async (root) => {
     const result = await runCheck(opContext(createFixtureClient(liveRoutes()), root));
@@ -169,6 +175,35 @@ test('runCheck: one differing setting fails and the row lands in the summary tab
     assert.match(result.summary, /\| `repository` \| `has_issues` \| differ \| `true` \| `false` \|/);
     assert.match(result.summary, /- match: \d+/);
     assert.deepEqual(logged, [`check wimdotgg/groundwork: ${checkResult.rows.length} rows, 1 mismatching`]);
+  });
+});
+
+test('#366 AC5: run summary preserves the whole undeclared-parameter owner decision', async () => {
+  const files = {
+    ...MATCH_FILES,
+    'rulesets/main.json': {
+      ...MATCH_FILES['rulesets/main.json'],
+      rules: [{ type: 'pull_request', parameters: {} }],
+    },
+  };
+  await withTempRoot(files, async (root) => {
+    const liveMain = {
+      ...MATCH_FILES['rulesets/main.json'],
+      id: 1,
+      rules: [{
+        type: 'pull_request',
+        parameters: {
+          required_reviewers: [],
+          dismissal_restriction: { enabled: false, allowed_actors: [] },
+          require_extra_approval_for_unattributed_changes: true,
+        },
+      }],
+    };
+    const client = createFixtureClient(liveRoutes({ [`GET ${R}/rulesets/1`]: ok(liveMain) }));
+    const result = await run(opContext(client, root));
+    const expected = 'parameter undeclared; owner decision: declare it in rulesets/main.json, or switch it off live';
+    assert.equal(result.ok, false);
+    assert.ok(result.summary.includes(`| \`"${expected}"\` | \`true\` |`), result.summary);
   });
 });
 

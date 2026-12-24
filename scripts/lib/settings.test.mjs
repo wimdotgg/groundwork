@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.mjs';
 import { GitHubError, createFixtureClient } from './github.mjs';
+import { evaluate as evaluateSettingsPlan } from '../ci/settings-plan.mjs';
 import {
   PROTECTED_LABELS_EVENT_POLICY as EVENT_POLICY, SettingsError, appliesToKind, assertionState, compareStates, loadDesiredState,
   readLiveState, readSignals, repoKind, resolvePlaceholders,
@@ -137,6 +138,53 @@ test('loadDesiredState loads the real repository files', async () => {
   assert.ok(state.rulesets.some((ruleset) => ruleset.name === 'main'));
   assert.equal(state.rulesets.find((ruleset) => ruleset.name === 'release-tag-creation').bypass_actors[0].actor_id, '{{app-id:release}}');
   assert.ok(state.settings.variables);
+});
+
+test('#366 AC1-AC3: the real epic ruleset declares the branch contract', async () => {
+  const state = await loadDesiredState({ root: REAL_ROOT });
+  const epic = state.rulesets.find((ruleset) => ruleset.name === 'epic-branches');
+  assert.equal(epic.target, 'branch');
+  assert.deepEqual(epic.conditions.ref_name.include, ['refs/heads/epic/*']);
+  assert.deepEqual(epic.bypass_actors, []);
+  const ruleTypes = epic.rules.map((rule) => rule.type);
+  for (const type of ['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks']) assert.ok(ruleTypes.includes(type));
+  for (const type of ['merge_queue', 'required_linear_history']) assert.ok(!ruleTypes.includes(type));
+  const pullRequest = epic.rules.find((rule) => rule.type === 'pull_request');
+  assert.equal(pullRequest.parameters.require_code_owner_review, false);
+  const required = epic.rules.find((rule) => rule.type === 'required_status_checks').parameters;
+  assert.equal(required.strict_required_status_checks_policy, true);
+  assert.equal(required.do_not_enforce_on_create, true);
+  assert.deepEqual(required.required_status_checks, [
+    { context: 'Check', integration_id: 15368 },
+    { context: 'PR metadata', integration_id: 15368 },
+    { context: 'pr-size', integration_id: 15368 },
+  ]);
+  const main = state.rulesets.find((ruleset) => ruleset.name === 'main');
+  assert.deepEqual(main.rules.find((rule) => rule.type === 'pull_request').parameters.allowed_merge_methods, ['squash']);
+  assert.ok(main.rules.some((rule) => rule.type === 'required_linear_history'));
+});
+
+function yamlBlock(text, name) {
+  const block = text.split(`  ${name}:\n`)[1];
+  assert.ok(block, `${name} block exists`);
+  return block.split(/\n  [\w-]+:/)[0];
+}
+
+test('#366 AC4: ci triggers and base checkouts enforce the required Check contract', async () => {
+  const ci = (await readFile(path.join(REAL_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')).replaceAll('\r\n', '\n');
+  const expectedPullRequest = '    types: [opened, synchronize, reopened, ready_for_review]';
+  const assertPullRequest = (text) => assert.equal(yamlBlock(text, 'pull_request'), expectedPullRequest);
+  assertPullRequest(ci);
+  const withBranches = ci.replace(expectedPullRequest, `${expectedPullRequest}\n    branches: [main]`);
+  assert.throws(() => assertPullRequest(withBranches), { name: 'AssertionError' });
+  assert.match(ci, /^  merge_group:$/m);
+  const check = yamlBlock(ci, 'check');
+  assert.match(check, /^    name: Check$/m);
+  assert.match(check, /^    needs: \[verify, security, test-integrity, scripts, settings-plan\]$/m);
+  assert.match(check, /^    if: always\(\)$/m);
+  for (const name of ['test-integrity', 'settings-plan', 'check']) {
+    assert.ok(yamlBlock(ci, name).includes('ref: ${{ github.event.pull_request.base.sha || github.sha }}'), name);
+  }
 });
 
 test('loadDesiredState accepts a minimal valid tree', async () => {
@@ -617,7 +665,7 @@ test('readLiveState: every section is readable and has the documented shape', as
     variables: ['ADMIN_APP_CLIENT_ID', 'RELEASE_APP_CLIENT_ID'],
   });
   assert.equal(live.labels.value[0].name, 'accepted');
-  assert.equal(live.rulesets.value.length, 4);
+  assert.equal(live.rulesets.value.length, 5);
   assert.equal(live.rulesets.value[0].id, 1);
 });
 
@@ -639,6 +687,102 @@ test('readLiveState output feeds compareStates unchanged and matches the real de
   assert.equal(find(driftedRows, 'security', 'vulnerability_alerts').result, 'differ');
   assert.equal(find(driftedRows, 'labels', 'accepted').result, 'missing');
   assert.equal(find(driftedRows, 'labels', 'stray').result, 'extra');
+});
+
+function githubReadbackRules(ruleset) {
+  return ruleset.rules.map((rule) => {
+    if (rule.type !== 'pull_request') return structuredClone(rule);
+    return {
+      ...structuredClone(rule),
+      parameters: {
+        ...rule.parameters,
+        required_reviewers: [],
+        dismissal_restriction: { enabled: false, allowed_actors: [] },
+        require_extra_approval_for_unattributed_changes: true,
+      },
+    };
+  });
+}
+
+const realComparison = async () => {
+  const desired = await resolvedDesiredState();
+  const live = await readLive({}, { eventPolicies: true });
+  const context = { repoKind: 'control', config: CONFIG, signals: SIGNALS };
+  return { desired, live, context };
+};
+
+test('#366 AC5: GitHub read-back exposes only the enabled undeclared parameter and unreadable bypass actors', async () => {
+  for (const name of ['epic-branches', 'main']) {
+    const { desired, live, context } = await realComparison();
+    const liveRuleset = live.rulesets.value.find((ruleset) => ruleset.name === name);
+    liveRuleset.rules = githubReadbackRules(liveRuleset);
+    delete liveRuleset.bypass_actors;
+    const rows = compareStates(desired, live, context);
+    const parameter = `${name}.rules.pull_request.require_extra_approval_for_unattributed_changes`;
+    assert.deepEqual(rows.filter((entry) => entry.result !== 'match').map((entry) => entry.key).sort(), [
+      `${name}.bypass_actors`, parameter,
+    ]);
+    assert.equal(find(rows, 'rulesets', `${name}.bypass_actors`).result, 'unreadable');
+    const extra = find(rows, 'rulesets', parameter);
+    assert.equal(extra.result, 'extra');
+    assert.equal(extra.live, true);
+    assert.match(extra.desired, /parameter undeclared; owner decision:/);
+    assert.equal(find(rows, 'rulesets', `${name}.rules.pull_request.required_reviewers`), undefined);
+    assert.equal(find(rows, 'rulesets', `${name}.rules.pull_request.dismissal_restriction`), undefined);
+  }
+});
+
+test('#366 AC5: an undeclared zero is extra while empty and off parameters stay silent', () => {
+  const desired = desiredState();
+  desired.rulesets[0].rules = [{ type: 'pull_request', parameters: {} }];
+  const live = liveState();
+  live.rulesets.value[0].rules = [{
+    type: 'pull_request',
+    parameters: {
+      zero: 0, nil: null, missing: undefined, disabled: false, blank: '', list: [],
+      nested: { enabled: false, allowed_actors: [] },
+    },
+  }];
+  const rows = compareStates(desired, live, { repoKind: 'control', config: CONFIG, signals: SIGNALS });
+  assert.deepEqual(rows.filter((entry) => entry.result !== 'match').map((entry) => entry.key), [
+    'main.rules.pull_request.zero',
+  ]);
+  assert.equal(find(rows, 'rulesets', 'main.rules.pull_request.zero').live, 0);
+});
+
+test('#366 AC5: merge-method, strictness and repository drift stay visible beside the read-back row', async () => {
+  const { desired, live, context } = await realComparison();
+  const epic = live.rulesets.value.find((ruleset) => ruleset.name === 'epic-branches');
+  epic.rules = githubReadbackRules(epic);
+  epic.rules.find((rule) => rule.type === 'pull_request').parameters.allowed_merge_methods = ['squash'];
+  delete epic.rules.find((rule) => rule.type === 'required_status_checks').parameters.strict_required_status_checks_policy;
+  delete live.repository.value.allow_merge_commit;
+  const rows = compareStates(desired, live, context);
+  assert.equal(find(rows, 'rulesets', 'epic-branches.rules.pull_request').result, 'differ');
+  assert.equal(find(rows, 'rulesets', 'epic-branches.rules.required_status_checks').result, 'differ');
+  assert.equal(find(rows, 'repository', 'allow_merge_commit').result, 'missing');
+});
+
+test('#366 AC5: denied ruleset reads name epic-branches as unreadable', async () => {
+  const desired = await resolvedDesiredState();
+  const live = await readLive({ [RULESET_LIST]: failure(403) });
+  const rows = compareStates(desired, live, { repoKind: 'control', config: CONFIG, signals: SIGNALS });
+  assert.equal(find(rows, 'rulesets', 'epic-branches').result, 'unreadable');
+});
+
+test('#366 AC5: the owner-decision sentence fits 120 characters and reaches settings-plan', async () => {
+  const { desired, live } = await realComparison();
+  const liveEpic = live.rulesets.value.find((ruleset) => ruleset.name === 'epic-branches');
+  liveEpic.rules = githubReadbackRules(liveEpic);
+  const expected = 'parameter undeclared; owner decision: declare it in rulesets/epic-branches.json, or switch it off live';
+  const longest = 'parameter undeclared; owner decision: declare it in rulesets/release-tag-immutability.json, or switch it off live';
+  assert.ok(JSON.stringify(longest).length <= 120);
+  const plan = evaluateSettingsPlan({
+    eventName: 'pull_request', touched: true, repoKind: 'control', desired, loadError: null,
+    live, signals: SIGNALS, baseSettings: desired.settings,
+  }, CONFIG);
+  assert.match(plan.details, /epic-branches\.rules\.pull_request\.require_extra_approval_for_unattributed_changes/);
+  assert.match(plan.details, /parameter undeclared; owner decision: declare it in rulesets\/epic-branches\./);
 });
 
 const SECTION_FAILURE_ROUTES = {
@@ -718,7 +862,7 @@ test('readLiveState: lists rulesets with includes_parents=false then reads each 
   const client = createFixtureClient(liveRoutes(desired), { onCall: (record) => calls.push(record.path) });
   await readLiveState(client, REPO, { sections: ['rulesets'] });
   assert.deepEqual(calls.slice(0, 2), [`${R}/rulesets?includes_parents=false&per_page=100`, `${R}/rulesets/1`]);
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 6);
 });
 
 test('readLiveState: only the requested sections are read, and an unknown one is a SettingsError', async () => {

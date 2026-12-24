@@ -189,6 +189,12 @@ The agent requests `apply-settings --repo groundwork --ref <main sha>`; you appr
 
 This run creates the `protected-labels-events` Actions policy on the control repository; bootstrap or a targeted `apply-settings` creates it on each generated public repository. It is `active`, targets only `.github/workflows/protected-labels.yml`, allows `issues` and `pull_request_target`, and has no actor allowlist. The page is **Settings -> Actions -> Policies**. Manual creation is only for immediate recovery.
 
+Import `.github/groundwork/rulesets/epic-branches.json` yourself or let `apply-settings` create it. On https://github.com/<org>/groundwork/settings/rules, open `epic-branches` and read: required checks `Check`, `PR metadata` and `pr-size` from GitHub Actions; branches must be up to date; merge methods squash and merge; no code-owner review or merge queue; deletions and force pushes blocked. Children into `epic/E` use squash, `sync/E` uses a merge commit, and `main` stays squash-only through `rulesets/main.json`. The drill read-back is #370; live apply is #389. An existing project sets `repository.allow_merge_commit` in its own settings PR because `kit-update` leaves `settings.json` alone.
+
+An `extra` row ending in `require_extra_approval_for_unattributed_changes` means GitHub read back a rule parameter the file does not declare. It is an owner decision. `check`, and the checks ending `apply-settings`, `bootstrap` and `bootstrap-pass2`, stay red until the owner declares that parameter in the file or switches it off in the live ruleset (#389).
+
+**WARNING:** Until #426 lands, `apply-settings` run from `main` deletes the live `epic-branches` ruleset on `groundwork`, because `main` does not declare it.
+
 - Verify: the run is green, https://github.com/<org>/groundwork/settings/rules lists the rulesets, and the probe prints `push probe rejected: main is protected`. A probe saying `main` is NOT protected means the rulesets did not apply: stop.
 
 ### `release-dispatch` · app
