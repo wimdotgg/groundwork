@@ -37,6 +37,10 @@ flowchart TD
 
 A worker session runs these as `node scripts/agent/token.mjs exec -- node scripts/agent/<name>.mjs` on Node 24+. Every GitHub call, reads included, goes through `node scripts/agent/token.mjs exec -- `, so GitHub sees the agent App and never your login. A bare `gh` or `gh.exe` is denied outright. Stage 1a (#349, #350, #351) changes diagnostics, makes `next` skip blocked tasks from the list payload, and adds the `release --decision` refusal for an issue without `needs-decision`; acceptance, branch targets, required checks and owner permissions remain unchanged.
 
+For chat intake, reuse an issue with `node scripts/gw.mjs start --issue N`, or validate and create a draft from `.github/groundwork/templates/` with `node scripts/gw.mjs start --type <Feature|Bug|Chore|Spike> --size <S|M> --title <title> --body-file <path>`. Both paths print the claim command; run it before editing. A standalone parentless Feature, Bug, Chore or Spike may leave `## Serves` empty and needs exactly one of `size:S` or `size:M`; a child names `E` criteria of its nearest Epic.
+
+Claude Code alone has the `PreToolUse` edit guard: it refuses tracked-file edits and new non-ignored files unless their checkout is on `issue/N`, `epic/N`, `plan/N` or `sync/N`. A refusal names the branch and next commands. Other harnesses follow the written intake rule without that hook.
+
 | Step | Command | Does |
 |---|---|---|
 | Pick | `next` | Next ready task or takeover candidate, with the reason for every skipped one |
@@ -60,7 +64,7 @@ Sections: planning [6.2](spec.md), worker loop [6.3](spec.md), PR contract [7](s
 
 ## Your touchpoints
 
-- Accept epics: apply the `accepted` label once the plan reads right. Nothing is built before this.
+- Accept epics: apply the `accepted` label once the plan reads right. This authorizes their children; standalone tasks need no accepted Epic.
 - Answer `needs-decision` issues. The agent stops and waits (6.6).
 - Approve PRs that touch protected paths (CODEOWNERS, 9.4).
 - Approve admin runs in the browser or the GitHub mobile app (section 12).
