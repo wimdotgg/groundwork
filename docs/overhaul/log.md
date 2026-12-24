@@ -155,3 +155,16 @@ Stage 2 has eleven tasks: ten open (#360 to #367, #369, #370), while #368 is clo
 - `docs/overhaul/06-stages-and-changeover.md` still shows `main`, S2-8 and S2-9 for stage 2; #334 and the task bodies govern. #338 says about ten owner steps versus seven in part 06; the #360 runbook sets the real count.
 
 **Owner steps:** one probe sitting for #360, with six departures and five steps taking about 12 minutes approved by the owner on 2026-12-24, and one drill-repository sitting for #370. No child approvals.
+
+## 2026-12-24T13:56:36Z: stage 2 probes
+- **A1 PASS:** stale and red children were refused by `gh`; a server-held auto-merge was inconclusive because #28 was behind and red. Fallback: serialize child merges and compare heads; not needed.
+- **A2 PASS:** the App and `github-actions[bot]` created `epic/*` at unchanged `main`; `plan/*` also allowed. Fallback: owner repairs and reruns while Stage 2 waits; not needed.
+- **A3 PASS:** armed auto-merge merged into `epic/2` after checks passed without another command. Fallback: App merges green children directly; not needed.
+- **A4 PASS:** native parent links read both ways on public organization and personal Free accounts. Fallback: validated `Parent: #E` text; not needed; private Free unevaluated.
+- **A5 PASS:** no parent auto-close; explicit Epic state changes worked. Fallback: explicit state changes remain required; not needed.
+- **A11 PASS:** default squash messages dropped PR text and Release notes; explicit subject and body survived exactly. Fallback: supply both explicitly; not needed.
+- **A14 PASS:** every race had one winner and a readable, non-overwriting loser. Fallback: first linked PR is the lock; not needed.
+- **A16 PASS:** desktop and headless wrote only with App setup; cloud refused on Node 22, then missing setup under Node 24. Fallback: require explicit App setup; not needed.
+- **Limits:** A1 server-side freshness refusal alone and release-please's reading of squash messages remain unproven; cloud output came from the owner's paste.
+- **Cleanup:** PR #28 is `CLOSED`, unmerged; issues #20, #23 and #24 to #26 were completed, #19, #21 and #22 marked not planned; Epic #2, PR #1, repositories, ruleset and branches remain.
+- **Next:** #361 may start once #360 is done.
