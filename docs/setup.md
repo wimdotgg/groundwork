@@ -220,6 +220,8 @@ Available now for existing repos: `apply-settings --repo <name> [--ref <sha>]` (
 
 To move a project to a newer release, an agent claims a Chore issue and runs `node scripts/agent/token.mjs exec -- node scripts/kit-update.mjs <vX.Y.Z>` on its `issue/N` branch. A project older than `v0.7.0` has no script yet: copy `scripts/kit-update.mjs` from the tag by hand first. The first update is large and may need your `size-exception`. `kit-update` adds `.github/workflows/deploy.yml` when the project has none, so a project that deploys from a differently named workflow renames it to `deploy.yml` first, or it deploys twice.
 
+A project's first update to a release that ships `rulesets/epic-branches.json` runs its old `kit-update.mjs`, which skips that file. Copy `scripts/kit-update.mjs` from the tag and commit it on the issue branch first; otherwise the ruleset arrives only with the next release.
+
 ## Upstream updates
 
 `kit-update` moves projects to your own control repo's release. Moving `<org>/groundwork` itself to a newer upstream groundwork is a merge of an upstream tag:

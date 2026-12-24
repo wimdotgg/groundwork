@@ -499,7 +499,7 @@ function undeclaredParameterRows(rulesetName, desiredRule, liveRule) {
     .map(([parameter, value]) => row(
       'rulesets',
       `${rulesetName}.rules.${desiredRule.type}.${parameter}`,
-      `parameter undeclared; owner decision: declare it in rulesets/${rulesetName}.json, or switch it off live`,
+      'undeclared; owner decides: declare it in the ruleset file or turn it off live',
       value,
       'extra',
     ));
