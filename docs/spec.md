@@ -24,17 +24,17 @@ Its purpose: a solo human orchestrates, AI agents do the work (plan, implement, 
 | D4 | Native issue types, sub-issues and dependencies | Available on GitHub; `gh` 2.102 supports `--type`, `--parent`, `--blocked-by`. |
 | D5 | You accept once per epic | The planner posts the epic with its plan and sub-issues first; applying `accepted` then authorizes that decomposition. |
 | D6 | Status is derived, never stored in labels | Label writes by `GITHUB_TOKEN` do not trigger workflows; a label state machine fails silently. |
-| D7 | No stacked PRs | Merge queue only serves `main`; contract-first planning plus `blocked-by` replaces stacks. |
-| D8 | Context lives in issue (intent), PR `## State` (current state), PR comments (journal) | No committed plan or state files. |
+| D7 | No stacked PRs outside the Epic branch pairs (7.1) | Merge queue only serves `main`; Epic branches use checks without a queue. Contract-first planning plus `blocked-by` replaces other stacks. |
+| D8 | Context lives in issue (intent), PR `## State` (current state), PR comments (journal) | No committed state files; Epic plans in `docs/plans/E.md` are the exception (7.1). |
 | D9 | Agents act through an org-owned GitHub App (`wimdotgg-agent`) | Agent scripts run on the App token: they refuse to call GitHub unless `GH_TOKEN` is set, which `token.mjs exec` does (2.1, 17). An App cannot be spam-flagged like a machine user was. |
 | D10 | Admin work runs through approval-gated tiers | Agents request, you approve with one click, GitHub runs it with a short-lived scoped token. |
-| D11 | Agents may edit workflows; all secrets live in protected environments | CODEOWNERS gates the merge; PR runs cannot reach environment secrets. |
-| D12 | Reviewer agent is advisory | Deterministic checks and your CODEOWNERS approval are the blockers. |
+| D11 | Agents may edit workflows; all secrets live in protected environments | CODEOWNERS gates the merge to `main` (7.1); PR runs cannot reach environment secrets. |
+| D12 | Reviewer agent is advisory | Deterministic checks and your CODEOWNERS approval on `main` are the blockers; children to `epic/E` receive your review at the landing (7.1). |
 | D13 | Versions stay `0.x.x` by default | `feat` and breaking bump minor, `fix` bumps patch; `1.0.0` only by your explicit config change. |
 | D14 | Scripts are Node (ESM, no dependencies) | Cross-platform; you work on Windows. |
 | D15 | Agent runtime (how workers are launched, which models) is out of scope for v1 | The template defines the protocol; a recommended setup is documented. |
 | D16 | Agents act only on content written by you or the agent App | Public repos let anyone open issues and comment; that text is untrusted data. |
-| D17 | Workers never force-push; `issue/*` branches only move forward and are updated from `main` by merge | Takeover is a plain push that fails as non-fast-forward for the race loser; the `issue-branches` ruleset enforces it server-side (9.5, V16). |
+| D17 | Workers never force-push; `issue/*` branches only move forward and are updated from their PR base by merge | Takeover is a plain push that fails as non-fast-forward for the race loser; the `issue-branches` ruleset enforces it server-side (9.5, V16). |
 | D18 | A project may declare `"deploy": "none"` in `config.json` | Not every project ships a deployable; pass 2 then skips `DEPLOY_ENABLED` and deploy secrets. |
 
 ---
@@ -174,6 +174,8 @@ docs/
   workflow.md                     the flow for humans, Mermaid diagram, touchpoints
   spec.md                         this document
   decisions/<N>-<slug>.md         decision records: spike research and hard-to-reverse decisions (4.1)
+  plans/README.md                 Epic plan contract (7.1)
+  plans/E.md                      owner-reviewed plan for Epic E
   runs/<date>-<slug>.md           notes on live runs and acceptance probes (17, 21)
 release-please-config.json
 .release-please-manifest.json
@@ -206,10 +208,10 @@ In `groundwork`, caller workflows reference reusable workflows locally (`./.gith
 | Type | Parent | Closed by | Notes |
 |---|---|---|---|
 | Epic | none | you, manually | A delegated goal. Carries `accepted` and `priority:*`. |
-| Feature | Epic (or Feature at depth 3), or none when standalone | its PR | New behavior. |
-| Bug | Epic, or none when standalone or a hotfix (4.6) | its PR | Requires a failing test first. |
-| Chore | Epic, or none when standalone | its PR | Maintenance, dependencies, refactors without behavior change. |
-| Spike | Epic, or none when standalone | its PR | Investigation. Claimed like any task (ref and draft PR). Output is a decision record `docs/decisions/<N>-<slug>.md`, merged with a `docs(spike): ...` title. After merge the agent appends one dated line linking the record to the epic's `## Decisions`. |
+| Feature | Epic (or Feature at depth 3), or none when standalone | its PR to `main`; explicit close after an `epic/E` merge (7.1) | New behavior. |
+| Bug | Epic, or none when standalone or a hotfix (4.6) | its PR to `main`; explicit close after an `epic/E` merge (7.1) | Requires a failing test first. |
+| Chore | Epic, or none when standalone | its PR to `main`; explicit close after an `epic/E` merge (7.1) | Maintenance, dependencies, refactors without behavior change. |
+| Spike | Epic, or none when standalone | its PR to `main`; explicit close after an `epic/E` merge (7.1) | Investigation. Claimed like any task (ref and draft PR). Output is a decision record `docs/decisions/<N>-<slug>.md`, merged with a `docs(spike): ...` title. After merge the agent appends one dated line linking the record to the epic's `## Decisions`. |
 
 A standalone task is a parentless Feature, Bug, Chore or Spike with no sub-issues and exactly one of `size:S` or `size:M`, without `size:L`.
 
@@ -219,7 +221,7 @@ A standalone task is a parentless Feature, Bug, Chore or Spike with no sub-issue
 - Dependencies use native "blocked by". The graph must be acyclic (`plan-lint`).
 
 Decision records (`docs/decisions/<N>-<slug>.md`) hold spike output and any other decision that is hard to reverse, surprising without context and a real trade-off; a decision must meet all three. `<N>` is the issue where the decision was made (spike, task or epic); `<slug>` is lower-case words joined by `-`.
-- Short form, for non-spike decisions: `## Context`, `## Decision`, `## Consequences`, one to three sentences each. A task's record is added by that task's PR. A decision made on an epic (planner, owner answer) is added by the first task PR under that epic that relies on it, with `<N>` the epic number; planners open no PR (6.1).
+- Short form, for non-spike decisions: `## Context`, `## Decision`, `## Consequences`, one to three sentences each. A task's record is added by that task's PR. A decision made on an epic (planner, owner answer) is added by the first task PR under that epic that relies on it, with `<N>` the epic number; apart from the plan and landing PRs, planners open no PR (6.1, 7.1).
 - After the PR merges, the agent appends one dated line linking the record to the epic's `## Decisions` by hand; `release.mjs --merged` appends it only for spikes.
 - Spike records keep their longer research form (`## Output` of the spike, 4.3).
 - Agents read the records, when present, before planning or reviewing. A plan that contradicts a record raises `needs-decision` (6.6); a newer record that replaces one names it.
@@ -325,7 +327,7 @@ GitHub default labels are deleted. `labels.json` is the source of truth; bootstr
 
 | Label | Applied by | Meaning |
 |---|---|---|
-| `accepted` | you only | Epic authorized |
+| `accepted` | you only | Epic authorized; for an `epic/E` landing, you read the merged `docs/plans/E.md` before applying it (7.1) |
 | `priority:p0` ... `priority:p3` | you only | Epic priority; tasks inherit |
 | `size-exception` | you only | PR may exceed size limits |
 | `no-issue` | you only | PR needs no issue; honored only when applied after the head's arrival in the PR (8.3), so re-applied after each push |
@@ -353,8 +355,8 @@ That removal is hygiene, not the gate: a removal by `GITHUB_TOKEN` fires no `unl
 
 | Role | Does | Never |
 |---|---|---|
-| Planner | Turns a goal into an epic with sub-issues, dependencies and a plan comment; runs `plan-lint` | Starts implementation; applies `accepted` |
-| Worker | Loops `next` → `claim` → build → checks → enqueue | Holds more than one task; merges release PRs |
+| Planner | Turns a goal into an epic with sub-issues, dependencies and a plan comment; runs `plan-lint`; from #367, creates `epic/E`, the `plan/E` PR and the draft landing PR | Starts implementation; applies `accepted` |
+| Worker | Loops `next` → `claim` → build → checks → enqueue to `main` or merge to `epic/E` (7.1) | Holds more than one task; merges release PRs |
 | Reviewer | Reviews PRs opened by another session; posts comment reviews | Approves or requests changes (GitHub forbids both on a PR from the same account) |
 
 Review threads must be resolved before merge (ruleset). The worker resolves each thread after fixing or answering it, with `resolve-thread.mjs` (13; `gh api` writes stay forbidden, 2.2), and records it in `## Review log`; that is how advisory findings (D12) get closed without the reviewer holding a veto.
@@ -378,18 +380,18 @@ Chat intake precedes this loop for a plain work request: reuse a suitable open i
 
 1. `node scripts/agent/token.mjs exec -- node scripts/agent/next.mjs` returns the next eligible task: ready status, Definition of Ready met, hotspot not held by any open PR's actual changed files. Takeover candidates (6.4) rank before fresh tasks. Order after that: `priority:p0` hotfixes, then epic priority (ties by epic number), then sub-issue order. Standalone tasks use their own valid priority, follow epics of equal priority, and tie by issue number. An open draft PR carrying `needs-decision` is not a takeover candidate. A takeover is offered only while the task passes every status check except `claimed`; format is not re-checked, and size is re-checked only for standalone tasks (6.4).
 2. `node scripts/agent/token.mjs exec -- node scripts/agent/claim.mjs N --session <id> --agent <model>/<harness>` (13):
-   - creates an empty commit `chore(claim): #N [session <id>]` through the API (`POST /git/commits` with the tree and SHA of `main` as tree and parent), so the claim does not depend on local checkout state. `claim.mjs` never sends `author` or `committer` dates, so GitHub stamps the committer date server-side; this agent-created API commit is the only place a commit date is trusted (6.4);
+   - creates an empty commit `chore(claim): #N [session <id>]` through the API (`POST /git/commits` with the tree and SHA of the base selected by 7.1 as tree and parent), so the claim does not depend on local checkout state. `claim.mjs` never sends `author` or `committer` dates, so GitHub stamps the committer date server-side; this agent-created API commit is the only place a commit date is trusted (6.4);
    - creates `refs/heads/issue/N` via `POST /repos/{o}/{r}/git/refs`. **Only HTTP 201 counts as claimed**; any other response (422 when the ref exists) means "not claimed, try the next candidate";
    - posts a one-line pointer comment on the issue (`issue/N`, session id, marker `<!-- groundwork:claim -->`); its server-side `created_at` is the claim time until the PR exists;
    - opens a draft PR from `issue/N` with the PR template, `Closes #N`, and an initial `## State`. If this step fails after the ref exists, `claim` retries it; a ref without a PR counts as an expired lease 15 minutes after the pointer comment, or, when there is no pointer comment either, 15 minutes after the claim commit's committer date;
    - posts the claim comment on the PR (claim, checkpoint and takeover comments all live on the PR, 6.4).
-3. Build. Bugs start with a failing test. Push early. Bring the branch up to date with `main` by merging it (`git merge origin/main` or the PR's "Update branch"), never by rebase: `issue/*` only moves forward (D17).
+3. Build. Bugs start with a failing test. Push early. Bring the branch up to date with its PR base by merging it (`git merge origin/main` or `git merge origin/epic/E`, or the PR's "Update branch"), never by rebase: `issue/*` only moves forward (D17, 7.1).
 4. `checkpoint` at the required moments (6.5).
 5. Mark ready for review when Definition of Done is met (`gh pr ready N` through `token.mjs exec`). Required checks and reviewer run.
 6. Address review findings; after 3 rounds, `needs-decision`.
-7. Enqueue with `node scripts/agent/token.mjs exec -- gh pr merge N --auto --squash` (without `--squash` `gh` refuses; the PR enters the merge queue once requirements are met, including your approval on protected paths). The worker returns to step 1.
+7. Enqueue a PR to `main` with `node scripts/agent/token.mjs exec -- gh pr merge N --auto --squash` (without `--squash` `gh` refuses; the PR enters the merge queue once requirements are met, including your approval on protected paths). Merge a green child to `epic/E` with the chained command in 7.1 instead; it has no queue or second-agent review. The worker returns to step 1.
 8. If the PR is ejected from the queue or receives new findings, the same worker returns to it before taking new work.
-9. After merge: handover comment on the issue (`node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --merged --session <id>`); for a Spike it also appends the decision line to the epic's `## Decisions`.
+9. After every merge, post the handover comment on the issue (`node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --merged --session <id>`). On `epic/E`, close the task as completed first (7.1); from #365 `release --merged` does the close. For a Spike it also appends the decision line to the epic's `## Decisions`.
 
 ### 6.4 Leases and takeover
 
@@ -460,9 +462,9 @@ The queue is derived: `inbox` lists open untrusted-author issues with no linked 
 
 ## 7. PR contract
 
-**Branch:** `issue/N` (deterministic, the claim lock).
-**Title:** Conventional Commit, `<type>(<scope>)!: <imperative summary>`. Types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test. `!` marks breaking. Title type must match issue type: Feature → `feat`; Bug → `fix`; Chore → `build|chore|ci|docs|refactor|style|test|perf|revert`; Spike → `docs(spike)`.
-**Squash commit:** title = PR title, body blank. Breaking changes therefore must use `!` in the title.
+**Branch:** `issue/N` (deterministic, the claim lock); Epic branch heads and bases follow 7.1.
+**Title:** Conventional Commit, `<type>(<scope>)!: <imperative summary>`. Types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test. `!` marks breaking. Title type must match issue type: Feature → `feat`; Bug → `fix`; Chore → `build|chore|ci|docs|refactor|style|test|perf|revert`; Spike → `docs(spike)`. An Epic landing title follows 7.1.
+**Squash commit:** task PR title = PR title, body blank. Breaking changes therefore must use `!` in the title. Sync merge commits and Epic landing bodies follow 7.1.
 
 **Body (`pull_request_template.md`)**
 
@@ -472,6 +474,8 @@ Closes #<issue>
 ## Summary
 - Problem:
 - Change:
+<!-- Only plan/E and epic/E PRs may fill the next line; other PRs leave it empty. -->
+- Epic plan:
 
 ## Evidence
 | Criterion | Evidence (test name, command output, run link, screenshot link) |
@@ -487,6 +491,9 @@ Closes #<issue>
 ## Risk and rollback
 - Risk: low | medium | high
 - Rollback:
+
+<!-- Only plan/E and epic/E PRs use this section; other PRs leave it empty. An empty section keeps the squash body empty. -->
+## Release notes
 
 ## State  (checkpoint <checkpoint> · <time> · <agent> · session <session>)
 Done:        <done>
@@ -506,6 +513,46 @@ Agent: <agent> · session <session>
 ```
 
 Screenshots and evidence are attached in the PR, never committed.
+
+### 7.1 Epic branches
+
+E is an Epic's issue number and N a task's. The reasons and decision trees are in [Target workflow](overhaul/02-target-workflow.md) and [T4 and T6](overhaul/03-decision-trees-build.md); this section is the contract.
+
+| Head and base | Carries | Merged with | Approval | Usable |
+|---|---|---|---|---|
+| `issue/N` to `epic/E` | One task whose nearest Epic is E | Squash | Green checks alone, no second-agent or owner review; review threads must still be resolved | Now |
+| `plan/E` to `epic/E` | Only `docs/plans/E.md`; no closing keyword | Squash | Green checks; you then read the merged plan and apply `accepted` | Checked from #363, used from #367 |
+| `sync/E` to `epic/E` | Only what arrives from `main`, plus conflict resolutions listed in the PR and capped at 400 lines and 20 files; needs `accepted`; no closing keyword | Merge commit, never squash or rebase | Green checks | After #363 (`sync/334` only until #367); its size rule comes with #364, until then `pr-size` counts everything |
+| `epic/E` to `main` | The whole Epic, with `docs/plans/E.md`; needs E's own `accepted`; no closing keyword; exempt from the size cap (#364) | One squash | Second-agent review of the current head, then your approval | After #367; resolving its review threads needs #369 |
+| `issue/N` to `main` | Standalone task, hotfix without an Epic, or a task whose Epic has no `epic/E` | Squash | As today | Now |
+
+1. **Base:** `claim` uses the nearest Epic ancestor's `epic/E` when that remote branch exists, otherwise `main`. A more distant Epic's branch never stands in. `claim` never creates an Epic branch. True since #442.
+2. **Approval:** the branch proves nothing; anyone with write access can create `epic/E`. Only your `accepted` label approves an Epic.
+3. **Interim:** until every row is usable (#367), create no `epic/E`; an accepted Epic without one keeps working on `main`. The exception is overhaul Epic #334, which collects on `epic/334`. It predates plan files: its `accepted` label is its plan approval, it has no `docs/plans/334.md`, and it lands twice through tasks #426 and #440 as `issue/426` and `issue/440` PRs to `main`. Until #363, `main` reaches `epic/334` through a Chore child of #334, the one `issue/N` PR merged with `--merge` instead of squash.
+4. **Order once usable:** the planner session creates `epic/E` at `main`'s head and opens the ready `plan/E` PR; that PR merges; you read the plan and apply `accepted`; the planner session opens the draft landing PR `epic/E` to `main`; children merge; `sync/E` brings `main` in; the landing is reviewed, approved and squashed. `main` never holds half an Epic.
+5. **Scope:** plan and landing requirements apply only to `plan/E` and `epic/E` heads. An `issue/N` PR never needs a plan file and does not edit one.
+6. **Closing:** `Closes #N` stays in the body because `PR metadata` needs it, but GitHub ignores it off the default branch. The merging session closes the task as completed right after the merge, then posts the handover; dependents stay blocked until then. From #365, `release --merged` does the close. A parent issue never closes by itself.
+7. **Epic closing:** a landing links its Epic as `Epic: #E` without a closing keyword; you close E afterwards (4.5). Interim: [part 03](overhaul/03-decision-trees-build.md) lets Gate close it later.
+8. **Landing squash:** the title type is at least the highest among merged children: `feat`, then `fix`, then the rest. The body is empty unless the PR has deliberate `## Release notes`; GitHub's default text drops them, so the merge passes `--subject "<title> (#<PR>)"` and `--body` explicitly. Evidence, State and journals never go in. Whether explicit text survives the merge queue is unproven until #370.
+9. **Interim risk:** a PR's workflow YAML comes from the PR, while validators come from its base, here `epic/E`. A child can change the checks that judge it or the next child and merge without you seeing it. At each landing, you therefore review every change under `.github/`, along with the other protected paths, before approving.
+10. **Updating:** a child merges `origin/epic/E`, its own base; the Epic ruleset refuses a branch that is behind. Never rebase or force-push.
+
+Worked example for Epic #50, child #51 with PR #52, plan PR #53, sync PR #54 and landing PR #55. `W` stands for `node scripts/agent/token.mjs exec --`. The child operation works now on an existing `epic/E`; for a new Epic, all steps wait for the table's implementation tasks.
+
+```bash
+# Later: the planner creates epic/50 at main's head.
+W git push origin origin/main:refs/heads/epic/50
+# plan/50 PR #53 changes only docs/plans/50.md and has no closing keyword.
+W gh pr merge 53 --squash
+# You read the merged plan and apply accepted; the planner opens draft PR #55.
+# Works now on an existing epic/E: merge child #51 and close it explicitly.
+W gh pr merge 52 --squash --match-head-commit <sha> && W gh issue close 51 --reason completed && W node scripts/agent/release.mjs 51 --merged --session <id>
+# Later: children merge, then sync PR #54 brings main into epic/50.
+W gh pr merge 54 --merge
+# Later: a second agent reviews the current head; you review and approve it.
+W gh pr merge 55 --auto --squash --subject "feat(x): ... (#55)" --body "<release notes>"
+# With no deliberate notes, pass --body "" instead. You close #50 after handover.
+```
 
 ---
 
@@ -544,7 +591,7 @@ Concurrency: `ci-${{ github.event.pull_request.number || github.sha }}`, `cancel
 | `settings-plan` | `scripts/ci/settings-plan.mjs` | PRs touching `.github/groundwork/**` only (the validator returns `skip` when the PR changes no file under `.github/groundwork/`). Writes desired vs. live settings to the job summary (tier 1, section 12); the PR's settings files are read as data from a second checkout of the PR head (`env.PR_ROOT`), never executed. The PR `GITHUB_TOKEN` reads rulesets, environments and labels; Actions settings return 403, so they are shown as a file diff against the base (V4). Fails only when a settings file is invalid. Prints one stdout status line per live section (readable, or unreadable with its HTTP status) to the job log (#110). |
 | `Check` | `scripts/ci/check-results.mjs` | `needs: [verify, security, test-integrity, scripts, settings-plan]`, `if: always()`. Reads `toJSON(needs)` from `env`. Fails if any needed job has a result other than `success`. Stays in the caller so the required name is stable. |
 
-`test-integrity`, `settings-plan` and `Check` check out their validator scripts, `scripts/lib/` and `.github/groundwork/config.json` from the **base** commit (`github.event.pull_request.base.sha`), like `PR metadata` and `pr-size` (8.3), so a PR cannot change the rules it is judged by; on `merge_group` and `push` they use the event's own commit. The workflow YAML comes from the PR and changes to it need your CODEOWNERS approval.
+`test-integrity`, `settings-plan` and `Check` check out their validator scripts, `scripts/lib/` and `.github/groundwork/config.json` from the **base** commit (`github.event.pull_request.base.sha`), like `PR metadata` and `pr-size` (8.3), so a PR cannot change the rules it is judged by; on `merge_group` and `push` they use the event's own commit. The workflow YAML comes from the PR. Changes to it need your CODEOWNERS approval on a PR to `main`; a child to `epic/E` instead receives that review at the Epic landing (7.1).
 `PR metadata` reads the voiding events for head arrival (`head_ref_force_pushed`, `reopened`, `base_ref_changed`, `automatic_base_change_succeeded`) from both the timeline and the issue events endpoint, because GitHub documents `base_ref_changed` and `automatic_base_change_succeeded` as issue events only, so the timeline cannot be relied on for them (#109, #116).
 `ci.yml` passes no secrets to the reusable workflows and never uses `secrets: inherit`. Dependabot-triggered runs get no secrets and a read-only token; every required job must pass under those conditions.
 A commit message containing `[skip ci]` suppresses `pull_request` and `push` runs; the required checks then never report and the PR cannot merge, which is the wanted outcome.
@@ -553,12 +600,12 @@ A commit message containing `[skip ci]` suppresses `pull_request` and `push` run
 
 Triggers: `pull_request` (opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled), `merge_group`.
 Both jobs run local steps (no reusable workflow) so the check names are exactly `PR metadata` and `pr-size`. Concurrency per PR number, cancel in progress.
-The validator scripts and `.github/groundwork/config.json` are checked out from the **base** commit (`github.event.pull_request.base.sha`) so a PR cannot change the rules it is judged by. (The workflow YAML itself comes from the PR; changes to it require your CODEOWNERS approval.) Permissions: `contents: read`, `pull-requests: read`, `issues: read`. Arrival time comes from the repository activity API, so no workflow-run permission is needed. The jobs report through exit code and job summary and never comment, so they work on fork and Dependabot PRs.
+The validator scripts and `.github/groundwork/config.json` are checked out from the **base** commit (`github.event.pull_request.base.sha`) so a PR cannot change the rules it is judged by. (The workflow YAML itself comes from the PR. Changes to it require your CODEOWNERS approval on a PR to `main`; a child to `epic/E` instead receives that review at the Epic landing, 7.1.) Permissions: `contents: read`, `pull-requests: read`, `issues: read`. Arrival time comes from the repository activity API, so no workflow-run permission is needed. The jobs report through exit code and job summary and never comment, so they work on fork and Dependabot PRs.
 
 `PR metadata` fails unless:
 - Exactly one closing reference `Closes #N` (outside HTML comments and code fences), to an open issue in this repo.
 - The issue is valid (`needs-format` absent), authored by a trusted account, under an epic with a valid `accepted`, a hotfix, or a standalone task, with no open blockers. A child names known criteria of its nearest Epic in `Serves`.
-- Branch is `issue/N` and the head repository is this repository (no forks). A PR closing a standalone task other than a hotfix targets `main`.
+- Branch is `issue/N` and the head repository is this repository (no forks). A PR closing a standalone task other than a hotfix targets `main`; Epic branch pairs follow 7.1.
 - Title is a Conventional Commit and its type matches the issue type.
 - Every AC ID in the issue appears in the `## Evidence` table with non-empty evidence.
 - `## State` exists, has no template placeholders, and lists no criterion as proven without evidence (ready-for-review PRs only; drafts get a warning).
@@ -707,6 +754,7 @@ Consequence: a bad release tag cannot be moved or deleted by anyone, including y
 /scripts/groundwork/            @wianvdm
 /scripts/owner/                 @wianvdm
 /admin-ops/                     @wianvdm
+/docs/plans/                    @wianvdm
 /AGENTS.md                      @wianvdm
 /CLAUDE.md                      @wianvdm
 /.claude/                       @wianvdm
@@ -719,7 +767,7 @@ Consequence: a bad release tag cannot be moved or deleted by anyone, including y
 /version.txt                    @wianvdm
 ```
 `inbox` matches protected-path PRs against the working copy of `.github/CODEOWNERS`, while GitHub reads it from the base branch; a PR that edits CODEOWNERS is listed by the old rules until it merges. Projects append their test, lint and coverage config paths. The four scanner configs are protected because the scanners read them from the PR checkout, so an unprotected edit could silence a finding.
-Release PRs touch the manifest and `version.txt`, so they need your approval; you merge them anyway (section 11). `scripts/groundwork/` is protected because `admin-run` executes it (bootstrap, check, app-token) with the admin App token; unprotected, a merged agent PR would run with admin rights at your next approval. `scripts/owner/` is protected because you run the owner wizard under your own login (14.3). `scripts/agent/`, `scripts/admin/` and `kit-update.mjs` are deliberately unprotected: they run with the agent's own credentials and gate nothing. `scripts/deploy`, `scripts/smoke` and `scripts/rollback` run with `production` secrets, but only after your approval of each deploy.
+`docs/overhaul/` stays outside CODEOWNERS for logs, probes and gate records. Release PRs touch the manifest and `version.txt`, so they need your approval; you merge them anyway (section 11). `scripts/groundwork/` is protected because `admin-run` executes it (bootstrap, check, app-token) with the admin App token; unprotected, a merged agent PR would run with admin rights at your next approval. `scripts/owner/` is protected because you run the owner wizard under your own login (14.3). `scripts/agent/`, `scripts/admin/` and `kit-update.mjs` are deliberately unprotected: they run with the agent's own credentials and gate nothing. `scripts/deploy`, `scripts/smoke` and `scripts/rollback` run with `production` secrets, but only after your approval of each deploy.
 
 ### 9.5 `issue-branches`
 
@@ -734,7 +782,13 @@ Release PRs touch the manifest and `version.txt`, so they need your approval; yo
 }
 ```
 
-Server-side backing for D17: nobody, including you, can force-push or otherwise rewrite an `issue/*` branch. Fast-forward pushes, merges from `main` and deletion stay allowed, so `delete_branch_on_merge` and orphan cleanup keep working (V16). No merge queue rule here, so the wildcard is allowed.
+Server-side backing for D17: nobody, including you, can force-push or otherwise rewrite an `issue/*` branch. Fast-forward pushes, merges from its PR base and deletion stay allowed, so `delete_branch_on_merge` and orphan cleanup keep working (V16). No merge queue rule here, so the wildcard is allowed.
+
+### 9.6 `epic-branches`
+
+This branch ruleset targets `refs/heads/epic/*`. It requires the same three checks as 9.1 (`Check`, `PR metadata` and `pr-size`) from GitHub Actions, requires branches to be up to date, and sets `do_not_enforce_on_create`. A pull request is required with zero approvals, no code-owner review and resolved threads. Squash and merge are allowed; there is no merge queue or linear-history rule. Deletion and non-fast-forward updates are blocked, with no bypass actors.
+
+It has been live on `groundwork` since 2026-12-23 through your manual import. The file arrives with #366, so `apply-settings` does not know it yet.
 
 ---
 
@@ -748,6 +802,8 @@ Server-side backing for D17: nobody, including you, can force-push or otherwise 
 - `actions` → `PUT /actions/permissions` (`enabled: true`, `allowed_actions: all`, `sha_pinning_required: true`); `PUT /actions/permissions/workflow` (`default_workflow_permissions: read`, `can_approve_pull_request_reviews: false`); `PUT /actions/permissions/fork-pr-contributor-approval` (`approval_policy: all_external_contributors`). All three verified (V12). Optional `eventPolicies` holds at most the exact `active` `protected-labels-events` policy: workflow include only `.github/workflows/protected-labels.yml`, exclude empty, one `restrict_action_events` rule allowing only `issues` and `pull_request_target`, no actor allowlist. Apply lists with `has_parents=false`, reads only a case-insensitive name match by id, refuses duplicates, case variants, non-Repository sources and invalid ids before any write, then POSTs or PUTs the full body; it never deletes or changes another policy.
 - `variables` → repository variables (Variables write). Each carries `assertWhen`, a signal read from the live repo (`settings.readSignals`, 13.1); `apply-settings` and `check` assert the variable only while its signal holds, otherwise `apply-settings` leaves it alone and `check` reports it `deferred`. `kitInstalled`: the repo contains `.github/groundwork/kit-version.txt` on its default branch, or is the control repo; it gates `GROUNDWORK_READY`, first set at the end of bootstrap pass 1 (14.2) and on `groundwork` by its first `apply-settings` (14.1). `deployReady`: `config.json` `deploy` is not `none` (`groundwork` declares `"deploy": "none"`, so `DEPLOY_ENABLED` is `deferred` here and the `settings-plan` summary shows no expectation for it), and CodeQL default setup is `configured` or pass 2 has run (live `main` ruleset has the `code_scanning` rule); it gates `DEPLOY_ENABLED`, first set by `bootstrap-pass2`. After pass 2, `DEPLOY_ENABLED` unset while `deploy` is not `none` is therefore a mismatch, never `deferred`.
 - `environments` → 10.1.
+
+On `groundwork`, `allow_merge_commit` is switched on by hand because `sync/E` needs merge commits (7.1); the setting is off in the file, which follows with #366.
 
 `apply-settings` is idempotent, applies rulesets last, and stops at the first failed call with the list of what was and was not applied; re-running is the recovery path.
 
@@ -1358,8 +1414,8 @@ Bootstrap adopts a `foreign` repository in place only when the owner opts in: `r
 |---|---|---|
 | Hierarchy depth | 2 (3 via intermediate Feature) | `plan-lint`, `next`, `PR metadata` |
 | Sub-issues per parent | 12 | `plan-lint` |
-| Issues per PR / PRs per issue | 1 / 1 | `PR metadata`, claim ref |
-| PR size | 400 changed lines, 20 files | `pr-size` |
+| Issues per PR / PRs per issue | 1 / 1 for tasks; an Epic has a PR per plan version and one landing PR (7.1) | `PR metadata`, claim ref |
+| PR size | 400 changed lines, 20 files; from #364 a `sync/E` PR counts only its non-`main` changes and a valid `epic/E` landing is exempt (7.1) | `pr-size` |
 | Tasks per worker | 1 | `claim` |
 | Active workers | 4 (configurable) | documented runtime |
 | Draft lease | 4 hours (`draftLeaseMinutes: 240`) since the last agent comment on the PR | `next`, `claim` |
@@ -1379,13 +1435,13 @@ Bootstrap adopts a `foreign` repository in place only when the owner opts in: `r
 - **Credentials on the agent machine:** the agent App key (DPAPI-encrypted on Windows) is the only one agents use; the tokens it mints cannot change settings, rulesets, environments or secrets. Your `gh` and Git Credential Manager login may also be present, and GitHub does not stop it acting on `groundwork` (probes #214 and #215). Separation is client-side: agent scripts refuse to call GitHub unless `GH_TOKEN` is set, which `token.mjs exec` does (13.1), and `.claude/settings.json` points `GH_CONFIG_DIR` at a directory with no `hosts.yml`, sets `GCM_INTERACTIVE=never` and denies every bare `gh` and `gh.exe` call outright (also a path-qualified `.../gh` or `.../gh.exe`), so a `gh` typed as itself never reaches the keyring login, and a name added later, such as an alias or an extension, needs no new rule. Open cases: a case variant (`GH`, `Gh`: Windows resolves the command name without case, the rules match it with case; the old per-name rules had the same gap) and a shell wrapper (`bash -c "gh ..."`, `sh -c`, `eval`). `env gh`, `command gh`, `xargs gh`, chained commands and subshells are denied. The wrapped form `token.mjs exec -- gh ...` stays allowed: it runs with `GH_TOKEN` set, and gh documents that this token takes precedence over stored credentials for `github.com` (`gh help environment`), so a wrapped command aimed at `github.com` never reads the keyring (`GH_HOST` is the open case below). These wrapped forms stay denied because they act beyond one API call: `gh auth token`, `gh auth git-credential` and `gh auth status --show-token` print the installation token, `gh auth login`, `gh auth setup-git`, `gh auth refresh` and `gh auth switch` change credential state, so the one rule `gh auth*` covers them all (`setup-git` writes the global Git config, where the helper would outlive the wrapper), `gh config set` and `gh alias set|import` persist config that later runs without the wrapper (a `!` alias is a shell command that no Bash rule sees, and `gh config set` writes the `hosts.yml` that makes gh list a host), and `gh extension`, `gh ext`, `gh extensions`, `gh copilot` and the stubs `gh aw`, `gh stack` and `gh webhook` download and run foreign code with `GH_TOKEN` (the stubs install an official extension when gh can prompt or `CI` is set; read from the gh v2.102.0 source, not executed). `gh release download` and `gh attestation` (alias `gh at`) are allowed wrapped: they fetch or verify data with `GH_TOKEN` like any read. Bare, they skip gh's auth check, which the blanket deny now covers. The keyring token stays readable to a hand-copied extension in the extensions directory, the open case. Any `gh` command that passes the auth check reads that keyring token once gh lists a host, which `GH_HOST` does for one call and a `hosts.yml` under `GH_CONFIG_DIR` does for good; `gh config set` writes that file, so it is denied, and `.claude/gh-agent/` is gitignored. `GH_HOST` and an overridden `GH_CONFIG_DIR` are environment, not command text: no deny rule can match them. These rules stop accidental ambient use, not a deliberate bypass: the deny rules match command text, and `GH_TOKEN` is not checked for origin.
 - **Owner wizard:** the one use of your login that groundwork ships, during org setup only (14.3). You start it in your own terminal; it refuses without a TTY, with `GH_TOKEN` or `CLAUDECODE` set or with `GH_CONFIG_DIR` ending in `.claude/gh-agent`, asks y/N before every write, holds `admin:org` only for its run and removes it at the end. A deny rule keeps agent sessions from starting it, `AGENTS.md` forbids it, and CODEOWNERS keeps agent PRs from changing it or the `scripts/lib/` code it imports unreviewed. Your login stays on the machine; consent ends when setup ends. Open cases: CODEOWNERS gates what merges, not the checkout you run, and agents may edit `scripts/owner/` in a working tree; the wizard's clean-tree and `main` comparison stops the accidental case, but a tampered wizard can drop its own check, so run it from a checkout of reviewed `main`. On Windows, Node looks for a bare command name in the working directory before `PATH`, so a `git.exe`, `gh.exe` or `rundll32.exe` at the repository root (an unprotected path the clean-tree check never reads) would run under your login; the wizard sets `NoDefaultCurrentDirectoryInExePath` before its first call to close that lookup. `repo-copy` pushes the clone as the new org's `main` before any ruleset or CODEOWNERS gate exists there; its branch, no-local-commit and clean-tree checks and the printed note and diff stop the accidental case only. The deny rules miss the `cd`, glob, case and PowerShell forms (15). `setup-state.json` is agent-writable input, so the wizard validates it and takes no command, URL or path from it.
 - **Secrets:** values come from you, in the browser or, during org setup, through the owner wizard's hidden prompt or a key file path you type, piped to `gh secret set` on stdin; they never pass through an agent session. They live only in environments restricted to `main`, `v*` tags, and (for `admin`, `production`) your approval. PR runs reach none of them.
-- **Required checks:** pinned to the GitHub Actions app; the agent cannot post fake results (no Checks or Statuses write). A workflow that fakes a check name must be in the PR's own head commit, which puts it under `.github/` and behind your approval.
-- **Rules the PR is judged by:** validators run from the base commit; workflow changes need your CODEOWNERS approval.
+- **Required checks:** pinned to the GitHub Actions app; the agent cannot post fake results (no Checks or Statuses write). A workflow that fakes a check name must be in the PR's own head commit, which puts it under `.github/` and behind your approval before `main`, at the Epic landing for a child (7.1).
+- **Rules the PR is judged by:** validators run from the base commit; workflow changes need your CODEOWNERS approval on PRs to `main`, or at the Epic landing for children to `epic/E` (7.1).
 - **Protected labels:** validity comes from the labeling actor in the timeline, never from label presence (section 5).
 - **Admin runs:** `admin-run.yml` and built-in ops always execute from `main`; the code they run (`.github/`, `scripts/groundwork/`, `scripts/lib/`, `admin-ops/`) reaches `main` only with your CODEOWNERS approval (9.4); `ref` inputs must be reachable from `main`; you see the script and its hash before approving.
 - **Untrusted text:** D16, 6.7.
 - **Supply chain:** actions pinned by SHA (repo-enforced); Dependabot with cooldown; osv-scanner, dependency review, gitleaks, CodeQL, push protection.
-- **Accepted residual risks:** an agent running as your OS user could in principle read browser session data; one App identity means agents are distinguished only by session id; `pull_request` workflow YAML comes from the PR (gated by CODEOWNERS at merge, not at run); the agent App has Contents write, so an agent can delete another worker's `issue/*` branch (deletion stays allowed for `delete_branch_on_merge` and orphan cleanup; history is recoverable from the PR; overwriting is blocked by the `issue-branches` ruleset, 9.5); the release App key sits in every project's `release` environment without a reviewer, protected only by the `main`-only policy and CODEOWNERS on `.github/`.
+- **Accepted residual risks:** an agent running as your OS user could in principle read browser session data; one App identity means agents are distinguished only by session id; `pull_request` workflow YAML comes from the PR (gated by CODEOWNERS before `main`, at the Epic landing for a child, not at run); the agent App has Contents write, so an agent can delete another worker's `issue/*` branch (deletion stays allowed for `delete_branch_on_merge` and orphan cleanup; history is recoverable from the PR; overwriting is blocked by the `issue-branches` ruleset, 9.5); the release App key sits in every project's `release` environment without a reviewer, protected only by the `main`-only policy and CODEOWNERS on `.github/`.
 
 ---
 
@@ -1443,6 +1499,10 @@ Acceptance runs on a throwaway project `gw-acceptance` with a small Node stack a
 ---
 
 ## 21. Review notes
+
+### 2026-12-24: epic branch contract (#361)
+
+Epic work can collect on `epic/E` through checks-only child squashes, a plan-only PR and merge-commit syncs, then land on `main` as one reviewed squash. Accepted Epics without a remote branch stay on `main`; overhaul Epic #334 collects on `epic/334` without a plan file. The owner reviews every `.github/` change at each landing because child PRs can change their own workflow YAML.
 
 ### 2026-12-23: standalone tasks (#355)
 
