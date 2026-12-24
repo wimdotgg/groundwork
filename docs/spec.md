@@ -883,7 +883,7 @@ Concurrency group `admin-${{ inputs.target_repo || 'org' }}`, never cancelled.
 
 ## 13. Scripts
 
-Node 24+, ESM, no npm dependencies. They call GitHub through `gh api` (agent machine, with the `GH_TOKEN` that `token.mjs exec` sets) or `fetch` with the token from `env` (CI and `admin-run`); `scripts/lib/github.mjs` hides the difference. The one exception is `gh secret set` / `gh variable set` in `admin-run` (10.1). Every script exits non-zero with a one-line reason on failure and supports `--json`. Run as `node scripts/agent/<name>.mjs`; Windows works under PowerShell and Git Bash. The `gw.mjs` intake helper runs bare and calls `token.mjs exec` itself.
+Node 24+, ESM, no npm dependencies. They call GitHub through `gh api` (agent machine, with the `GH_TOKEN` that `token.mjs exec` sets) or `fetch` with the token from `env` (CI and `admin-run`); `scripts/lib/github.mjs` hides the difference. The one exception is `gh secret set` / `gh variable set` in `admin-run` (10.1). Every script exits non-zero with a one-line reason on failure and supports `--json`. Run as `node scripts/agent/<name>.mjs`; Windows works under PowerShell and Git Bash. The `gw.mjs` intake helper runs bare and calls `token.mjs exec` itself; it has no `--json` and can print several lines on a failure.
 
 | Script | Inputs | Output and effects |
 |---|---|---|
