@@ -190,7 +190,7 @@ async function planMergedRelease(context, { number, pull }) {
   const spikePlan = issue.type?.name === 'Spike' ? await planSpikeDecision(context, { number, pull, epicNumber }) : null;
   const handoverExists = await hasHandover(context, number);
   const wasReopened = isChildBase && issue.state === 'open' && (handoverExists || issue.state_reason === 'reopened');
-  if (wasReopened) throw new ReleaseRefusal(`issue #${number} was reopened after its release; nothing was changed; finish the reopened work or close it by hand`);
+  if (wasReopened) throw new ReleaseRefusal(`issue #${number} was reopened; nothing was changed; finish any remaining work, close it by hand, then rerun`);
   return { close: isChildBase && issue.state === 'open', handoverExists, issuePath, spikePlan };
 }
 
