@@ -77,6 +77,7 @@ const writeKeys = (calls) => calls.filter((call) => call.key.startsWith('POST ')
 const baseReadKeys = (calls) => calls.map((call) => call.key)
   .filter((key) => key.includes('/parent') || key.includes('/git/ref/heads/epic/') || key.endsWith('/git/ref/heads/main'));
 const bodyOf = (calls, key) => calls.find((call) => call.key === key).body;
+const refBodies = (calls) => calls.filter((call) => call.key === POST_REF).map((call) => call.body);
 
 test('AC1: the claim commit has main tree and parent and no author, committer or dates', async () => {
   const { client, calls } = recordingClient(creationRoutes);
@@ -99,7 +100,7 @@ test('epic base: a task under an Epic whose branch exists claims from that branc
     message: 'chore(claim): #7 [session w85-a1]', tree: 'epic-tree', parents: ['epic-sha'],
   });
   assert.equal(bodyOf(calls, POST_PULL).base, 'epic/3');
-  assert.deepEqual(bodyOf(calls, POST_REF), { ref: 'refs/heads/issue/7', sha: 'claim-sha' });
+  assert.deepEqual(refBodies(calls), [{ ref: 'refs/heads/issue/7', sha: 'claim-sha' }]);
 });
 
 test('an Epic whose branch is absent falls back to main', async () => {
@@ -111,6 +112,7 @@ test('an Epic whose branch is absent falls back to main', async () => {
   await run(client);
   assert.deepEqual(bodyOf(calls, POST_COMMIT).parents, ['main-sha']);
   assert.equal(bodyOf(calls, POST_PULL).base, 'main');
+  assert.deepEqual(refBodies(calls), [{ ref: 'refs/heads/issue/7', sha: 'claim-sha' }]);
 });
 
 test('a task without an Epic ancestor uses main', async () => {

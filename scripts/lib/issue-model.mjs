@@ -378,6 +378,9 @@ export async function findNearestEpic(client, repoRef, issue) {
   for (;;) {
     const parent = await readParent(client, repoRef, child);
     if (parent === null) return null;
+    if (parent.type === undefined) {
+      throw new GitHubError(`parent #${parent.number} issue type could not be read; no base was chosen; rerun`);
+    }
     if (parent.type?.name === 'Epic') return parent.number;
     if (seen.has(parent.number)) throw new GitHubError(`issue #${issue.number} has a parent cycle at #${parent.number}`);
     seen.add(parent.number);
@@ -395,7 +398,11 @@ function baseReadFailure(branch, error) {
 
 async function readBaseRef(client, path, { branch, okStatuses = [] }) {
   try {
-    return await client.request('GET', path, { okStatuses });
+    const response = await client.request('GET', path, { okStatuses });
+    if (response.status === NOT_FOUND || typeof response.data?.object?.sha === 'string') return response;
+    throw new GitHubError(`GET ${path}: response has no string object.sha`, {
+      status: response.status, method: 'GET', path,
+    });
   } catch (error) {
     throw baseReadFailure(branch, error);
   }

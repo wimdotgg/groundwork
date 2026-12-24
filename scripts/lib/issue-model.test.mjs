@@ -470,6 +470,28 @@ test('resolveBase failures retain the original fields and name the branch and ne
   }
 });
 
+test('findNearestEpic rejects a missing parent type and walks through a null type', async () => {
+  const issue = { number: 5, parent_issue_url: `https://api.github.com${REPO}/issues/3` };
+  const missingType = createFixtureClient({
+    [`GET ${REPO}/issues/5/parent`]: found(issueData({ number: 3, type: undefined })),
+  });
+  await assert.rejects(model.findNearestEpic(missingType, baseRepo, issue), (error) => error instanceof GitHubError
+    && /parent #3.*issue type could not be read.*no base was chosen.*rerun/.test(error.message));
+  const nullType = createFixtureClient({
+    [`GET ${REPO}/issues/5/parent`]: found(issueData({ number: 3, type: null })),
+    [`GET ${REPO}/issues/3/parent`]: found(issueData({ number: 1, type: { name: 'Epic' } })),
+  });
+  assert.equal(await model.findNearestEpic(nullType, baseRepo, issue), 1);
+});
+
+test('resolveBase rejects 200 responses without a string object.sha', async () => {
+  for (const data of [null, [], { object: {} }]) {
+    const client = createFixtureClient({ [`GET ${REPO}/git/ref/heads/epic/3`]: found(data) });
+    await assert.rejects(model.resolveBase(client, baseRepo, 3), (error) => error instanceof GitHubError
+      && error.status === 200 && /epic\/3.*object\.sha.*check the agent App token.*then rerun/.test(error.message));
+  }
+});
+
 function issueRoutes(overrides = {}) {
   return {
     [`GET ${REPO}/issues/5`]: found(issueData()),

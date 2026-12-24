@@ -40,7 +40,7 @@ function issueRoutes(issue) {
     ...(parent ? { [`GET ${BASE}/issues/${parent.number}/timeline?per_page=100`]: { status: 200, data: labeledEvents(parent.labels, issue.parentActor ?? OWNER) } } : {}),
     [`GET ${own}/parent`]: parent
       ? { status: 200, data: {
-        number: parent.number, repository_url: `https://api.github.com${BASE}`, type: { name: 'Epic' },
+        number: parent.number, repository_url: `https://api.github.com${BASE}`, type: { name: parent.type ?? 'Epic' },
         labels: parent.labels.map((name) => ({ name })), body: '## Success criteria\n- [ ] E1 done\n',
       } }
       : { status: 404, data: {} },
@@ -170,14 +170,17 @@ test('epic base: next matches the shared resolver and reads each Epic ref once',
   const client = world({
     onCall: (call) => calls.push(call),
     epics: [
-      { ...accepted(334, [task(1)]), ref: { status: 200, data: { object: { sha: 'epic-sha' } } } },
+      {
+        ...accepted(334, [task(1), { number: 3, type: 'Feature', labels: [], children: [task(4)] }]),
+        ref: { status: 200, data: { object: { sha: 'epic-sha' } } },
+      },
       accepted(335, [task(2)]),
     ],
   });
   const result = await rankCandidates({ client, repoRef, config, now: NOW });
-  assert.deepEqual(order(result), [1, 2]);
+  assert.deepEqual(order(result), [1, 4, 2]);
   assert.deepEqual(result.bases, [{ epic: 334, base: 'epic/334' }, { epic: 335, base: 'main' }]);
-  assert.deepEqual(result.ranked.map((entry) => entry.pick.base), ['epic/334', 'main']);
+  assert.deepEqual(result.ranked.map((entry) => entry.pick.base), ['epic/334', 'epic/334', 'main']);
   for (const epic of [334, 335]) {
     assert.equal(calls.filter((call) => call.path === `${BASE}/git/ref/heads/epic/${epic}`).length, 1);
   }
