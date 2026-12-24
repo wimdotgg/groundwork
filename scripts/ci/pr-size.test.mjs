@@ -52,12 +52,13 @@ const EPIC_BODY = '## Goal\ng\n## Success criteria\n- [ ] E1 x\n## Constraints\n
 
 function pairInput(kind, options = {}) {
   const landing = kind === 'landing', accepted = options.accepted ?? true;
+  const prLabel = options.sizeActor ? { name: 'size-exception', actor: options.sizeActor } : options.noIssue ? { name: 'no-issue', actor: 'wianvdm' } : null;
   const routes = {
     'GET /repos/wimdotgg/groundwork/pulls/7': ok({ head: { sha: options.headSha ?? 'abc' }, base: { ref: options.baseRef ?? (landing ? 'main' : 'epic/3') } }),
-    'GET /repos/wimdotgg/groundwork/issues/7': ok({ title: 'docs: pair', body: options.body ?? (landing ? 'Epic: #3' : ''), labels: options.noIssue ? [{ name: 'no-issue' }] : [] }),
+    'GET /repos/wimdotgg/groundwork/issues/7': ok({ title: 'docs: pair', body: options.body ?? (landing ? 'Epic: #3' : ''), labels: prLabel ? [{ name: prLabel.name }] : [] }),
     'GET /repos/wimdotgg/groundwork/issues/3': ok({ number: 3, type: { name: options.type ?? 'Epic' }, state: options.state ?? 'open', user: { login: options.author ?? 'wimdotgg-agent[bot]' }, body: EPIC_BODY, labels: accepted ? [{ name: 'accepted' }] : [] }),
     'GET /repos/wimdotgg/groundwork/issues/3/timeline?per_page=100': ok(accepted ? [{ event: 'labeled', label: { name: 'accepted' }, actor: { login: 'wianvdm' }, created_at: '2026-01-01' }] : []),
-    'GET /repos/wimdotgg/groundwork/issues/7/timeline?per_page=100': ok(options.noIssue ? [{ event: 'labeled', label: { name: 'no-issue' }, actor: { login: 'wianvdm' }, created_at: '2026-01-01T10:05:00Z' }] : []),
+    'GET /repos/wimdotgg/groundwork/issues/7/timeline?per_page=100': ok(prLabel ? [{ event: 'labeled', label: { name: prLabel.name }, actor: { login: prLabel.actor }, created_at: '2026-01-01T10:05:00Z' }] : []),
     'GET /repos/wimdotgg/groundwork/issues/3/parent': { status: 404, data: {}, headers: {} },
     'GET /repos/wimdotgg/groundwork/issues/3/dependencies/blocked_by?per_page=100': ok([]),
     'GET /repos/wimdotgg/groundwork/git/ref/heads/issue/3': { status: 404, data: {}, headers: {} },
@@ -156,9 +157,23 @@ test('sync over either cap fails and size-exception cannot lift it', () => {
   assert.equal(result.conclusion, 'fail');
   assert.match(result.errors.join('; '), /21 files exceed/);
   assert.match(result.details, /1 more paths not listed/);
-  const invalid = { ...oversized, pair: { kind: 'sync', epic: 3, contractErrors: ['wrong base'], sync: null } };
-  assert.equal(evaluate(invalid, config).conclusion, 'fail');
-  assert.match(evaluate(invalid, config).details, /No sync exemption: wrong base/);
+  for (const sync of [null, { conflicted: [], changed: [] }]) {
+    const invalid = { ...oversized, pair: { kind: 'sync', epic: 3, contractErrors: ['wrong base'], sync } };
+    const invalidResult = evaluate(invalid, config);
+    assert.equal(invalidResult.conclusion, 'fail');
+    assert.match(invalidResult.errors.join('; '), /401 changed lines/);
+    assert.match(invalidResult.details, /No sync exemption: wrong base/);
+  }
+});
+
+test('invalid pairs trust only owner size-exception labels', async () => {
+  for (const kind of ['landing', 'sync']) for (const [sizeActor, conclusion] of [['wimdotgg-agent[bot]', 'fail'], ['wianvdm', 'pass']]) {
+    const options = kind === 'landing' ? { accepted: false, sizeActor } : { baseRef: 'main', sizeActor };
+    const { facts } = await runPair(kind, options), result = evaluate(facts, config);
+    assert.equal(result.conclusion, conclusion);
+    assert.equal(result.warnings.length, conclusion === 'pass' ? 1 : 0);
+    assert.match(result.details, /401 changed lines/);
+  }
 });
 
 test('ordinary child and standalone PRs retain size-exception behavior', () => {
