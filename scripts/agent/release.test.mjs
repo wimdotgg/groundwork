@@ -377,6 +377,65 @@ test('merged spike: an unreadable ancestor is refused before any write', async (
   assert.deepEqual(writes, []);
 });
 
+const EPIC_PULLS = 'GET /repos/o/r/pulls?head=o%3Aepic%2F89&per_page=100&state=all';
+const landing = (overrides = {}) => mergedPull({ number: 70, head: { ref: 'epic/89', repo: { full_name: 'o/r' } }, body: 'Epic: #89', ...overrides });
+const landingRoutes = ({ pull = landing(), issue = {}, comments = [] } = {}) => ({
+  [PULLS]: ok([]), [EPIC_PULLS]: ok(pull ? [pull] : []),
+  'GET /repos/o/r/issues/89': ok({ number: 89, state: 'open', type: { name: 'Epic' }, repository_url: 'https://api.github.com/repos/o/r', ...issue }),
+  [ISSUE_COMMENTS]: ok(comments), 'POST /repos/o/r/issues/89/comments': created,
+});
+
+test('merged epic landing posts once without closing it, and Epic state leaves children unchanged', async () => {
+  for (const state of ['open', 'closed']) {
+    const { client, writes } = recordingClient(landingRoutes({ issue: { state } }));
+    assert.equal((await run(client, 'merged')).changed, true);
+    assert.deepEqual(writes.map(({ method, path }) => [method, path]), [['POST', '/repos/o/r/issues/89/comments']]);
+    const text = writes[0].body.body;
+    assert.match(text, /Done: landed as squash abc123 on main/); assert.match(text, /Gotchas: none/);
+    assert.match(text, state === 'open' ? /owner posts or checks the acceptance comment and closes the Epic as completed/ : /Epic is already closed/);
+    const child = { state: 'open', type: 'Feature', validLabels: [], ancestors: [{ type: 'Epic', state, validLabels: ['accepted'] }], blockedBy: [], branch: { exists: false }, pr: null };
+    const dependent = { ...child, blockedBy: [{ number: 51, state: 'open' }] };
+    const options = { config: {}, now: '2026-11-21T09:00:00Z' };
+    assert.equal(deriveStatus(child, options).status, 'ready'); assert.equal(deriveStatus(dependent, options).status, 'blocked');
+  }
+});
+
+test('merged epic landing rerun posts nothing', async () => {
+  const comments = [{ user: { login: AGENT }, body: '<!-- groundwork:handover -->' }];
+  const { client, writes } = recordingClient(landingRoutes({ comments }));
+  assert.equal((await run(client, 'merged')).changed, false); assert.deepEqual(writes, []);
+});
+
+for (const [name, pull, issue, pattern] of [
+  ['open', landing({ state: 'open', merged_at: null }), {}, /open; merge epic\/89 to main.*rerun/],
+  ['closed unmerged', landing({ merged_at: null }), {}, /closed unmerged.*reopen and merge.*rerun/],
+  ['missing PR', null, {}, /no landing pull request.*merge epic\/89 to main.*rerun/],
+  ['foreign head', landing({ head: { ref: 'epic/89', repo: { full_name: 'x/y' } } }), {}, /head repository x\/y.*nothing was changed/],
+  ['foreign issue', landing(), { repository_url: 'https://api.github.com/repos/x/y' }, /issue #89 repository.*nothing was changed/],
+  ['non-Epic without a PR', null, { type: { name: 'Feature' } }, /no pull request for issue\/89/],
+]) {
+  test(`merged epic landing refuses ${name} before writes`, async () => {
+    const { client, writes } = recordingClient(landingRoutes({ pull, issue }));
+    await assert.rejects(run(client, 'merged'), refusalWith(1, pattern)); assert.deepEqual(writes, []);
+  });
+}
+
+test('release workflow and settings keep child merges inert and permissions narrow', async () => {
+  const workflow = await readFile(new URL('../../.github/workflows/release-please.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /pull_request:\s+types: \[closed\]\s+branches: \[main\]/);
+  assert.match(workflow, /github\.event\.pull_request\.merged &&\s+github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+  assert.match(workflow, /permissions:\s+contents: read\s+jobs:/);
+  const dispatch = workflow.split('dispatch-on-main:')[1].split('release-please:')[0];
+  assert.match(dispatch, /permissions:\s+actions: write/); assert.doesNotMatch(dispatch, /contents: write/);
+  const release = workflow.split('  release-please:')[1];
+  assert.match(release, /permissions:\s+contents: read/); assert.match(release, /github\.event_name == 'workflow_dispatch'/);
+  assert.doesNotMatch(workflow.replace('permission-contents: write', ''), /contents: write/);
+  const settings = JSON.parse(await readFile(new URL('../../.github/groundwork/settings.json', import.meta.url), 'utf8'));
+  assert.equal(settings.repository.squash_merge_commit_title, 'PR_TITLE'); assert.equal(settings.repository.squash_merge_commit_message, 'BLANK');
+  const tags = JSON.parse(await readFile(new URL('../../.github/groundwork/rulesets/release-tag-creation.json', import.meta.url), 'utf8'));
+  assert.deepEqual(tags.bypass_actors, [{ actor_type: 'Integration', actor_id: '{{app-id:release}}', bypass_mode: 'always' }]);
+});
+
 test('parseArguments: one mode, a valid session, a positive issue number', () => {
   assert.deepEqual(parseArguments(['89', '--decision', '--session', 'a.b-1', '--json'], {}), {
     number: 89, mode: 'decision', session: 'a.b-1', json: true,

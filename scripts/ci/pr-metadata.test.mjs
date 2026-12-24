@@ -8,13 +8,14 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { createFixtureClient } from '../lib/github.mjs';
 import { loadConfig, repoRoot } from '../lib/config.mjs';
-import { collect, dependabotUpdateType, evaluate, measureSyncMerge } from './pr-metadata.mjs';
+import { collect, dependabotUpdateType, evaluate, landingSquashMessage, measureSyncMerge, mergeMethod } from './pr-metadata.mjs';
 
 const root = repoRoot(import.meta.url);
 const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
 const cases = JSON.parse(await readFile(new URL('./fixtures/pr-metadata.json', import.meta.url), 'utf8'));
 const config = await loadConfig({ root: configRoot });
 const REPO = { owner: 'wimdotgg', repo: 'groundwork' };
+const ok = (data) => ({ status: 200, data, headers: {} });
 const PASS = { conclusion: 'pass', errorsInclude: [], actions: [] }, epicBody = '## Goal\ng\n## Success criteria\n- [ ] E1 x\n## Constraints\nc\n## Plan\np\n## Decisions\nd\n## Open questions\nq';
 const epic = { number: 3, type: 'Epic', state: 'open', author: 'wimdotgg-agent[bot]', body: epicBody, labels: [], validLabels: [], ancestors: [] };
 
@@ -23,7 +24,7 @@ function pair(kind) {
   return { facts: { eventName: 'pull_request', repo: 'wimdotgg/groundwork', pr: {
     number: 7, title: 'docs: update Epic', body: landing || kind === 'plan' ? 'Epic: #3' : '', draft: false,
     author: 'wimdotgg-agent[bot]', headRef: `${landing ? 'epic' : kind}/3`, headRepo: 'wimdotgg/groundwork', headSha: 'abc', baseRef: landing ? 'main' : 'epic/3', labels: [], validLabels: [],
-  }, closingRefs: [], issue: null, pair: { kind, epic: 3, issue: { ...epic, validLabels: kind === 'plan' ? [] : ['accepted'] }, planExists: landing, sync: kind === 'sync' ? { conflicted: [], changed: [], gitVersion: 'git test' } : null },
+  }, closingRefs: [], issue: null, pair: { kind, epic: 3, issue: { ...epic, validLabels: kind === 'plan' ? [] : ['accepted'] }, planExists: landing, children: landing ? [] : undefined, sync: kind === 'sync' ? { conflicted: [], changed: [], gitVersion: 'git test' } : null },
     files: kind === 'plan' ? [{ filename: 'docs/plans/3.md', status: 'added' }] : [], stateTemplate: null, noIssueLabeledAt: null, headArrivedAt: null, commitAuthors: [], renamedBy: [] }, expected: structuredClone(PASS) };
 }
 
@@ -100,10 +101,10 @@ for (const entry of cases) {
     assert.deepEqual(result.actions, testCase.expected.actions);
   });
 }
-async function pairCollect(kind, mode = 'same') {
+async function pairCollect(kind, mode = 'same', extraRoutes = {}) {
   const calls = [], rightBase = kind === 'landing' ? 'main' : 'epic/3';
   const baseRef = mode === 'wrong' ? (rightBase === 'main' ? 'epic/3' : 'main') : rightBase;
-  const headRef = `${kind === 'landing' ? 'epic' : kind}/3`, ok = (data) => ({ status: 200, data, headers: {} });
+  const headRef = `${kind === 'landing' ? 'epic' : kind}/3`;
   const routes = {
     'GET /repos/wimdotgg/groundwork/pulls/7': ok({ head: { sha: 'abc' }, base: mode === 'no-base' ? undefined : { ref: baseRef } }),
     'GET /repos/wimdotgg/groundwork/issues/7': ok({ title: 'docs: pair', body: 'Epic: #3', labels: [] }),
@@ -113,10 +114,42 @@ async function pairCollect(kind, mode = 'same') {
     'GET /repos/wimdotgg/groundwork/issues/7/timeline?per_page=100': ok([]), 'GET /repos/wimdotgg/groundwork/issues/3/parent': { status: 404, data: {}, headers: {} }, 'GET /repos/wimdotgg/groundwork/issues/3/dependencies/blocked_by?per_page=100': ok([]),
     'GET /repos/wimdotgg/groundwork/git/ref/heads/issue/3': { status: 404, data: {}, headers: {} }, 'GET /repos/wimdotgg/groundwork/issues/3/comments?per_page=100': ok([]), 'GET /repos/wimdotgg/groundwork/pulls?head=wimdotgg:issue/3&per_page=100&state=all': ok([]),
   };
+  if (kind === 'landing') routes['GET /repos/wimdotgg/groundwork/pulls?base=epic%2F3&per_page=100&state=closed'] = ok([]);
+  Object.assign(routes, extraRoutes);
   const client = createFixtureClient(routes, { onCall: (call) => calls.push(call.path) });
   const pull_request = { number: 7, user: { login: 'wimdotgg-agent[bot]' }, head: { ref: headRef, sha: 'abc', repo: { full_name: mode === 'fork' ? 'fork/groundwork' : 'wimdotgg/groundwork' } } };
   return { facts: await collect({ eventName: 'pull_request', payload: { pull_request }, env: {}, repo: REPO, client, config, root }), calls };
 }
+test('landing title ranks feat over fix and other child types', () => {
+  for (const [title, children, conclusion, correction] of [
+    ['fix: land', [{ number: 10, title: 'feat: child' }], 'fail', 'feat: land'],
+    ['feat: land', [{ number: 10, title: 'feat: child' }], 'pass', null],
+    ['fix: land', [{ number: 11, title: 'not conventional' }], 'fail', 'correct its title'],
+  ]) {
+    const input = pair('landing'); input.facts.pr.title = title; input.facts.pair.children = children;
+    const result = evaluate(input.facts, config); assert.equal(result.conclusion, conclusion);
+    if (correction) assert.ok([...result.errors, ...result.warnings].join('\n').includes(correction));
+  }
+  const breaking = pair('landing'); breaking.facts.pair.children = [{ number: 12, title: 'feat!: child' }];
+  assert.match(evaluate(breaking.facts, config).warnings[0], /#12.*docs!: update Epic/);
+});
+
+test('landing title collection reads every page and failed page reads throw', async () => {
+  const route = 'GET /repos/wimdotgg/groundwork/pulls?base=epic%2F3&per_page=100&state=closed';
+  const next = 'https://api.github.com/repos/wimdotgg/groundwork/pulls?base=epic%2F3&state=closed&page=2&per_page=100';
+  const first = { status: 200, headers: { link: `<${next}>; rel="next"` }, data: [
+    { number: 10, title: 'feat: one', merged_at: 'now' }, { number: 9, title: 'fix: open' },
+    { number: 8, title: 'docs: plan', merged_at: 'now', head: { ref: 'plan/3' } },
+  ] };
+  const second = ok([{ number: 11, title: 'fix: two', merged_at: 'now' }]);
+  const routes = { [route]: first, 'GET /repos/wimdotgg/groundwork/pulls?base=epic%2F3&page=2&per_page=100&state=closed': second };
+  const { facts, calls } = await pairCollect('landing', 'same', routes);
+  assert.deepEqual(facts.pair.children, [{ number: 10, title: 'feat: one' }, { number: 11, title: 'fix: two' }]);
+  assert.ok(calls.includes('/repos/wimdotgg/groundwork/pulls?base=epic%2F3&page=2&per_page=100&state=closed'));
+  routes['GET /repos/wimdotgg/groundwork/pulls?base=epic%2F3&page=2&per_page=100&state=closed'] = { status: 500, data: { message: 'later page failed' }, headers: {} };
+  await assert.rejects(pairCollect('landing', 'same', routes), /merged child PRs of epic\/3 could not be read completely.*later page failed.*rerun the check/);
+});
+
 test('collect wiring: plan, sync, landing, branchless child and unrelated branch', async () => {
   for (const kind of ['plan', 'sync', 'landing']) for (const mode of ['same', 'fork', 'wrong']) {
     if (kind === 'sync' && mode === 'same') continue;
@@ -160,6 +193,66 @@ for (const [description, title, body, expected] of UPDATE_TYPE_CASES) {
   });
 }
 const execute = promisify(execFile);
+
+test('landingSquashMessage returns only deliberate Release notes and survives a real Git commit', async (t) => {
+  for (const [body, notes] of [['', ''], ['Epic: #3\n## Release notes\nAdded the lane.', 'Added the lane.'],
+    ['## Release notes\nKept.\n## Evidence\nno\n## State\nDone: no\n## Review log\nno\n---\nAgent: a/b · session s1', 'Kept.']]) {
+    assert.deepEqual(landingSquashMessage({ number: 7, title: 'feat: land', body }), { subject: 'feat: land (#7)', body: notes });
+  }
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'landing-message-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const git = async (...args) => (await execute('git', args, { cwd: dir })).stdout.trim();
+  await git('init'); await git('config', 'user.name', 'Test'); await git('config', 'user.email', 'test@example.com');
+  await writeFile(path.join(dir, 'file'), 'x'); await git('add', 'file');
+  const message = landingSquashMessage({ number: 7, title: 'feat: land', body: '## Release notes\nOne clean note.' });
+  await git('commit', '-m', message.subject, '-m', message.body);
+  assert.equal(await git('log', '-1', '--format=%B'), `${message.subject}\n\n${message.body}`);
+});
+
+test('landing Release notes reject release-please controls and planning residue', () => {
+  const lines = ['## Release notes\na\n## Release notes\nb', '## Release notes\n### Evidence', '## Release notes\nDone: x',
+    '## Release notes\nCheckpoint 2 · now', '## Release notes\nfeat: split', '## Release notes\nRelease-As: 2.0.0',
+    '## Release notes\nBREAKING-CHANGE: x', '<!-- BEGIN_COMMIT_OVERRIDE -->'];
+  for (const body of lines) {
+    const input = pair('landing'); input.facts.pr.body = `Epic: #3\n${body}`;
+    assert.equal(evaluate(input.facts, config).conclusion, 'fail', body);
+  }
+});
+
+test('landing squash rejects closing keywords after backticks are removed', () => {
+  for (const [title, note] of [['docs: update `Closes #3`', ''], ['docs: update Epic', '`Closes #3`'], ['docs: update Epic', 'closes GH-3']]) {
+    const input = pair('landing'); Object.assign(input.facts.pr, { title, body: `Epic: #3\n## Release notes\n${note}` });
+    assert.match(evaluate(input.facts, config).errors.join('\n'), /closing keyword.*remove.*main.*close/);
+  }
+});
+
+test('landing without a children array fails closed', () => {
+  const input = pair('landing'); delete input.facts.pair.children;
+  assert.match(evaluate(input.facts, config).errors.join('\n'), /merged child PRs were not read; rerun the check/);
+});
+
+test('landing Release notes reject copied Evidence rows and State footers', () => {
+  for (const note of ['| AC1 | done |', 'Agent: a/b · session s1']) {
+    const input = pair('landing'); input.facts.pr.body = `Epic: #3\n## Release notes\n${note}`;
+    assert.match(evaluate(input.facts, config).errors.join('\n'), /copied Evidence or State/);
+  }
+});
+
+test('landing State-field error names the offending line', () => {
+  const input = pair('landing'); input.facts.pr.body = 'Epic: #3\n## Release notes\nNext: ship it';
+  assert.ok(evaluate(input.facts, config).errors.some((error) => error.includes('`Next: ship it`')));
+});
+
+test('mergeMethod covers every branch pair and details never choose rebase or force', () => {
+  for (const [headRef, baseRef, expected] of [['sync/3', 'epic/3', 'merge'], ['plan/3', 'epic/3', 'squash'],
+    ['issue/9', 'epic/3', 'squash'], ['epic/3', 'main', 'squash'], ['issue/9', 'main', 'squash'], ['other', 'main', null]]) {
+    assert.equal(mergeMethod({ headRef, baseRef }), expected);
+    assert.ok(!['rebase', 'force'].includes(expected));
+  }
+  assert.match(evaluate(BASES.sync.facts, config).details, /Merge method: merge commit/);
+  assert.match(evaluate(BASES.child.facts, config).details, /Merge method: squash/);
+  assert.ok(!evaluate(BASES.standalone.facts, config).details.includes('Merge method'));
+});
+
 async function syncRepository(t, kind) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'sync-test-')); t.after(() => rm(dir, { recursive: true, force: true }));
   const git = async (...args) => (await execute('git', args, { cwd: dir })).stdout.trim();

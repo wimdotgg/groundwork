@@ -65,6 +65,7 @@ function pairInput(kind, options = {}) {
     'GET /repos/wimdotgg/groundwork/issues/3/comments?per_page=100': ok([]),
     'GET /repos/wimdotgg/groundwork/pulls?head=wimdotgg:issue/3&per_page=100&state=all': ok([]),
     'GET /repos/wimdotgg/groundwork/contents/docs%2Fplans%2F3.md?ref=abc': { status: options.planMissing ? 404 : 200, data: { type: 'file' }, headers: {} },
+    'GET /repos/wimdotgg/groundwork/pulls?base=epic%2F3&per_page=100&state=closed': ok([]),
   };
   if (options.noIssue) {
     routes['GET /repos/wimdotgg/groundwork/issues/7/events?per_page=100'] = ok([]);

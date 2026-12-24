@@ -47,9 +47,14 @@ async function findPull(client, repoRef, number) {
     query: { head: `${repoRef.owner}:issue/${number}`, state: 'all' },
   });
   const candidates = pulls.filter((pull) => pull.head?.ref === `issue/${number}`).sort(newestFirst);
-  const pull = candidates.find((candidate) => candidate.state === 'open') ?? candidates[0];
-  if (!pull) throw new ReleaseRefusal(`no pull request for issue/${number}`);
-  return pull;
+  return candidates.find((candidate) => candidate.state === 'open') ?? candidates[0] ?? null;
+}
+
+async function findEpicPull(client, repoRef, number) {
+  const head = `epic/${number}`;
+  const pulls = await client.paginate(apiPath(`${REPO_PATH}/pulls`, repoRef), { query: { head: `${repoRef.owner}:${head}`, state: 'all' } });
+  const candidates = pulls.filter((pull) => pull.head?.ref === head && pull.base?.ref === DEFAULT_BASE).sort(newestFirst);
+  return candidates.find((candidate) => candidate.state === 'open') ?? candidates[0] ?? null;
 }
 
 /** Puts the marker above the `---` footer break so the footer stays the last line. */
@@ -64,6 +69,7 @@ function markBeforeFooter(body, marker) {
 async function releaseDecision(context, number, session) {
   const { client, repo } = context;
   const pull = await findPull(client, repo, number);
+  if (!pull) throw new ReleaseRefusal(`no pull request for issue/${number}`);
   const holder = parseFooter(pull.body)?.session ?? null;
   if (holder !== session) {
     throw new ReleaseRefusal(`PR #${pull.number} footer names session ${holder ?? 'none'}, not ${session}`, {
@@ -149,14 +155,14 @@ async function appendSpikeDecision(context, plan) {
   return true;
 }
 
-function validateHeadRepository(pull, repo, number) {
+function validateHeadRepository(pull, repo, { number, branch = `issue/${number}` }) {
   const fullName = pull.head?.repo?.full_name;
   const expected = `${repo.owner}/${repo.repo}`;
   if (String(fullName ?? '').toLowerCase() === expected.toLowerCase()) return;
-  throw new ReleaseRefusal(`PR #${pull.number} head repository ${fullName ?? 'none'} is not ${expected}; nothing was changed; only a PR from issue/${number} in this repository can close #${number}`);
+  throw new ReleaseRefusal(`PR #${pull.number} head repository ${fullName ?? 'none'} is not ${expected}; nothing was changed; only a PR from ${branch} in this repository can close #${number}`);
 }
 
-function validateIssueForClose(issue, repo, number) {
+function validateIssueIdentity(issue, repo, number) {
   if (issue.number !== number) {
     throw new ReleaseRefusal(`issue read for #${number} returned #${issue.number}; verify the issue and repository, then rerun`);
   }
@@ -166,6 +172,10 @@ function validateIssueForClose(issue, repo, number) {
   if (issue.type === undefined) {
     throw new ReleaseRefusal(`issue #${number} type could not be read; restore the issue type, then rerun`);
   }
+}
+
+function validateIssueForClose(issue, repo, number) {
+  validateIssueIdentity(issue, repo, number);
   if (issue.type?.name === 'Epic') {
     throw new ReleaseRefusal(`issue #${number} is an Epic; only the owner closes an Epic, so release a child issue instead`);
   }
@@ -178,7 +188,7 @@ async function planMergedRelease(context, { number, pull }) {
   const base = pull.base?.ref ?? 'unknown';
   const isChildBase = base !== DEFAULT_BASE;
   if (isChildBase) {
-    validateHeadRepository(pull, repo, number);
+    validateHeadRepository(pull, repo, { number });
     validateIssueForClose(issue, repo, number);
   }
   const needsNearestEpic = isChildBase || issue.type?.name === 'Spike';
@@ -194,9 +204,33 @@ async function planMergedRelease(context, { number, pull }) {
   return { close: isChildBase && issue.state === 'open', handoverExists, issuePath, spikePlan };
 }
 
+async function releaseMergedEpic(context, { number, session, issue }) {
+  const { client, repo } = context;
+  if (issue.type?.name !== 'Epic') throw new ReleaseRefusal(`no pull request for issue/${number}`);
+  const pull = await findEpicPull(client, repo, number);
+  if (!pull) throw new ReleaseRefusal(`no landing pull request for Epic #${number}; merge epic/${number} to main, then rerun release --merged`);
+  if (pull.state === 'open') throw new ReleaseRefusal(`PR #${pull.number} is open; merge epic/${number} to main, then rerun release --merged`);
+  if (!pull.merged_at) throw new ReleaseRefusal(`PR #${pull.number} is closed unmerged; reopen and merge epic/${number} to main, then rerun release --merged`);
+  validateHeadRepository(pull, repo, { number, branch: `epic/${number}` });
+  validateIssueIdentity(issue, repo, number);
+  if (await hasHandover(context, number)) return false;
+  const followUps = issue.state === 'closed' ? 'the Epic is already closed; the owner posts or checks the acceptance comment'
+    : 'the owner posts or checks the acceptance comment and closes the Epic as completed';
+  const { text, unfilled } = fillTemplate(context.handoverTemplate, {
+    issue: number, pr: pull.number, done: `landed as squash ${pull.merge_commit_sha} on main`,
+    'follow-ups': followUps, gotchas: 'none', session,
+  });
+  if (unfilled.length > 0) throw new ReleaseRefusal(`handover not filled: ${unfilled.join(' ')}`);
+  return postHandover(context, text.trimEnd(), number);
+}
+
 async function releaseMerged(context, number, session) {
   const { client, repo } = context;
   const pull = await findPull(client, repo, number);
+  if (!pull) {
+    const issue = (await client.request('GET', apiPath(`${REPO_PATH}/issues/{number}`, { ...repo, number }))).data;
+    return releaseMergedEpic(context, { number, session, issue });
+  }
   if (!pull.merged_at) throw new ReleaseRefusal(`PR #${pull.number} is not merged`);
   const handover = renderHandover(context, { number, pull, session });
   const { close, handoverExists, issuePath, spikePlan } = await planMergedRelease(context, { number, pull });
