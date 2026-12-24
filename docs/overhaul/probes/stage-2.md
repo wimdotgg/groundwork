@@ -64,6 +64,35 @@ Approved by the owner on 2026-12-24 with the answer “Yes to all six (Recommend
 5. A11 uses complete PR bodies, one normal and one with **Release notes**, by default and with the text passed explicitly, because an empty body fails PR metadata and merging on a red check is a safety stop; blank means no PR text, since GitHub appends a co-author line.
 6. The personal repository is created now, as #360 says, and private Free is not evaluated.
 
+## Owner sitting
+
+Five owner steps take about 12 minutes. No secret is typed or pasted; stop on any request beyond GitHub sign-in confirmation.
+
+1. **Import branch rules, 3 minutes:** open [rules settings](https://github.com/wimdotgg/groundwork-drill/settings/rules). Click **New ruleset**, **Import a ruleset**, then choose the epic-branches.json file the session gives the owner, holding the JSON above. Check name `epic-branches`, **Active**, target `epic/*`, then click **Create**. The owner sees active branch rules for `epic/*`. If GitHub refuses, stop all steps and send the exact error.
+2. **Change pull request settings, 2 minutes:** open [repository settings](https://github.com/wimdotgg/groundwork-drill/settings). Under **Allow squash merging**, select **Pull request title** as the default commit message and tick **Allow auto-merge**, leaving other boxes unchanged. The owner sees both settings selected. If not, record the exact error or unavailable setting and continue.
+3. **Create the personal repository, 2 minutes:** open [GitHub's new repository page](https://github.com/new). Select the owner's personal account, name it `gw-probe-personal`, choose **Public**, enable **Add a README**, then click **Create repository**. The owner sees a public README on `main`. If not, record the error or unavailable field, skip step 4 and continue.
+4. **Create a parent and child issue, 2 minutes:** from [GitHub's new repository page](https://github.com/new), open the owner's personal account repository `gw-probe-personal`. Create issue `parent` with text `test`, click **Create sub-issue**, then create `child` with text `test`. The owner sees `child` under **Sub-issues** on `parent`. If not, record what appears, including any error, and continue.
+5. **Run the cloud identity check, 3 minutes:** open [Claude Code](https://claude.ai/code), start a new cloud session on `wimdotgg/groundwork-drill`, and paste the instruction to run this line exactly once, change nothing, retry nothing, and show all output:
+
+```sh
+node --version ; node scripts/agent/token.mjs exec -- gh issue create --title A16-cloud --body "identity probe" ; echo "exit $?" ; npx -y node@24 scripts/agent/token.mjs exec -- gh issue create --title A16-cloud --body "identity probe" ; echo "exit $?"
+```
+
+The owner sees both complete outputs; the safe refusal is `token: set GROUNDWORK_AGENT_CLIENT_ID to the App client ID`, exit 1. If the repository is unavailable, skip without installing or granting anything. If an issue link appears, stop and send it.
+
+Leave both repositories for later tests; there is nothing to delete. Reply with these fields, including full cloud output:
+
+```text
+Rules imported: yes/no
+Two settings done: yes/no
+Personal repository link:
+Child visible under parent: yes/no
+Personal account plan: Free / other / unknown
+wimdotgg account plan: Free / other / unknown
+Full cloud output:
+Errors or anything unexpected:
+```
+
 ## Prepared fixture state
 
 At 2026-12-24T12:43Z, fixture PRs #27 through #32 were open, ready, authored by the agent App, and green on `Check`, `PR metadata` and `pr-size`. Issues #20 and #22 through #26 remain open. Nothing was merged. The A2 preparation branch `probe/a2-prep` and dry-run branches `probe/a2-dry` and `probe/a2-dry-target` remain.
@@ -78,7 +107,7 @@ At 2026-12-24T12:43Z, fixture PRs #27 through #32 were open, ready, authored by 
 | Repository owner, visibility and plan | pending |
 | Base and workflow SHAs | pending |
 | Non-secret App IDs | pending |
-| Exact action | pending |
+| Exact action | Planned: prefix `node scripts/agent/token.mjs exec --` to every `gh` and `git push`: `gh pr view 27 --json headRefOid,mergeStateStatus,statusCheckRollup`; `gh pr merge 27 --squash --match-head-commit fbbae774d6a2498dd1c5327be3f1f4394d4cad2c`; `gh pr view 28 --json headRefOid,mergeStateStatus`; the same squash merge of 28 with head `c52f459e8cd5fc6aef10903776f503e1e7dbdbdf`, expecting refusal; `git fetch origin && git switch -c issue/22 origin/issue/22`; `git merge --no-edit origin/epic/2`; `git push origin issue/22`; `gh pr checks 28`; `gh pr view 28 --json headRefOid,mergeStateStatus,statusCheckRollup`; repeat the merge of 28 with `--match-head-commit "$(git rev-parse HEAD)"`, expecting refusal on `Check`. |
 | Expected result | Child 2 blocks until updated from `epic/*` and combined checks expose conflict. |
 | Observed result | pending |
 | Run and PR URLs | Prepared, not run: issue [#20](https://github.com/wimdotgg/groundwork-drill/issues/20), [PR #27](https://github.com/wimdotgg/groundwork-drill/pull/27), head `fbbae774d6a2498dd1c5327be3f1f4394d4cad2c`; issue [#22](https://github.com/wimdotgg/groundwork-drill/issues/22), [PR #28](https://github.com/wimdotgg/groundwork-drill/pull/28), head `c52f459e8cd5fc6aef10903776f503e1e7dbdbdf`. |
@@ -95,7 +124,7 @@ At 2026-12-24T12:43Z, fixture PRs #27 through #32 were open, ready, authored by 
 | Repository owner, visibility and plan | pending |
 | Base and workflow SHAs | pending |
 | Non-secret App IDs | pending |
-| Exact action | pending |
+| Exact action | Planned: prefix `node scripts/agent/token.mjs exec --` to every `gh` and `git push`: `MAIN_SHA=$(git rev-parse origin/main)`; `git push origin "$MAIN_SHA:refs/heads/epic/21"`; `git push origin "$MAIN_SHA:refs/heads/plan/21"`; `git push origin origin/probe/a2-prep:refs/heads/probe/a2-run`, whose workflow pushes `epic/22`; `RUN=$(gh run list --branch probe/a2-run --workflow a2-second-writer --limit 1 --json databaseId --jq '.[0].databaseId')`; `gh run view "$RUN" --log`; `git ls-remote origin refs/heads/main refs/heads/epic/21 refs/heads/plan/21 refs/heads/epic/22`. |
 | Expected result | Both agent pushes succeed at the unchanged `main` tree. If the second identity succeeds, record that Stage 2 does not restrict who creates Epic branches. |
 | Observed result | pending |
 | Run and PR URLs | Prepared, not run: fixture `probe/a2-prep` at `7161df84366e5065101c072455c1007d4ab7fa9c`; [dry-run 51586413527](https://github.com/wimdotgg/groundwork-drill/actions/runs/51586413527). The second writer was rehearsed on `probe/a2-dry-target` before any ruleset existed, which proves only that the identity can create branches. |
@@ -112,8 +141,8 @@ At 2026-12-24T12:43Z, fixture PRs #27 through #32 were open, ready, authored by 
 | Repository owner, visibility and plan | pending |
 | Base and workflow SHAs | pending |
 | Non-secret App IDs | pending |
-| Exact action | pending |
-| Expected result | Armed auto-merge merges `topic -> epic/1` once required check passes. |
+| Exact action | Planned: prefix `node scripts/agent/token.mjs exec --` to every `gh` and `git push`: `git fetch origin && git switch -c issue/23 origin/issue/23`; `git merge --no-edit origin/epic/2`; `git push origin issue/23`; `gh pr merge 29 --auto --squash` while a check is pending; `gh pr view 29 --json state,autoMergeRequest,mergeStateStatus,statusCheckRollup`; after green, `gh pr view 29 --json state,mergedAt,mergedBy,mergeCommit,headRefOid`; `git ls-remote origin refs/heads/epic/2`. |
+| Expected result | Armed auto-merge merges `issue/23 -> epic/2` once required checks pass. |
 | Observed result | pending |
 | Run and PR URLs | Prepared, not run: issue [#23](https://github.com/wimdotgg/groundwork-drill/issues/23), [PR #29](https://github.com/wimdotgg/groundwork-drill/pull/29), head `623b094af8697462ffb738d22fe3c1d4940b3760`. |
 | Fallback | pending |
@@ -129,7 +158,7 @@ At 2026-12-24T12:43Z, fixture PRs #27 through #32 were open, ready, authored by 
 | Repository owner, visibility and plan | Organization `wimdotgg`; public; plan unreadable with the App token. |
 | Base and workflow SHAs | Base `5dce2017c8661d917794d8eac467c0bbc8ca6f73` (`origin/main`); workflow SHAs not recorded. |
 | Non-secret App IDs | Agent App `wimdotgg-agent`: `5853598` (public). |
-| Exact action | With `node scripts/agent/token.mjs exec --`: `gh issue create --title parent --body test`; `gh issue create --title child --body test --parent 12`; `gh issue view 13 --json number,url,author,parent`; `gh issue view 12 --json number,url,author,subIssues`; read `repos/wimdotgg/groundwork-drill/issues/12/sub_issues`. |
+| Exact action | With `node scripts/agent/token.mjs exec --`: `gh issue create --title parent --body test`; `gh issue create --title child --body test --parent 12`; `gh issue view 13 --json number,url,author,parent`; `gh issue view 12 --json number,url,author,subIssues`; read `repos/wimdotgg/groundwork-drill/issues/12/sub_issues`. Planned personal read-back with the same prefix: `gh issue list -R wianvdm/gw-probe-personal --state all --json number,title,url`; set `CHILD` and `PARENT` from the list; `gh issue view "$CHILD" -R wianvdm/gw-probe-personal --json number,url,author,parent`; `gh issue view "$PARENT" -R wianvdm/gw-probe-personal --json number,url,author,subIssues`. |
 | Expected result | Parent-child link reads back on public org and public personal Free repos. |
 | Observed result | PASS for the organization half: #13 names parent #12; #12 lists #13 in `subIssues`, and the `sub_issues` endpoint agrees. The personal-repository half has no result; the owner creates that pair. |
 | Run and PR URLs | Issues [#12](https://github.com/wimdotgg/groundwork-drill/issues/12) and [#13](https://github.com/wimdotgg/groundwork-drill/issues/13); no Actions run URL collected; no PR. |
@@ -163,8 +192,8 @@ At 2026-12-24T12:43Z, fixture PRs #27 through #32 were open, ready, authored by 
 | Repository owner, visibility and plan | pending |
 | Base and workflow SHAs | pending |
 | Non-secret App IDs | pending |
-| Exact action | pending |
-| Expected result | Empty PR body produces title plus blank body; deliberate **Release notes** contain no copied evidence. |
+| Exact action | Planned: prefix `node scripts/agent/token.mjs exec --` to every `gh`: `gh pr merge 30 --squash --match-head-commit 71d50691b806bef35aefed9044b74d68fa4ccf6e`; `gh pr merge 31 --squash --match-head-commit 985b4b03054cbb6d85cca7ee779e577fd5289b0e`; `gh pr merge 32 --squash --match-head-commit ad6e48de7bf045c6d23b547b22d6a4638e696691 --subject 'docs: add squash fixture A11-3' --body 'The third squash fixture file records an explicit merge message.'`; `git fetch origin`; for each of 30, 31 and 32, read `mergeCommit.oid` with `gh pr view` and run `git log -1 --format=%B` on that merge commit. |
+| Expected result | By default, title plus no PR text, apart from a co-author line GitHub may add; with explicit text, only the given subject and **Release notes** sentence. No evidence is copied. |
 | Observed result | pending |
 | Run and PR URLs | Prepared, not run: issue [#24](https://github.com/wimdotgg/groundwork-drill/issues/24), [PR #30](https://github.com/wimdotgg/groundwork-drill/pull/30), head `71d50691b806bef35aefed9044b74d68fa4ccf6e`; issue [#25](https://github.com/wimdotgg/groundwork-drill/issues/25), [PR #31](https://github.com/wimdotgg/groundwork-drill/pull/31), head `985b4b03054cbb6d85cca7ee779e577fd5289b0e`; issue [#26](https://github.com/wimdotgg/groundwork-drill/issues/26), [PR #32](https://github.com/wimdotgg/groundwork-drill/pull/32), head `ad6e48de7bf045c6d23b547b22d6a4638e696691`. |
 | Fallback | pending |
@@ -197,7 +226,7 @@ At 2026-12-24T12:43Z, fixture PRs #27 through #32 were open, ready, authored by 
 | Repository owner, visibility and plan | Organization `wimdotgg`; public; plan unreadable with the App token. |
 | Base and workflow SHAs | Drill base `5dce2017c8661d917794d8eac467c0bbc8ca6f73`; desktop PR evidence #27 has head `fbbae774d6a2498dd1c5327be3f1f4394d4cad2c`; workflow SHAs not recorded. |
 | Non-secret App IDs | Agent App `wimdotgg-agent`: `5853598` (public). |
-| Exact action | With setup present and hidden, ran wrapped `gh issue create` in desktop and one-command headless sessions; desktop also ran the wrapper through `npx -y node@24`. On the same computer, setup was hidden from the child process environment by unsetting `APPDATA`, `GROUNDWORK_AGENT_CLIENT_ID` and `GROUNDWORK_AGENT_KEY_FILE` for desktop and `npx`; headless used an empty `APPDATA` and unset both variables for the whole nested session. Read issue and PR authors. |
+| Exact action | With setup present and hidden, ran wrapped `gh issue create` in desktop and one-command headless sessions; desktop also ran the wrapper through `npx -y node@24`. On the same computer, setup was hidden from the child process environment by unsetting `APPDATA`, `GROUNDWORK_AGENT_CLIENT_ID` and `GROUNDWORK_AGENT_KEY_FILE` for desktop and `npx`; headless used an empty `APPDATA` and unset both variables for the whole nested session. Read issue and PR authors. Planned cloud read-back: prefix `node scripts/agent/token.mjs exec --` to `gh issue list --state all --limit 200 --json number,title,author,url --jq '.[]\|select(.title=="A16-cloud")'`, expecting no output. |
 | Expected result | Without setup: no write, exit `1`, and exactly `token: set GROUNDWORK_AGENT_CLIENT_ID to the App client ID`; with setup: issue and PR authors are the test agent App. |
 | Observed result | Desktop without setup exited 1 with empty stdout and exact stderr `token: set GROUNDWORK_AGENT_CLIENT_ID to the App client ID`; `npx -y node@24` gave the same refusal. The all-states issue list was unchanged after both attempts. Headless without setup returned the same refusal and wrote nothing. Desktop with setup exited 0 and created issue #19; headless with setup exited 0 and created issue #21. Both issues name the agent App as author. Desktop PR evidence #27 and earlier headless PR evidence #9 also name the agent App. Cloud is pending after the owner's sitting and is recorded as unable to write until the owner decides otherwise. |
 | Run and PR URLs | Issues [#19](https://github.com/wimdotgg/groundwork-drill/issues/19) and [#21](https://github.com/wimdotgg/groundwork-drill/issues/21); desktop [PR #27](https://github.com/wimdotgg/groundwork-drill/pull/27); earlier headless [PR #9](https://github.com/wimdotgg/groundwork-drill/pull/9). Cloud has no run URL yet. |

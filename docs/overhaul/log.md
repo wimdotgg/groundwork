@@ -130,7 +130,7 @@ Stage 2 has eleven tasks: ten open (#360 to #367, #369, #370), while #368 is clo
 
 | Task | Touches | Estimate | Blockers | Note |
 |---|---|---:|---|---|
-| #361 | Existing except new `docs/plans/README.md` | 300 lines | #360 | A2, A4, A5, A11; references unchanged |
+| #361 | Existing except new `docs/plans/README.md` | 300 lines | #360 | A2, A4, A5, A11; Context references unchanged |
 | #362 | All present | 380 lines | #361 | A2; #442 replaced `claim.mjs:25,147` with local helpers; `next.mjs:210 -> 243`; `issue-model.mjs:287 -> 361` |
 | #363 | All present | 400 lines | #362 | A4, A11, A14; names its split; `issue-model.mjs:287 -> 361`; `pr-metadata.mjs:357 -> 358`, `400 -> 409`, `414 -> 423` |
 | #364 | All present | 240 lines | #363 | B15; references unchanged |
@@ -149,7 +149,7 @@ Stage 2 has eleven tasks: ten open (#360 to #367, #369, #370), while #368 is clo
 **Findings:**
 - #365 Context still says `main`; the one-branch rule makes the landing target `epic/334`. Its AC3 already names child base `epic/E`.
 - #369 AC2 changes `review-queue`, but Touches names no document describing it. Settle that scope before the task starts.
-- #361: `docs/spec.md:374` and `AGENTS.md:106` still base claims on `main`; the task edits both.
+- #361: `docs/spec.md:374 -> 381` and `AGENTS.md:106 -> 108` still base claims on `main`; the task edits both.
 - #370: drill `main` has its own merges `73504578` and `5dce2017` and is no longer an ancestor of `epic/334`, so the plain refresh push would be refused. Its rule is a new drill repository, never a forced push; settle this before the task starts.
 - #370: importing the final `epic-branches` file may duplicate the imported ruleset because A19 runs only in stage 4A. Its runbook must replace or edit the first one.
 - `docs/overhaul/06-stages-and-changeover.md` still shows `main`, S2-8 and S2-9 for stage 2; #334 and the task bodies govern. #338 says about ten owner steps versus seven in part 06; the #360 runbook sets the real count.
