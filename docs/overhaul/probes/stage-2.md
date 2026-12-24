@@ -68,17 +68,17 @@ Approved by the owner on 2026-12-24 with the answer “Yes to all six (Recommend
 
 Five owner steps take about 12 minutes. No secret is typed or pasted; stop on any request beyond GitHub sign-in confirmation.
 
-1. **Import branch rules, 3 minutes:** open [rules settings](https://github.com/wimdotgg/groundwork-drill/settings/rules). Click **New ruleset**, **Import a ruleset**, then choose the epic-branches.json file the session gives the owner, holding the JSON above. Check name `epic-branches`, **Active**, target `epic/*`, then click **Create**. The owner sees active branch rules for `epic/*`. If GitHub refuses, stop all steps and send the exact error.
+1. **Import branch rules, 3 minutes:** open [rules settings](https://github.com/wimdotgg/groundwork-drill/settings/rules). Click **New ruleset**, **Import a ruleset**, then choose the `epic-branches-ruleset.json` file the session gives the owner, holding the JSON above. Check name `epic-branches`, **Active**, target `epic/*`, then click **Create**. The owner sees active branch rules for `epic/*`. If GitHub refuses, stop all steps and send the exact error.
 2. **Change pull request settings, 2 minutes:** open [repository settings](https://github.com/wimdotgg/groundwork-drill/settings). Under **Allow squash merging**, select **Pull request title** as the default commit message and tick **Allow auto-merge**, leaving other boxes unchanged. The owner sees both settings selected. If not, record the exact error or unavailable setting and continue.
 3. **Create the personal repository, 2 minutes:** open [GitHub's new repository page](https://github.com/new). Select the owner's personal account, name it `gw-probe-personal`, choose **Public**, enable **Add a README**, then click **Create repository**. The owner sees a public README on `main`. If not, record the error or unavailable field, skip step 4 and continue.
-4. **Create a parent and child issue, 2 minutes:** from [GitHub's new repository page](https://github.com/new), open the owner's personal account repository `gw-probe-personal`. Create issue `parent` with text `test`, click **Create sub-issue**, then create `child` with text `test`. The owner sees `child` under **Sub-issues** on `parent`. If not, record what appears, including any error, and continue.
+4. **Create a parent and child issue, 2 minutes:** open [the new issue page](https://github.com/wianvdm/gw-probe-personal/issues/new). Create issue `parent` with text `test`, click **Create sub-issue**, then create `child` with text `test`. The owner sees `child` under **Sub-issues** on `parent`. If not, record what appears, including any error, and continue.
 5. **Run the cloud identity check, 3 minutes:** open [Claude Code](https://claude.ai/code), start a new cloud session on `wimdotgg/groundwork-drill`, and paste the instruction to run this line exactly once, change nothing, retry nothing, and show all output:
 
 ```sh
 node --version ; node scripts/agent/token.mjs exec -- gh issue create --title A16-cloud --body "identity probe" ; echo "exit $?" ; npx -y node@24 scripts/agent/token.mjs exec -- gh issue create --title A16-cloud --body "identity probe" ; echo "exit $?"
 ```
 
-The owner sees both complete outputs; the safe refusal is `token: set GROUNDWORK_AGENT_CLIENT_ID to the App client ID`, exit 1. If the repository is unavailable, skip without installing or granting anything. If an issue link appears, stop and send it.
+The owner sees both complete outputs; the safe refusal is `token: set GROUNDWORK_AGENT_CLIENT_ID to the App client ID`, exit 1. On Node below 24 the first command instead prints `groundwork agent scripts need Node 24 or newer (running X)`, exit 1; the second command gives the real answer. If the repository is unavailable, skip without installing or granting anything. If an issue link appears, stop and send it.
 
 Leave both repositories for later tests; there is nothing to delete. Reply with these fields, including full cloud output:
 
