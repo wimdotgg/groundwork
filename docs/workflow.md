@@ -39,6 +39,16 @@ A worker session runs these as `node scripts/agent/token.mjs exec -- node script
 
 For chat intake, reuse an issue with `node scripts/gw.mjs start --issue N`, or validate and create a draft from `.github/groundwork/templates/` with `node scripts/gw.mjs start --type <Feature|Bug|Chore|Spike> --size <S|M> --title <title> --body-file <path>`. Both paths print the claim command; run it before editing. A standalone parentless Feature, Bug, Chore or Spike may leave `## Serves` empty and needs exactly one of `size:S` or `size:M`; a child names `E` criteria of its nearest Epic.
 
+`pr-size` treats Epic pair branches differently once `PR metadata` accepts their contract:
+
+| PR | What counts toward 400 lines and 20 files |
+|---|---|
+| `epic/E` landing | No cap; the summary still reports its non-excluded line and file totals |
+| `sync/E` | Only the non-`main` delta, including conflict resolutions; `size-exception` does not lift the cap |
+| Ordinary, child and `plan/E` | The normal non-excluded file list; an owner `size-exception` can turn overages into warnings |
+
+A pair with contract errors stays on the ordinary rule, and its summary names those errors.
+
 Claude Code alone has the `PreToolUse` edit guard: it refuses tracked-file edits and new non-ignored files unless their checkout is on `issue/N`, `epic/N`, `plan/N` or `sync/N`. A refusal names the branch and next commands. Other harnesses follow the written intake rule without that hook.
 
 | Step | Command | Does |
