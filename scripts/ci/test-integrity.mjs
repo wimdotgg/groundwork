@@ -114,10 +114,10 @@ function parsePatch(patch) {
 
 const viewFor = (hunk, marker) => hunk.filter((entry) => entry.marker === ' ' || entry.marker === marker);
 
-const QUOTED = String.raw`'(?:\\[^\n]|[^'\\\n])*(?:'|(?=\n|$))|"(?:\\[^\n]|[^"\\\n])*(?:"|(?=\n|$))`;
+const QUOTED = String.raw`'(?:\\[\s\S]|[^'\\\n])*(?:'|(?=\n|$))|"(?:\\[\s\S]|[^"\\\n])*(?:"|(?=\n|$))`;
 const TEMPLATE = '`(?:\\\\[\\s\\S]|[^`\\\\])*(?:`|$)';
 const TOKEN_PATTERNS = {
-  javascript: new RegExp(String.raw`//[^\n]*|/\*[\s\S]*?(?:\*/|$)|${QUOTED}|${TEMPLATE}|/(?<!\*\/)(?<=(?:[([{=,:;!&|?+\-*%^~<>]|\breturn|^|\n)\s*/)(?:\\[^\n]|\[(?:\\[^\n]|[^\]\\\n])*\]|[^/\\\n])*(?:/|$)`, 'g'),
+  javascript: new RegExp(String.raw`//[^\n]*|/\*[\s\S]*?(?:\*/|$)|${QUOTED}|${TEMPLATE}|/(?<!\*\/)(?<!(?:\+\+|--)\s*\/)(?<=(?:[([{=,:;!&|?+\-*%^~<>]|\breturn|^|\n)\s*/)(?:\\[^\n]|\[(?:\\[^\n]|[^\]\\\n])*\]|[^/\\\n\[])*(?:/|$)`, 'g'),
   python: new RegExp(String.raw`'''[\s\S]*?(?:'''|$)|"""[\s\S]*?(?:"""|$)|#[^\n]*|${QUOTED}`, 'g'),
 };
 const KEY_PATTERN = /(?:\b(?:skip|todo)\b|(['"])(?:skip|todo)\1|\[\s*(['"])(?:skip|todo)\2\s*\])\s*:/g;
@@ -148,7 +148,7 @@ function readingFor(view, language, startMode) {
   return asReading(view, maskText(blanked, language));
 }
 
-const declarationFlags = (reading, marker, rules) => reading.filter((entry) => entry.marker === marker).map((entry) => rules.isDeclaration(entry.masked) && !isCommentLine(entry.content));
+const declarationFlags = (reading, marker, rules) => reading.filter((entry) => entry.marker === marker).map((entry) => rules.isDeclaration(entry.masked) && (marker === '-' || !isCommentLine(entry.content)));
 
 function countDeclarations(oldReading, newReading, rules) {
   const removed = declarationFlags(oldReading, '-', rules).filter(Boolean).length;
@@ -182,8 +182,8 @@ function previousSignificant(text, index) {
   return text[cursor];
 }
 
-function addedKeyEntries(view, language) {
-  const masked = maskText(view.map((entry) => entry.content).join('\n'), language);
+function addedKeyEntries(view, language, startMode) {
+  const masked = readingFor(view, language, startMode).map((entry) => entry.masked).join('\n');
   const entries = new Set();
   const lineStarts = [0];
   for (let index = 0; index < masked.length; index += 1) {
@@ -202,7 +202,8 @@ function addedKeyEntries(view, language) {
   return entries;
 }
 
-const keyEntries = (hunks, language) => new Set(hunks.flatMap((hunk) => [...addedKeyEntries(viewFor(hunk, '+'), language)]));
+const keyEntries = (hunks, language) => new Set(hunks.flatMap((hunk) => ['code', 'template']
+  .flatMap((startMode) => [...addedKeyEntries(viewFor(hunk, '+'), language, startMode)])));
 
 function renameProblem(file, rules) {
   if (file.status !== RENAMED_STATUS || !file.previousFilename) return null;
