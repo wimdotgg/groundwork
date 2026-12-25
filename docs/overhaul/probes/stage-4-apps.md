@@ -41,6 +41,8 @@ Every Stage 4A task, acceptance criterion and bridge was re-read at current `epi
 **Owner steps:** after fixture preparation, one approximately 13-minute drill sitting for #380/#381: create/install only the test keeper, configure the `main`-only environment and rulesets, import the probe ruleset, and approve three PRs. Agents perform updates, retargets, refreshes and dispatches. No test agent App, personal fixture, A17 secret or live groundwork change is used.
 Part A of the stage 2 drill imports the `main` ruleset; without it, the sitting ends after step 1.
 
+Read on 2026-12-25 at 18:35Z, after part A: ruleset `30509851` `main` is Active with queue wait 1, stale-approval dismissal on, code-owner review and the required checks `Check`, `PR metadata` and `pr-size` from GitHub Actions, plus a CodeQL rule. The probe file changes wait to 2, dismissal to off and the required check to `Gate`, and has no code-owner or CodeQL rule. Under the old rules #53, #55, #57 and #58 read as blocked; heads and check results equal the table below.
+
 Later sittings follow the edited tasks: #391 reuses drill evidence with no real-App widening; #396 makes the real ruleset import the owner's first post-reseed step and performs the drill cutover; #419 makes the real Apps public at the start of S5 and proves personal installation; #426 widens the real keeper and creates groundwork's `main` environment before landing approval.
 
 ## Preparation
