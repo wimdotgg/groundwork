@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmod, lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, open, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { CONFIG_DIR, loadConfig, repoRoot } from './lib/config.mjs';
@@ -297,11 +297,19 @@ async function planPinRewrites({ root, writes, pinTarget }) {
   }
 }
 
-async function applyPlan({ root, writes, removals }) {
+/** `wx` fails on anything that turned up since the audit, so rollback only removes what this run opened. */
+async function createFile(target, content, createdTargets) {
+  await using file = await open(target, 'wx');
+  createdTargets.push(target);
+  await file.writeFile(content);
+}
+
+async function applyPlan({ root, writes, removals, createdPaths, createdTargets }) {
   for (const [filePath, { content, executable }] of writes) {
     const target = path.join(root, filePath);
     await mkdir(path.dirname(target), { recursive: true });
-    await writeFile(target, content);
+    if (createdPaths.includes(filePath)) await createFile(target, content, createdTargets);
+    else await writeFile(target, content);
     if (executable) await chmod(target, 0o755);
   }
   for (const filePath of removals) await rm(path.join(root, filePath));
@@ -388,7 +396,7 @@ function auditRemoval(audit, file) {
 /** Sorts the plan's paths before anything is written, and throws every conflict at once. */
 async function auditPlan({ root, git, writes, removals, trees }) {
   const files = await describePaths({ root, git, filePaths: [...writes.keys(), ...removals], trees });
-  const audit = { conflicts: [], restorePoints: [], createdPaths: [] };
+  const audit = { conflicts: [], restorePoints: [], createdPaths: [], createdTargets: [] };
   for (const file of files.slice(0, writes.size)) auditWrite(audit, file);
   for (const file of files.slice(writes.size)) auditRemoval(audit, file);
   if (audit.conflicts.length > 0) throw refusal(audit.conflicts);
@@ -405,13 +413,12 @@ async function restoreFile(root, { filePath, content, mode }) {
 }
 
 /**
- * Undoes a failed run and returns the error to throw. `reset` restores what Git tracks; created paths are removed
+ * Undoes a failed run and returns the error to throw. `reset` restores what Git tracks; created files are removed
  * and untracked files it overwrote or removed are written back. Every step runs even when an earlier one failed.
  */
 async function rollBack({ root, git, plan, error }) {
   const steps = [() => git(['reset', '--hard', plan.head])];
-  // Not recursive: a directory at a created path holds files this run did not write, so it is reported instead.
-  steps.push(...plan.createdPaths.map((filePath) => () => rm(path.join(root, filePath), { force: true })));
+  steps.push(...plan.createdTargets.map((target) => () => rm(target, { force: true })));
   steps.push(...plan.restorePoints.map((point) => () => restoreFile(root, point)));
   const failures = [];
   for (const step of steps) await step().catch((failure) => failures.push(failure));
