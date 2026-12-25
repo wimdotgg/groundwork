@@ -14,7 +14,7 @@ Built to run from any organization; only the `wimdotgg` instance has run it so f
 
 ## What you get
 
-A new project starts with the CI workflows, rulesets, labels and agent scripts already in place. Agents work through a fixed loop (`next`, `claim`, build, `checkpoint`, ready, enqueue), and the merge queue lands the PRs. You step in to accept epics, answer `needs-decision` questions, approve admin runs, protected-path PRs and production deploys, and merge releases.
+A new project starts with the CI workflows, rulesets, labels and agent scripts already in place. Agents work through a fixed loop (`next`, `claim`, build, `checkpoint`, ready, merge). Epic children merge into `epic/E` on green checks; PRs to `main` use its merge queue. You step in to accept epics, answer `needs-decision` questions, approve admin runs, protected-path PRs and production deploys, and merge releases.
 
 ## Get started
 
