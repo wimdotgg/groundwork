@@ -12,8 +12,9 @@ const PLACEHOLDER = /<[^<>\s!/][^<>\n]*>/g;
 // like a list item or a table row ends it early.
 const PARAGRAPH_BREAK = /^[ \t]*(?:$|\||(?:[-+*]|\d{1,9}[.)])[ \t]+\S)|^ {0,3}(?:`{3,}|~{3,}|#{1,6}(?:[ \t]|$)|>|<!--|[=-]+[ \t]*$|([*_-])(?:[ \t]*\1){2,}[ \t]*$)/;
 const ATX_HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/;
-const QUOTE_PREFIX = /^ {0,3}> ?/;
-const HTML_BLOCK = /^ {0,3}<\/?(?:details|summary|div|table|tr|td|th|p|pre|ul|ol|li|h[1-6]|center|blockquote)(?=[\s/>]|$)/i;
+const QUOTE_PREFIX = /^(?: {0,3}> ?)+/;
+const HTML_BLOCK = /^ {0,3}<\/?(?:details|summary|div|section|hr|table|thead|tbody|tr|td|th|p|pre|ul|ol|li|h[1-6]|center|blockquote)(?=[\s/>]|$)/i;
+const NESTED_FENCE_INDENT = /^(?:[ \t]|>|[-+*][ \t]|\d{1,9}[.)][ \t])*$/;
 const TABLE_ROW = /^ {0,3}\|/;
 const LINE_START_INDENT = /^ {0,3}$/;
 const SHORT_COMMENT = /^<!---?>/;
@@ -141,7 +142,7 @@ function scanDead(text) {
       while (text[index + length] === '`') length += 1;
       if (paragraphStop <= index) paragraphStop = paragraphEnd(text, index);
       const closer = nextRunStart(runs, length, index + length);
-      const isSpan = closer !== -1 && closer < paragraphStop;
+      const isSpan = closer !== -1 && (closer < paragraphStop || (length > 2 && NESTED_FENCE_INDENT.test(text.slice(text.lastIndexOf('\n', index) + 1, index))));
       if (isSpan) code.fill(1, index, closer + length);
       index = isSpan ? closer + length : index + length;
       continue;

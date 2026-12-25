@@ -228,11 +228,7 @@ export function footerAnalysis(body) {
   return { footer, visible: visible.length, hidden: hidden.length, sessions, tailStart, kind: comment ? 'comment' : 'fence' };
 }
 
-/**
- * Every session a footer names, visible before hidden: an unreadable footer must still hold its task.
- * @param {string|null|undefined} body
- * @returns {string[]}
- */
+/** @returns {string[]} every session a footer names, visible before hidden: an unreadable footer must still hold its task */
 export function footerSessions(body) {
   return footerAnalysis(body).sessions;
 }
