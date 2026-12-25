@@ -33,7 +33,7 @@ First written against `epic/334` `f0bdd61d`, re-checked at 21:48Z against `epic/
 
 **`legacyEpics`:** #334 is the only open accepted Epic.
 
-**plan-lint 334:** exit 0, no failures, at 16:51Z. The rerun on the changed tasks is pending.
+**plan-lint 334:** exit 0, no failures, 105 tasks, at 21:58Z.
 
 **Owner steps ahead:** the visit below for #380 and #381; one approval of a drill PR for #392; the drill sitting of #396, which also answers the ruleset import (A19); the sitting of #401 with the release App; the fresh-repository sitting of #419; the first landing in #426 and the activation in #389.
 
@@ -166,7 +166,7 @@ No test App was created. What the live release App already shows:
 
 | Fact | Evidence |
 |---|---|
-| A `main`-only environment refuses a PR ref | #247; run 45059252257: `Branch "refs/pull/244/merge" is not allowed to deploy to release due to environment protection rules.` |
+| A `main`-only environment refuses a PR ref | #247; run 45059252257: `Branch "refs/pull/244/merge" is not allowed to deploy to release due to environment protection rules.` GitHub no longer keeps the log; the annotation is quoted in `docs/runs/postv1-release-race-fix.md` |
 | An App token is minted from that environment on `main` | Run 46989718862, `workflow_dispatch` on `main`, 2026-12-02T22:55:14Z, job `release-please` succeeded |
 | Present grants of the release App | Contents, Pull requests and Issues read/write, Metadata read (`docs/spec.md`, section 2.2) |
 | A private App installs only on the account that owns it | https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/making-a-github-app-public-or-private |
