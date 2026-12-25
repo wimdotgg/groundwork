@@ -34,3 +34,140 @@ for (const testCase of cases) {
     assert.deepEqual(result.actions, testCase.expected.actions);
   });
 }
+
+const TEST_FILE = 'scripts/a.test.mjs';
+const skipKey = '\u0073kip';
+const todoKey = '\u0074odo';
+
+function evaluation(patch, filename = TEST_FILE, validLabels = []) {
+  const file = { filename, previousFilename: null, status: 'modified', additions: 1, deletions: 1, patch, patchSource: 'github' };
+  return evaluate({ eventName: 'pull_request', validLabels, files: [file] }, config);
+}
+
+function assertFilenameError(result, filename = TEST_FILE) {
+  assert.equal(result.conclusion, 'fail');
+  assert.ok(result.errors.some((error) => error.includes(filename)), result.errors.join(' | '));
+}
+
+test('string decoy does not replace a deleted test', () => assertFilenameError(evaluation("-test('critical', () => {});\n+const decoy = 'test(';")));
+
+test('skip after timeout fails', () => {
+  const result = evaluation(`+test('works', { timeout: 5000, ${skipKey}: true }, () => {});`);
+  assertFilenameError(result);
+  assert.equal(result.errors.length, 1);
+  assert.match(result.errors[0], /whatever its value; leave the key out/);
+  assert.match(result.errors[0], /renamed; only the owner can grant an exception/);
+});
+
+for (const [label, line] of [
+  ['double string', '+const decoy = "test(";' ],
+  ['template string', '+const decoy = `test(`;' ],
+  ['block comment', '+/* test( */' ],
+  ['trailing line comment', '+const decoy = 1; // test(' ],
+  ['description key string', '+const decoy = \'"description":\';' ],
+  ['regex', '+const decoy = /test(/;' ],
+]) {
+  test(`AC2 ${label} decoy does not replace a deleted test`, () => assertFilenameError(evaluation(`-test('critical', () => {});\n${line}`)));
+}
+
+test('AC2 Python triple-quoted decoy does not replace a deleted test', () => assertFilenameError(evaluation("-def test_critical():\n+'''\n+def test_decoy():\n+'''", 'scripts/test_example.py'), 'scripts/test_example.py'));
+
+for (const [label, opener] of [['block comment', '+/*'], ['template', '+const text = `']]) {
+  test(`AC2 added ${label} opener turns an unchanged test into text`, () => assertFilenameError(evaluation(`${opener}\n test('critical', () => {});`)));
+}
+
+test('AC2 stray closer does not make an ambiguous decoy a replacement', () => assertFilenameError(evaluation("+test('decoy', () => {});\n */\n-test('critical', () => {});")));
+
+test('AC2 dangling backtick does not make an ambiguous decoy a replacement', () => assertFilenameError(evaluation("+test('decoy', () => {});\n+`\n-test('critical', () => {});")));
+
+test('AC2 masked string before a real declaration on the same line passes', () => {
+  assert.equal(evaluation("-test('critical', run);\n+const text = 'test('; test('real', run);").conclusion, 'pass');
+});
+
+test('AC2 added closing position with its opener above the hunk fails', () => {
+  assertFilenameError(evaluation(" test('before', run);\n+*/\n test('after', run);"));
+});
+
+test('AC2 JSON description replaced one for one passes', () => {
+  assert.equal(evaluation('-{"description":"old"}\n+{"description":"new"}', 'scripts/fixtures/data.json').conclusion, 'pass');
+});
+
+test('AC2 JSON description replaced by a string holding the key fails', () => {
+  assertFilenameError(evaluation('-{"description":"old"}\n+const text = \'"description":\';', 'scripts/fixtures/data.json'), 'scripts/fixtures/data.json');
+});
+
+for (const [label, line] of [
+  ['comment with one backtick', '+// a lone ` in a comment'],
+  ['string holding one backtick', "+const text = '`';"],
+  ['replace call with a backtick regex', "+text.replace(/`/g, '');"],
+]) {
+  test(`AC2 ${label} below an unchanged test passes`, () => {
+    assert.equal(evaluation(` test('unchanged', run);\n${line}`).conclusion, 'pass');
+  });
+}
+
+for (const [label, line] of [
+  ['regex after return', "+return /`/;"],
+  ['regex class with slash and backtick', "+const pattern = /[/`]/;"],
+]) {
+  test(`AC2 ${label} below an unchanged test passes`, () => {
+    assert.equal(evaluation(` test('unchanged', run);\n${line}`).conclusion, 'pass');
+  });
+}
+
+for (const [label, patch] of [
+  ['genuine replacement', "-test('before');\n+test('after');"],
+  ['genuine replacement in an ambiguous hunk', "-test('before');\n+test('after');\n */"],
+  ['move between hunks', "@@ -1 +0,0 @@\n-test('moved');\n@@ -0,0 +1 @@\n+test('moved');"],
+  ['edit a string containing a declaration', "-const text = 'test(old';\n+const text = 'test(new';"],
+]) {
+  test(`AC2 ${label} passes`, () => assert.equal(evaluation(patch).conclusion, 'pass'));
+}
+
+for (const [label, patch] of [
+  ['multiline object', `+test('x', {\n+ timeout: 1,\n+ ${skipKey}: true\n+});`],
+  ['string reason', `+test('x', { ${todoKey}: 'later' });`],
+  ['false value', `+test('x', { ${skipKey}: false });`],
+  ['quoted key', `+test('x', { '${skipKey}': true });`],
+  ['bracketed key', `+test('x', { ['${todoKey}']: true });`],
+  ['key and colon on different lines', `+test('x', { ${skipKey} /* reason */\n+ : true });`],
+]) {
+  test(`AC3 ${label} fails`, () => assertFilenameError(evaluation(patch)));
+}
+
+test('AC3 skip and todo on one added line give one problem', () => {
+  const result = evaluation(`+test('x', { ${skipKey}: true, ${todoKey}: false });`);
+  assertFilenameError(result);
+  assert.equal(result.errors.length, 1);
+});
+
+test('AC4 unguarded source with a non-first skip key passes', () => assert.equal(evaluation(`+const options = { timeout: 1, ${skipKey}: true };`, 'src/config.js').conclusion, 'pass'));
+
+for (const [label, line] of [
+  ['ternary', `+const value = condition ? ${skipKey} : fallback;`],
+  ['comment', `+// { timeout: 1, ${skipKey}: true }`],
+  ['string', `+const text = '{ timeout: 1, ${skipKey}: true }';`],
+]) {
+  test(`AC4 ${label} holding key text passes`, () => assert.equal(evaluation(line).conclusion, 'pass'));
+}
+
+test('AC4 integrity-exception turns the new failure into a warning', () => {
+  const result = evaluation(`+test('x', { timeout: 1, ${skipKey}: true });`, TEST_FILE, ['integrity-exception']);
+  assert.equal(result.conclusion, 'pass');
+  assert.equal(result.warnings.length, 1);
+  assert.match(result.warnings[0], /leave the key out/);
+});
+
+test('AC5 known limit: an empty replacement test passes', () => assert.equal(evaluation("-test('critical', () => assert.ok(run()));\n+test('critical', () => {});").conclusion, 'pass'));
+
+for (const [label, patch] of [
+  ['unterminated string', "+const text = 'abc;"],
+  ['unterminated comment', '+/* test('],
+  ['unterminated template', '+const text = `test('],
+  ['unterminated regex', '+const pattern = /test('],
+  ['lone backslash', '+const slash = \\'],
+  ['empty patch', ''],
+  ['header only', '@@ -1 +1 @@'],
+]) {
+  test(`hostile input: ${label} does not throw`, () => assert.doesNotThrow(() => evaluation(patch)));
+}
