@@ -173,7 +173,7 @@ for (const [label, patch] of [
   test(`hostile input: ${label} does not throw`, () => assert.doesNotThrow(() => evaluation(patch)));
 }
 
-test('R1.1 repeated unterminated regex classes finish quickly', () => {
+test('repeated unterminated regex classes finish quickly', () => {
   const patch = `-test('critical', run);\n+const pattern = /${'[a]'.repeat(24)}\n test('unchanged', run);`;
   const start = performance.now();
   assertFilenameError(evaluation(patch));
@@ -185,11 +185,11 @@ for (const [label, patch, filename] of [
   ['Python decoy', "-def test_critical():\n+x = '\\\n+def test_decoy():\\\n+'", 'scripts/test_a.py'],
   ['key after continuation', `+test('long \\\n+name', { timeout: 1, ${skipKey}: true }, run);`, TEST_FILE],
 ]) {
-  test(`R1.2 ${label} across a line continuation fails`, () => assertFilenameError(evaluation(patch, filename), filename));
+  test(`${label} across a line continuation fails`, () => assertFilenameError(evaluation(patch, filename), filename));
 }
 
 for (const operator of ['++', '--']) {
-  test(`R1.3 postfix ${operator} division does not hide a key`, () => {
+  test(`postfix ${operator} division does not hide a key`, () => {
     assertFilenameError(evaluation(`+test('a', { timeout: i${operator} / 2, ${skipKey}: true, n: 4 / 2 }, run);`));
   });
 }
@@ -198,7 +198,7 @@ for (const [label, patch] of [
   ['one-line', ` text\n \`;\n+test('a', { timeout: 5, ${skipKey}: true }, run);`],
   ['multiline', ` text\n \`;\n test('a', {\n   timeout: 5,\n+  ${skipKey}: true,\n }, run);`],
 ]) {
-  test(`R1.4 ${label} key after a template closer fails`, () => assertFilenameError(evaluation(patch)));
+  test(`${label} key after a template closer fails`, () => assertFilenameError(evaluation(patch)));
 }
 
-test('R1.5 removed declaration behind a leading comment counts', () => assertFilenameError(evaluation("-/* smoke */ test('critical', run);\n+const d = 'test(';")));
+test('removed declaration behind a leading comment counts', () => assertFilenameError(evaluation("-/* smoke */ test('critical', run);\n+const d = 'test(';")));
