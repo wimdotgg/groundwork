@@ -32,6 +32,7 @@ export const KIT_PATHS = [
   'scripts/gw.mjs',
   'scripts/gw.test.mjs',
   'scripts/kit-update.mjs',
+  'scripts/kit-update.test.mjs',
   '.claude/skills/groundwork-*/',
 ];
 
@@ -48,6 +49,10 @@ export const UNMODIFIED_ONLY_PATHS = ['.github/dependabot.yml', '.claude/setting
 /** Copied only into a project that has no such file; an existing one is never touched. */
 export const CREATE_ONLY_PATHS = ['.github/workflows/deploy.yml'];
 
+// Mirrors GROUNDWORK_ONLY_KEYS in scripts/lib/config.mjs (#382). Not imported: a project's first update can run this
+// script beside its old config.mjs.
+const GROUNDWORK_ONLY_KEYS = ['legacyEpics', 'checks'];
+const CREDENTIALS_IN_URL = /(\w+:\/\/)[^\s/]+@/g;
 // Git reads a path argument as a pattern, so `[a].mjs` would also name a project's `a.mjs`.
 const LITERAL_PATHS = '--literal-pathspecs';
 const TAG_PATTERN = /^v(\d+)\.(\d+)\.(\d+)$/;
@@ -107,6 +112,12 @@ function mergeValue({ base, ours, theirs }) {
   const bothObjects = isPlainObject(ours) && isPlainObject(theirs);
   if (bothObjects && (base === undefined || isPlainObject(base))) return mergeConfig({ base: base ?? {}, ours, theirs });
   return sameValue(ours, base) ? theirs : ours;
+}
+
+/** `mergeConfig` without groundwork's own keys, so a project never gains them and never loses its own. */
+export function mergeProjectConfig({ base, ours, theirs }) {
+  const shared = (config) => Object.fromEntries(Object.entries(config).filter(([key]) => !GROUNDWORK_ONLY_KEYS.includes(key)));
+  return mergeConfig({ base: shared(base), ours, theirs: shared(theirs) });
 }
 
 function escapeRegExp(text) {
@@ -265,9 +276,13 @@ async function planConfigMerge({ client, control, root, oldTree, newTree }) {
     if (!tree.has(CONFIG_PATH)) return {};
     return JSON.parse((await readBlob(client, control, tree.get(CONFIG_PATH))).toString('utf8'));
   };
-  const merged = mergeConfig({ base: await readTagVersion(oldTree), ours, theirs: await readTagVersion(newTree) });
-  if (sameValue(merged, ours)) return null;
-  return { content: Buffer.from(`${JSON.stringify(merged, null, 2)}\n`), executable: false };
+  const [base, theirs] = [await readTagVersion(oldTree), await readTagVersion(newTree)];
+  const notices = GROUNDWORK_ONLY_KEYS.filter((key) => key in theirs && !(key in ours)).map(
+    (key) => `${CONFIG_PATH}: ${key} was left out because it holds groundwork's own values; copy it by hand if your project needs it`,
+  );
+  const merged = mergeProjectConfig({ base, ours, theirs });
+  if (sameValue(merged, ours)) return { write: null, notices };
+  return { write: { content: Buffer.from(`${JSON.stringify(merged, null, 2)}\n`), executable: false }, notices };
 }
 
 /** Copies the tag's `ci.yml` with its local reusable-workflow references pinned, as `bootstrap` writes it (13.1). */
@@ -281,13 +296,14 @@ async function planCiWorkflow({ client, control, root, newTree, writes, pinTarge
 }
 
 /** Rewrites the pins of every project workflow, on top of the copy this run already plans for it. */
-async function planPinRewrites({ root, writes, pinTarget }) {
+async function planPinRewrites({ root, writes, removals, pinTarget }) {
   const directory = path.join(root, WORKFLOWS_DIR);
   // A link or file in its place is not listed; a planned write under it is refused by the audit.
   if (!(await lstatOrNull(directory))?.isDirectory()) return;
   const names = (await readdir(directory)).filter((name) => name.endsWith('.yml'));
   for (const name of names) {
     const filePath = `${WORKFLOWS_DIR}/${name}`;
+    if (removals.includes(filePath)) continue;
     const planned = writes.get(filePath);
     const current = planned?.content ?? (await readLocal(root, filePath));
     if (current === null) continue;
@@ -304,7 +320,7 @@ async function createFile(target, content, createdTargets) {
   await file.writeFile(content);
 }
 
-async function applyPlan({ root, writes, removals, createdPaths, createdTargets }) {
+async function applyPlan({ root, writes, trackedRemovals, createdPaths, createdTargets }) {
   for (const [filePath, { content, executable }] of writes) {
     const target = path.join(root, filePath);
     await mkdir(path.dirname(target), { recursive: true });
@@ -312,7 +328,7 @@ async function applyPlan({ root, writes, removals, createdPaths, createdTargets 
     else await writeFile(target, content);
     if (executable) await chmod(target, 0o755);
   }
-  for (const filePath of removals) await rm(path.join(root, filePath));
+  for (const filePath of trackedRemovals) await rm(path.join(root, filePath));
 }
 
 async function requireCleanIssueBranch(git) {
@@ -372,6 +388,13 @@ const isHidden = ({ gitTag }) => gitTag !== undefined && gitTag !== 'H';
 const hiddenConflict = (filePath) =>
   `${filePath}: Git hides local edits to it; run git update-index --no-skip-worktree --no-assume-unchanged ${filePath}, then rerun`;
 
+function noteProjectEdit(audit, { filePath, isInOldTree, isKitContent }, action) {
+  if (!isInOldTree || isKitContent) return;
+  audit.notices.push(
+    `${filePath}: you had changed it and this update ${action} it; your version is in the parent commit, so restore it with git show HEAD~1:${filePath}`,
+  );
+}
+
 function auditWrite(audit, file) {
   const { filePath, local, gitTag, isKitContent, isInOldTree, isInNewTree } = file;
   if (local.state === 'missing') audit.createdPaths.push(filePath);
@@ -382,21 +405,27 @@ function auditWrite(audit, file) {
   } else if (gitTag === undefined) audit.restorePoints.push({ filePath, content: local.content, mode: local.mode });
   else if (isKitPath(filePath) && isInNewTree && !isInOldTree && !isKitContent) {
     audit.conflicts.push(`${filePath}: tracked file the kit now uses under this name; rename it, commit, then rerun`);
-  }
+  } else if (isInNewTree && (isKitPath(filePath) || filePath === CI_WORKFLOW_PATH)) noteProjectEdit(audit, file, 'replaced');
 }
 
-/** An untracked removal makes `git add` fail, so rollback needs its bytes too. */
 function auditRemoval(audit, file) {
-  const { filePath, local, gitTag } = file;
-  if (local.state === 'other') audit.conflicts.push(blockedConflict(filePath));
-  else if (isHidden(file)) audit.conflicts.push(hiddenConflict(filePath));
-  else if (gitTag === undefined) audit.restorePoints.push({ filePath, content: local.content, mode: local.mode });
+  const { filePath, local, gitTag, isKitContent } = file;
+  if (local.state === 'other') {
+    audit.notices.push(`${filePath}: not a regular file, so it was left in place; delete it by hand if the kit no longer uses it`);
+  } else if (isHidden(file)) audit.conflicts.push(hiddenConflict(filePath));
+  else if (gitTag === undefined && !isKitContent) {
+    audit.notices.push(`${filePath}: untracked and not the kit's content, so it was left in place; delete it by hand if you do not need it`);
+  } else if (gitTag === undefined) audit.untrackedRemovals.push({ filePath, content: local.content });
+  else {
+    audit.trackedRemovals.push(filePath);
+    noteProjectEdit(audit, file, 'removed');
+  }
 }
 
 /** Sorts the plan's paths before anything is written, and throws every conflict at once. */
 async function auditPlan({ root, git, writes, removals, trees }) {
   const files = await describePaths({ root, git, filePaths: [...writes.keys(), ...removals], trees });
-  const audit = { conflicts: [], restorePoints: [], createdPaths: [], createdTargets: [] };
+  const audit = { conflicts: [], notices: [], untrackedRemovals: [], trackedRemovals: [], restorePoints: [], createdPaths: [], createdTargets: [] };
   for (const file of files.slice(0, writes.size)) auditWrite(audit, file);
   for (const file of files.slice(writes.size)) auditRemoval(audit, file);
   if (audit.conflicts.length > 0) throw refusal(audit.conflicts);
@@ -414,7 +443,7 @@ async function restoreFile(root, { filePath, content, mode }) {
 
 /**
  * Undoes a failed run and returns the error to throw. `reset` restores what Git tracks; created files are removed
- * and untracked files it overwrote or removed are written back. Every step runs even when an earlier one failed.
+ * and overwritten untracked files are written back. Every step runs even when an earlier one failed.
  */
 async function rollBack({ root, git, plan, error }) {
   const steps = [() => git(['reset', '--hard', plan.head])];
@@ -429,16 +458,48 @@ async function rollBack({ root, git, plan, error }) {
   return new AggregateError([error, ...failures], oneLine(message));
 }
 
+/** Reads the file again first: a commit hook can change it after the audit. */
+async function deleteUnchanged({ root, removal: { filePath, content }, outcome }) {
+  const local = await inspectLocal(root, filePath);
+  if (local.state === 'missing') return;
+  if (local.state !== 'file' || !local.content.equals(content)) {
+    outcome.notices.push(`${filePath}: changed while the update was committed, so it was left in place; delete it by hand if you do not need it`);
+    return;
+  }
+  await rm(path.join(root, filePath));
+  outcome.deleted.push(filePath);
+}
+
+/** Removes untracked kit files after the commit; a file that cannot be deleted becomes a notice. */
+async function deleteUntracked({ root, removals }) {
+  const outcome = { deleted: [], notices: [] };
+  for (const removal of removals) {
+    await deleteUnchanged({ root, removal, outcome }).catch((error) => {
+      outcome.notices.push(`${removal.filePath}: could not delete the untracked kit file (${oneLine(error.message)}); delete it by hand`);
+    });
+  }
+  return outcome;
+}
+
 async function commitPlan({ root, git, publish, plan, tag }) {
   // Rollback resets to this commit, not `HEAD`: `publish` can fail after its commit landed.
   const head = (await git(['rev-parse', 'HEAD'])).trim();
   try {
     await applyPlan({ root, ...plan });
     // --force: a plan path the project gitignores would otherwise make `add` fail.
-    await git([LITERAL_PATHS, 'add', '-A', '--force', '--', ...plan.writes.keys(), ...plan.removals]);
+    await git([LITERAL_PATHS, 'add', '-A', '--force', '--', ...plan.writes.keys(), ...plan.trackedRemovals]);
     await publish(['git', 'commit', '-m', `chore(kit): update to ${tag}`]);
   } catch (error) {
     throw await rollBack({ root, git, plan: { ...plan, head }, error });
+  }
+}
+
+/** The rerun after a failed push finds the new version and reports nothing, so this error carries the notices. */
+async function pushUpdate({ publish, branch, notices }) {
+  try {
+    await publish(['git', 'push', 'origin', branch]);
+  } catch (error) {
+    throw new Error([`${error.message}; the update is committed locally, rerun to push it`, ...notices].join('\n'), { cause: error });
   }
 }
 
@@ -460,7 +521,8 @@ async function readBaselines({ client, control, oldTree, pinTarget }) {
  * @param {{ root: string, tag: string, client: GitHubClient,
  *   git: (args: string[]) => Promise<string>, publish: (args: string[]) => Promise<string> }} options
  *   `git` runs read-only commands and `add`; `publish` runs the commit and push under `token.mjs exec`.
- * @returns {Promise<{ ok: true, tag: string, changed: string[], skipped: string[] }>}
+ * @returns {Promise<{ ok: true, tag: string, changed: string[], skipped: string[], notices?: string[] }>}
+ *   `notices` is absent when the project is already on the tag
  * @throws {KitUpdateRefusal} before any write
  */
 export async function run({ root, tag, client, git, publish }) {
@@ -479,18 +541,21 @@ export async function run({ root, tag, client, git, publish }) {
   const [tagSha, currentTagSha] = await Promise.all([tag, currentTag].map((name) => resolveTagCommit(client, control, name)));
   const [newTree, oldTree] = await Promise.all([tagSha, currentTagSha].map((commitSha) => readTree({ client, control, root, commitSha })));
   const { writes, removals, skipped } = await planFileWrites({ client, control, root, oldTree, newTree });
-  const mergedConfig = await planConfigMerge({ client, control, root, oldTree, newTree });
-  if (mergedConfig) writes.set(CONFIG_PATH, mergedConfig);
+  const config = await planConfigMerge({ client, control, root, oldTree, newTree });
+  if (config.write) writes.set(CONFIG_PATH, config.write);
   const pinTarget = { org, controlRepo, tag, tagSha };
   await planCiWorkflow({ client, control, root, newTree, writes, pinTarget });
-  await planPinRewrites({ root, writes, pinTarget });
+  await planPinRewrites({ root, writes, removals, pinTarget });
   writes.set(KIT_VERSION_PATH, { content: Buffer.from(`${tag}\n`), executable: false });
 
   const baselines = await readBaselines({ client, control, oldTree, pinTarget: { ...pinTarget, tag: currentTag, tagSha: currentTagSha } });
   const audit = await auditPlan({ root, git, writes, removals, trees: { baselines, newTree } });
-  await commitPlan({ root, git, publish, plan: { writes, removals, ...audit }, tag });
-  await publish(['git', 'push', 'origin', branch]);
-  return { ok: true, tag, changed: [...writes.keys(), ...removals].sort(), skipped: skipped.sort() };
+  await commitPlan({ root, git, publish, plan: { writes, ...audit }, tag });
+  const removed = await deleteUntracked({ root, removals: audit.untrackedRemovals });
+  const notices = [...config.notices, ...audit.notices, ...removed.notices].sort();
+  await pushUpdate({ publish, branch, notices });
+  const changed = [...writes.keys(), ...audit.trackedRemovals, ...removed.deleted].sort();
+  return { ok: true, tag, changed, skipped: skipped.sort(), notices };
 }
 
 function report({ json, result }) {
@@ -498,8 +563,9 @@ function report({ json, result }) {
   else if (!result.ok) console.error(result.reason);
   else if (result.changed.length === 0) console.log(`already on ${result.tag}`);
   else {
-    const skippedLines = result.skipped.map((file) => `\n  skipped ${file}`).join('');
-    console.log(`updated to ${result.tag}: ${result.changed.length} changed, ${result.skipped.length} skipped${skippedLines}`);
+    const skippedLines = result.skipped.map((file) => `\n  skipped ${file}: the project changed it; compare it with ${result.tag}`).join('');
+    const noticeLines = result.notices.map((notice) => `\n  ${notice}`).join('');
+    console.log(`updated to ${result.tag}: ${result.changed.length} changed, ${result.skipped.length} skipped${skippedLines}${noticeLines}`);
   }
 }
 
@@ -519,7 +585,7 @@ export async function main({ argv, env, scriptUrl = import.meta.url }) {
     report({ json, result });
     return 0;
   } catch (error) {
-    report({ json, result: { ok: false, reason: error.message } });
+    report({ json, result: { ok: false, reason: error.message.replace(CREDENTIALS_IN_URL, '$1***@') } });
     return 1;
   }
 }

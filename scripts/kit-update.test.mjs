@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import fsPromises, { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -547,13 +548,33 @@ async function snapshot(root) {
   return Promise.all(own.map(async (file) => [path.relative(root, file), await readFile(file, 'base64')]));
 }
 
-test('an ignored excluded file is put back when git add fails on its removed path', async () => {
-  await withProject({ ...PROJECT_FILES, '.gitignore': SKILLS_TRACKED + 'SKILL.md\n' }, {}, async (project) => {
-    await writeAll(project, { [SETUP + '/SKILL.md']: 'mine\r\n' });
-    const client = releasesClient({ ...OLD_TREE, [SETUP + '/SKILL.md']: 'setup\n' }, NEW_TREE);
-    await assert.rejects(execute(project, client), /git --literal-pathspecs add [\s\S]*SKILL\.md[\s\S]*the tree was restored/);
-    assert.equal(await readProject(project, SETUP + '/SKILL.md'), 'mine\r\n');
-    assert.equal(await project.git(['status', '--porcelain']), '');
+const committedFiles = async (project) => (await project.git(['show', '--name-only', '--format=', 'HEAD'])).trim().split('\n');
+
+test('SS-7 removes an ignored excluded file without staging its absent path', async () => {
+  const names = ['SKILL.md', 'tracked.md', 'absent.md', 'foreign.md'];
+  const tag = Object.fromEntries(names.map((name) => [SETUP + '/' + name, name + '\n']));
+  const pinned = { '.github/workflows/plan-lint.yml': 'uses: ' + REUSABLE + '/reusable-verify.yml@' + OLD_SHA + '\n' };
+  const files = { ...PROJECT_FILES, ...pinned, [SETUP + '/tracked.md']: 'tracked.md\n', '.gitignore': SKILLS_TRACKED + 'SKILL.md\nforeign.md\n' };
+  await withProject(files, {}, async (project) => {
+    await writeAll(project, { [SETUP + '/SKILL.md']: 'SKILL.md\n', [SETUP + '/foreign.md']: 'mine\n' });
+    const real = project.git;
+    const added = [];
+    project.git = (args) => (args.includes('add') && added.push(...args), real(args));
+    const newTree = { ...NEW_TREE, ...tag, '.github/groundwork/config.json': realConfigText };
+    const client = releasesClient({ ...OLD_TREE, ...tag, ...pinned }, newTree);
+    const result = await execute(project, client);
+    for (const gone of [SETUP + '/SKILL.md', SETUP + '/tracked.md', '.github/workflows/plan-lint.yml']) {
+      await assert.rejects(readProject(project, gone), { code: 'ENOENT' });
+      assert.ok(result.changed.includes(gone), gone);
+    }
+    assert.ok(!added.includes(SETUP + '/SKILL.md'));
+    assert.equal(await readProject(project, SETUP + '/foreign.md'), 'mine\n');
+    assert.deepEqual(result.notices.map((notice) => notice.split(':')[0]), [SETUP + '/foreign.md']);
+    const committed = await committedFiles(project);
+    for (const filePath of [SETUP + '/tracked.md', 'scripts/lib/a.mjs']) assert.ok(committed.includes(filePath), filePath);
+    const head = await project.git(['rev-parse', 'HEAD']);
+    assert.deepEqual(await execute(project, client), { ok: true, tag: NEW_TAG, changed: [], skipped: [] });
+    assert.equal(await project.git(['rev-parse', 'HEAD']), head);
   });
 });
 
@@ -598,6 +619,17 @@ for (const [step, breakStep] of Object.entries(BROKEN_STEPS)) {
     });
   });
 }
+
+test('an ignored excluded file is kept when git add fails', async () => {
+  await withProject({ ...PROJECT_FILES, '.gitignore': SKILLS_TRACKED + 'SKILL.md\n' }, {}, async (project) => {
+    await writeAll(project, { [SETUP + '/SKILL.md']: 'setup\r\n' });
+    const client = releasesClient({ ...OLD_TREE, [SETUP + '/SKILL.md']: 'setup\n' }, NEW_TREE);
+    BROKEN_STEPS.add(project, project.git);
+    await assert.rejects(execute(project, client), /add failed; the tree was restored/);
+    assert.equal(await readProject(project, SETUP + '/SKILL.md'), 'setup\r\n');
+    assert.equal(await project.git(['status', '--porcelain']), '');
+  });
+});
 
 for (const [outcome, endTag] of [['succeeds', NEW_TAG], ['fails', OLD_TAG]]) {
   test('a bracket in a kit path never names an ignored project file when the run ' + outcome, async () => {
@@ -678,7 +710,17 @@ test('a directory in place of config.json or kit-version.txt is refused like any
   }
 });
 
+test('a directory at an excluded path is left in place with a notice', async () => {
+  const files = { ...PROJECT_FILES, [SETUP + '/dir.md/mine']: 'mine\n', '.gitignore': SKILLS_TRACKED };
+  await withProject(files, {}, async (project) => {
+    const result = await execute(project, releasesClient(OLD_TREE, { ...NEW_TREE, [SETUP + '/dir.md']: 'kit\n' }));
+    assert.match(result.notices.join('\n'), /dir\.md: not a regular file/);
+    assert.equal(await readProject(project, SETUP + '/dir.md/mine'), 'mine\n');
+  });
+});
+
 test('nothing is written or removed through a directory link that leaves the project', async () => {
+  const setup = { [SETUP + '/SKILL.md']: 'setup\n' };
   const outside = await mkdtemp(path.join(os.tmpdir(), 'kit-outside-'));
   await writeFile(path.join(outside, 'SKILL.md'), 'setup\n');
   await writeFile(path.join(outside, 'old.yml'), 'uses: ' + REUSABLE + '/reusable-verify.yml@' + OLD_SHA + '\n');
@@ -687,10 +729,11 @@ test('nothing is written or removed through a directory link that leaves the pro
   await withProject({ ...PROJECT_FILES, '.gitignore': links.join('\n') }, {}, async (project) => {
     await mkdir(path.join(project.root, '.claude/skills'), { recursive: true });
     for (const link of links) await symlink(outside, path.join(project.root, link), 'junction');
-    const client = releasesClient(OLD_TREE, { ...NEW_TREE, [SETUP + '/SKILL.md']: 'setup\n' });
-    const error = await execute(project, client).catch((thrown) => thrown);
-    assert.match(error.message, /groundwork-setup\/SKILL\.md: .*move it away/);
-    assert.match(error.message, /scripts\/agent\/fresh\.mjs: .*move it away/);
+    const client = releasesClient(OLD_TREE, { ...NEW_TREE, ...setup });
+    await assert.rejects(execute(project, client), /scripts\/agent\/fresh\.mjs: .*move it away/);
+    await rm(path.join(project.root, 'scripts/agent'), { recursive: true });
+    const result = await execute(project, client);
+    assert.match(result.notices.join('\n'), /groundwork-setup\/SKILL\.md: not a regular file/);
     assert.deepEqual(await snapshot(outside), before);
   }).finally(() => rm(outside, { recursive: true, force: true }));
 });
@@ -712,3 +755,127 @@ test('an ignored ci.yml as the old kit pinned it is updated, not refused', async
     assert.ok(result.changed.includes('.github/workflows/ci.yml'));
   });
 });
+
+const TAG_CI = 'uses: ./.github/workflows/reusable-verify.yml\n';
+const PINNED_CI = 'uses: ' + REUSABLE + '/reusable-verify.yml@' + COMMITS[OLD_TAG] + ' # ' + OLD_TAG + '\n';
+
+for (const [ciText, ciNotices] of [[PINNED_CI, []], [PINNED_CI + '# mine\n', ['.github/workflows/ci.yml']]]) {
+  test('a CRLF checkout is unchanged and only real edits get a notice, ci.yml edits: ' + ciNotices.length, async () => {
+    const trees = [OLD_TREE, NEW_TREE].map((tree, index) => ({ ...tree, '.github/workflows/ci.yml': TAG_CI + '#\n'.repeat(index) }));
+    const files = { ...PROJECT_FILES, 'scripts/lib/a.mjs': 'a-old\r\n', 'AGENTS.md': 'agents old\r\n', 'scripts/gw.mjs': 'mine\n', 'scripts/lib/gone.mjs': 'mine\n' };
+    await withProject({ ...files, '.github/workflows/ci.yml': ciText }, {}, async (project) => {
+      project.failPublishWhen = ([, subcommand]) => subcommand === 'push';
+      const error = await execute(project, releasesClient(...trees)).catch((thrown) => thrown);
+      assert.match(error.message, /^push failed; the update is committed locally, rerun to push it\n/);
+      const notices = error.message.split('\n').slice(1);
+      assert.deepEqual(notices.map((notice) => notice.split(':')[0]), [...ciNotices, 'scripts/gw.mjs', 'scripts/lib/gone.mjs']);
+      assert.match(notices.at(-1), /removed it.*git show HEAD~1:scripts\/lib\/gone\.mjs/);
+      assert.equal(await readProject(project, 'AGENTS.md'), 'agents new\n');
+    });
+  });
+}
+
+const withKeys = (keys) => configWith((config) => Object.assign(config, keys));
+
+test('a project never gains the control repo config keys and is told they were left out', async () => {
+  const newTree = { ...NEW_TREE, '.github/groundwork/config.json': withKeys({ legacyEpics: [1], checks: { own: true } }) };
+  await withProject(PROJECT_FILES, {}, async (project) => {
+    const result = await execute(project, releasesClient(OLD_TREE, newTree));
+    const config = JSON.parse(await readProject(project, '.github/groundwork/config.json'));
+    assert.deepEqual([config.legacyEpics, config.checks], [undefined, undefined]);
+    assert.deepEqual(result.notices.map((notice) => notice.match(/: (\w+) was left out/)?.[1]), ['checks', 'legacyEpics']);
+  });
+});
+
+test('mergeProjectConfig never changes or removes a project value of the control repo keys', async () => {
+  // Imported here so that a missing export fails this test alone, not the whole file.
+  const { mergeProjectConfig } = await import('./kit-update.mjs');
+  const own = { legacyEpics: [1], checks: { own: true } };
+  assert.deepEqual(mergeProjectConfig({ base: own, ours: own, theirs: { legacyEpics: [1, 2], checks: { added: true } } }), own);
+  assert.deepEqual(mergeProjectConfig({ base: own, ours: own, theirs: {} }), own);
+});
+
+test('main prints a failure without the credentials in its URLs', async (t) => {
+  const script = "console.error('fatal: https://user:p@ss@example.com/repo.git');\nprocess.exit(1);\n";
+  await withProject({ 'scripts/agent/token.mjs': script }, {}, async (project) => {
+    await project.git(['update-ref', '-d', 'refs/remotes/origin/issue/5']);
+    const scriptUrl = pathToFileURL(path.join(project.root, 'scripts', 'kit-update.mjs')).href;
+    const logError = t.mock.method(console, 'error', () => {});
+    assert.equal(await main({ argv: [OLD_TAG], env: AGENT_ENV, scriptUrl }), 1);
+    const output = logError.mock.calls.map((call) => call.arguments[0]).join('\n');
+    assert.match(output, /token\.mjs exec -- git push[\s\S]*https:\/\/\*\*\*@example\.com/);
+    assert.doesNotMatch(output, /user:p|ss@example/);
+  });
+});
+
+// Commits like the real wrapper.
+const COMMITTING_TOKEN_SCRIPT = `import { execFileSync } from 'node:child_process';
+execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...process.argv.slice(5)]);
+`;
+
+/** Makes the script under test fail to delete the untracked kit file, on every platform. */
+function failKitFileDeletion(t) {
+  const realRm = fsPromises.rm;
+  const mocked = t.mock.method(fsPromises, 'rm', async (target, options) => {
+    if (target.endsWith('SKILL.md')) throw new Error('file is locked');
+    return realRm(target, options);
+  });
+  syncBuiltinESMExports();
+  t.after(() => {
+    mocked.mock.restore();
+    syncBuiltinESMExports();
+  });
+}
+
+const NOTICE_OUTPUTS = [
+  [[], (output) => assert.match(output, /\n  \.claude\/skills\/groundwork-setup\/SKILL\.md: could not delete/)],
+  [['--json'], (output) => {
+    const { notices, changed } = JSON.parse(output);
+    assert.match(notices.join('\n'), /SKILL\.md: could not delete the untracked kit file/);
+    assert.ok(!changed.includes(SETUP + '/SKILL.md'));
+  }],
+];
+
+for (const [flags, check] of NOTICE_OUTPUTS) {
+  test('main reports a kit file it could not delete as a notice, flags: ' + flags.length, async (t) => {
+    const routes = { ...tagRoutes(OLD_TAG, { ...OLD_TREE, [SETUP + '/SKILL.md']: 'setup\n' }), ...tagRoutes(NEW_TAG, NEW_TREE) };
+    // main builds its own client, so the releases are served through fetch.
+    t.mock.method(globalThis, 'fetch', async (url) => {
+      const { pathname, search } = new URL(url);
+      const { status, data } = routes['GET ' + pathname + search];
+      return new Response(JSON.stringify(data), { status });
+    });
+    const files = { ...PROJECT_FILES, 'scripts/agent/token.mjs': COMMITTING_TOKEN_SCRIPT, '.gitignore': SKILLS_TRACKED + 'SKILL.md\n' };
+    await withProject(files, {}, async (project) => {
+      await writeAll(project, { [SETUP + '/SKILL.md']: 'setup\n' });
+      const scriptUrl = pathToFileURL(path.join(project.root, 'scripts', 'kit-update.mjs')).href;
+      const log = t.mock.method(console, 'log', () => {});
+      const env = { GITHUB_ACTIONS: 'true', GITHUB_TOKEN: 'test-token' };
+      failKitFileDeletion(t);
+      assert.equal(await main({ argv: [NEW_TAG, ...flags], env, scriptUrl }), 0);
+      check(log.mock.calls.map((call) => call.arguments[0]).join('\n'));
+    });
+  });
+}
+
+test('an untracked kit file changed during the commit is left in place, and a vanished one is not reported', async () => {
+  const kit = { [SETUP + '/SKILL.md']: 'setup\n', [SETUP + '/gone.md']: 'gone\n' };
+  await withProject({ ...PROJECT_FILES, '.gitignore': SKILLS_TRACKED + 'SKILL.md\ngone.md\n' }, {}, async (project) => {
+    await writeAll(project, kit);
+    const publish = project.publish.bind(project);
+    project.publish = async (args) => {
+      if (args.includes('commit')) {
+        await writeAll(project, { [SETUP + '/SKILL.md']: 'mine\n' });
+        await rm(path.join(project.root, SETUP, 'gone.md'));
+      }
+      return publish(args);
+    };
+    const result = await execute(project, releasesClient({ ...OLD_TREE, ...kit }, NEW_TREE));
+    assert.equal(await readProject(project, SETUP + '/SKILL.md'), 'mine\n');
+    assert.equal(result.notices.length, 1);
+    assert.match(result.notices[0], /groundwork-setup\/SKILL\.md: changed .*left in place; delete it by hand/);
+    assert.deepEqual(result.changed.filter((filePath) => filePath.startsWith(SETUP)), []);
+  });
+});
+
+test('KIT_PATHS ships the updater with its test', () => assert.ok(isKitPath('scripts/kit-update.test.mjs')));
