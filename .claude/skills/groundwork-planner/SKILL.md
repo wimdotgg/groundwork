@@ -46,10 +46,10 @@ Pace: at most 5 issue creations and 10 comments per minute, a pause between bulk
 7. After the final issue change: `node scripts/agent/token.mjs exec -- node scripts/agent/plan-lint.mjs <epic> --post`. It lints, then posts or refreshes the plan comment on the epic with the lanes and the lane width. Adding sub-issues fires no event, so the workflow does not refresh it. Exit 1 with `failures` in the output means fix the plan and rerun; exit 1 without `failures` is an error: report it. `--json` prints one JSON object.
 8. For a new Epic, follow spec 7.1 step 4 in order:
    - Run `git fetch origin` first, then create `epic/E` at `main`'s head: `node scripts/agent/token.mjs exec -- git push origin origin/main:refs/heads/epic/E`.
-   - Add only `docs/plans/E.md` on `plan/E` and push it through the wrapper. Open the ready, plan-only PR to `epic/E` with `gh pr create`; its body has one `Epic: #E` line and no closing keyword. Merge it with `node scripts/agent/token.mjs exec -- gh pr merge <PR> --squash`.
+   - Add only `docs/plans/E.md` on `plan/E` and push it through the wrapper. Open the ready, plan-only PR to `epic/E` with `gh pr create`; its body has one `Epic: #E` line, no closing keyword, and ends with `---` and then `Agent: <model>/<harness> · session <id>`. Merge it with `node scripts/agent/token.mjs exec -- gh pr merge <PR> --squash`.
    - Stop while the owner reads the merged plan and applies `accepted`.
    - Open the draft `epic/E`-to-`main` landing PR through the wrapper with `gh pr create --draft`. Its body has one `Epic: #E` line, no closing keyword, and ends with `---` and then `Agent: <model>/<harness> · session <id>`.
-   - The landing PR follows the landing lease and takeover rule in spec 7.1 item 12; no script enforces it.
+   - The landing PR follows the landing lease and takeover rule in spec 7.1 item 11; no script enforces it.
 
 `plan-lint` fails on: a dependency cycle, a task without AC (spikes excepted), a task without `## Serves`, an epic without an integration task, more than 12 sub-issues, depth over the limit, overlapping `## Touches` without a link.
 

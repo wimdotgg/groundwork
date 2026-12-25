@@ -21,6 +21,8 @@ A new project starts with the CI workflows, rulesets, labels and agent scripts a
 1. Once per organization: clone this repository (`git clone https://github.com/wimdotgg/groundwork.git`), open Claude Code in the clone and say `set up groundwork`. The `groundwork-setup` skill asks one consent question, then walks you through the org, three GitHub Apps (agent, admin, release), the agent key and the copy of this repository into the org as the control repo. Under answer B you run the owner wizard, `node scripts/owner/setup.mjs`, in your own terminal; it asks y/N before every write. Without Claude Code, follow part 1 of [docs/setup.md](docs/setup.md) by hand, about an hour, mostly in the browser.
 2. For each project: an agent requests a bootstrap, you approve the run in the browser, then you accept the "Project setup" epic.
 
+On Windows, run this JSON command in Git Bash.
+
 ```
 node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs bootstrap --repo <name> --args '{"description":"..."}'
 ```
