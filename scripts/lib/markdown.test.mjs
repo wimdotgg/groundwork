@@ -5,6 +5,7 @@ import {
   parseStateSection, templatePlaceholders, replaceSection, hasMarker, addMarker,
   removeMarker, formFieldLabels, fillTemplate, templateSection,
 } from './markdown.mjs';
+import { validateIssueBody } from './issue-model.mjs';
 
 test('stripCommentsAndFences removes backtick and tilde fences and multi-line comments', () => {
   const text = ['a', '```js', 'x', '```', 'b', '~~~~', 'y', '~~~~', 'c <!-- one', 'two --> d'].join('\n');
@@ -219,10 +220,76 @@ test('parseSections handles a "constructor" heading', () => {
   assert.deepEqual(result.duplicates, []);
 });
 
-test('replaceSection treats an unclosed comment as live text, like the strip scan', () => {
-  const body = '<!-- never closed\n## A\nold\n';
-  assert.equal(stripCommentsAndFences(body), body);
-  assert.equal(replaceSection(body, 'A', 'new'), '<!-- never closed\n## A\nnew\n');
+test('unclosed line-start comments hide the tail from every Markdown scan', () => {
+  assert.deepEqual(findClosingRefs('<!-- hidden\nCloses #7'), []);
+  assert.deepEqual(findClosingRefs('before <!-- literal\nCloses #7').map((ref) => ref.number), [7]);
+  for (const indent of ['', ' ', '  ', '   ']) {
+    assert.deepEqual(findClosingRefs(`${indent}<!-- hidden\nCloses #7`), []);
+  }
+  for (const indent of ['    ', '\t']) {
+    assert.deepEqual(findClosingRefs(`${indent}<!-- literal\nCloses #7`).map((ref) => ref.number), [7]);
+  }
+  const body = '## Visible\nyes\n   <!-- hidden\n## Hidden\nCloses #7';
+  assert.deepEqual(parseSections(body).sections.map((section) => section.name), ['Visible']);
+  assert.deepEqual(findClosingRefs(body), []);
+  assert.equal(replaceSection(body, 'Visible', 'new'), '## Visible\nnew\n\n   <!-- hidden\n## Hidden\nCloses #7\n');
+});
+
+test('unclosed comment masking handles literal openers, short comments and CRLF', () => {
+  const mixed = 'before <!-- literal\nCloses #7\n<!-- hidden\nCloses #8';
+  assert.deepEqual(findClosingRefs(mixed).map((ref) => ref.number), [7]);
+  const closedFirst = '<!-- Closes #6 -->\nCloses #7\n<!-- hidden\nCloses #8';
+  assert.deepEqual(findClosingRefs(closedFirst).map((ref) => ref.number), [7]);
+  for (const opener of ['<!-->', '<!--->']) {
+    assert.deepEqual(findClosingRefs(`${opener}\nCloses #7`).map((ref) => ref.number), [7]);
+  }
+  assert.deepEqual(findClosingRefs(crlf('Closes #6\n<!-- hidden\nCloses #7')).map((ref) => ref.number), [6]);
+  assert.deepEqual(findClosingRefs('Closes #6\n<!--').map((ref) => ref.number), [6]);
+  assert.equal(stripCommentsAndFences('Closes #6\n<!--'), 'Closes #6\n');
+  assert.deepEqual(findClosingRefs('```\n<!-- hidden\n```\nCloses #7').map((ref) => ref.number), [7]);
+});
+
+test('replaceSection inserts before a hidden tail and replaces it on a second run', () => {
+  const tail = '  <!-- hidden\n## State\nold\nkeep these bytes !\n';
+  const once = replaceSection(`## A\nx\n${tail}`, 'State', 'new');
+  assert.equal(once, `## A\nx\n\n## State\nnew\n\n${tail}`);
+  assert.ok(once.endsWith(tail));
+  assert.equal(replaceSection(once, 'State', 'next'), `## A\nx\n\n## State\nnext\n\n${tail}`);
+});
+
+test('replaceSection ends a visible last section at the hidden tail', () => {
+  const body = '## A\nold\n<!-- hidden\nkeep\n';
+  assert.equal(replaceSection(body, 'A', 'new'), '## A\nnew\n\n<!-- hidden\nkeep\n');
+  assert.equal(replaceSection(crlf(body), 'A', 'new'), '## A\nnew\n\n<!-- hidden\nkeep\n');
+});
+
+test('templateSection stops at the hidden tail and round-trips through replaceSection', () => {
+  const body = '## Decisions\nold\n<!-- hidden\nkeep\n';
+  const section = templateSection(body, 'Decisions');
+  assert.equal(section, 'old');
+  const updated = replaceSection(body, 'Decisions', `${section}\n- new line`);
+  assert.equal(updated, '## Decisions\nold\n- new line\n\n<!-- hidden\nkeep\n');
+  assert.equal(updated.match(/<!-- hidden/g).length, 1);
+  assert.ok(updated.indexOf('- new line') < updated.indexOf('<!-- hidden'));
+});
+
+test('replaceSection inserts before the first of two hidden-tail openers', () => {
+  const body = '## A\nx\n<!-- first\nhidden\n<!-- second\nmore\n';
+  assert.equal(
+    replaceSection(body, 'Decisions', 'new'),
+    '## A\nx\n\n## Decisions\nnew\n\n<!-- first\nhidden\n<!-- second\nmore\n',
+  );
+});
+
+test('validateIssueBody rejects Spike sections hidden by an unclosed comment', () => {
+  const sections = '## Question\nQ\n## Serves\nE1\n## Timebox\n1h\n## Output\nO';
+  assert.deepEqual(validateIssueBody({ type: 'Spike', body: sections }), { ok: true, errors: [] });
+  const result = validateIssueBody({ type: 'Spike', body: `<!-- hidden\n${sections}` });
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.errors, [
+    'Missing section ## Question', 'Missing section ## Serves',
+    'Missing section ## Timebox', 'Missing section ## Output',
+  ]);
 });
 
 test('parseStateSection appends continuation lines to the previous field', () => {
