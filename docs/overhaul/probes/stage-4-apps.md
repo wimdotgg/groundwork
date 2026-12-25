@@ -131,7 +131,7 @@ Safety stop: if a page asks for anything else, or a check other than `PR metadat
 
 ## Agent steps after the visit
 
-`REPO` is the drill, `DRILL` its clone. Each GitHub command runs through `node scripts/agent/token.mjs exec --`. Each reading saves the head, base, reviews with state and `commit_id`, check runs with ID and App, merge state and timeline. A wait ends after 5 minutes with the result "none".
+`REPO` is the drill, `DRILL` its clone. Each GitHub command runs through `node scripts/agent/token.mjs exec --`. Each reading saves the head, base, reviews with state and `commit_id`, check runs with ID and App, merge state and timeline. A wait for a signal or `Gate` ends after 5 minutes with the result "none". Checks get 10 minutes and a merge 15; if they do not finish, the run stops before its next write.
 
 1. Check the approvals: `gh api repos/$REPO/pulls/PR/reviews`; the last owner review must be `APPROVED` on the current head of #53, #55 and #57.
 2. Fixture: `gh pr merge 53 --repo $REPO --auto --squash`, then `git -C "$DRILL" fetch origin` after the merge.
