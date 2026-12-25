@@ -71,6 +71,12 @@ export class SettingsError extends Error {
   }
 }
 
+/**
+ * A ruleset name as an ASCII JSON string literal that pastes into `--args`: run pages show printable ASCII only and turn
+ * `<>|` and backticks into quotes, so those characters and every non-ASCII one become `\u` escapes.
+ */
+export const rulesetNameLiteral = (name) => JSON.stringify(name).replace(/[^\x20-\x7e]|[`<>|]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
 const isPlainObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 async function readJsonFile(file) {
