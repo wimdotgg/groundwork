@@ -193,7 +193,7 @@ Remove the two bullets under **Added 2026-12-25** that speak of AC8 and AC9, and
 ```
 New link: #384 blocked by #383. #385 imports nothing from #384, so that link can go.
 
-## S4A-3c (new child of #341, by the overseer's decision)
+## S4A-3c (new child of #341, by the coordinating session's decision)
 
 Title: `feat(gate): judge legacy epics and grouping issues in Gate (S4A-3c)`. Type Feature, size:M. Blocked by #384 and #382. Blocks #388.
 ```
@@ -371,7 +371,7 @@ NEW
 Size: about 374 changed lines in 5 files (counted on the draft of 2026-12-25).
 ```
 
-## S4A-4b (new child of #341, by the overseer's decision)
+## S4A-4b (new child of #341, by the coordinating session's decision)
 
 Title: `feat(gate): add Gate owner approvals (S4A-4b)`. Type Feature, size:S. Blocked by #383 and #381. Blocks #388.
 ```

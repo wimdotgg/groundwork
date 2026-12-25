@@ -32,13 +32,13 @@ The order to resume is in the epic, "Where things stand".
 
 ## Second review of the task order
 
-Due before #412 is claimed. The result will stand here.
+Done on 2026-12-25 by Kimi (another vendor than the author of the order), on the order after its last change (D-37), with #481, #484 and #485. It read every open task and all live links. **The order and its links hold: no missing blocked-by link was found.** It found seven texts that did not fit the order, and all seven are corrected: #392 waited for #391 in words only; #396 did not say how the practice repository switches Gate to active (now by a small drill PR the owner approves); #420 waited for a record that #401 writes in the same sitting, and re-checked a stage that belongs to #419; #421 AC5 contradicted itself; #431 looked for the import result in the wrong record; #440 had old counts. Nobody reviewed the corrections themselves.
 
 ## How this branch was made
 
 On 2026-12-25 the files were copied by shell from ignored working folders into a separate clone and committed as the agent App. The repository's edit guard allows edits only on `issue/`, `epic/`, `plan/` and `sync/` branches; the coordinating session allowed this one exception under the owner's delegation, because the branch holds copies and is never merged (D-40 in `shared/decisions-for-the-owner.md`).
 
-`SHA256SUMS` lists every file with its checksum. Patches, contracts and scripts are byte for byte the originals. New text: every `README.md`, `shared/decisions-for-the-owner.md`, `shared/open-points.md`, `gate-series/reviews.md` (recovered review findings) and `issue-380/owner-page-draft.md`. Changed copies: `shared/owner-steps.md` and `shared/lanes.md` (corrected, each says where), and the files below, where machine paths became `<worktree>`:
+`SHA256SUMS` lists every file with its checksum. Patches, contracts and scripts are byte for byte the originals. In ten texts under `issue-380/drill-text/` a session id became `{{SESSION_ID}}`; fill in your own. In `gate-series/lists/issue-edits.md` and `issue-380/s4a-prep/decisions.md` only the name of the deciding role changed. New text: every `README.md`, `shared/decisions-for-the-owner.md`, `shared/open-points.md`, `gate-series/reviews.md` (recovered review findings) and `issue-380/owner-page-draft.md`. Changed copies: `shared/owner-steps.md` and `shared/lanes.md` (corrected, each says where), and the files below, where machine paths became `<worktree>`:
 
 - `issue-380/draft/sitting-2.md`
 - `issue-380/s4a-prep/runbook.md`

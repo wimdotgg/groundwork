@@ -2,7 +2,7 @@
 
 State: 2026-12-25, after the reorder that cut waits in the later stages (`D-37` in `decisions-for-the-owner.md`). Live links win over this file.
 **Hold: nothing new starts until the owner says `continue`.** The tables say what is possible after that.
-Chain to #440: 35 steps (54 before this order, 38 after its second round). Chain to the first landing #426: 20 (39, then 23). Both counts predate #484 and #485 and the #383 > #384 order, and are not recounted.
+Chain to #440: 36 steps by `plan-lint` on 2026-12-25 (54 before this order). Chain to the first landing #426: 21.
 
 ## What can start, and when
 
@@ -17,7 +17,7 @@ Chain to #440: 35 steps (54 before this order, 38 after its second round). Chain
 | #380 closed | #381 | Owner sitting |
 | #379, #380, #381, #412, #418 closed | #382 | If #412 is late while the rest is done, turn the link between #382 and #412 around |
 | #382 merged | #383, #402 | |
-| #383 merged | #384, #387, #481 | #385 also needs #384 |
+| #383 merged | #384, #385, #387, #481, #485 | |
 | #381 closed, #383 merged | #485 | |
 | #384 merged | #484 | |
 | #384, #385, #387, #481, #484, #485 merged | #388 | |
@@ -49,9 +49,9 @@ Chain to #440: 35 steps (54 before this order, 38 after its second round). Chain
 | `scripts/groundwork/bootstrap-tree.test.mjs` | 415, 406, 437 |
 | `.github/CODEOWNERS` | 418, 382, 437 |
 
-## Longest remaining chain (35)
+## Longest remaining chain (36)
 
-410 > 411 > 412 > 382 > 383 > 384 > 385 > 388 > 390 > 391 > 393 > 395 > 396 > 399 > 400 > 405 > 406 > 408 > 409 > 419 > 426 > 389 > 427 > 428 > 429 > 430 > 431 > 432 > 433 > 397 > 434 > 435 > 436 > 437 > 438 > 440
+410 > 411 > 412 > 382 > 383 > 384 > 484 > 388 > 390 > 391 > 393 > 395 > 396 > 399 > 400 > 405 > 406 > 408 > 409 > 419 > 426 > 389 > 427 > 428 > 429 > 430 > 431 > 432 > 433 > 397 > 434 > 435 > 436 > 437 > 438 > 440
 
 ## Owner sittings that still cut it
 
@@ -82,7 +82,7 @@ Chain to #440: 35 steps (54 before this order, 38 after its second round). Chain
 
 ## Open, not done because of the hold
 
-- **Second review:** see `drafts/README.md`.
+- **Second review:** done on 2026-12-25, see `../README.md`.
 - **`owner-steps.md`:** corrected. A15, A18 and #420 are in sitting S3 with #401.
 - **Test App:** `D-38` is resolved by `D-39` (`decisions-for-the-owner.md`): no test App, key or environment in the stage 4A visit; #401 and #420 use the existing release App as keeper.
 - **S4A-4b and S4A-3c:** created as #485 and #484, and the Gate-draft issue edits are applied.

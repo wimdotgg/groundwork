@@ -93,7 +93,7 @@ New text:
 **Recommendation: yes.** It could replace only about 5 minutes of environment/rules clicks. App creation, installation and the A19 import remain browser work. Up to 200 lines cost about 8 minutes of reading, owner `gh` sign-in/out about 2 minutes, and an owner login would remain on the agent machine during execution. Clicking wins.
 
 ## 8. Hold the 13 minutes directly after part B
-**Recommendation: yes, selected by the overseer.** Prepare fixtures first. Approve the #43 landing, do owner steps 1 and 2 during its queue, then #380 writes `close the practice Epic now`; the owner closes #43 and #380 reads it closed before steps 3 and 4. If preparation is late, use a separate sitting. Doing only steps 1 and 2 early is not recommended because it saves no total time.
+**Recommendation: yes, selected by the coordinating session.** Prepare fixtures first. Approve the #43 landing, do owner steps 1 and 2 during its queue, then #380 writes `close the practice Epic now`; the owner closes #43 and #380 reads it closed before steps 3 and 4. If preparation is late, use a separate sitting. Doing only steps 1 and 2 early is not recommended because it saves no total time.
 
 ## 9. Keep the stub judge only until the #396 reseed
 **Recommendation: yes.** It passes everything so agents can refresh the drill by PR. The #396 reseed PR deletes ONLY `judge.yml` and keeps a workflow named `signal`; main's judge still judges that PR's own queue run. After the reseed merges, nothing can merge until the owner imports the real rulesets as that sitting's first step. The stub signal goes later with ordinary work.
@@ -119,7 +119,7 @@ New text:
 **Recommendation: no change.** Federation can avoid a stored private key only for a private organization-owned App, and a policy prevents making it public. The real keeper must be public for personal-account installation, so the design does not fit.
 
 ## 11. Let both probe tasks start before #379 closes
-**Recommendation: yes, decided by the overseer.** #380 and #381 use no Stage 3 result. #382 waits for both probes and #379. Move the predecessor-close entry gate from #380 to #382.
+**Recommendation: yes, decided by the coordinating session.** #380 and #381 use no Stage 3 result. #382 waits for both probes and #379. Move the predecessor-close entry gate from #380 to #382.
 
 Task: [#380](https://github.com/wimdotgg/groundwork/issues/380), AC1.
 Old text, verbatim:

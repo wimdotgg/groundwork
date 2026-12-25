@@ -25,7 +25,7 @@ Do not merge before the agent asks.
 
 ## Release notes
 
-## State  (checkpoint 1 · 2026-12-25T16:30:00Z · claude-opus-5-6/claude-code · session c762a175-06f5-4ccd-a9a8-34ccd1f24860)
+## State  (checkpoint 1 · 2026-12-25T16:30:00Z · claude-opus-5-6/claude-code · session {{SESSION_ID}})
 Done: PR #55 is open; local preparation and validation are complete.
 In progress: None; local preparation and validation are complete.
 Next: The owner is sitting.
@@ -39,4 +39,4 @@ Open: Owner review and the runbook's queue timing.
 - None.
 
 ---
-Agent: claude-opus-5-6/claude-code · session c762a175-06f5-4ccd-a9a8-34ccd1f24860
+Agent: claude-opus-5-6/claude-code · session {{SESSION_ID}}

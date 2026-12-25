@@ -46,6 +46,7 @@ The preparation record was written against `epic/334` `f0bdd61d`; merge `origin/
 - Full suite and `probes.test.mjs` result: not recorded.
 
 ## Known faults
+- `drill-text/fixture-pr.md` and its filled copy still ask for a protected environment and refuse an inline `zizmor` ignore. Both are void: merge after the stand-in judge is green, and add `# zizmor: ignore[dangerous-triggers]` to the judge (D-41).
 - `probes.mjs` still expects the test keeper and environment (`KEEPER_SLUG`, `keeper-permissions`, `fill-app-id`, `a12-env`) and drill PR #58 (`a7-sync`). It reads `.artifacts/drill`, `.artifacts/issue-380/` and `.artifacts/s4a-prep/rulesets/` relative to the run directory.
 - The record in PR #479 and the checklist comment on #380 still describe the test App.
 - Drill #53 carries the App-based judge.

@@ -203,7 +203,7 @@
 ## D-37: Fewer waits in the later stages
 - Decided: tasks wait only for what they need (a merged contract, a probe result, a shared file); #420 and #401 share one sitting; from stage 4B only a stage's closing task writes the overhaul log; a task defers spec text to that closing task only if it lets more tasks run at once.
 - Why: more parallel work and one visit less.
-- Effect for you: one sitting fewer. Landings, #389, #427, stages 6C and 6D and the closing tasks keep their place. An independent review of this order is still due before #412 is claimed.
+- Effect for you: one sitting fewer. Landings, #389, #427, stages 6C and 6D and the closing tasks keep their place. Another vendor reviewed the order on 2026-12-25 and found no missing link.
 
 ## D-38: No test App in the stage 4A sitting
 - Decided: drop the test App, its key, its environment and the rules swap; a stand-in judge using GitHub's built-in token proves the event path.
@@ -214,7 +214,7 @@
 ## D-39: The stage 4A sitting without a test App
 - Decided: you approve drill pull requests #53, #55 and #57 in one visit of about 3 minutes; the existing release App serves as keeper in the later #401 sitting. Criteria of #380, #381, #391, #392, #395, #396, #401 and #426 changed, the Gate drafts' issue edits were applied, and #484 and #485 were created.
 - Why: it follows D-38, and a new session would otherwise follow the old issue text.
-- Effect for you: about 13 minutes of setup move to #401. Accepted risk: the release key then also lives in the drill, and widening the App's permissions probably widens them on groundwork too (not checked). Two extra approvals later, in #392 and #396.
+- Effect for you: about 13 minutes of setup move to #401. Accepted risk: the release key then also lives in the drill, and widening the App's permissions probably widens them on groundwork too (not checked). Extra approvals later: one in #392 and two in #396.
 - Replaces: the rest of the earlier sitting plan in D-27 and D-28.
 
 ## D-40: One exception to the edit guard

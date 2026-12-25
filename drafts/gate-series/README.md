@@ -12,7 +12,7 @@ Drafted on 8dbe721; full suite green there; reviews incomplete; 0004 over 400 li
 | 0001, 0002 | #382 contract, config | none | none |
 | 0003 | #383 guidance, aggregation | #382 (issue link; no import) | none |
 | 0004 | #481 landing rules | #383 | none |
-| 0005 | #385 checks, size, integrity | #383 (issue also lists #384) | A9 |
+| 0005 | #385 checks, size, integrity | #383 | A9 |
 | 0006 | #485 owner approvals | #383 | A7, A9 |
 | 0007 | #387 review evidence | #383 | A7, A9 |
 | 0008 | #384 metadata rules | #382, #383 | none |

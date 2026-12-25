@@ -26,7 +26,7 @@ This fallback applies after the fixture merge and must then be updated from `mai
 
 ## Release notes
 
-## State  (checkpoint 1 · 2026-12-25T16:30:00Z · claude-opus-5-6/claude-code · session c762a175-06f5-4ccd-a9a8-34ccd1f24860)
+## State  (checkpoint 1 · 2026-12-25T16:30:00Z · claude-opus-5-6/claude-code · session {{SESSION_ID}})
 Done: Prepared the fallback issue, PR text and initial branch.
 In progress: None; initial-branch preparation and validation are complete.
 Next: Hold; after the fixture merge and failure classification, refresh from `main` exactly as described above.
@@ -40,4 +40,4 @@ Open: Whether the first signal requires this fallback.
 - None.
 
 ---
-Agent: claude-opus-5-6/claude-code · session c762a175-06f5-4ccd-a9a8-34ccd1f24860
+Agent: claude-opus-5-6/claude-code · session {{SESSION_ID}}

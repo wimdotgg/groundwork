@@ -13,7 +13,7 @@ Base 8dbe721; see [../gate-series/README.md](../gate-series/README.md) for the f
 node scripts/agent/token.mjs exec -- git am .artifacts/drafts/gate-series/patches/ordered/0005-*.patch
 ```
 
-On badcc58: `git am` succeeds with 0003 (with or without 0001, 0002) applied (no tests run). The patch imports nothing from #384, but the issue still lists it as a dependency.
+On badcc58: `git am` succeeds with 0003 (with or without 0001, 0002) applied (no tests run). The patch imports nothing from #384, and the issue no longer waits for it.
 
 ## Files here
 - `README.md`: this file. Patches, contract and lists are in `../gate-series/`.

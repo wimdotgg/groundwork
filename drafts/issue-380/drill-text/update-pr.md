@@ -22,7 +22,7 @@ Never merged; no issue; PR metadata is expected to be red.
 
 ## Release notes
 
-## State  (checkpoint 1 · 2026-12-25T16:30:00Z · claude-opus-5-6/claude-code · session c762a175-06f5-4ccd-a9a8-34ccd1f24860)
+## State  (checkpoint 1 · 2026-12-25T16:30:00Z · claude-opus-5-6/claude-code · session {{SESSION_ID}})
 Done: PR #57 is open; the local fixture is complete.
 In progress: None; the local fixture is complete.
 Next: The owner is sitting.
@@ -36,4 +36,4 @@ Open: Controlled A7 and A9 observations.
 - None.
 
 ---
-Agent: claude-opus-5-6/claude-code · session c762a175-06f5-4ccd-a9a8-34ccd1f24860
+Agent: claude-opus-5-6/claude-code · session {{SESSION_ID}}
