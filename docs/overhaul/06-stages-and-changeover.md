@@ -1,9 +1,9 @@
 # Context part 06: Stages and changeover
-This document defines the 12 approved overhaul stages (`S0` through `S6D`), the 98 tasks (six not planned), stage locks, transition bridges (`B1` through `B35`), changeover rules, stop/finish procedures, and baseline module disposition agreed on 2026-12-22.
+This document defines the 12 approved overhaul stages (`S0` through `S6D`), the 100 tasks (six not planned), stage locks, transition bridges (`B1` through `B35`), changeover rules, stop/finish procedures, and baseline module disposition agreed on 2026-12-22.
 
 ## Approved scope and epic shape
 
-The owner approved the entire overhaul plan (`S0` through `S6D`) on 2026-12-22: **1 Epic, 12 stage issues, and 95 tasks (108 issues total)**, now 98 tasks and 111 issues since #464, #467 and #477 (2026-12-25). Six tasks are not planned. Depth 3 is allowed because the Epic has more than 12 tasks.
+The owner approved the entire overhaul plan (`S0` through `S6D`) on 2026-12-22: **1 Epic, 12 stage issues, and 95 tasks (108 issues total)**, now 100 tasks and 113 issues since #464, #467, #477, #480 and #481 (2026-12-25). Six tasks are not planned. Depth 3 is allowed because the Epic has more than 12 tasks.
 
 The collecting branch is `epic/334`. The task tables below are historical, including their `Lands on` and `Blocked by` columns: every task collects on `epic/334` except `#426`, which lands on `main` before the conversion, and `#440`, which lands on `main` at the end. Live issues give current blockers and scope. `epic/339`, `epic/340`, `epic/342`, `epic/343` and `epic/344` in the tables below were planned and never created.
 `S2-8` (#368), `S3-LD` (#378), `S4A-6` (#386), `S5-LD` (#407), `S6A-LD` (#417) and `S6D-10` (#439) are not planned. Their rows record the replaced plan; do not claim them or create another collecting branch.
@@ -90,7 +90,7 @@ CI validators run from the PR base commit, so a PR is judged by existing base ru
 | `B19` | Config keys | `S4A-1`, `S5-1`, `S6B-3`, `S6D-8`, `S6D-F` | Unknown/missing key breaks config loader | `S4A-1` accepts old and new; keys leave config before loader; `accounts.agent` never changes; `S6D-8` removes `apps.admin` and `app:admin` together; `S6D-F` removes `legacyEpics` from config and loader | `S4A-1`, `S6B-3`, `S6D-8`, `S6D-F` |
 | `B20` | Settings keys | `S4B-8`, `S6B-1`, `S6B-3` | `settings-plan` reads PR settings with base loader | Land loader support one PR before new key (`S6B-1` before `S6B-3`) | `S6B-1` |
 | `B21` | Scripts run from worktree | `S2-2`, `S2-5`, `S4B-10`, `S6D-1` | Stale worktree uses old claim/check scripts | Always `git fetch`, then merge `origin/epic/334`, before claim/resume/ready | `S0-1`, all gates |
-| `B22` | `next` API call load | Epic size (98 tasks, 6 not planned) | ~11 calls per task risks API budget without retry | `S1A-3` skips blocked tasks from list payload; until then use `claim N` from the Epic | `S1A-3` |
+| `B22` | `next` API call load | Epic size (100 tasks, 6 not planned) | ~11 calls per task risks API budget without retry | `S1A-3` skips blocked tasks from list payload; until then use `claim N` from the Epic | `S1A-3` |
 | `B23` | `release --decision` | `S1A-2` | Never checks/sets `needs-decision` label | Refuse with next step if issue lacks `needs-decision` | `S1A-2` |
 | `B24` | Actions policy (`K2`) | `S1B-K2`, `S2-C` | Full settings sync could overwrite manual policy | Policy-as-code lands in `S1B-K2` before the `S2-C` drill import and the live apply in `#389`; read back after each | `S1B-K2`, `S2-C` |
 | `B25` | Edit hook (`S1B-H`) | `S1B-H` | Could block workers or probe notes | Allow on `issue/N`, `epic/N`, `plan/N`, `sync/N`, ignored paths, and outside repo; fail open with warning | `S1B-H` |
@@ -105,7 +105,7 @@ CI validators run from the PR base commit, so a PR is judged by existing base ru
 | `B34` | Landing lock | `S2-9`, `S4A-6` | A landing closes while sibling work remains open | `-LD` follows the branch tasks; `-C` follows `-LD`; the next stage follows `-C`; a landing closes only an open, unblocked leaf that blocks every other open stage task. Dropped 2026-12-23 with the stage branches | Every `-LD`, `S2-9`, `S4A-6` |
 | `B35` | Landing PR lifecycle | `S2-8`, `S2-9` | A landing is drafted, leased, or lost after a branch child merges | Landing PR is ready with no lease; `claim` and `release --decision` print the next step without changing it; `resolve-thread` accepts it; branch children close through `release --merged` and are not offered while open. Dropped 2026-12-23 with the stage branches | `S2-8` |
 
-## Stage breakdown and 98-task index (6 not planned)
+## Stage breakdown and 100-task index (6 not planned)
 
 Line numbers in `Touches` (`X*` expands to `X.mjs` and `X.test.mjs`) are estimated changed lines; `!` marks PRs exceeding 400 lines that require an exception.
 
@@ -191,7 +191,7 @@ Line numbers in `Touches` (`X*` expands to `X.mjs` and `X.test.mjs`) are estimat
 
 - **Owner steps:** no stage approval or PR `#333` recovery here. The owner reviews this stage at `#426`; `#389` recovers PR `#333` after that landing. **Back-out:** before `#426`, revert child squashes on `epic/334` in reverse. After `#426`, revert the landing squash on `main`; rolling back its K1 repair restores the PR `#333` block until re-applied.
 
-### Stage 4A (`S4A`): Build Gate beside today's checks (9 tasks)
+### Stage 4A (`S4A`): Build Gate beside today's checks (11 tasks)
 
 **Goal:** Build the keeper `Gate` evaluators and trusted `workflow_run` workflows (`E5`), off by default unless `GATE_MODE` is `shadow` or `active`. Includes `S4A-Q1` (second-agent review on `main` PRs including Dependabot PRs, not release PRs). Absorbs gate check into `S4A-P1`.
 
@@ -206,6 +206,8 @@ Line numbers in `Touches` (`X*` expands to `X.mjs` and `X.test.mjs`) are estimat
 | `S4A-6` | Judge stage landings for label-accepted epics | Feature S | 220 | `S4A-4` | `scripts/gate/metadata*`, `checks*`, `scripts/ci/fixtures/gate.json`, `docs/spec.md` | Stage landing support | `epic/340` |
 | `S4A-Q1` | Second-agent review evidence in `Gate` | Feature M | 180 | `S4A-4` | `scripts/gate/review*` | `Q5 = B` PR a (Dependabot yes, release no; config supports both) | `epic/340` |
 | `S4A-5` | Trusted workflows and CLI, off by default | Feature M | 400 | `S4A-Q1`, `S4A-6` | `scripts/gate/main*`, `.github/workflows/gate-signal.yml`, `.github/workflows/gate.yml`, `scripts/ci/fixtures/pr-metadata.json`, `docs/spec.md` | 4 PR 5 | `epic/340` |
+| `S4A-6` | fix(agent): apply the footer rule and close gaps in the agent scripts (S4A-6) (#480) | Bug M | - | none | `scripts/agent/claim*`, `release*`, `review-queue*`, `checkpoint*`, `resolve-thread*`, `scripts/lib/issue-model*`, `markdown*` | #480 | `epic/334` |
+| `S4A-3b` | feat(gate): refuse incomplete landings and hidden release notes (S4A-3b) (#481) | Feature M | 300 | #383 | `scripts/gate/landing*` | #481 | `epic/334` |
 | `S4A-LD` | Land stage 4A on `main` | Chore S | 0 | `S4A-5` | none of its own; lands `epic/340` | Stage landing | `main` |
 | `S4A-C` | Stage 4A evidence (closes `S4A`) | Chore S | 80 | `S4A-LD` | `docs/workflow.md`, `docs/overhaul/log.md` | Closing | `main` |
 
