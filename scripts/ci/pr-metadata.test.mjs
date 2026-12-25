@@ -50,8 +50,16 @@ function merge(base, overrides) {
   }
   return base;
 }
-function withDefaults(facts) {
+function fixtureCommitMessage(type) {
+  if (type === 'missing') return 'Dependabot update without a trailer';
+  const entry = { 'dependency-name': 'x', 'dependency-version': '1.3.0' };
+  if (type !== null) entry['update-type'] = `version-update:semver-${type}`;
+  return trailerMessage([entry]);
+}
+
+function withDefaults(facts, commitTypes) {
   if (facts.pr && facts.pr.baseRef === undefined) facts.pr.baseRef = 'main';
+  facts.commitMessages = commitTypes?.map(fixtureCommitMessage) ?? facts.commitMessages ?? [];
   if (!facts.issue) return facts;
   const ancestors = facts.issue.ancestors.map((ancestor) => (
     ancestor.type === 'Epic' && !Object.hasOwn(ancestor, 'criterionIds') ? { ...ancestor, criterionIds: ['E1'] } : ancestor
@@ -60,8 +68,8 @@ function withDefaults(facts) {
   return { ...facts, expectedBase, issue: { ...facts.issue, ancestors } };
 }
 
-async function factsFor(testCase) {
-  if (testCase.facts) return withDefaults(testCase.facts);
+async function factsFor(testCase, calls) {
+  if (testCase.facts) return withDefaults(testCase.facts, testCase.commitTypes);
   const routes = structuredClone(testCase.routes);
   for (const response of Object.values(routes ?? {})) {
     if (response.data?.type?.name === 'Epic' && !response.data.body) response.data.body = '## Success criteria\n- [ ] E1 done\n';
@@ -76,7 +84,13 @@ async function factsFor(testCase) {
       routes[`GET /repos/wimdotgg/groundwork/git/ref/heads/epic/${number}`] ??= { status: 404, data: {}, headers: {} };
     }
   }
-  const client = routes ? createFixtureClient(routes) : undefined;
+  for (const response of Object.values(routes ?? {})) {
+    if (!Array.isArray(response.data) || !testCase.commitTypes) continue;
+    response.data.forEach((commit, index) => {
+      if (commit.commit) commit.commit.message = fixtureCommitMessage(testCase.commitTypes[index]);
+    });
+  }
+  const client = routes ? createFixtureClient(routes, { onCall: (call) => calls?.push(call.path) }) : undefined;
   const { eventName, payload, env } = testCase;
   return collect({ eventName, payload, env, repo: REPO, client, config, root });
 }
@@ -191,7 +205,9 @@ const UPDATE_TYPE_CASES = [
 
 for (const [description, title, body, expected] of UPDATE_TYPE_CASES) {
   test(`dependabotUpdateType: ${description}`, () => {
-    assert.equal(dependabotUpdateType(title, body), expected);
+    const entry = { 'dependency-name': 'x', ...(description.startsWith('a digit-led') ? {} : { 'update-type': `version-update:semver-${expected}` }) };
+    const messages = description.startsWith('no version pair') ? ['no trailer'] : [trailerMessage([entry])];
+    assert.equal(dependabotUpdateType(title, body, messages), expected);
   });
 }
 
@@ -226,6 +242,57 @@ test('SHA-only update without update-type fails closed', () => {
 });
 
 const execute = promisify(execFile);
+
+const validTrailer = (type = 'minor', name = 'x') => trailerMessage([{ 'dependency-name': name, 'update-type': `version-update:semver-${type}` }]);
+const trailerCases = [
+  ['#322 group without a table', 'bump the minor-and-patch group', '', [validTrailer()], 'minor'],
+  ['mixed entry without update-type', 'bump x', '', [trailerMessage([{ 'dependency-name': 'x', 'update-type': 'version-update:semver-minor' }, { 'dependency-name': 'y' }])], 'major'],
+  ['absent trailer', 'bump x', '', ['no trailer'], 'major'],
+  ['missing trailer terminator', 'bump x', '', [validTrailer().replace('\n...', '')], 'major'],
+  ['unknown severity', 'bump x', '', [validTrailer().replace('semver-minor', 'semver-unknown')], 'major'],
+  ['duplicate update-type', 'bump x', '', [validTrailer().replace('  update-type: version-update:semver-minor', '  update-type: version-update:semver-minor\n  update-type: version-update:semver-minor')], 'major'],
+  ['two trailers', 'bump x', '', [`${validTrailer()}\n${validTrailer()}`], 'major'],
+  ['empty commit set', 'bump x', '', [], 'major'],
+  ['second commit without trailer', 'bump x', '', [validTrailer('patch'), 'no trailer'], 'major'],
+  ['title higher than trailer', 'bump x from 1.0.0 to 2.0.0', '', [validTrailer()], 'major'],
+  ['title lower than trailer', 'bump x from 1.0.0 to 1.0.1', '', [validTrailer()], 'major'],
+  ['table disagreement', 'bump x', '| Package | From | To |\n| x | 1.0.0 | 2.0.0 |', [validTrailer()], 'major'],
+  ['table in details ignored', 'bump x', '<details>\n| Package | From | To |\n| x | 1.0.0 | 2.0.0 |', [validTrailer()], 'minor'],
+  ['group name alone', 'bump the minor-and-patch group', '', ['no trailer'], 'major'],
+  ['quoted scoped name and CRLF', 'bump @types/node', '', [validTrailer('patch', '"@types/node"').replaceAll('\n', '\r\n')], 'patch'],
+];
+for (const [description, title, body, messages, expected] of trailerCases)
+  test(`commit trailers: ${description}`, () => assert.equal(dependabotUpdateType(title, body, messages), expected));
+
+test('collect reads commit messages with exactly one commits call', async () => {
+  const testCase = structuredClone(cases.find((entry) => entry.description.startsWith('end-to-end: Dependabot minor update with dependencies applied by Dependabot')));
+  const calls = [], facts = await factsFor(testCase, calls);
+  assert.match(facts.commitMessages[0], /updated-dependencies:/); assert.equal(calls.filter((call) => call.includes('/pulls/7/commits')).length, 1);
+});
+
+test('#322 and #333 pass evaluate with minor trailer evidence; 250 commits are refused', () => {
+  const base = cases.find((entry) => entry.description === 'dependabot exemption: grouped minor and patch updates -> pass').facts;
+  const group = withDefaults(structuredClone(base), ['minor']);
+  assert.match(evaluate(group, config).details, /Exempt: minor/);
+  const types = ['minor', 'minor', 'patch', 'minor', 'patch'], names = ['actions/setup-node', 'actions/checkout', 'c', 'd', 'e'];
+  const entries = types.map((type, index) => ({ 'dependency-name': names[index], 'update-type': `version-update:semver-${type}` }));
+  const rows = types.map((type, index) => `| ${names[index]} | 1.0.0 | ${type === 'minor' ? '1.1.0' : '1.0.1'} |`);
+  Object.assign(group.pr, { title: 'build: bump the minor-and-patch group across 1 directory with 5 updates',
+    body: `| Package | From | To |\n${rows.join('\n')}\n<details>bump actions/setup-node from 6 to 7</details>` });
+  group.commitMessages = [trailerMessage(entries)];
+  assert.match(evaluate(group, config).details, /Exempt: minor/);
+  group.commitAuthors = Array(250).fill('dependabot[bot]'); group.commitMessages = Array(250).fill(validTrailer());
+  const refused = evaluate(group, config); assert.equal(refused.conclusion, 'fail');
+  assert.match(refused.errors.join('\n'), /250 commits.*split the PR.*Closes #N/);
+});
+
+test('major and unclear refusals name the cause and the Chore-issue next step', () => {
+  const base = cases.find((entry) => entry.description === 'dependabot exemption: minor update -> pass without an issue').facts;
+  for (const [messages, cause] of [[[validTrailer('major')], /dependency `x` has a major update-type/], [['no trailer'], /unclear/]]) {
+    const facts = withDefaults(structuredClone(base)); facts.commitMessages = messages; facts.pr.title = 'bump x';
+    const errors = evaluate(facts, config).errors.join('\n'); assert.match(errors, cause); assert.match(errors, /edit the PR body to add `Closes #N` for a Chore issue/);
+  }
+});
 
 test('landingSquashMessage returns only deliberate Release notes and survives a real Git commit', async (t) => {
   for (const [body, notes] of [['', ''], ['Epic: #3\n## Release notes\n- Added the lane.', '- Added the lane.'],
