@@ -88,6 +88,7 @@ const MAX_LISTED_COMMITS = 250;
 const TRAILER_HEADER = 'updated-dependencies:';
 const TRAILER_KEYS = new Set(['dependency-name', 'dependency-version', 'dependency-type', 'update-type', 'dependency-group']);
 const TRAILER_FIELD = /^(?:- |  )([a-z-]+): (.*)$/;
+const TRAILER_ENTRY = /^(?:- dependency-name:|update-type:)/;
 const TRAILER_UPDATE_TYPE = /^version-update:semver-(major|minor|patch)$/;
 const EVIDENCE_HEADER = /^evidence/i;
 const HTML_ENTITY = /&#?\w+;/g;
@@ -441,13 +442,12 @@ function structuralUpdateType(title, body) {
 
 function parseTrailer(message) {
   const lines = String(message ?? '').replace(/\r\n?/g, '\n').split('\n');
-  const headers = lines.flatMap((line, index) => line === TRAILER_HEADER ? [index] : []);
-  const starts = headers.filter((index) => index > 0 && lines[index - 1] === '---');
-  if (headers.length !== 1 || starts.length !== 1) return { error: 'expected exactly one --- / updated-dependencies trailer' };
+  const headers = lines.flatMap((line, index) => line.trim().toLowerCase() === TRAILER_HEADER ? [index] : []), starts = headers.filter((index) => index > 0 && lines[index - 1] === '---');
+  if (headers.length !== 1 || starts.length !== 1 || lines[starts[0]] !== TRAILER_HEADER) return { error: 'expected exactly one --- / updated-dependencies trailer' };
   const entries = []; let entry = null;
   for (let index = starts[0] + 1; index < lines.length; index++) {
     const line = lines[index];
-    if (line === '...') return validateTrailerEntries(entries);
+    if (line === '...') return validateTrailerEntries(entries, lines.find((candidate, position) => (position < starts[0] || position > index) && TRAILER_ENTRY.test(candidate.trim())));
     const match = TRAILER_FIELD.exec(line);
     if (!match || !TRAILER_KEYS.has(match[1])) return { error: `unknown trailer line ${inlineCode(line)}` };
     if (line.startsWith('- ')) entries.push(entry = {});
@@ -457,7 +457,8 @@ function parseTrailer(message) {
   return { error: 'trailer has no closing ... line' };
 }
 
-function validateTrailerEntries(entries) {
+function validateTrailerEntries(entries, outside) {
+  if (outside !== undefined) return { error: `trailer entry outside the block ${inlineCode(outside)}` };
   if (entries.length === 0) return { error: 'trailer has no dependency entries' };
   const validated = [];
   for (const [index, entry] of entries.entries()) {
@@ -484,11 +485,9 @@ function classifyDependabotUpdate(title, body, commitMessages = []) {
     if (UPDATE_RANK[entry.updateType] > UPDATE_RANK[updateType]) updateType = entry.updateType;
   }
   const structural = structuralUpdateType(title, body);
-  if (structural && structural !== updateType) {
-    return { updateType: 'major', reason: `title/table evidence is ${structural} but trailer evidence is ${updateType}, so they disagree` };
-  }
+  if (structural && structural !== updateType) return { updateType: 'major', reason: `title/table evidence is ${structural} but trailer evidence is ${updateType}, so they disagree`, majorEntry };
   const reason = majorEntry ? `dependency ${inlineCode(majorEntry.name)} has a major update-type` : '';
-  return { updateType, reason };
+  return { updateType, reason, majorEntry };
 }
 
 /** Highest valid trailer severity, with missing, malformed or conflicting evidence failed closed as major. */
@@ -512,44 +511,22 @@ function isVoidedNoIssue(facts) {
   return hasLabel(facts.pr.validLabels, NO_ISSUE_LABEL) && NO_ISSUE_VOIDING_ACTIONS.has(facts.action);
 }
 
-function isMinorDependabotUpdate(pr, config, updateType) {
-  return isDependabotAuthor(pr.author, config) && hasLabel(pr.validLabels, DEPENDENCIES_LABEL) && updateType !== 'major';
+function dependabotRefusal(facts, config, classification) {
+  if (!isDependabotAuthor(facts.pr.author, config) || !hasLabel(facts.pr.validLabels, DEPENDENCIES_LABEL)) return null;
+  const next = 'edit the PR body to add `Closes #N` for a Chore issue';
+  if (facts.commitAuthors.length === 0) return `Dependabot exemption refused: every commit on the PR must be authored by dependabot[bot]; ${next}`;
+  if (facts.commitAuthors.length >= MAX_LISTED_COMMITS) return `Dependabot exemption refused: ${facts.commitAuthors.length} commits may truncate authorship evidence; split the PR or ${next}`;
+  if (classification.majorEntry) return `Dependabot update refused: ${classification.reason}; ${next}`;
+  const dependabot = resolveActor(DEPENDABOT_ACTOR, config), foreign = facts.commitAuthors.findIndex((login) => !sameLogin(login, dependabot));
+  if (foreign !== -1) return `Dependabot exemption refused: every commit on the PR must be authored by dependabot[bot]; commit ${foreign + 1} was authored by ${inlineCode(facts.commitAuthors[foreign] || 'unknown')}; remove the foreign commits or ${next}`;
+  if (classification.updateType === 'major') return `Dependabot update refused: ${classification.reason}; ${next}`;
+  if (facts.renamedBy.some((login) => !sameLogin(login, dependabot))) return `Dependabot exemption refused: the PR title was renamed by someone other than dependabot[bot]; ${next}`;
+  return null;
 }
 
-// Dependabot's own title and body are what dependabotUpdateType reads, so anyone else's commit or rename voids the
-// exemption. Body edits are not tracked: the timeline records no edit actor, and a lowered update type needs write access.
-function dependabotTamperErrors(facts, config, updateType) {
-  if (!isDependabotAuthor(facts.pr.author, config) || !hasLabel(facts.pr.validLabels, DEPENDENCIES_LABEL)) return [];
-  const next = 'remove the foreign commits or edit the PR body to add `Closes #N` for a Chore issue';
-  if (facts.commitAuthors.length === 0 && (updateType !== 'major' || facts.issue?.type !== DEPENDABOT_REQUIRED_ISSUE_TYPE)) {
-    return [`Dependabot exemption refused: every commit on the PR must be authored by dependabot[bot]; ${next}`];
-  }
-  if (!isMinorDependabotUpdate(facts.pr, config, updateType)) return [];
-  if (facts.commitAuthors.length >= MAX_LISTED_COMMITS) {
-    return [`Dependabot exemption refused: ${facts.commitAuthors.length} commits may truncate authorship evidence; split the PR or add \`Closes #N\` for a Chore issue`];
-  }
-  if (!dependabotCommitsAreTrusted(facts.commitAuthors, config)) {
-    return [`Dependabot exemption refused: every commit on the PR must be authored by dependabot[bot]; ${next}`];
-  }
-  const dependabot = resolveActor(DEPENDABOT_ACTOR, config);
-  if (facts.renamedBy.some((login) => !sameLogin(login, dependabot))) {
-    return ['Dependabot exemption refused: the PR title was renamed by someone other than dependabot[bot]; restore Dependabot\'s title or add `Closes #N` for a Chore issue'];
-  }
-  return [];
-}
-
-function dependabotClassificationErrors(facts, config) {
-  if (!isDependabotAuthor(facts.pr.author, config) || !hasLabel(facts.pr.validLabels, DEPENDENCIES_LABEL) || facts.issue?.type === DEPENDABOT_REQUIRED_ISSUE_TYPE) return [];
-  const { updateType, reason } = classifyDependabotUpdate(facts.pr.title, facts.pr.body, facts.commitMessages);
-  if (updateType !== 'major') return [];
-  return [`Dependabot update refused: ${reason}; edit the PR body to add \`Closes #N\` for a Chore issue`];
-}
-
-function exemptionReason(facts, config, updateType) {
+function exemptionReason(facts, config, dependabot) {
   const { author, validLabels: valid } = facts.pr;
-  if (isMinorDependabotUpdate(facts.pr, config, updateType) && dependabotTamperErrors(facts, config, updateType).length === 0) {
-    return `${updateType} dependency update by Dependabot, proven by commit trailers`;
-  }
+  if (isDependabotAuthor(author, config) && hasLabel(valid, DEPENDENCIES_LABEL) && dependabot.updateType !== 'major' && dependabot.refusal === null) return `${dependabot.updateType} dependency update by Dependabot, proven by commit trailers`;
   if (hasLabel(valid, AUTOMATED_LABEL) && sameLogin(author, resolveActor(RELEASE_ACTOR, config))) {
     return 'release automation PR';
   }
@@ -878,9 +855,10 @@ function pairDetails(facts) {
 export function evaluate(facts, config) {
   if (facts.eventName === MERGE_GROUP_EVENT) return result('skip');
   if (!facts.pr) return result('fail', { errors: ['The event carries no pull request'] });
-  const updateType = isDependabotAuthor(facts.pr.author, config)
-    ? dependabotUpdateType(facts.pr.title, facts.pr.body, facts.commitMessages) : 'major';
-  const exemption = exemptionReason(facts, config, updateType);
+  const classification = isDependabotAuthor(facts.pr.author, config)
+    ? classifyDependabotUpdate(facts.pr.title, facts.pr.body, facts.commitMessages) : { updateType: 'major' };
+  const dependabot = { ...classification, refusal: dependabotRefusal(facts, config, classification) };
+  const exemption = exemptionReason(facts, config, dependabot);
   if (exemption !== null) return result('pass', { details: `Exempt: ${exemption}.` });
   const isDependabot = isDependabotAuthor(facts.pr.author, config);
   if (facts.pair) {
@@ -889,8 +867,8 @@ export function evaluate(facts, config) {
     return result(errors.length === 0 ? 'pass' : 'fail', { errors, warnings: titleProblems.warnings, details: pairDetails(facts) });
   }
   const evidence = evidenceTable(facts.pr.body);
-  const errors = [...staleNoIssueError(facts), ...dependabotTamperErrors(facts, config, updateType),
-    ...dependabotClassificationErrors(facts, config), ...closingRefErrors(facts)];
+  const refusals = dependabot.refusal && facts.issue?.type !== DEPENDABOT_REQUIRED_ISSUE_TYPE ? [dependabot.refusal] : [];
+  const errors = [...staleNoIssueError(facts), ...refusals, ...closingRefErrors(facts)];
   if (facts.issue) errors.push(...issueErrors(facts.issue, config), ...standaloneBaseErrors(facts, config));
   if (!isDependabot) errors.push(...taskBaseErrors(facts));
   if (isDependabot) errors.push(...dependabotIssueErrors(facts.issue));

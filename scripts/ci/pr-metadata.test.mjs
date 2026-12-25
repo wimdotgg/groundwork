@@ -190,17 +190,17 @@ const UPDATE_TYPE_CASES = [
   ['single patch pair', 'Bump a from 1.2.3 to 1.2.4', '', 'patch'],
   ['single minor pair', 'Bump a from 1.2.3 to 1.3.0', '', 'minor'],
   ['single major pair', 'Bump a from 1.2.3 to 2.0.0', '', 'major'],
-  ['largest pair wins across title and body', 'Bump a from 1.0.0 to 1.0.1', 'Updates `b` from 3.1.0 to 4.0.0.', 'major'],
-  ['v prefix, code spans and a trailing period', 'Bump a', 'Bumps a from `v1.2.3` to `v1.4.0`.', 'minor'],
+  ['largest pair wins across title and body', 'Bump a from 1.0.0 to 1.0.1', '| Package | From | To |\n| b | 3.1.0 | 4.0.0 |', 'major'],
+  ['v prefix, code spans and a trailing period', 'Bumps a from `v1.2.3` to `v1.4.0`.', '', 'minor'],
   ['two-part versions', 'Bump a from 2.1 to 3.0', '', 'major'],
   ['prerelease suffix', 'Bump a from 1.2.3-beta.1 to 1.2.3', '', 'patch'],
   ['pairs that are not versions are ignored', 'Bump a from 1.0.0 to 1.1.0', 'migrate from express to fastify', 'minor'],
   ['no version pair is unknown and fails closed', 'Bump a', 'no pairs here', 'major'],
-  ['link syntax around versions', 'Bump a', 'Updates [a](https://x.test) from [1.0.0](https://y.test) to [1.2.0](https://z.test)', 'minor'],
+  ['link syntax around versions', 'Updates [a](https://x.test) from [1.0.0](https://y.test) to [1.2.0](https://z.test)', '', 'minor'],
   ['From/To table rows', 'Bump the group', '| Package | From | To |\n| --- | --- | --- |\n| [a](https://x.test) | `1.0.0` | `1.0.1` |\n| b | `2.0.0` | `3.0.0` |', 'major'],
   ['table rows without a From/To header are not read', 'Bump a from 1.0.0 to 1.0.1', '| a | 1.0.0 | 9.0.0 |', 'patch'],
   ['a digit-led pair that does not parse is major', 'Bump a from 1.0.0 to 1.0.1', 'from 2fa to 3ds', 'major'],
-  ['HTML tags around versions', 'Bump a', 'from <code>1.0.0</code> to <code>1.1.0</code>', 'minor'],
+  ['HTML tags around versions', 'from <code>1.0.0</code> to <code>1.1.0</code>', '', 'minor'],
 ];
 
 for (const [description, title, body, expected] of UPDATE_TYPE_CASES) {
@@ -208,6 +208,9 @@ for (const [description, title, body, expected] of UPDATE_TYPE_CASES) {
     const entry = { 'dependency-name': 'x', ...(description.startsWith('a digit-led') ? {} : { 'update-type': `version-update:semver-${expected}` }) };
     const messages = description.startsWith('no version pair') ? ['no trailer'] : [trailerMessage([entry])];
     assert.equal(dependabotUpdateType(title, body, messages), expected);
+    if (description.startsWith('no version pair')) return;
+    const pairSeverity = description.startsWith('a digit-led') ? 'patch' : expected;
+    for (const severity of ['patch', 'minor', 'major']) assert.equal(dependabotUpdateType(title, body, [trailerMessage([{ 'dependency-name': 'x', 'update-type': `version-update:semver-${severity}` }])]), severity === pairSeverity ? severity : 'major');
   });
 }
 
@@ -254,6 +257,8 @@ const trailerCases = [
   ['two trailers', 'bump x', '', [`${validTrailer()}\n${validTrailer()}`], 'major'],
   ['empty commit set', 'bump x', '', [], 'major'],
   ['second commit without trailer', 'bump x', '', [validTrailer('patch'), 'no trailer'], 'major'],
+  ['near-miss major header beside a valid minor trailer', 'bump x', '', [`${validTrailer('minor')}\n---\nupdated-dependencies: \n- dependency-name: y\n  update-type: version-update:semver-major\n...`], 'major'],
+  ['major entry after the trailer terminator', 'bump x', '', [`${validTrailer('minor')}\n- dependency-name: y\n  update-type: version-update:semver-major`], 'major'],
   ['title higher than trailer', 'bump x from 1.0.0 to 2.0.0', '', [validTrailer()], 'major'],
   ['title lower than trailer', 'bump x from 1.0.0 to 1.0.1', '', [validTrailer()], 'major'],
   ['table disagreement', 'bump x', '| Package | From | To |\n| x | 1.0.0 | 2.0.0 |', [validTrailer()], 'major'],
@@ -284,6 +289,15 @@ test('#322 and #333 pass evaluate with minor trailer evidence; 250 commits are r
   group.commitAuthors = Array(250).fill('dependabot[bot]'); group.commitMessages = Array(250).fill(validTrailer());
   const refused = evaluate(group, config); assert.equal(refused.conclusion, 'fail');
   assert.match(refused.errors.join('\n'), /250 commits.*split the PR.*Closes #N/);
+});
+test('foreign commits are named, real majors avoid exemption refusal, and valid Chore issues decide', () => {
+  const foreign = cases.find((entry) => entry.description === 'dependabot commits: a human commit among them -> exemption refused, fail'), major = cases.find((entry) => entry.description.startsWith('dependabot rename: a major update is judged'));
+  assert.match(evaluate(withDefaults(structuredClone(foreign.facts), foreign.commitTypes), config).errors.join('\n'), /commit 2.*`wimdotgg-agent\[bot\]`/); assert.doesNotMatch(evaluate(withDefaults(structuredClone(major.facts), major.commitTypes), config).errors.join('\n'), /exemption refused/);
+  const base = structuredClone(cases.find((entry) => entry.description === 'dependabot issue type: Closes a Chore issue -> pass').facts); Object.assign(base.pr, { title: 'build(deps): bump x from 1.2.3 to 1.3.0', body: 'Closes #8' });
+  for (const scenario of [{ commitAuthors: ['dependabot[bot]', 'human'], commitMessages: [validTrailer(), validTrailer()] }, { renamedBy: ['human'] }, { commitAuthors: Array(250).fill('dependabot[bot]'), commitMessages: Array(250).fill(validTrailer()) }]) {
+    const facts = Object.assign(withDefaults(structuredClone(base)), { commitAuthors: ['dependabot[bot]'], commitMessages: [validTrailer()], renamedBy: [] }, scenario);
+    const result = evaluate(facts, config); assert.equal(result.conclusion, 'pass'); assert.doesNotMatch(result.details, /Exempt/);
+  }
 });
 
 test('major and unclear refusals name the cause and the Chore-issue next step', () => {
