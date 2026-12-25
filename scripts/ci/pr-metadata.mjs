@@ -88,7 +88,7 @@ const MAX_LISTED_COMMITS = 250;
 const TRAILER_HEADER = 'updated-dependencies:';
 const TRAILER_KEYS = new Set(['dependency-name', 'dependency-version', 'dependency-type', 'update-type', 'dependency-group']);
 const TRAILER_FIELD = /^(?:- |  )([a-z-]+): (.*)$/;
-const TRAILER_ENTRY = /^(?:- dependency-name:|update-type:)/;
+const TRAILER_ENTRY = /^(?:-\s*)?["']?(?:dependency-name|update-type)["']?\s*:/i;
 const TRAILER_UPDATE_TYPE = /^version-update:semver-(major|minor|patch)$/;
 const EVIDENCE_HEADER = /^evidence/i;
 const HTML_ENTITY = /&#?\w+;/g;
@@ -514,11 +514,11 @@ function isVoidedNoIssue(facts) {
 function dependabotRefusal(facts, config, classification) {
   if (!isDependabotAuthor(facts.pr.author, config) || !hasLabel(facts.pr.validLabels, DEPENDENCIES_LABEL)) return null;
   const next = 'edit the PR body to add `Closes #N` for a Chore issue';
-  if (facts.commitAuthors.length === 0) return `Dependabot exemption refused: every commit on the PR must be authored by dependabot[bot]; ${next}`;
+  if (facts.commitAuthors.length === 0) return `Dependabot exemption refused: no commits were read; every commit on the PR must be authored by dependabot[bot]; rerun the check, or add \`Closes #N\` for a Chore issue`;
   if (facts.commitAuthors.length >= MAX_LISTED_COMMITS) return `Dependabot exemption refused: ${facts.commitAuthors.length} commits may truncate authorship evidence; split the PR or ${next}`;
   if (classification.majorEntry) return `Dependabot update refused: ${classification.reason}; ${next}`;
   const dependabot = resolveActor(DEPENDABOT_ACTOR, config), foreign = facts.commitAuthors.findIndex((login) => !sameLogin(login, dependabot));
-  if (foreign !== -1) return `Dependabot exemption refused: every commit on the PR must be authored by dependabot[bot]; commit ${foreign + 1} was authored by ${inlineCode(facts.commitAuthors[foreign] || 'unknown')}; remove the foreign commits or ${next}`;
+  if (foreign !== -1) return `Dependabot exemption refused: every commit on the PR must be authored by dependabot[bot]; commit ${foreign + 1} was authored by ${inlineCode(facts.commitAuthors[foreign] || 'unknown')}; ${next}`;
   if (classification.updateType === 'major') return `Dependabot update refused: ${classification.reason}; ${next}`;
   if (facts.renamedBy.some((login) => !sameLogin(login, dependabot))) return `Dependabot exemption refused: the PR title was renamed by someone other than dependabot[bot]; ${next}`;
   return null;

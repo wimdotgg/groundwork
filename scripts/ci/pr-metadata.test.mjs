@@ -194,7 +194,7 @@ const UPDATE_TYPE_CASES = [
   ['v prefix, code spans and a trailing period', 'Bumps a from `v1.2.3` to `v1.4.0`.', '', 'minor'],
   ['two-part versions', 'Bump a from 2.1 to 3.0', '', 'major'],
   ['prerelease suffix', 'Bump a from 1.2.3-beta.1 to 1.2.3', '', 'patch'],
-  ['pairs that are not versions are ignored', 'Bump a from 1.0.0 to 1.1.0', 'migrate from express to fastify', 'minor'],
+  ['pairs that are not versions are ignored', 'Bump a from 1.0.0 to 1.1.0 and migrate from express to fastify', '', 'minor'],
   ['no version pair is unknown and fails closed', 'Bump a', 'no pairs here', 'major'],
   ['link syntax around versions', 'Updates [a](https://x.test) from [1.0.0](https://y.test) to [1.2.0](https://z.test)', '', 'minor'],
   ['From/To table rows', 'Bump the group', '| Package | From | To |\n| --- | --- | --- |\n| [a](https://x.test) | `1.0.0` | `1.0.1` |\n| b | `2.0.0` | `3.0.0` |', 'major'],
@@ -238,10 +238,8 @@ test('#333-shaped quoted majors do not override minor trailers', () => {
 });
 
 test('SHA-only update without update-type fails closed', () => {
-  const title = 'build: bump actions/checkout from 3d3c42e to a1b0c9d';
-  const body = '<details><summary>Release notes</summary><p>bump actions/checkout from 1.2.0 to 1.3.0</p></details>';
-  const entries = [{ 'dependency-name': 'actions/checkout', 'dependency-version': 'a1b0c9d', 'dependency-type': 'direct:production' }];
-  assert.equal(dependabotUpdateType(title, body, [trailerMessage(entries)]), 'major');
+  const title = 'build: bump actions/checkout from 3d3c42e to a1b0c9d', body = '<details><summary>Release notes</summary><p>bump actions/checkout from 1.2.0 to 1.3.0</p></details>';
+  const entries = [{ 'dependency-name': 'actions/checkout', 'dependency-version': 'a1b0c9d', 'dependency-type': 'direct:production' }]; assert.equal(dependabotUpdateType(title, body, [trailerMessage(entries)]), 'major');
 });
 
 const execute = promisify(execFile);
@@ -258,7 +256,7 @@ const trailerCases = [
   ['empty commit set', 'bump x', '', [], 'major'],
   ['second commit without trailer', 'bump x', '', [validTrailer('patch'), 'no trailer'], 'major'],
   ['near-miss major header beside a valid minor trailer', 'bump x', '', [`${validTrailer('minor')}\n---\nupdated-dependencies: \n- dependency-name: y\n  update-type: version-update:semver-major\n...`], 'major'],
-  ['major entry after the trailer terminator', 'bump x', '', [`${validTrailer('minor')}\n- dependency-name: y\n  update-type: version-update:semver-major`], 'major'],
+  ['major entry after the trailer terminator', 'bump x', '', [`${validTrailer('minor')}\n- dependency-name: y\n  update-type: version-update:semver-major`], 'major'], ['update-type first after the trailer terminator', 'bump x', '', [`${validTrailer('minor')}\n- update-type: version-update:semver-major\n  dependency-name: y`], 'major'],
   ['title higher than trailer', 'bump x from 1.0.0 to 2.0.0', '', [validTrailer()], 'major'],
   ['title lower than trailer', 'bump x from 1.0.0 to 1.0.1', '', [validTrailer()], 'major'],
   ['table disagreement', 'bump x', '| Package | From | To |\n| x | 1.0.0 | 2.0.0 |', [validTrailer()], 'major'],
