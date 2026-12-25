@@ -64,7 +64,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
 - All roles act as the agent App (see Identity); the session id separates them. Skills live in `.claude/skills/groundwork-*`.
 - Worker resolves each review thread after fixing or answering, with `resolve-thread` (never a `gh api` write), and logs it in `## Review log`.
 - Reviewer starts each review with `Reviewer: <model>/<harness> · session <id>` as the first line (the last also counts). Without it, or after a later push, the PR stays in `review-queue`. Only reviews from the agent App count, so a separate reviewer App needs a `review-queue` change first.
-- Reviewer also enqueues Dependabot PRs with green checks (minor and patch only; majors need a Chore issue). `review-queue` lists them with the PRs awaiting review (10.2). It does not exclude your own session: drop your own entries. Until #369 it also lists children into `epic/E`: skip them.
+- Reviewer also enqueues Dependabot PRs with green checks (minor and patch only; majors need a Chore issue). `review-queue` lists them with the PRs awaiting review (10.2). It does not exclude your own session: drop your own entries.
 
 ## Planning for width (6.2)
 
