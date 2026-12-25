@@ -194,6 +194,37 @@ for (const [description, title, body, expected] of UPDATE_TYPE_CASES) {
     assert.equal(dependabotUpdateType(title, body), expected);
   });
 }
+
+function trailerMessage(entries) {
+  const lines = entries.flatMap((entry) => Object.entries(entry).map(([key, value], index) => `${index === 0 ? '- ' : '  '}${key}: ${value}`));
+  return ['---', 'updated-dependencies:', ...lines, '...', '', 'Signed-off-by: dependabot[bot] <support@github.com>'].join('\n');
+}
+
+test('#333-shaped quoted majors do not override minor trailers', () => {
+  const title = 'build: bump the minor-and-patch group across 1 directory with 5 updates';
+  const body = [
+    '| Package | From | To |', '| --- | --- | --- |',
+    '| actions/setup-node | 7.1.0 | 7.2.0 |', '| actions/checkout | 3.3.0 | 3.4.0 |',
+    '| example/patch | 5.0.0 | 5.0.2 |', '| example/minor | 0.8.1 | 0.9.2 |', '| example/other-patch | 5.0.0 | 5.0.1 |',
+    '<details>', '<summary>Release notes</summary>', '<p>bump actions/setup-node from 6 to 7</p>', '</details>',
+  ].join('\n');
+  const entries = [
+    { 'dependency-name': 'actions/setup-node', 'dependency-version': '7.2.0', 'dependency-type': 'direct:production', 'update-type': 'version-update:semver-minor', 'dependency-group': 'minor-and-patch' },
+    { 'dependency-name': 'actions/checkout', 'dependency-version': '3.4.0', 'dependency-type': 'direct:production', 'update-type': 'version-update:semver-minor', 'dependency-group': 'minor-and-patch' },
+    { 'dependency-name': 'example/patch', 'dependency-version': '5.0.2', 'dependency-type': 'direct:production', 'update-type': 'version-update:semver-patch', 'dependency-group': 'minor-and-patch' },
+    { 'dependency-name': 'example/minor', 'dependency-version': '0.9.2', 'dependency-type': 'direct:production', 'update-type': 'version-update:semver-minor', 'dependency-group': 'minor-and-patch' },
+    { 'dependency-name': 'example/other-patch', 'dependency-version': '5.0.1', 'dependency-type': 'direct:production', 'update-type': 'version-update:semver-patch', 'dependency-group': 'minor-and-patch' },
+  ];
+  assert.equal(dependabotUpdateType(title, body, [`${title}\n\n${body}\n\n${trailerMessage(entries)}`]), 'minor');
+});
+
+test('SHA-only update without update-type fails closed', () => {
+  const title = 'build: bump actions/checkout from 3d3c42e to a1b0c9d';
+  const body = '<details><summary>Release notes</summary><p>bump actions/checkout from 1.2.0 to 1.3.0</p></details>';
+  const entries = [{ 'dependency-name': 'actions/checkout', 'dependency-version': 'a1b0c9d', 'dependency-type': 'direct:production' }];
+  assert.equal(dependabotUpdateType(title, body, [trailerMessage(entries)]), 'major');
+});
+
 const execute = promisify(execFile);
 
 test('landingSquashMessage returns only deliberate Release notes and survives a real Git commit', async (t) => {
