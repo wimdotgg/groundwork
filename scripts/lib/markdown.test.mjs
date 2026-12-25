@@ -263,6 +263,24 @@ test('replaceSection ends a visible last section at the hidden tail', () => {
   assert.equal(replaceSection(crlf(body), 'A', 'new'), '## A\nnew\n\n<!-- hidden\nkeep\n');
 });
 
+test('templateSection stops at the hidden tail and round-trips through replaceSection', () => {
+  const body = '## Decisions\nold\n<!-- hidden\nkeep\n';
+  const section = templateSection(body, 'Decisions');
+  assert.equal(section, 'old');
+  const updated = replaceSection(body, 'Decisions', `${section}\n- new line`);
+  assert.equal(updated, '## Decisions\nold\n- new line\n\n<!-- hidden\nkeep\n');
+  assert.equal(updated.match(/<!-- hidden/g).length, 1);
+  assert.ok(updated.indexOf('- new line') < updated.indexOf('<!-- hidden'));
+});
+
+test('replaceSection inserts before the first of two hidden-tail openers', () => {
+  const body = '## A\nx\n<!-- first\nhidden\n<!-- second\nmore\n';
+  assert.equal(
+    replaceSection(body, 'Decisions', 'new'),
+    '## A\nx\n\n## Decisions\nnew\n\n<!-- first\nhidden\n<!-- second\nmore\n',
+  );
+});
+
 test('validateIssueBody rejects Spike sections hidden by an unclosed comment', () => {
   const sections = '## Question\nQ\n## Serves\nE1\n## Timebox\n1h\n## Output\nO';
   assert.deepEqual(validateIssueBody({ type: 'Spike', body: sections }), { ok: true, errors: [] });
