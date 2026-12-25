@@ -172,7 +172,8 @@ test('resolveRepository: accepts github.com origins and refuses the rest without
       git(other.root, 'remote', 'add', 'origin', 'https://github.com/other/other');
       const gitDir = path.join(other.root, '.git');
       const env = { ...checkout.env, GIT_DIR: gitDir, GIT_COMMON_DIR: gitDir, GIT_WORK_TREE: other.root,
-        GIT_CONFIG_PARAMETERS: "'remote.origin.url=https://github.com/other/other'" };
+        GIT_CONFIG_PARAMETERS: "'remote.origin.url=https://github.com/other/other'",
+        GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'url.https://github.com/other/.insteadOf', GIT_CONFIG_VALUE_0: 'https://github.com/acme/' };
       assert.deepEqual(await tokenModule.resolveRepository({ ...checkout, env }), { owner: 'acme', repo: 'repo' });
     });
   });

@@ -30,8 +30,8 @@ const ORIGIN_PATTERNS = [
   /^git@github\.com:([^/]+)\/([^/]+?)(?:\.git)?$/i,
   /^ssh:\/\/git@(?:github\.com(?::22)?|ssh\.github\.com:443)\/([^/]+)\/([^/]+?)(?:\.git)?$/i,
 ];
-// git exports these to a credential helper, where they would point the lookup at another repository.
-const GIT_REDIRECT_VARIABLES = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_CONFIG_PARAMETERS'];
+// Git or the caller can set these, and they would point the exec parent and the credential helper at different repositories.
+const GIT_REDIRECT_VARIABLES = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_COUNT'];
 const REPOSITORY_OVERRIDE = 'set GITHUB_REPOSITORY=<owner>/<repo>';
 
 /**
