@@ -217,8 +217,9 @@ export async function loadConfig({ root }) {
 
 function hotspotSuggestion(entry, patternIndex) {
   const literal = entry.slice(0, patternIndex);
-  const directory = literal.slice(0, literal.lastIndexOf('/')).replace(/^(?:\.\/|\/)/, '');
-  if (directory === '' || directory === '.' || directory.startsWith('!')) {
+  const slash = Math.max(0, literal.lastIndexOf('/'));
+  const directory = path.posix.normalize(literal.slice(0, slash)).replace(/^\//, '');
+  if (directory === '' || directory === '.' || directory.startsWith('..') || directory.startsWith('!')) {
     return 'list exact paths or directory prefixes';
   }
   return `write "${directory}" or list exact paths`;

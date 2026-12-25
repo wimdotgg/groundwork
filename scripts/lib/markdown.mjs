@@ -324,9 +324,9 @@ function liveLines(text) {
  * Replaces the content of the first level-2 section `name`, keeping its heading line,
  * or inserts `## name` plus the content before a hidden tail, appending it when there is
  * no hidden tail. When `content` itself starts with a `## ` heading, that heading replaces
- * the old one (used to rewrite the `## State  (checkpoint ...)` line). A section ends at the next level-2 heading or at
- * a line that is exactly `---` (a PR footer survives). Headings are found by the same
- * scan as `stripCommentsAndFences`. The result uses LF and ends with exactly one newline.
+ * the old one (used to rewrite the `## State  (checkpoint ...)` line). A section ends at
+ * the next level-2 heading or at a line that is exactly `---` (a PR footer survives). Headings are
+ * found by the same scan as `stripCommentsAndFences`. The result uses LF and ends with exactly one newline.
  * @param {string} body
  * @param {string} name
  * @param {string} content
