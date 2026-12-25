@@ -48,6 +48,7 @@ Pace: at most 5 issue creations and 10 comments per minute, a pause between bulk
    - Run `git fetch origin` first, then create `epic/E` at `main`'s head: `node scripts/agent/token.mjs exec -- git push origin origin/main:refs/heads/epic/E`.
    - Add only `docs/plans/E.md` on `plan/E` and push it through the wrapper. Open the ready, plan-only PR to `epic/E` with `gh pr create`; its body has one `Epic: #E` line, no closing keyword, and ends with `---` and then `Agent: <model>/<harness> · session <id>`. Merge it with `node scripts/agent/token.mjs exec -- gh pr merge <PR> --squash`.
    - Stop while the owner reads the merged plan and applies `accepted`.
+   - If a rule changed on `main` after `epic/E` was created, sync before the first child starts (spec 7.1 item 10).
    - Open the draft `epic/E`-to-`main` landing PR through the wrapper with `gh pr create --draft`. Its body has one `Epic: #E` line, no closing keyword, and ends with `---` and then `Agent: <model>/<harness> · session <id>`.
    - The landing PR follows the landing lease and takeover rule in spec 7.1 item 11; no script enforces it.
 
