@@ -54,6 +54,7 @@ First written against `epic/334` `f0bdd61d`, re-checked at 21:48Z against `epic/
 | #55 | `issue/54` `94c00b7f` -> `main` | One workflow comment; base change with a workflow edit (#381) | Yes |
 | #57 | `probe/380-update` `be983193` -> `main` | One docs file; `main` update, sync and base change (#381). Never merged | Yes |
 | #66 | `issue/65` `9494005d` -> `main` | One docs file; Gate on a merge group | No: docs have no code owner, state `CLEAN` without a review |
+| #71 | `issue/70` `4feead99` -> `main` | One docs file; moves `main` once more for the last probe of #381 | No |
 
 Before the visit #53, #55 and #66 had every check green. #57 is red only in `PR metadata`, because it has no issue. Fallback issue #56 holds the `pull_request_target` signal on its branch, without a PR. `probe/380-base` is a plain branch at `86e7b1e1`.
 
@@ -136,10 +137,10 @@ Safety stop: if a page asks for anything else, or a check other than `PR metadat
 2. Fixture: `gh pr merge 53 --repo $REPO --auto --squash`, then `git -C "$DRILL" fetch origin` after the merge.
 3. Epic base: merge `origin/main` into `probe/380-gate-epic`, push, `gh pr create --repo $REPO --base epic/21 --head probe/380-gate-epic`. Missing signal: branch `probe/380-no-signal` from `origin/main`, `git rm .github/workflows/signal.yml`, push, `gh pr create --repo $REPO --base main --head probe/380-no-signal`. Neither is merged.
 4. Review event: `gh pr review 55 --repo $REPO --comment --body TEXT`; read `Gate` on the head.
-5. #381 on #55: `gh pr edit 55 --repo $REPO --base probe/380-base`, read, `--base main`, read. If the approval is still there: `gh pr merge 55 --repo $REPO --auto --squash`. Otherwise it is closed.
+5. #381 on #55: `gh pr edit 55 --repo $REPO --base probe/380-base`, read, `--base main`, read. #55 is not merged: its approval, if it survives, is the spare for the last probe.
 6. #381 on #57: merge `origin/main` into `probe/380-update`, push, read. The push also shows `Gate` for `pull_request` on `main`.
 7. Merge group: `gh pr merge 66 --repo $REPO --auto --squash`; read signal and `Gate` on the group commit with `gh api repos/$REPO/commits/SHA/check-runs`.
-8. #381 on #57: branch `probe/380-sync` from its head, merge the new `origin/main`, push, PR into `probe/380-update`, `gh pr merge PR --repo $REPO --merge`, read. Then the base change as in step 5.
+8. #381 on #57: branch `probe/380-sync` from its head, merge the new `origin/main`, push, PR into `probe/380-update`, `gh pr merge PR --repo $REPO --merge`, read. Then `gh pr merge 71 --repo $REPO --auto --squash`, the base change as in step 5, and last a pushed merge of `main` with a hidden edit; the record of #381 gives the order.
 9. Read steps 3's two PRs: `Gate` on the epic PR; no signal run and no `Gate` after 5 minutes on the other.
 10. Cleanup: `gh pr close` for every unmerged fixture PR, `gh issue close` for its issue. The judge stays on drill `main` until the #396 reseed removes it.
 
@@ -188,4 +189,4 @@ Stop when an owner identity appears in agent hands, a secret appears in a log, a
 
 ## Cleanup state
 
-Closed unmerged: #58, #64. Merged into a probe branch only: #67. Open: #53, #55, #57, #66 and issues #52, #54, #56, #65. pending: the rest after the probes.
+Closed unmerged: #58, #64, #68, #69. Merged into a probe branch only: #67. Open: #53, #55, #57, #66, #71 and issues #52, #54, #56, #65, #70. pending: the rest after the probes.
