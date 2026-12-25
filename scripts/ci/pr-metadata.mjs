@@ -93,6 +93,11 @@ const FILLER_EVIDENCE = ['tbd', 'todo', 'n/a', 'none', 'pending'];
 const PLACEHOLDER_TOKEN = /<[^<>\n]+>/g;
 const STATE_SECTION = 'State';
 const STATE_FIELD_LINE = /^[\s>*_~`+-]*([A-Za-z][A-Za-z ]*?)[\s*_~`]*:[\s*_~`]*(.*)$/;
+const RELEASE_TYPE_RANK = { feat: 2, fix: 1 };
+const RELEASE_NOTES = 'Release notes';
+const FORBIDDEN_NOTES_HEADINGS = ['Evidence', 'State', 'Review log', 'Executed checks', 'Unexecuted checks', 'Summary', 'Risk and rollback'];
+const COMMIT_MARKERS = /BEGIN_COMMIT_OVERRIDE|END_COMMIT_OVERRIDE|BEGIN_NESTED_COMMIT|END_NESTED_COMMIT/;
+const MERGE_METHOD_TEXT = { merge: 'merge commit; never squash or rebase.', squash: 'squash.' };
 
 function emptyFacts(eventName) {
   return {
@@ -192,6 +197,15 @@ function pairFor(headRef) {
   const match = PAIR_PATTERN.exec(headRef);
   return match ? { kind: match[1] === 'epic' ? 'landing' : match[1], epic: Number(match[2]) } : null;
 }
+async function loadMergedChildren(ctx, epic) {
+  try {
+    const pulls = await ctx.client.paginate(apiPath('/repos/{owner}/{repo}/pulls', ctx.repo), { query: { base: `epic/${epic}`, state: 'closed' } });
+    return pulls.filter((pull) => pull.merged_at && ![`plan/${epic}`, `sync/${epic}`].includes(pull.head?.ref))
+      .map(({ number, title }) => ({ number, title }));
+  } catch (error) {
+    throw new Error(`merged child PRs of epic/${epic} could not be read completely: ${error.message}; rerun the check`, { cause: error });
+  }
+}
 async function loadPair(ctx, pair, pr, params) {
   let epic = null;
   try {
@@ -211,6 +225,7 @@ async function loadPair(ctx, pair, pr, params) {
   const planPath = PLAN_PATH(pair.epic), contentPath = apiPath('/repos/{owner}/{repo}/contents/{path}', { ...ctx.repo, path: planPath });
   const response = await ctx.client.request('GET', contentPath, { okStatuses: [NOT_FOUND], query: { ref: pr.headSha } });
   result.planExists = response.status !== NOT_FOUND && response.data?.type === 'file';
+  result.children = await loadMergedChildren(ctx, pair.epic);
   return { pair: result, files: [] };
 }
 async function readStateTemplate(root) {
@@ -665,6 +680,62 @@ function syncErrors(facts, config) {
   if (sync.conflicted.length > config.limits.prFiles) errors.push(`Sync has ${sync.conflicted.length} conflicted files over limit ${config.limits.prFiles}; reduce them or split the Epic work: ${paths}`);
   return errors;
 }
+function correctedTitle(parsed, type, breaking = parsed.breaking) {
+  return `${type}${parsed.scope === null ? '' : `(${parsed.scope})`}${breaking ? '!' : ''}: ${parsed.summary}`;
+}
+function landingTitleProblems(pair, title) {
+  const errors = [], warnings = [], children = pair.children ?? [];
+  const parsed = parseConventionalTitle(title);
+  let highest = null, highestRank = -1;
+  for (const child of children) {
+    const childTitle = parseConventionalTitle(child.title);
+    if (!childTitle) {
+      errors.push(`Child PR #${child.number} title ${inlineCode(child.title)} is not a Conventional Commit; correct its title`);
+      continue;
+    }
+    const rank = RELEASE_TYPE_RANK[childTitle.type] ?? 0;
+    if (rank > highestRank) [highest, highestRank] = [{ ...child, parsed: childTitle }, rank];
+    if (parsed && childTitle.breaking && !parsed.breaking) warnings.push(`Child PR #${child.number} is breaking; correct the landing title to ${inlineCode(correctedTitle(parsed, parsed.type, true))}`);
+  }
+  if (parsed && highest && (RELEASE_TYPE_RANK[parsed.type] ?? 0) < highestRank) {
+    errors.push(`Landing title ${inlineCode(title)} ranks below highest child PR #${highest.number}; correct it to ${inlineCode(correctedTitle(parsed, highest.parsed.type))}`);
+  }
+  return { errors, warnings };
+}
+
+export function landingSquashMessage({ number, title, body }) {
+  return { subject: `${title} (#${number})`, body: parseSections(body ?? '').byName[RELEASE_NOTES] ?? '' };
+}
+
+function firstInvalidLandingNoteLine(notes) {
+  const forbidden = new RegExp(`^(?:${FORBIDDEN_NOTES_HEADINGS.join('|')})(?:\\s*:|$)`, 'i');
+  const state = /^(?:Done|In progress|Next|Proven|Unproven|Rejected|Gotchas|Open)\s*:/i;
+  const template = /^(?:\[[ x]\]|(?:Problem|Change|Epic plan|Risk|Rollback)\s*:)/i;
+  const reviewResolution = /:\s*(?:fixed in [0-9a-f]{7,40}\b|answered:)/i;
+  for (const line of notes.split('\n')) {
+    if (!line.trim()) continue;
+    if (!/^- [\p{L}\p{N}`\[]/u.test(line)) return line;
+    const text = line.slice(2).replaceAll('`', '').trimEnd();
+    if (forbidden.test(text) || state.test(text) || template.test(text) || reviewResolution.test(text)
+      || /^Checkpoint \d+/i.test(text) || /^Agent\s*:/i.test(text) || /^(?:AC|E)\d+\b/i.test(text) || /^\d+[.)]/.test(text)) return line;
+  }
+  return null;
+}
+
+function landingMessageErrors(pr) {
+  const sections = parseSections(pr.body), notes = sections.byName[RELEASE_NOTES] ?? '', errors = [];
+  if (sections.duplicates.includes(RELEASE_NOTES)) errors.push('Landing body repeats ## Release notes; keep exactly one section');
+
+  const offending = firstInvalidLandingNoteLine(notes);
+  if (offending !== null) errors.push(`Landing Release notes line ${inlineCode(offending)} is refused: Release notes on a landing are bullets only (\`- text\`, one line each) because the text becomes the commit on main and release-please reads it; rewrite it like \`- Added the lane board.\`. Declare a breaking change with \`!\` in the landing title, not in the notes`);
+  if (/Release-As|BREAKING(?:-| )CHANGE/i.test(`${pr.title}\n${notes}`)) errors.push('Landing title or Release notes contains a release footer; remove Release-As and BREAKING CHANGE text. Use bullets like `- Added the lane board.`; declare a breaking change with `!` in the landing title, not in the notes');
+  if (COMMIT_MARKERS.test(`${pr.title}\n${pr.body}`)) errors.push('Landing title or body contains commit override or nested-commit markers; remove them everywhere, comments included');
+  const message = landingSquashMessage(pr);
+  const closingText = `${message.subject}\n${message.body}`.replace(/[`~]|<!--|-->/g, ' ').replace(/\s+/g, ' ').replace(/\bGH-(\d+)\b/gi, '#$1');
+  if (findClosingRefs(closingText).length > 0) errors.push('Landing title or Release notes contains a closing keyword; remove it so the squash on main cannot close the Epic or another issue');
+  return errors;
+}
+
 function pairErrors(facts, config) {
   const { pair, pr } = facts;
   const epic = pair.issue;
@@ -690,11 +761,31 @@ function pairErrors(facts, config) {
     if (!valid) errors.push(`Plan PR must add or modify only ${planPath}; offending paths: ${facts.files.map((file) => inlineCode(file.filename)).join(', ') || 'none'}; move other changes`);
   }
   if (pair.kind === 'landing' && pair.planExists !== true) errors.push(`Landing requires ${PLAN_PATH(pair.epic)} as a file at the head SHA; add it through the plan PR`);
+  if (pair.kind === 'landing' && !Array.isArray(pair.children)) errors.push('Landing merged child PRs were not read; rerun the check');
+  if (pair.kind === 'landing') errors.push(...landingMessageErrors(pr));
   return [...errors, ...syncErrors(facts, config)];
 }
 
 function result(conclusion, { errors = [], warnings = [], details = '' } = {}) {
   return { conclusion, errors, warnings, details, actions: [] };
+}
+
+export function mergeMethod({ headRef, baseRef }) {
+  const pair = PAIR_PATTERN.exec(headRef);
+  if (pair && baseRef === `epic/${pair[2]}`) return pair[1] === 'sync' ? 'merge' : 'squash';
+  if (baseRef === 'main' && /^(issue|epic)\/[1-9]\d*$/.test(headRef)) return 'squash';
+  if (/^epic\/[1-9]\d*$/.test(baseRef) && /^issue\/[1-9]\d*$/.test(headRef)) return 'squash';
+  return null;
+}
+
+function pairDetails(facts) {
+  const { pair, pr } = facts;
+  const baseRef = pair.kind === 'landing' ? 'main' : `epic/${pair.epic}`;
+  const method = mergeMethod({ headRef: pr.headRef, baseRef });
+  const details = `Epic ${pair.kind} for #${pair.epic}. Merge method: ${MERGE_METHOD_TEXT[method]}`;
+  if (pair.kind !== 'landing') return details;
+  const message = landingSquashMessage({ number: pr.number, title: pr.title, body: pr.body });
+  return `${details} Squash subject: ${inlineCode(message.subject)}; squash body: ${message.body ? 'Release notes' : 'empty'}.`;
 }
 
 /**
@@ -709,8 +800,9 @@ export function evaluate(facts, config) {
   if (exemption !== null) return result('pass', { details: `Exempt: ${exemption}.` });
   const isDependabot = isDependabotAuthor(facts.pr.author, config);
   if (facts.pair) {
-    const errors = [...staleNoIssueError(facts), ...pairErrors(facts, config)];
-    return result(errors.length === 0 ? 'pass' : 'fail', { errors, details: `Epic ${facts.pair.kind} for #${facts.pair.epic}.` });
+    const titleProblems = facts.pair.kind === 'landing' ? landingTitleProblems(facts.pair, facts.pr.title) : { errors: [], warnings: [] };
+    const errors = [...staleNoIssueError(facts), ...pairErrors(facts, config), ...titleProblems.errors];
+    return result(errors.length === 0 ? 'pass' : 'fail', { errors, warnings: titleProblems.warnings, details: pairDetails(facts) });
   }
   const evidence = evidenceTable(facts.pr.body);
   const errors = [...staleNoIssueError(facts), ...dependabotTamperErrors(facts, config), ...closingRefErrors(facts)];
@@ -725,7 +817,10 @@ export function evaluate(facts, config) {
   const warnings = [];
   if (!isDependabot) (facts.pr.draft ? warnings : errors).push(...stateProblems(facts, evidence));
   const conclusion = errors.length === 0 ? 'pass' : 'fail';
-  return result(conclusion, { errors, warnings, details: facts.issue ? `Closes issue #${facts.issue.number} (${facts.issue.type ?? 'no type'}).` : '' });
+  let details = facts.issue ? `Closes issue #${facts.issue.number} (${facts.issue.type ?? 'no type'}).` : '';
+  const method = mergeMethod({ headRef: facts.pr.headRef, baseRef: facts.pr.baseRef });
+  if (method && facts.pr.baseRef !== 'main') details += ` Merge method: ${MERGE_METHOD_TEXT[method]}`;
+  return result(conclusion, { errors, warnings, details });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
