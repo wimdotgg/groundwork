@@ -8,7 +8,7 @@ import { CONFIG_DIR, ConfigError, loadConfig, repoRoot } from '../lib/config.mjs
 import { apiPath, currentRepo, createClient, GitHubError, repoFromEnv } from '../lib/github.mjs';
 import { DEFAULT_BASE, footerRefusal, isValidSessionId, parseFooter } from '../lib/issue-model.mjs';
 import {
-  fillTemplate, hasMarkerLine, parseSections, parseStateSection, replaceSection, stripCommentsAndFences, templatePlaceholders,
+  fillTemplate, hasMarker, hasMarkerLine, parseSections, parseStateSection, replaceSection, stripCommentsAndFences, templatePlaceholders,
 } from '../lib/markdown.mjs';
 import './token.mjs'; // exits on an unsupported Node before the script runs
 
@@ -53,11 +53,6 @@ function parseInput(text) {
   if (comments.length > 0) {
     throw new CheckpointError(`input fields have an unclosed comment or code fence: ${comments.join(', ')}; close or remove the comment or fence`);
   }
-  // The `x` stands for the State label: a fence opening on a field's first line does not open there.
-  const released = STATE_FIELDS.filter((name) => [fields[name], `x${fields[name]}`].some((text) => hasMarkerLine(text, 'released')));
-  if (released.length > 0) {
-    throw new CheckpointError(`input fields hold the released marker alone on a line, which would release this claim: ${released.join(', ')}; put it in backticks inside a sentence or remove it`);
-  }
   return { fields, journal: input.journal.trim() };
 }
 
@@ -78,6 +73,11 @@ function render({ input, header, templates, limits }) {
   const keys = { ...header };
   for (const name of STATE_FIELDS) keys[name.toLowerCase()] = input.fields[name];
   const state = fillTemplate(templates.state, keys).text.trimEnd();
+  // Backticks of two fields can pair up, so the fields are checked together as well.
+  if ([state, ...STATE_FIELDS.map((name) => input.fields[name])].some((text) => hasMarkerLine(text, 'released'))) {
+    const released = STATE_FIELDS.filter((name) => hasMarker(input.fields[name], 'released'));
+    throw new CheckpointError(`input fields hold the released marker alone on a line, which would release this claim: ${released.join(', ')}; put it in backticks inside a sentence or remove it`);
+  }
   const comment = fillTemplate(templates.comment, { ...header, journal: input.journal });
   if (comment.unfilled.length > 0) throw new CheckpointError(`journal comment has unfilled ${comment.unfilled.join(', ')}`);
   if (templatePlaceholders(state).length > 0) throw new CheckpointError('State still has a <...> placeholder');

@@ -234,12 +234,12 @@ async function releaseMergedEpic(context, { number, session, issue }) {
 async function releaseMerged(context, number, session) {
   const { client, repo } = context;
   const pull = await findPull(client, repo, number);
-  if (!pull) {
+  if (!pull || !isOwnHead(pull, repo)) {
     const issue = (await client.request('GET', apiPath(`${REPO_PATH}/issues/{number}`, { ...repo, number }))).data;
-    return releaseMergedEpic(context, { number, session, issue });
+    if (!pull || issue.type?.name === 'Epic') return releaseMergedEpic(context, { number, session, issue });
   }
-  if (!pull.merged_at) throw new ReleaseRefusal(`PR #${pull.number} is not merged`);
   validateHeadRepository(pull, repo, { number, action: pull.base?.ref === DEFAULT_BASE ? 'release' : 'close' });
+  if (!pull.merged_at) throw new ReleaseRefusal(`PR #${pull.number} is not merged`);
   const handover = renderHandover(context, { number, pull, session });
   const { close, handoverExists, issuePath, spikePlan } = await planMergedRelease(context, { number, pull });
   if (close) await client.request('PATCH', issuePath, { body: { state: 'closed', state_reason: 'completed' } });

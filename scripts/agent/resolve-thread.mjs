@@ -3,7 +3,7 @@ import { GitHubError, createClient, currentRepo, repoFromEnv } from '../lib/gith
 import { loadConfig, repoRoot } from '../lib/config.mjs';
 import { DEFAULT_BASE, footerRefusal, isValidSessionId, parseFooter } from '../lib/issue-model.mjs';
 import { stripCommentsAndFences } from '../lib/markdown.mjs';
-import { isTrustedAuthor, sameLogin } from '../lib/trust.mjs';
+import { isTrustedAuthor } from '../lib/trust.mjs';
 import './token.mjs'; // exits on an unsupported Node before the script runs
 
 const EXIT_ERROR = 1;
@@ -68,7 +68,7 @@ function nextStep(headRefName) {
 function holdRefusal(pull, { owner, repo, number, session }) {
   if (!pull) return refusal(EXIT_ERROR, `pull request #${number} not found`);
   if (pull.state !== 'OPEN') return refusal(EXIT_ERROR, `PR #${number} is not open (${pull.state})`);
-  if (pull.isCrossRepository || !sameLogin(pull.headRepository?.nameWithOwner, `${owner}/${repo}`)) {
+  if (pull.isCrossRepository || pull.headRepository?.nameWithOwner !== `${owner}/${repo}`) {
     return refusal(EXIT_ERROR, `PR #${number} head is not in ${owner}/${repo}`);
   }
   const refusedHead = headRefusal(pull, number);

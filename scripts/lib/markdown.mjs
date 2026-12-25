@@ -12,6 +12,9 @@ const PLACEHOLDER = /<[^<>\s!/][^<>\n]*>/g;
 // like a list item or a table row ends it early.
 const PARAGRAPH_BREAK = /^[ \t]*(?:$|\||(?:[-+*]|\d{1,9}[.)])[ \t]+\S)|^ {0,3}(?:`{3,}|~{3,}|#{1,6}(?:[ \t]|$)|>|<!--|[=-]+[ \t]*$|([*_-])(?:[ \t]*\1){2,}[ \t]*$)/;
 const ATX_HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/;
+const QUOTE_PREFIX = /^ {0,3}> ?/;
+const HTML_BLOCK = /^ {0,3}<\/?(?:details|summary|div|table|tr|td|th|p|pre|ul|ol|li|h[1-6]|center|blockquote)(?=[\s/>]|$)/i;
+const TABLE_ROW = /^ {0,3}\|/;
 const LINE_START_INDENT = /^ {0,3}$/;
 const SHORT_COMMENT = /^<!---?>/;
 const CLOSING_REF = new RegExp(
@@ -70,10 +73,14 @@ function isHiddenCommentStart(text, index) {
 function paragraphEnd(text, from) {
   const firstEnd = lineEndAt(text, from);
   if (ATX_HEADING.test(text.slice(text.lastIndexOf('\n', from) + 1, firstEnd))) return firstEnd;
+  const cell = TABLE_ROW.test(text.slice(text.lastIndexOf('\n', from) + 1, firstEnd)) ? text.slice(from, firstEnd).search(/(?<!\\)\|/) : -1;
+  if (cell !== -1) return from + cell;
+  const quoted = QUOTE_PREFIX.test(text.slice(text.lastIndexOf('\n', from) + 1, firstEnd));
   let lineStart = firstEnd + 1;
   while (lineStart < text.length) {
     const lineEnd = lineEndAt(text, lineStart);
-    if (PARAGRAPH_BREAK.test(text.slice(lineStart, lineEnd))) return lineStart;
+    const line = text.slice(lineStart, lineEnd);
+    if (PARAGRAPH_BREAK.test(quoted ? line.replace(QUOTE_PREFIX, '') : line) || HTML_BLOCK.test(line)) return lineStart;
     lineStart = lineEnd + 1;
   }
   return text.length;
@@ -108,6 +115,7 @@ function scanDead(text) {
   const code = new Uint8Array(text.length);
   const runs = backtickRuns(text);
   let paragraphStop = -1;
+  let rawEnd = -1;
   let hiddenTail = -1;
   let index = 0;
   while (index < text.length) {
@@ -119,11 +127,15 @@ function scanDead(text) {
       index = end;
       continue;
     }
-    if (text[index] === '\\' && (text[index + 1] === '`' || text[index + 1] === '\\')) {
+    if (atLineStart && index >= rawEnd && HTML_BLOCK.test(text.slice(index, lineEndAt(text, index)))) {
+      const blank = text.slice(index).search(/\n[ \t]*(?:\n|$)/);
+      rawEnd = blank === -1 ? text.length : index + blank;
+    }
+    if (index >= rawEnd && text[index] === '\\' && (text[index + 1] === '`' || text[index + 1] === '\\')) {
       index += 2;
       continue;
     }
-    if (text[index] === '`') {
+    if (index >= rawEnd && text[index] === '`') {
       let length = 1;
       while (text[index + length] === '`') length += 1;
       if (paragraphStop <= index) paragraphStop = paragraphEnd(text, index);

@@ -193,13 +193,6 @@ test('AC2: closed PR, fork head, non-issue head, missing footer and foreign thre
   }
 });
 
-test('a repository name that differs only in case is accepted', async () => {
-  const client = stubClient(pullRequest({ headRepository: { nameWithOwner: 'Acme/App' } }));
-  const { exitCode } = await resolveThread(client, { ...TARGET, threadId: 'T1' });
-  assert.equal(exitCode, 0);
-  assert.equal(client.mutations().length, 1);
-});
-
 test('AC2: a missing PR exits 1', async () => {
   const client = stubClient(null);
   const { exitCode, result } = await resolveThread(client, { ...TARGET, threadId: 'T1' });

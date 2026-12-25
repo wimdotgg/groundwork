@@ -390,22 +390,25 @@ const RELEASED = '<!-- groundwork:released -->';
 
 test('a released marker alone on a line of a State field is refused before any push or write', async () => {
   const fence = '```';
-  const refused = [`x\n${RELEASED}`, `x\r\n${RELEASED}\r\ny`, RELEASED, `x\n   ${RELEASED}  `, [fence, RELEASED, fence, fence].join('\n')];
+  const refused = [`x\n${RELEASED}`, `x\r\n${RELEASED}\r\ny`, RELEASED, `x\n   ${RELEASED}  `, [fence, RELEASED, fence, fence].join('\n'),
+    { fields: { Done: 'ran `node x', 'In progress': `use <!-- in the body \` \n${RELEASED}` }, names: 'In progress' }];
   for (const value of refused) {
+    const { fields, names } = typeof value === 'string' ? { fields: { Gotchas: value, Open: value }, names: 'Gotchas, Open' } : value;
     const env = setup();
-    await withInput({ ...valid, fields: { ...FIELDS, Gotchas: value, Open: value } }, async (file) => {
+    await withInput({ ...valid, fields: { ...FIELDS, ...fields } }, async (file) => {
       await assert.rejects(run(env, options(file)), (error) => error.exitCode === 1
-        && /released marker alone on a line.*: Gotchas, Open; put it in backticks inside a sentence or remove it$/.test(error.message), value);
+        && new RegExp(`released marker alone on a line.*: ${names}; put it in backticks inside a sentence or remove it$`).test(error.message), value);
       assert.equal(existsSync(file), true);
     });
     assert.deepEqual([env.gitCalls.length, env.bodies], [1, []], value);
   }
 });
 
-test('a released marker in a sentence, in backticks or in a closed fence passes', async () => {
+test('a released marker in a sentence, in backticks or in a closed fence passes, also on a released PR', async () => {
+  const pr = { number: 5, draft: true, body: PR_BODY.replace(FOOTER, `${RELEASED}\n\n${FOOTER}`) };
   for (const value of [`see ${RELEASED} here`, `x\n\`${RELEASED}\``, `x\n\`\`\`\n${RELEASED}\n\`\`\``]) {
     await withInput({ ...valid, fields: { ...FIELDS, Gotchas: value } }, async (file) => {
-      assert.equal((await run(setup(), options(file))).checkpoint, 3, value);
+      assert.equal((await run(setup({ pr }), options(file))).checkpoint, 3, value);
     });
   }
 });

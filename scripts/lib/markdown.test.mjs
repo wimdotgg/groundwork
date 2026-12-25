@@ -401,6 +401,9 @@ test('a comment opener inside an inline code span stays text; the first opener w
     ['unmatched backtick before a comment', 'a ` b <!-- Closes #9 --> c\nCloses #2', [2]],
     ['comment holding backticks', 'x <!-- a ` b --> Closes #2 ` y', [2]],
     ['HTML block line inside an open run', 'a ` b\n<!-- Closes #9 -->\nCloses #2 `', [2]],
+    ['block quote continuation', '> see `foo\n> bar` Closes #2 and `x` ', [2]],
+    ['raw HTML block', '<div>\n`<!-- x` Closes #9 -->\n</div>\n\nCloses #2', [2]],
+    ['table cell', '| a | b |\n|---|---|\n| x ` | <!-- q ` Closes #9 --> |\n\nCloses #2', [2]],
     ['span cut by a blank line', 'a ` b\n\nc <!-- Closes #9 --> d ` e\nCloses #2', [2]],
     ...[['1. a', '2.'], ['9) a', '10)'], ['- a', '    -'], ['| a', '|'], ['a', '===\n']].map(([first, next]) => [next, `${first} \` b\n${next} c <!-- Closes #9 --> d \` e\nCloses #2`, [2]]),
     ['heading', '## a ` b\nc <!-- Closes #9 --> d ` e\nCloses #2', [2]],
@@ -411,6 +414,7 @@ test('a comment opener inside an inline code span stays text; the first opener w
   assert.equal(stripCommentsAndFences('a `<!-- b` c\n<!-- d -->'), 'a `<!-- b` c\n');
   const criteria = '## Acceptance criteria\n- [ ] AC1 quote `<!--` here\n- [ ] AC2 two\n\n<!-- note -->\n';
   assert.deepEqual(criterionIds(parseSections(criteria).byName['Acceptance criteria'], 'AC'), ['AC1', 'AC2']);
+  assert.deepEqual(criterionIds(stripCommentsAndFences('<details>\n<summary>`<!--` old</summary>\n\n- [ ] AC9 hidden\n-->\n</details>\n\n- [ ] AC1 x'), 'AC'), ['AC1']);
 });
 
 test('the scan stays linear on many unmatched backtick runs', () => {
