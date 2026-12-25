@@ -784,7 +784,7 @@ function firstInvalidLandingNoteLine(notes) {
   const reviewResolution = /:\s*(?:fixed in [0-9a-f]{7,40}\b|answered:)/i;
   for (const line of notes.split('\n')) {
     if (!line.trim()) continue;
-    if (!/^- [\p{L}\p{N}`\[]/u.test(line)) return line;
+    if (!/^- [\p{L}\p{N}`\[]/u.test(line) || /^- `{3,}[^`]*$/.test(line)) return line; // a fence may open inside a bullet
     const text = line.slice(2).replaceAll('`', '').trimEnd();
     if (forbidden.test(text) || state.test(text) || template.test(text) || reviewResolution.test(text)
       || /^Checkpoint \d+/i.test(text) || /^Agent\s*:/i.test(text) || /^(?:AC|E)\d+\b/i.test(text) || /^\d+[.)]/.test(text)) return line;

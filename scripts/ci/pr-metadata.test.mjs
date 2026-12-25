@@ -370,7 +370,8 @@ test('landing Release notes reject release-please controls and planning residue'
     '  an indented continuation line', '- Evidence', '- Evidence: log', '- Next: ship it', '- `Evidence`: log', '- AC1 done',
     '- E2 done', '- 1. Evidence', '- 1) Evidence', '- BREAKING CHANGE: x', '- Release-As: 9.9.9',
     '- Missing guard: fixed in 1a2b3c4', '- R1: answered: known limit', '- [ ] `npm test`: pass', '- [x] AC1 done',
-    '- [x] Evidence: log', '- Problem: x', '- Change: x', '- Epic plan: x', '- Risk: high', '- Rollback: revert'];
+    '- [x] Evidence: log', '- Problem: x', '- Change: x', '- Epic plan: x', '- Risk: high', '- Rollback: revert',
+    '- ```js\n- const x\n- ```', '- ```text hidden words'];
   for (const body of lines) {
     const input = pair('landing');
     input.facts.pr.body = `Epic: #3\n${body.startsWith('##') || body.startsWith('<!--') ? body : `## Release notes\n${body}`}`;
@@ -389,7 +390,7 @@ test('landing Release notes reject release-please controls and planning residue'
 
 test('landing Release notes allow safe bullets and links', () => {
   for (const notes of ['- State machine added\n- Added: lanes\n- See [the plan](https://example.test/plan) with `inline code`.',
-    '- See [the plan](https://example.test/plan).', '- [The plan](https://example.test/plan) changed', '- Note!: x', '- feat: x', '- setup(foo, bar()) now works.']) {
+    '- See [the plan](https://example.test/plan).', '- [The plan](https://example.test/plan) changed', '- Note!: x', '- feat: x', '- setup(foo, bar()) now works.', '- ```x``` text']) {
     const input = pair('landing'); input.facts.pr.body = `Epic: #3\n## Release notes\n${notes}`;
     assert.equal(evaluate(input.facts, config).conclusion, 'pass', notes);
   }
