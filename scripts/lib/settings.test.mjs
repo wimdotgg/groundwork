@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +9,7 @@ import { GitHubError, createFixtureClient } from './github.mjs';
 import { evaluate as evaluateSettingsPlan } from '../ci/settings-plan.mjs';
 import {
   PROTECTED_LABELS_EVENT_POLICY as EVENT_POLICY, SettingsError, appliesToKind, assertionState, compareStates, loadDesiredState,
-  readLiveState, readSignals, repoKind, resolvePlaceholders,
+  readLiveState, readSignals, repoKind, resolvePlaceholders, rulesetNameLiteral,
 } from './settings.mjs';
 
 const REAL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -1029,4 +1029,92 @@ test('readSignals output feeds compareStates: null signals make dependent rows u
   const live = await readLive();
   const rows = compareStates(desired, live, { repoKind: 'project', config: CONFIG, signals: await signals(routes) });
   assert.equal(find(rows, 'variables', 'DEPLOY_ENABLED').result, 'unreadable');
+});
+
+const RULESET_NAME_LITERALS = [
+  ['ASCII', 'main', '"main"'],
+  ['quote and backslash', 'a "b" \\ c', String.raw`"a \"b\" \\ c"`],
+  ['non-ASCII and astral', 'règles 📌', String.raw`"r\u00e8gles \ud83d\udccc"`],
+  ['backtick', 'a`b', String.raw`"a\u0060b"`],
+  ['angle brackets and pipe', '<a>|b', String.raw`"\u003ca\u003e\u007cb"`],
+  ['long', 'n'.repeat(300), `"${'n'.repeat(300)}"`],
+];
+
+for (const [kind, name, literal] of RULESET_NAME_LITERALS) {
+  test(`#421 AC1 rulesetNameLiteral escapes a ${kind} name`, () => {
+    assert.equal(rulesetNameLiteral(name), literal);
+  });
+}
+
+test('#421 AC3 the real settings load with and without teamAccess matches the raw JSON files', async () => {
+  const directory = path.join(REAL_ROOT, '.github', 'groundwork');
+  const readJson = async (name) => JSON.parse(await readFile(path.join(directory, name), 'utf8'));
+  const settings = await readJson('settings.json');
+  const labels = await readJson('labels.json');
+  const names = (await readdir(path.join(directory, 'rulesets'))).filter((name) => name.endsWith('.json')).sort();
+  const raw = {
+    settings,
+    labels: labels.labels,
+    rulesets: await Promise.all(names.map((name) => readJson(path.join('rulesets', name)))),
+  };
+  assert.deepEqual(await loadDesiredState({ root: REAL_ROOT }), raw);
+  const { teamAccess: _teamAccess, ...withoutTeamAccess } = settings;
+  const files = {
+    'settings.json': withoutTeamAccess,
+    'labels.json': labels,
+    ...Object.fromEntries(raw.rulesets.map((ruleset) => [`rulesets/${ruleset.name}.json`, ruleset])),
+  };
+  const migrated = await withTempRoot(files, (root) => loadDesiredState({ root }));
+  assert.deepEqual(migrated, { ...raw, settings: withoutTeamAccess });
+});
+
+const compareDesired = (desired, live = liveState()) => compareStates(desired, live, { repoKind: 'control', config: CONFIG, signals: SIGNALS });
+
+test('#421 AC3 an empty and an absent teamAccess compare identically against a live team', () => {
+  const empty = desiredState();
+  empty.settings.teamAccess = [];
+  const absent = desiredState();
+  delete absent.settings.teamAccess;
+  const rows = compareDesired(absent);
+  assert.deepEqual(rows, compareDesired(empty));
+  assert.equal(rows.some((entry) => entry.section === 'teamAccess'), false);
+});
+
+test('#421 AC3 a non-empty teamAccess reports match, differ and missing', () => {
+  const desired = desiredState();
+  desired.settings.teamAccess = [
+    { team: 'agents', permission: 'push' }, { team: 'ops', permission: 'admin' }, { team: 'gone', permission: 'pull' },
+  ];
+  const live = liveState();
+  live.teamAccess.value.push({ team: 'ops', permission: 'pull' });
+  const results = compareDesired(desired, live).filter((entry) => entry.section === 'teamAccess').map((entry) => [entry.key, entry.result]);
+  assert.deepEqual(results, [['agents', 'match'], ['ops', 'differ'], ['gone', 'missing']]);
+});
+
+for (const [kind, teamAccess, message] of [
+  ['null', null, /teamAccess must be an array/],
+  ['a string', 'agents', /teamAccess must be an array/],
+  ['a list of names', ['agents'], /teamAccess entries must be objects/],
+  ['a nested list', [[]], /teamAccess entries must be objects/],
+]) {
+  test(`#421 AC3 loadDesiredState rejects teamAccess as ${kind}`, () => assertLoadFails((files) => { files['settings.json'].teamAccess = teamAccess; }, message));
+}
+
+test('#421 AC3 an extra-approval pull_request parameter loads unchanged and is compared', async () => {
+  const rule = { type: 'pull_request', parameters: { require_extra_approval_for_unattributed_changes: true } };
+  const files = validFiles();
+  files['rulesets/main.json'].rules = [rule];
+  const loaded = await withTempRoot(files, (root) => loadDesiredState({ root }));
+  assert.deepEqual(loaded.rulesets[0].rules, [rule]);
+  const desired = desiredState();
+  desired.rulesets[0].rules = loaded.rulesets[0].rules;
+  for (const [parameters, result] of [
+    [{ require_extra_approval_for_unattributed_changes: true }, 'match'],
+    [{ require_extra_approval_for_unattributed_changes: false }, 'differ'],
+    [{}, 'differ'],
+  ]) {
+    const live = liveState();
+    live.rulesets.value[0].rules = [{ type: 'pull_request', parameters }];
+    assert.equal(find(compareDesired(desired, live), 'rulesets', 'main.rules.pull_request').result, result);
+  }
 });
