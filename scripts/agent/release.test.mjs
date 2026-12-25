@@ -473,3 +473,44 @@ test('parseArguments: rejects an unknown flag and a --session value that is a fl
   assert.throws(() => parseArguments(['89', '--decision', '--session', '--json'], {}), /--session needs a value/);
   assert.throws(() => parseArguments(['89', '--decision', '--session'], {}), /--session needs a value/);
 });
+
+test('decision: an unreadable footer exits 1 with its repair before the issue read or any write', async () => {
+  const { client, writes } = recordingClient({ [PULLS]: ok([pull({ body: `${prBody()}\n${FOOTER}\n` })]) });
+  await assert.rejects(run(client, 'decision'), (error) => refusalWith(1, /2 visible Agent footers.*gh pr edit 7/)(error) && error.session === undefined);
+  assert.deepEqual(writes, []);
+});
+
+test('decision: the PR of a fork is ignored, also beside a PR of this repository', async () => {
+  for (const repo of [{ full_name: 'o/fork' }, null]) {
+    const fork = pull({ number: 8, created_at: '2026-11-22T09:00:00Z', head: { ref: 'issue/89', repo } });
+    const alone = decisionClient({ [PULLS]: ok([fork]) });
+    await assert.rejects(run(alone.client, 'decision'), refusalWith(1, /^no pull request for issue\/89$/));
+    assert.deepEqual(alone.writes, []);
+    const beside = decisionClient({ [PULLS]: ok([fork, pull()]), [PATCH_PULL]: ok({}) });
+    await run(beside.client, 'decision');
+    assert.deepEqual(beside.writes.map((write) => write.path), ['/repos/o/r/pulls/7']);
+  }
+});
+
+test('merged: a PR of a fork into main is refused, and a newer one does not win over this repository', async () => {
+  const fork = mergedPull({ number: 8, created_at: '2026-11-22T09:00:00Z', head: { ref: 'issue/89', repo: { full_name: 'o/fork' } } });
+  const alone = recordingClient({ [PULLS]: ok([fork]), 'GET /repos/o/r/issues/89': featureIssue });
+  await assert.rejects(run(alone.client, 'merged'), refusalWith(1, /PR #8 head repository o\/fork is not o\/r; nothing was changed/));
+  assert.deepEqual(alone.writes, []);
+  const beside = recordingClient({
+    [PULLS]: ok([fork, mergedPull()]), 'GET /repos/o/r/issues/89': ok({ number: 89, type: { name: 'Feature' } }),
+    [ISSUE_COMMENTS]: ok([]), 'POST /repos/o/r/issues/89/comments': created,
+  });
+  await run(beside.client, 'merged');
+  assert.match(beside.writes[0].body.body, /#7\b/);
+});
+
+test('merged: a fork issue PR yields to an Epic landing but is refused for a task', async () => {
+  const fork = pull({ number: 8, head: { ref: 'issue/89', repo: { full_name: 'o/fork' } } });
+  const { client, writes } = recordingClient({ ...landingRoutes(), [PULLS]: ok([fork]) });
+  assert.equal((await run(client, 'merged')).changed, true);
+  assert.match(writes[0].body.body, /PR #70/);
+  const task = recordingClient({ [PULLS]: ok([fork]), 'GET /repos/o/r/issues/89': featureIssue });
+  await assert.rejects(run(task.client, 'merged'), refusalWith(1, /PR #8 head repository o\/fork is not o\/r/));
+  assert.deepEqual(task.writes, []);
+});

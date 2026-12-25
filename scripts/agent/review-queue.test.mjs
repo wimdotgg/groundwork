@@ -180,3 +180,25 @@ test('parseCliArguments accepts --json and rejects anything else', () => {
   assert.throws(() => parseCliArguments(['7']), /usage/);
   assert.throws(() => parseCliArguments(['--bogus']));
 });
+
+test('a PR with two session footers stays listed with the repair step, whichever session reviewed it', async () => {
+  const body = `${footer('s1')}\n\n${footer('s2')}`;
+  for (const session of ['s1', 's2']) {
+    const queue = await run([agentPull(7, 's1', { body })], reviewsRoute(7, [review(`Reviewer: a/b · session ${session}`)]));
+    const [entry] = queue.review;
+    assert.deepEqual([entry.number, entry.session], [7, null]);
+    assert.match(entry.reason, /2 visible Agent footers.*gh pr edit 7/);
+    assert.equal(formatOutput(queue, { json: false }), `review #7: feat: change 7 (${entry.reason})`);
+    assert.equal(JSON.parse(formatOutput(queue, { json: true })).review[0].reason, entry.reason);
+  }
+});
+
+test('a footer quoted in a closed comment or fence does not count', async () => {
+  for (const [open, close] of [['<!--', '-->'], ['```', '```']]) {
+    const quote = `${open}\n${footer('s2')}\n${close}`;
+    const beside = await run([agentPull(7, 's1', { body: `${quote}\n\n${footer('s1')}` })], reviewsRoute(7, []));
+    assert.deepEqual(beside.review, [{ number: 7, title: 'feat: change 7', session: 's1' }]);
+    const alone = await run([agentPull(7, 's1', { body: quote })], reviewsRoute(7, [review('Reviewer: a/b · session s3')]));
+    assert.deepEqual(alone.review, []);
+  }
+});
