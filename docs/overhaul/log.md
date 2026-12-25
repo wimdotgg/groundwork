@@ -271,7 +271,7 @@ Stage 2 merged its probe and eight build tasks onto `epic/334` on 2026-12-24 and
 
 **Release:** stage 2 holds nothing back (B28). No release PR or tag changed, and no agent merges a release PR. This session closes [#338](https://github.com/wimdotgg/groundwork/issues/338) as completed after [PR #466](https://github.com/wimdotgg/groundwork/pull/466) merges.
 
-## GAP_TIME: stage 3
+## 2026-12-25T22:00:22Z: stage 3
 
 Stage 3 repaired older defects on `epic/334`. This closing entry belongs to S3-C [#379](https://github.com/wimdotgg/groundwork/issues/379), [PR #487](https://github.com/wimdotgg/groundwork/pull/487).
 
@@ -307,7 +307,7 @@ Stage 3 repaired older defects on `epic/334`. This closing entry belongs to S3-C
 - Open: 10 in `scripts/ci/pr-metadata.mjs`, bare `gh pr edit` advice; 13, unclear messages on hidden text; 14, a Dependabot child Chore on any base. They go to [#384](https://github.com/wimdotgg/groundwork/issues/384) or its split-off [#481](https://github.com/wimdotgg/groundwork/issues/481).
 - Accepted: 11, no script adopts a `plan/E`, `sync/E` or landing PR (by hand, spec 7.1 item 11; `resolve-thread` names the next step since [#480](https://github.com/wimdotgg/groundwork/issues/480)); 17, a draft landing that holds a hotspot also holds a hotfix (spec 6.2 wants the hold); 18 and 19, decoys and moved tests (spec 8.2); 20, the case-sensitive repository name in `resolve-thread`.
 
-**Reviews after the stage look:** the look covered `f0bdd61d`. [#418](https://github.com/wimdotgg/groundwork/issues/418) and [#480](https://github.com/wimdotgg/groundwork/issues/480) belong to stages 6A and 4A but changed stage 3 files afterwards, and were reviewed only, or mostly, by the vendor that wrote them. Outside review by a Kimi model: GAP_V6.
+**Reviews after the stage look:** the look covered `f0bdd61d`. [#418](https://github.com/wimdotgg/groundwork/issues/418) and [#480](https://github.com/wimdotgg/groundwork/issues/480) belong to stages 6A and 4A but changed stage 3 files afterwards, and were reviewed only, or mostly, by the vendor that wrote them. On 2026-12-25 a Kimi model read [#483](https://github.com/wimdotgg/groundwork/pull/483) and [#482](https://github.com/wimdotgg/groundwork/pull/482) at `badcc582` and found three low defects, all reproduced. In [#418](https://github.com/wimdotgg/groundwork/issues/418), `resolveRepository` refuses three address forms that Git accepts (`https://github.com:443/...`, `git@github.com:o/r.git/`, `ssh://git@github.com/o/r.git/`) with a message that names `GITHUB_REPOSITORY`; the next task that opens `scripts/agent/token.mjs` takes it. In [#480](https://github.com/wimdotgg/groundwork/issues/480), a wrapped inline code span ends too early when its next line starts with `2.` or with `|` (two defects), so a closing reference inside it counts; 490 real bodies read the same. The stage 4A review in [#390](https://github.com/wimdotgg/groundwork/issues/390) takes both. The coordinating session decided this.
 
 ### Unproven
 
