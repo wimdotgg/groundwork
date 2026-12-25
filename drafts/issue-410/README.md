@@ -7,6 +7,8 @@ Start of `scripts/look.mjs`: a contract and a test draft. The script itself was 
 Contract and 318 lines of tests that never ran; no script, no claim.
 
 ## Base and how to apply
+On hold until the owner lifts it; see "Where things stand" in #334.
+
 `partial-tests-only.patch` adds one new test file; applies on `epic/334` badcc58 (`git apply --check` OK, 1 file +318).
 
     git fetch origin drafts/334

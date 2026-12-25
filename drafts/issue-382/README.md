@@ -10,9 +10,11 @@ Drafted (238 and 69 lines), never reviewed.
 Base 8dbe721; see [../gate-series/README.md](../gate-series/README.md) for the fetch step.
 
 ```sh
-node scripts/agent/token.mjs exec -- git am --exclude=.github/CODEOWNERS --exclude=docs/overhaul/log.md .artifacts/drafts/gate-series/patches/ordered/0001-*.patch
-node scripts/agent/token.mjs exec -- git am .artifacts/drafts/gate-series/patches/ordered/0002-*.patch
+git apply --index --exclude=.github/CODEOWNERS --exclude=docs/overhaul/log.md .artifacts/drafts/gate-series/patches/ordered/0001-*.patch
+git apply --index .artifacts/drafts/gate-series/patches/ordered/0002-*.patch
 ```
+
+Commit through the wrapper after each patch, with its subject line; no `git am` (see the series README).
 
 On badcc58: applies with those exclusions. Then add by hand the CODEOWNERS line `/scripts/gate/                  @wianvdm` and the log entry from 0001.
 

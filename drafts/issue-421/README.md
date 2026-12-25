@@ -4,9 +4,11 @@
 `scripts/lib/settings.mjs` exports `rulesetNameLiteral`, `bootstrap-repo.mjs` imports it, and a parentless issue with empty `Serves` now counts as well formatted. AC3 (both settings shapes load) needed tests only.
 
 ## State in one line
-Drafted and passed review, not claimed; full suite not run on the repaired code.
+Drafted and passed review, not claimed. Council trial on badcc58, 2026-12-25: full suite 2,070 of 2,070.
 
 ## Base and how to apply
+On hold until the owner lifts it; see "Where things stand" in #334.
+
 Drafted on f0bdd61; applies on ead3e32 and on `epic/334` badcc58 (`git apply --check` OK, 4 files +158 -7).
 
     git fetch origin drafts/334
@@ -34,8 +36,8 @@ Claude Opus 5.6 (Anthropic; writer Claude Sonnet, same vendor).
 
 ## Tests run
 - Full suite before the repairs: 2,048 of 2,048.
-- 6 affected files on the repaired code: 370 of 370.
-- Failing first: 38 tests, 35 pass, 3 fail.
+- 6 affected files on the repaired code: 370 of 370 (`node --test scripts/lib/settings.test.mjs scripts/groundwork/bootstrap-repo.test.mjs scripts/groundwork/apply-settings.test.mjs scripts/ci/settings-plan.test.mjs scripts/groundwork/check.test.mjs scripts/groundwork/bootstrap.test.mjs`).
+- Failing first (`evidence/failing-first.txt`, from an earlier version of the tests): 38 tests, 35 pass, 3 fail. The published tests patch alone gives 2 tests, 0 pass, 2 fail, because both files stop at the missing export `rulesetNameLiteral`.
 - `origin/main` loader at ead3e32: today's shape and the shape without `teamAccess` both load 5 rulesets, comparison rows equal.
 
 ## Known faults

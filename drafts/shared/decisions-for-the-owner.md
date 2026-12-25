@@ -1,15 +1,15 @@
-# Decisions made for you on epic #334 (D-1 to D-41)
+# Decisions made for you on epic #334 (D-1 to D-42)
 
-- Delegated (2026-12-25, until the epic closes): every choice that would have gone to you, including criteria, scope, added tasks, extra review rounds and the go for landings (merging the epic branch `epic/334` into `main`). The coordinating session decided each one.
+- Delegated (2026-12-25, until the epic closes): every choice that would have gone to you, including criteria, scope, added tasks, extra review rounds and the go for landings, that is, when to open the pull request that merges `epic/334` into `main`; it still needs your approval on GitHub. The coordinating session decided each one.
 - Stays with you: anything only your GitHub login can do: owner-only labels, review approvals, ruleset and settings runs, environment approvals, release PRs, creating or deleting Apps, repositories or secrets, and closing the epic.
 - On `winzelle-projects` (delegated, stricter): nothing changes before the rehearsal has passed, the reversible choice wins, and anything that cannot be undone there stays unchanged and comes to you.
 - Words used: Gate is the new single merge check being built. The drill is a disposable practice repository. The keeper is the existing release App (a bot identity). A sitting is one visit where you do your clicks.
-- State: work is on hold; open for you is a `size-exception` label on the #424 pull request (554 lines), or the task gets split.
+- State: work is on hold. #424 (554 lines) is split into two pull requests instead of waiting for your `size-exception` label, because you asked for work that needs nothing from you.
 
 ## Worth a second look
 
 - Accept a risk: D-4, D-13, D-16, D-18, D-28 (items 1 to 4 and 12), D-31, D-34, D-39.
-- Spend or move your time: D-10, D-25, D-27, D-28, D-37, D-39.
+- Spend or move your time: D-10, D-25, D-27, D-28, D-37, D-39, D-42.
 - Change criteria, scope or task count: D-1, D-3, D-11, D-12, D-14, D-15, D-19, D-22, D-24, D-26, D-30, D-33, D-35, D-39.
 - Bend a rule once: D-6, D-16, D-32, D-40.
 
@@ -226,3 +226,8 @@
 - Decided: practice pull request #53 gets an inline ignore for the `zizmor` scanner, so its checks are green before you approve it. This settles D-29 and D-39.
 - Why: that workflow type is always flagged, and you should not be asked to approve a red pull request.
 - Effect for you: none; it applies to the practice repository only.
+
+## D-42: The practice Gate is switched on by a pull request
+- Decided: in #396 an agent opens a pull request in the practice repository that switches Gate from shadow to active, and you approve it.
+- Why: since #392 the mode is written in the practice repository's own copy, not in a settings page.
+- Effect for you: one more approval in that sitting instead of a settings change.

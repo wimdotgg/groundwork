@@ -1,6 +1,6 @@
 # State of the Gate drafts, 2026-12-25
 
-Base: `origin/issue/370` at 8dbe721. The patches in `patches/ordered/` apply in number order with `git am`. A task that is claimed alone needs only the patches it depends on. The drafts sit in local clones; nothing is on GitHub.
+Base: 8dbe721 (the branch `issue/370` is gone; see `../README.md` for fetching it). The patches in `patches/ordered/` apply in number order with `git am`. A task that is claimed alone needs only the patches it depends on. The drafts are published in `patches/ordered/`; none is claimed or has a PR. The suite logs named below are not published.
 
 "Second review" means: a new review after the fixes of the first one. None was started, because of the HOLD.
 

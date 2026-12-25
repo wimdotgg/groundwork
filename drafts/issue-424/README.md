@@ -4,9 +4,11 @@
 Fix in `scripts/kit-update.mjs`: ignored and untracked exclusions no longer break the run, project files are not lost or overwritten, rollback restores untracked bytes, and groundwork's own `legacyEpics` and `checks` keys stay out of a project's config.
 
 ## State in one line
-Drafted, reviewed and tested, not claimed; at 554 changed lines it needs an owner choice before a PR.
+Drafted, reviewed and tested as one patch, not claimed; at 554 changed lines it is split into two PRs (decided 2026-12-25, no owner label asked for).
 
 ## Base and how to apply
+On hold until the owner lifts it; see "Where things stand" in #334.
+
 Drafted on f0bdd61; applies on `epic/334` badcc58 (`git apply --check` OK, 2 files +497 -57, 554 lines).
 
     git fetch origin drafts/334
@@ -22,13 +24,13 @@ Proof run, from the repository root with the patch applied (the script resolves 
     cp .artifacts/drafts/issue-424/proof/proof.mjs .artifacts/issue-424/proof/
     node .artifacts/issue-424/proof/proof.mjs --script "$PWD/scripts/kit-update.mjs"
 
-Options: `--only id,id` runs chosen scenarios, `--keep` is accepted. Scratch projects go under `.artifacts/issue-424/proof/tmp/`.
+Options: `--only id,id` runs chosen scenarios, `--keep` is accepted. Scratch projects go under `.artifacts/issue-424/proof/tmp/`. On Windows run it from a short path: with a worktree root of 119 characters all 12 scenarios failed with `Filename too long` (council trial, 2026-12-25), because the scratch remotes do not set `core.longpaths`.
 
 ## Files here
 - `issue-424.patch`: the change and its tests.
 - `contract.md`: behaviour rules C1 to C10 and the additions.
 - `proof/proof.mjs`: runs `kit-update` on scratch projects built from `v0.11.1`.
-- `evidence/unit.txt`: a test run, 81 of 81.
+- `evidence/unit.txt`: `node --test scripts/kit-update.test.mjs scripts/groundwork/bootstrap-tree.test.mjs`, 81 of 81.
 - `setup-225.md`: proposed replacement text for `docs/setup.md:225`; not in the patch.
 
 ## Reviewed
@@ -37,7 +39,7 @@ Kimi (Moonshot; writer Claude Sonnet).
 - Round 2: pass, no findings.
 
 ## Tests run
-- Full suite, 48 files, on the draft over f0bdd61: 2,050 of 2,050.
+- Full suite, 48 files, on the draft over f0bdd61: 2,050 of 2,050. Council trial on badcc58, 2026-12-25: 2,072 of 2,072. Both are for the single patch, not for the two parts.
 - Regression tests against the code before the round 1 fixes: 51 tests, 47 pass, 4 fail.
 - Proof on `v0.11.1` trees: new script 12 of 12 scenarios (214 of 214 checks); original script 0 of 12.
 
@@ -47,8 +49,17 @@ Kimi (Moonshot; writer Claude Sonnet).
 - The issue text mentions `epic/344`; the base is `epic/334`.
 
 ## What is left
-1. Owner choice: `size-exception` label on one PR (recommended, about 25 minutes), or a split into two PRs of about 352 and 202 lines, with new code and a second issue (about 60 minutes). Where to cut is not recorded. Agents never apply that label.
-2. Claim, apply, run the full suite on the final head and the proof.
+1. Claim, create the second issue as the handover note in #424 says, and cut the patch in two (about 60 minutes in all). The drafting session assigned each changed line to its function or test:
+
+   | PR | Content | Lines |
+   |---|---|---|
+   | #424, first: writes and rollback | local-state checks, refusals, write audit, rollback, review findings R1 to R3, their tests (roughly contract C1 to C4 and C6) | about 352 |
+   | new issue, second: removals and reporting | removals, notices, C5, C7 to C10, report output, their tests | about 202 |
+
+   - Not written or tested: the first PR must also keep restore copies of untracked files due for removal, or a failed `git add` still loses them.
+   - Until the second PR merges, removals stay as on the base branch, deletion through a directory link included.
+   - If the owner offers `size-exception`, the patch can go in as one PR. Do not ask or wait for it; agents never apply it.
+2. For each part: its own review by another vendor, the full suite on the final head, and the proof scenarios that apply to it. All 12 scenarios have to pass after the second part.
 3. Decide where the `docs/setup.md:225` text lands (not recorded); this task's Touches do not include `docs/`.
 4. In the PR, say that the five shipped tests listed in #424 under "From #464" were left alone.
 5. PR into `epic/334`, green checks, squash merge, `release 424 --merged`.

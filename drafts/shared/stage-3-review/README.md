@@ -15,7 +15,7 @@ Nothing to apply: the repairs are merged into `epic/334` (#480 is `badcc58`). Li
 - `V2/`: agent scripts; findings and probe.
 - `V3/`: the rest and the whole diff against the spec; findings.
 - `V4/`: PRs #471, #474, #475; findings and probes.
-- `T2/measure.mjs`, `X2/growth-b2.test.mjs`: timing measurements behind the growth findings.
+- `T2/measure.mjs`, `X2/growth-b2.test.mjs`: timing measurements behind the growth findings; a record, not a step. `measure.mjs` loads every processor for minutes and expects its inputs under `.artifacts/s3-stage-review/`.
 - `V1/final/5/`: the reviewer's trial version of `test-integrity`. `V3/from-list.md`: the "From #N" wording list for #379.
 - `findings.md` also names `T1/` and `X1/`: raw test output, not published.
 

@@ -2,11 +2,11 @@
 
 This branch keeps drafts, evidence and records of [epic #334](https://github.com/wimdotgg/groundwork/issues/334) while its work is on hold. It starts at `epic/334` badcc5828bd87e091c7dfa7db99a4c73d2c54a61. It is never merged, has no PR, and only `drafts/` differs from that commit. Delete it after #440.
 
-The issues win over every file here, and the live `epic/334` wins over both. **No draft was tested or reviewed on badcc58**, which is newer than every draft; there only `git apply --check` and `git am` ran, on 2026-12-25. A draft is a proposal: the task that uses it still needs its claim, its review and a full test run on the final code.
+The issues win over every file here, and the live `epic/334` wins over both. **No draft was reviewed on badcc58**, which is newer than every draft. On 2026-12-25 a council reviewer applied the drafts there in a clean clone and ran the full suites once: #379 2,052 of 2,052, #421 2,070 of 2,070, #424 2,072 of 2,072, all nine Gate patches 2,510 of 2,510, #382's two patches alone 2,064 of 2,064. A draft is a proposal: the task that uses it still needs its claim, its review and a full test run on the final code.
 
 ## Get a draft
 
-From the root of your worktree, after the claim, with your task number:
+Everything here is on hold: claim nothing until the owner has lifted the hold ("Where things stand" in #334). Then, from the root of your worktree, after the claim, with your task number:
 
 ```bash
 git fetch origin drafts/334 && mkdir -p .artifacts && git archive FETCH_HEAD drafts/issue-379 | tar -x -C .artifacts
@@ -18,9 +18,9 @@ Then read `.artifacts/drafts/issue-379/README.md`. `.artifacts/` is ignored by G
 
 | Folder | Task | State |
 |---|---|---|
-| `issue-379` | #379 closes stage 3 | Patch, log entry and PR text written and reviewed |
+| `issue-379` | #379 closes stage 3 | Patch, log entry and PR text written; last repairs not reviewed again |
 | `issue-421` | #421 settings per project | Patch reviewed, pass |
-| `issue-424` | #424 safe kit updates | Patch reviewed, pass; 554 lines need the owner's `size-exception` or a split |
+| `issue-424` | #424 safe kit updates | One patch, reviewed, pass; 554 lines, so it is split into two PRs; the cut is in its README |
 | `issue-410` | #410 read-only Look | Contract and tests that never ran; no program |
 | `issue-380` | #380 stage 4A probes | Draft PR #479 is open; the test App was dropped, several files here are history |
 | `issue-381` | #381 approval probes | Uses the material of `issue-380` |
@@ -38,7 +38,7 @@ Done on 2026-12-25 by Kimi (another vendor than the author of the order), on the
 
 On 2026-12-25 the files were copied by shell from ignored working folders into a separate clone and committed as the agent App. The repository's edit guard allows edits only on `issue/`, `epic/`, `plan/` and `sync/` branches; the coordinating session allowed this one exception under the owner's delegation, because the branch holds copies and is never merged (D-40 in `shared/decisions-for-the-owner.md`).
 
-`SHA256SUMS` lists every file with its checksum. Patches, contracts and scripts are byte for byte the originals. In ten texts under `issue-380/drill-text/` a session id became `{{SESSION_ID}}`; fill in your own. In `gate-series/lists/issue-edits.md` and `issue-380/s4a-prep/decisions.md` only the name of the deciding role changed. New text: every `README.md`, `shared/decisions-for-the-owner.md`, `shared/open-points.md`, `gate-series/reviews.md` (recovered review findings) and `issue-380/owner-page-draft.md`. Changed copies: `shared/owner-steps.md` and `shared/lanes.md` (corrected, each says where), and the files below, where machine paths became `<worktree>`:
+`SHA256SUMS` lists every file with its checksum; after `git archive FETCH_HEAD drafts/SHA256SUMS | tar -x -C .artifacts`, check a folder with `(cd .artifacts/drafts && sha256sum -c --ignore-missing SHA256SUMS)`. Patches, contracts and scripts are byte for byte the originals. In ten texts under `issue-380/drill-text/` a session id became `{{SESSION_ID}}`; fill in your own. In `gate-series/lists/issue-edits.md` and `issue-380/s4a-prep/decisions.md` only the name of the deciding role changed. New text: every `README.md`, `shared/decisions-for-the-owner.md`, `shared/open-points.md`, `gate-series/reviews.md`, `gate-series/review-387.md` and `gate-series/review-481.md` (recovered reviews) and `issue-380/owner-page-draft.md`. Changed copies: `shared/owner-steps.md`, `shared/lanes.md` and `gate-series/lists/state.md` (corrected on 2026-12-25), and the files below, where machine paths became `<worktree>`:
 
 - `issue-380/draft/sitting-2.md`
 - `issue-380/s4a-prep/runbook.md`
@@ -57,7 +57,6 @@ On 2026-12-25 the files were copied by shell from ignored working folders into a
 | The first version of #383 with its own trace rules (689 lines) | Rejected: it repeated the rules of #384 |
 | The mutated control copy and the log of the Gate replay | Both can be made again with `gate-series/replay/`; the log was never stored |
 | The two settings trees for the #421 loader scripts | Copies of `.github/groundwork/`, one without the key `teamAccess`; rebuild them if the scripts are needed |
-| The full reviews of #387 and #481 | Lost; `gate-series/reviews.md` has their repair lists |
 | Earlier patch rounds and per-task duplicates of the Gate patches | Replaced by the final ones |
 | Prompts, delegation packets, run ledgers | Working files; their verdicts are in the READMEs |
 | Copies of issue and PR bodies, and their edit scripts | The live issues hold the result |

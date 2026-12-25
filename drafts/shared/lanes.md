@@ -88,3 +88,4 @@ Chain to #440: 36 steps by `plan-lint` on 2026-12-25 (54 before this order). Cha
 - **S4A-4b and S4A-3c:** created as #485 and #484, and the Gate-draft issue edits are applied.
 - **#334, step 6:** corrected; it names who writes the log.
 - **Stage issues #341 to #346:** their file lists still name the log for the stage as a whole, which stays true through the closing task.
+- **Planning traps:** `plan-lint 334 --post` takes over six minutes. GitHub refuses a blocked-by link that closes a cycle, so check the direction of the chain first.

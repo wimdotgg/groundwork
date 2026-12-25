@@ -4,9 +4,11 @@
 Finished draft of the stage 3 closing task: repair contracts in `docs/spec.md` worded as present rules, glob hotspot notes in `docs/adopt.md` and `docs/setup.md`, the stage 3 entry in `docs/overhaul/log.md`, PR body, checkpoint input and new issue text.
 
 ## State in one line
-Drafted and reviewed, not claimed, nothing of it on `epic/334`; full suite not run on the final text.
+Drafted, not claimed, nothing of it on `epic/334`; the last repairs were not reviewed again.
 
 ## Base and how to apply
+On hold until the owner lifts it; see "Where things stand" in #334.
+
 Patch applies on 06f1491 (the build check) and on `epic/334` badcc58: `git apply --check` OK, 4 files +80 -25. `base.sha` (8dbe721) is the base the draft was written against.
 
     git fetch origin drafts/334
@@ -28,7 +30,7 @@ If `epic/334` has moved past badcc58, use `git apply --3way` instead; it works b
 - `s3-c.patch`: the four document edits, log entry included.
 - `entry.md`: the log entry alone.
 - `pr-body.md`: PR description.
-- `checkpoint-draft.json`: input for `.artifacts/checkpoint.json`.
+- `checkpoint-draft.json`: input for `.artifacts/checkpoint.json`. Copy it there only when every `GAP_` value is filled and you have checked the "Proven" line yourself: the stop hook posts that file at the end of a turn.
 - `issue-379-body.md`: earlier issue text, kept as a record; the live issue wins.
 - `base.sha`: draft base commit.
 
@@ -38,7 +40,7 @@ If `epic/334` has moved past badcc58, use `git apply --3way` instead; it works b
 - Log entry and PR texts: Kimi (Moonshot), failed on three sentences, then passed. One log line changed after that pass.
 
 ## Tests run
-774 of 774 in 10 affected test files, on the first draft. Full suite not run on the final text.
+774 of 774 in 10 affected test files, on the first draft (the files are not recorded). Council trial, 2026-12-25, scratch clone at badcc58 with the final patch: full suite 2,052 of 2,052, `git diff --check` clean. The claimed task runs both again after its edits.
 
 ## Known faults
 - Open values in `entry.md` and in `s3-c.patch`: `GAP_TIME` (UTC time of the entry, heading `## GAP_TIME: stage 3`), `GAP_PR` (PR number, as `#N`). Fill them in the applied `docs/overhaul/log.md`.
@@ -58,7 +60,7 @@ If `epic/334` has moved past badcc58, use `git apply --3way` instead; it works b
 ## What is left
 About 35 active minutes.
 1. Claim, apply.
-2. Update the counts (102 leaf tasks, 115 issues; 6 leaf tasks not planned, 96 in the plan, 36 of them done; re-check them), fix `docs/spec.md:62`, settle the reused S4A-6 id.
+2. Update the counts (102 leaf tasks, 115 issues; 6 leaf tasks not planned, 96 in the plan, 36 of them done; re-check them), fix `docs/spec.md:62`, add the `base` key to the checkpoint result row of spec 13 (#365), settle the reused S4A-6 id, and name in the log entry the reviews still owed: #418 (PR #483) and #480 (PR #482) were read only, or mostly, by the writer's vendor.
 3. Have a reviewer that did not write it look at the final diff.
 4. Run the full suite and `git diff --check`; fill the open values.
 5. PR into `epic/334`, green checks, squash merge, `release 379 --merged`, then close #339 as completed.

@@ -10,8 +10,10 @@ Drafted (377 lines); first review failed on reasons only, all points fixed; no s
 Base 8dbe721; see [../gate-series/README.md](../gate-series/README.md) for the fetch step.
 
 ```sh
-node scripts/agent/token.mjs exec -- git am .artifacts/drafts/gate-series/patches/ordered/0007-*.patch
+git apply --index .artifacts/drafts/gate-series/patches/ordered/0007-*.patch
 ```
+
+Commit through the wrapper, with the patch's subject line; no `git am` on the issue branch (see the series README).
 
 On badcc58: `git am` succeeds with 0003 applied (no tests run). Needs #383 merged.
 

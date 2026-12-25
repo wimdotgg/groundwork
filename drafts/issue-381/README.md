@@ -7,6 +7,8 @@ A7 (does an approval survive base updates) and A9 (evidence after a base change)
 Not started; waits for #380; material prepared before the plan changed.
 
 ## Base and how to apply
+On hold until the owner lifts it; see "Where things stand" in #334.
+
 No patch. The PR targets `epic/334` (AC5). Claim after #380 closes:
 ```
 node scripts/agent/token.mjs exec -- node scripts/agent/claim.mjs 381 --session ID --agent MODEL/HARNESS

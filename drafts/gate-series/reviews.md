@@ -1,6 +1,6 @@
 # Findings of the first reviews of the Gate drafts
 
-Five of the nine patches had one review by another vendor than their writer. All five failed. The writers then repaired the points listed as repaired below, each with a test. **Nobody has checked those repairs since**, except that the full suite passed on all nine patches (2,488 tests on 8dbe721). Line numbers are those of the reviewed version, not of the published patch.
+Five of the nine patches had one review by another vendor than their writer. All five failed. The writers report that they repaired the points listed as repaired below, each with a test. **Nobody has checked those repairs since**, except that the full suite passed on all nine patches (2,488 tests on 8dbe721). Line numbers are those of the reviewed version, not of the published patch.
 
 | Patch | Task | Reviewer | Verdict | Repaired, unchecked |
 |---|---|---|---|---|
@@ -70,17 +70,17 @@ R4. **should-fix** — `scripts/gate/approvals.mjs:49-50`: with A7 retention ena
 - Legacy evaluator diff against `8dbe721`: exit 0; all three sources unchanged.
 - `git diff --check 8dbe721..HEAD`: exit 0.
 
-## #387 (patch 0007): only the repair list survives
+## #387 (patch 0007): the repair list
 
-The review text itself is lost. It found no way to pass wrongly, but wrong reasons for some inputs:
+The full review is in `review-387.md`. It found no way to pass wrongly, but wrong reasons for some inputs:
 
 - R1 review.mjs, your `written` filter: it drops every agent review with an empty body. Drop only COMMENTED ones, so an empty PENDING, DISMISSED or APPROVED review keeps its own reason. When only empty comments of the agent remain, still report wrong-author if another account posted a reviewer line.
 - R2 newestOf: compare parsed times, not text ('12:00+02:00' is older than '11:00Z').
 - R3 blank strings for headSha or agent, a baseChangedAt that is not a string, and a reviews entry that is not an object must fail as review-unread, never pass or throw.
 
-## #481 (patch 0004): only the repair list survives
+## #481 (patch 0004): the repair list
 
-The review text itself is lost.
+The full review is in `review-481.md`.
 
 - R1 blocker: RAW_HEADING misses closed comments or processing instructions before `## Release notes` on the same line, so the AC9 checks are skipped and the landing passes. `<!-- secret -->## Release notes`, `<!---->## Release notes`, `<?pi?>## Release notes`, and `[//]: # (hidden)` on the line above, all passed. Return early only when the raw heading is absent AND parseSections finds no such section either.
 - R2: a link definition whose label continues over a line that ends in a backslash (`[foo\` then `bar]: https://example.com "secret"`) passes. Let the label pattern accept a backslash at the line end.

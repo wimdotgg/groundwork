@@ -19,18 +19,19 @@ Drafted on 8dbe721; full suite green there; reviews incomplete; 0004 over 400 li
 | 0009 | #484 legacy epics | #384, #382 | none |
 
 - Fetch once: `git fetch origin drafts/334 && mkdir -p .artifacts && git archive FETCH_HEAD drafts/gate-series | tar -x -C .artifacts`.
-- On the claimed `issue/<N>` branch apply only that task's patches: `node scripts/agent/token.mjs exec -- git am .artifacts/drafts/gate-series/patches/ordered/<patch>` (not tried through the wrapper; checks used plain `git am` with `core.autocrlf=false`).
+- On the claimed `issue/<N>` branch apply only that task's patches, one commit per patch: `git apply --index .artifacts/drafts/gate-series/patches/ordered/<patch>`, then `node scripts/agent/token.mjs exec -- git commit -m "<the patch's Subject line without [PATCH]>"`.
+- Do not use `git am` on an issue branch: it keeps the patch author `draft <draft@localhost>` even under the wrapper, and every commit must have the bot as author. `git apply --index` takes the same `--exclude` options and gives the same tree (checked for 0001 and 0002 on badcc58 in a clean clone, not through the wrapper). The `git am` results below are checks in scratch clones.
 - Lands on `epic/334`, merged on checks alone, then `release <N> --merged`. Older issue text saying `epic/340` is stale.
 - Check on badcc58: `git am 0001*` alone fails in `.github/CODEOWNERS` and `docs/overhaul/log.md`. `git am --exclude=.github/CODEOWNERS --exclude=docs/overhaul/log.md 0001*`, then 0002 to 0009 applies (all nine: 30 files, +2508 -35). Add by hand `/scripts/gate/                  @wianvdm` to CODEOWNERS and the log entry from 0001.
 - Each task's patches also apply with only its predecessors' patches present (checked with `git am` on badcc58, no tests run).
-- All nine apply unchanged on 8dbe721fec61050cd0883e1e9b1b2e5f8523cbfe (`git fetch origin pull/466/head`).
+- All nine apply unchanged on 8dbe721fec61050cd0883e1e9b1b2e5f8523cbfe (`git fetch origin pull/466/head && git switch --detach 8dbe721fec61050cd0883e1e9b1b2e5f8523cbfe`; `FETCH_HEAD` itself is two commits later, and 0001 fails there).
 - With `drafts/issue-379/s3-c.patch`: it applies after the series; the series after it needs the same exclusions.
 
 ## Suite
-On 8dbe721, all nine: 2,488 tests, 0 failed, 0 skipped. Not rerun on badcc58. Command: `node --test "scripts/**/*.test.mjs"` (Node 24+).
+On 8dbe721, all nine: 2,488 tests, 0 failed, 0 skipped. Council trial on badcc58, 2026-12-25, all nine with the CODEOWNERS line and log entry added: 2,510 of 2,510; 0001 and 0002 alone: 2,064 of 2,064. Command: `node --test "scripts/**/*.test.mjs"` (Node 24+).
 
 ## Replay
-Old `pr-metadata` check on 90 merged PRs, as merged and with the merged state undone: 0 differences in 180 comparisons. None of the 90 is a plan, sync or landing PR; those rest on the existing fixtures.
+Old `pr-metadata` check on 90 merged PRs, as merged and with the merged state undone: 0 differences in 180 comparisons, as the drafting session reported; the log was not stored, so the claimed task runs it again. None of the 90 is a plan, sync or landing PR; those rest on the existing fixtures.
 - Scripts import `../../../scripts/`: copy `replay/*.mjs` to `.artifacts/gate-draft/replay/`.
 - Collect (read-only, about 1 MB `facts.json`, not published; the recorded run collected 90 PRs in 1,332 client calls): `node scripts/agent/token.mjs exec -- node .artifacts/gate-draft/replay/collect.mjs`.
 - Compare: `node .artifacts/gate-draft/replay/compare.mjs <old> <new>`. Both must be copies of `pr-metadata.mjs` whose relative imports resolve, e.g. the base version saved beside it as `scripts/ci/pr-metadata.old.mjs` (delete afterwards).
