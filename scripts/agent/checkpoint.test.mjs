@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +10,6 @@ import { repoRoot } from '../lib/config.mjs';
 import { createFixtureClient } from '../lib/github.mjs';
 import { parseSections, parseStateSection } from '../lib/markdown.mjs';
 import { CheckpointError, resolveSession, runCheckpoint, sessionFromHookInput } from './checkpoint.mjs';
-import { runClaim } from './claim.mjs';
 
 const root = repoRoot(import.meta.url);
 const repo = { owner: 'o', repo: 'r' };
@@ -361,52 +360,26 @@ test('a failed journal post throws and keeps the input file', async () => {
 });
 
 test('takeover repairs leave the new session with one usable visible footer', async () => {
-  const templates = {
-    claimComment: await readFile(path.join(root, '.github/groundwork/templates/claim-comment.md'), 'utf8'),
-    pullRequest: await readFile(path.join(root, '.github/pull_request_template.md'), 'utf8'),
-  };
   const oldFooter = FOOTER.replace('w87-a1', 'old-1'), olderFooter = FOOTER.replace('w87-a1', 'older-1');
+  const newFooter = FOOTER.replace('w87-a1', 'new-1');
   const cases = [
-    { body: PR_BODY.replace(FOOTER, `<!-- hidden\n${oldFooter}`), expected: /Agent footer text only in an unclosed comment/,
+    { body: PR_BODY.replace(FOOTER, `<!-- hidden\n${oldFooter}\n\n${newFooter}`), expected: /Agent footer text only in an unclosed comment/,
       close: (text) => text.replace('<!-- hidden\n', '<!-- hidden\n-->\n') },
-    { body: PR_BODY.replace(FOOTER, `${oldFooter}\n${olderFooter}`), expected: /3 visible Agent footers/ },
-    { body: `${PR_BODY.replace(FOOTER, oldFooter)}\n<!-- forgotten`, expected: /2 visible Agent footers/ },
-    { body: `${PR_BODY.replace(FOOTER, oldFooter)}\n<!--\nclosed\n-->`, expected: /second Agent footer hidden by an unclosed comment/,
+    { body: PR_BODY.replace(FOOTER, `${oldFooter}\n${olderFooter}\n\n${newFooter}`), expected: /3 visible Agent footers/ },
+    { body: PR_BODY.replace(FOOTER, `${oldFooter}\n\n${newFooter}`), expected: /2 visible Agent footers/ },
+    { body: `${PR_BODY.replace(FOOTER, oldFooter)}\n<!--\nclosed\n\n${newFooter}\n`, expected: /second Agent footer hidden by an unclosed comment/,
       close: (text) => text.replace('closed\n', 'closed\n-->\n') },
-    { body: `${PR_BODY.replace(FOOTER, oldFooter)}\n<!--\n ---\n-->`, expected: /second Agent footer hidden by an unclosed comment/,
+    { body: `${PR_BODY.replace(FOOTER, oldFooter)}\n<!--\n ---\nAgent: sonnet/claude-code · session new-1\n`, expected: /second Agent footer hidden by an unclosed comment/,
       close: (text) => text.replace(' ---\n', '-->\n---\n') },
   ];
   for (const { body, expected, close = (text) => text } of cases) {
-    const pull = { number: 5, draft: true, created_at: '2020-01-01T00:00:00Z', head: { ref: 'issue/87', repo: { full_name: 'o/r' } }, user: { login: 'agent' }, body };
-    const routes = {
-      'GET /repos/o/r/pulls?per_page=100&state=open': { status: 200, data: [], headers: {} },
-      'GET /repos/o/r/issues/87': { status: 200, data: { number: 87, title: 'Task', type: { name: 'Feature' } }, headers: {} },
-      'GET /repos/o/r/git/ref/heads/issue/87': { status: 200, data: { object: { sha: 'head-sha' } }, headers: {} },
-      'GET /repos/o/r/pulls?head=o%3Aissue%2F87&per_page=100&state=open': { status: 200, data: [pull], headers: {} },
-      'GET /repos/o/r/issues/5/comments?per_page=100': { status: 200, data: [], headers: {} },
-      'GET /repos/o/r/git/commits/head-sha': { status: 200, data: { tree: { sha: 'tree' }, message: 'feat: work' }, headers: {} },
-      'POST /repos/o/r/git/commits': { status: 201, data: { sha: 'takeover-sha' }, headers: {} },
-      'PATCH /repos/o/r/git/refs/heads/issue/87': { status: 200, data: {}, headers: {} },
-      'PATCH /repos/o/r/pulls/5': { status: 200, data: {}, headers: {} },
-      'POST /repos/o/r/issues/5/comments': { status: 201, data: {}, headers: {} },
-    };
-    const inner = createFixtureClient(routes), edits = [];
-    const client = { ...inner, request: (method, route, opts) => {
-      if (method === 'PATCH' && route === '/repos/o/r/pulls/5') edits.push(opts.body.body);
-      return inner.request(method, route, opts);
-    } };
-    await runClaim({
-      client, repo, config: { accounts: { agent: 'agent' }, limits: { tasksPerWorker: 1, draftLeaseMinutes: 240, claimWithoutPrMinutes: 15 } },
-      number: 87, session: 'new-1', agent: 'sonnet/claude-code', templates, now: NOW(), findUnmetReadiness: async () => null,
-    });
-    const patched = edits[0];
     await withInput(null, async (file) => {
       const attempt = (session, prBody) => run(setup({ pr: { number: 5, draft: true, body: prBody } }), options(file, { auto: true, session }));
       const held = (prBody) => assert.rejects(attempt('old-1', prBody), (error) => [1, 3].includes(error.exitCode));
-      await held(patched);
-      await assert.rejects(attempt('new-1', patched), (error) => error.exitCode === 1 && expected.test(error.message)
+      await held(body);
+      await assert.rejects(attempt('new-1', body), (error) => error.exitCode === 1 && expected.test(error.message)
         && error.message.includes('gh pr edit 5 --body-file <file>'));
-      const repaired = close(patched).replaceAll(`${oldFooter}\n`, '').replaceAll(`${olderFooter}\n`, '');
+      const repaired = close(body).replaceAll(`${oldFooter}\n`, '').replaceAll(`${olderFooter}\n`, '');
       await held(repaired);
       assert.equal((await attempt('new-1', repaired)).checkpoint, 2);
     });

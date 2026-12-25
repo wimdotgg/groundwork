@@ -639,6 +639,13 @@ test('loadIssueFacts: draft PR with agent comments and the released marker', asy
     headRepo: 'acme/app', createdAt: '2026-01-01T02:00:00Z', lastAgentCommentAt: '2026-01-01T05:00:00Z', labels: ['needs-decision'],
   });
   assert.equal(facts.claimCommitAt, null);
+  const quoted = await load({
+    [`GET ${REPO}/pulls?head=acme:issue/5&per_page=100&state=all`]: found([
+      { number: 7, state: 'open', draft: true, created_at: '2026-01-01T02:00:00Z', head: { ref: 'issue/5', repo: { full_name: 'acme/app' } }, body: 'state\n`<!-- groundwork:released -->`' },
+    ]),
+    [`GET ${REPO}/issues/7/comments?per_page=100`]: found([]), 'POST /graphql': mergeQueueReply(false),
+  });
+  assert.equal(quoted.pr.released, false);
 });
 
 test('loadIssueFacts: merged PR is closed and merged, and skips the merge-queue read', async () => {
@@ -913,5 +920,6 @@ test('parseFooter keeps honest template, marker, prose, table, rule and CRLF bod
 test('footerRefusal explains a missing footer in one line', () => {
   const refusal = model.footerRefusal('text', 7);
   assert.match(refusal, /no Agent footer at its end outside comments and fences.*newest claim or takeover comment.*gh pr edit 7 --body-file <file>/);
+  assert.match(refusal, /gh pr edit 7 --body-file <file>`; then rerun the command$/);
   assert.equal(refusal.includes('\n'), false);
 });

@@ -6,7 +6,7 @@ import {
   DEFAULT_BASE, findNearestEpic, footerRefusal, isValidSessionId, parseFooter,
 } from '../lib/issue-model.mjs';
 import {
-  addMarker, fillTemplate, findFooterBreak, hasMarker, parseSections, parseStateSection, replaceSection, templateSection,
+  addMarker, fillTemplate, findFooterBreak, hasMarker, hasMarkerLine, parseSections, parseStateSection, replaceSection, templateSection,
 } from '../lib/markdown.mjs';
 import { normalizeLabel, sameLogin } from '../lib/trust.mjs';
 import './token.mjs'; // exits on an unsupported Node before the script runs
@@ -83,8 +83,9 @@ async function releaseDecision(context, number, session) {
   }
   const convert = pull.draft !== true;
   if (convert) await client.graphql(CONVERT_TO_DRAFT, { id: pull.node_id });
-  if (hasMarker(pull.body ?? '', RELEASED_MARKER)) return convert;
-  const body = markBeforeFooter(pull.body ?? '', RELEASED_MARKER);
+  if (hasMarkerLine(pull.body ?? '', RELEASED_MARKER)) return convert;
+  const marked = markBeforeFooter(pull.body ?? '', RELEASED_MARKER);
+  const body = hasMarkerLine(marked, RELEASED_MARKER) ? marked : `<!-- groundwork:${RELEASED_MARKER} -->\n${pull.body ?? ''}`;
   await client.request('PATCH', apiPath(`${REPO_PATH}/pulls/{number}`, { ...repo, number: pull.number }), { body: { body } });
   return true;
 }
