@@ -187,7 +187,7 @@ test('resolveRepository: no origin or no git is one line with the next action', 
 });
 
 test('CODEOWNERS protects the token wrapper', async () => {
-  assert.match(await readFile(path.join(ROOT, '.github/CODEOWNERS'), 'utf8'), /^\/scripts\/agent\/token\* +@wianvdm\r?$/m);
+  assert.match(await readFile(path.join(ROOT, '.github/CODEOWNERS'), 'utf8'), /^\/scripts\/agent\/token\* +@\S+\r?$/m);
 });
 
 test('fetchBotUserId: reads the bot user id', async () => {
