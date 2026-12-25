@@ -1,7 +1,7 @@
 # Overhaul context
 
 These files are the canonical record of the owner-approved groundwork overhaul from baseline commit `ea45538` (`v0.11.1`) to the target workflow.
-The 12 stages (`S0` through `S6D`) and 100 tasks, six of them not planned, end with the additive conversion of `wianvdm/winzelle-projects` and retirement of the legacy admin runner, using free GitHub tiers and public repositories.
+The 12 stages (`S0` through `S6D`) and 103 tasks, six of them not planned, end with the additive conversion of `wianvdm/winzelle-projects` and retirement of the legacy admin runner, using free GitHub tiers and public repositories.
 
 ## Authority order
 
