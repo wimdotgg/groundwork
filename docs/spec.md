@@ -208,10 +208,10 @@ In `groundwork`, caller workflows reference reusable workflows locally (`./.gith
 | Type | Parent | Closed by | Notes |
 |---|---|---|---|
 | Epic | none | you, manually | A delegated goal. Carries `accepted` and `priority:*`. |
-| Feature | Epic (or Feature at depth 3), or none when standalone | its PR to `main`; explicit close after an `epic/E` merge (7.1) | New behavior. |
-| Bug | Epic, or none when standalone or a hotfix (4.6) | its PR to `main`; explicit close after an `epic/E` merge (7.1) | Requires a failing test first. |
-| Chore | Epic, or none when standalone | its PR to `main`; explicit close after an `epic/E` merge (7.1) | Maintenance, dependencies, refactors without behavior change. |
-| Spike | Epic, or none when standalone | its PR to `main`; explicit close after an `epic/E` merge (7.1) | Investigation. Claimed like any task (ref and draft PR). Output is a decision record `docs/decisions/<N>-<slug>.md`, merged with a `docs(spike): ...` title. After merge the agent appends one dated line linking the record to the epic's `## Decisions`. |
+| Feature | Epic (or Feature at depth 3), or none when standalone | its PR to `main`; closed by `release --merged` after an `epic/E` merge (7.1) | New behavior. |
+| Bug | Epic, or none when standalone or a hotfix (4.6) | its PR to `main`; closed by `release --merged` after an `epic/E` merge (7.1) | Requires a failing test first. |
+| Chore | Epic, or none when standalone | its PR to `main`; closed by `release --merged` after an `epic/E` merge (7.1) | Maintenance, dependencies, refactors without behavior change. |
+| Spike | Epic, or none when standalone | its PR to `main`; closed by `release --merged` after an `epic/E` merge (7.1) | Investigation. Claimed like any task (ref and draft PR). Output is a decision record `docs/decisions/<N>-<slug>.md`, merged with a `docs(spike): ...` title. After merge the agent appends one dated line linking the record to the epic's `## Decisions`. |
 
 A standalone task is a parentless Feature, Bug, Chore or Spike with no sub-issues and exactly one of `size:S` or `size:M`, without `size:L`.
 
@@ -355,7 +355,7 @@ That removal is hygiene, not the gate: a removal by `GITHUB_TOKEN` fires no `unl
 
 | Role | Does | Never |
 |---|---|---|
-| Planner | Turns a goal into an epic with sub-issues, dependencies and a plan comment; runs `plan-lint`; from #367, creates `epic/E`, the `plan/E` PR and the draft landing PR | Starts implementation; applies `accepted` |
+| Planner | Turns a goal into an epic with sub-issues, dependencies and a plan comment; runs `plan-lint`; creates `epic/E`, the `plan/E` PR and the draft landing PR | Starts implementation; applies `accepted` |
 | Worker | Loops `next` → `claim` → build → checks → enqueue to `main` or merge to `epic/E` (7.1) | Holds more than one task; merges release PRs |
 | Reviewer | Reviews PRs opened by another session; posts comment reviews | Approves or requests changes (GitHub forbids both on a PR from the same account) |
 
@@ -372,7 +372,7 @@ Roles are prompts packaged as `.claude/skills/groundwork-*` and described in `AG
 - Tasks touching a hotspot name it in `## Touches`. `hotspots.json` paths are exact paths or directory prefixes, not globs (`scripts/lib` has no glob helper): `next` holds a hotspot when an open PR changes a file equal to a path or under it, and a task's `## Touches` names it by hotspot name or path.
 - The plan comment on the epic lists lanes and lane width.
 - `plan-lint` fails on: dependency cycle, task without AC (Spikes excepted), task without `## Serves`, epic without integration task, more than 12 sub-issues, depth over the limit, overlapping `## Touches` without a `blocked-by` link. It reports lane width.
-- The planner runs `plan-lint` locally as its last step and posts the report comment. Adding sub-issues or dependencies fires no `issues` event on the epic, so the workflow (8.4) cannot be relied on to refresh the report.
+- The planner runs `plan-lint` locally after the final issue change and posts the report comment. Adding sub-issues or dependencies fires no `issues` event on the epic, so the workflow (8.4) cannot be relied on to refresh the report.
 
 ### 6.3 Worker loop
 
@@ -522,13 +522,13 @@ E is an Epic's issue number and N a task's. The reasons and decision trees are i
 |---|---|---|---|---|
 | `issue/N` to `epic/E` | One task whose nearest Epic is E | Squash | Green checks alone, no second-agent or owner review; review threads must still be resolved | Now |
 | `plan/E` to `epic/E` | Only an added or modified `docs/plans/E.md`; one `Epic: #E` line; valid Epic body; no closing keyword; `accepted` not yet needed | Squash | Green checks; you then read the merged plan and apply `accepted` | Now |
-| `sync/E` to `epic/E` | `PR metadata` recomputes the merge: only `main` changes and conflict resolutions, each listed as `- \`path\`` under `## Conflicts`, capped at 400 lines and 20 files; needs E's own `accepted`; no closing keyword. Known gap: it compares content, not history, so `-s ours` can add another branch's commits without changing the tree | Merge commit, never squash or rebase | Green checks | Now; from #364 `pr-size` counts only the non-`main` delta, and `size-exception` cannot lift its cap |
+| `sync/E` to `epic/E` | `PR metadata` recomputes the merge: only `main` changes and conflict resolutions, each listed as `- \`path\`` under `## Conflicts`, capped at 400 lines and 20 files; needs E's own `accepted`; no closing keyword. Known gap: it compares content, not history, so `-s ours` can add another branch's commits without changing the tree | Merge commit, never squash or rebase | Green checks | Now; `pr-size` counts only the non-`main` delta, and `size-exception` cannot lift its cap |
 | `epic/E` to `main` | The whole Epic, with `docs/plans/E.md` at the head and one `Epic: #E` line; needs E's own `accepted`; no closing keyword; exempt from the size cap (#364) | One squash | Second-agent review of the current head, then your approval | Now |
 | `issue/N` to `main` | Standalone task, hotfix without an Epic, or a task whose Epic has no `epic/E` | Squash | As today | Now |
 
 1. **Base:** `claim` uses the nearest Epic ancestor's `epic/E` when that remote branch exists, otherwise `main`, and `next` reports the same base. A more distant Epic's branch never stands in. `claim` never creates an Epic branch. True since #442.
 2. **Approval:** the branch proves nothing; anyone with write access can create `epic/E`. Only your `accepted` label approves an Epic.
-3. **Availability:** every row is usable. An accepted Epic without `epic/E` keeps working on `main`. Overhaul Epic #334 collects on `epic/334`. It predates plan files: its `accepted` label is its plan approval, it has no `docs/plans/334.md`, and it lands twice through tasks #426 and #440 as `issue/426` and `issue/440` PRs to `main`. From #363, `main` reaches `epic/334` through the validated `sync/334` PR; before #363 a Chore child of #334 used the one `issue/N` PR merged with `--merge` instead of squash. Landing tasks #426 and #440 target `main`: #426 uses main's older validator and #440 uses Gate's exception from #384; this validator has none.
+3. **Availability:** every row is usable. An accepted Epic without `epic/E` keeps working on `main`. Overhaul Epic #334 collects on `epic/334`. It predates plan files: its `accepted` label is its plan approval, it has no `docs/plans/334.md`, and it lands twice through tasks #426 and #440 as `issue/426` and `issue/440` PRs to `main`. `main` reaches `epic/334` through the validated `sync/334` PR. Landing tasks #426 and #440 target `main`: #426 uses main's older validator and #440 uses Gate's exception from #384; this validator has none.
 4. **Order:** the planner session creates `epic/E` at `main`'s head and opens the ready `plan/E` PR; that PR merges; you read the plan and apply `accepted`; the planner session opens the draft landing PR `epic/E` to `main`; children merge; `sync/E` brings `main` in; the landing is reviewed, approved and squashed. `main` never holds half an Epic.
 5. **Scope:** plan and landing requirements apply only to `plan/E` and `epic/E` heads. An `issue/N` PR never needs a plan file and does not edit one.
 6. **Closing:** `Closes #N` stays in the body because `PR metadata` needs it, but GitHub ignores it off the default branch. Right after the merge, the session runs `release --merged`. It closes the task as completed and posts the handover. No separate `gh issue close` is needed. Dependents stay blocked until the close. A parent issue never closes by itself.
@@ -1423,7 +1423,7 @@ Bootstrap adopts a `foreign` repository in place only when the owner opts in: `r
 | Hierarchy depth | 2 (3 via intermediate Feature) | `plan-lint`, `next`, `PR metadata` |
 | Sub-issues per parent | 12 | `plan-lint` |
 | Issues per PR / PRs per issue | 1 / 1 for tasks; an Epic has a PR per plan version and one landing PR (7.1) | `PR metadata`, claim ref |
-| PR size | 400 changed lines, 20 files; from #364 a valid `sync/E` counts only its non-`main` delta without a `size-exception` escape, and a valid `epic/E` landing has no cap (7.1) | `pr-size` |
+| PR size | 400 changed lines, 20 files; a valid `sync/E` counts only its non-`main` delta without a `size-exception` escape, and a valid `epic/E` landing has no cap (7.1) | `pr-size` |
 | Tasks per worker | 1 | `claim` |
 | Active workers | 4 (configurable) | documented runtime |
 | Draft lease | 4 hours (`draftLeaseMinutes: 240`) since the last agent comment on the PR | `next`, `claim` |

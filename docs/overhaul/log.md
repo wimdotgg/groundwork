@@ -168,3 +168,11 @@ Stage 2 has eleven tasks: ten open (#360 to #367, #369, #370), while #368 is clo
 - **Limits:** A1 server-side freshness refusal alone, release-please's reading of squash messages and explicit squash text through a merge queue remain unproven; cloud output came from the owner's paste.
 - **Cleanup:** PR #28 is `CLOSED`, unmerged; issues #20, #23 and #24 to #26 were completed, #19, #21 and #22 marked not planned; Epic #2, PR #1, repositories, ruleset and branches remain.
 - **Next:** #361 may start once #360 is done.
+
+## 2026-12-25: stage 2 closing
+
+### Replaced `docs/workflow.md` statements
+
+> `Handover comment on the issue after the merge`
+
+> Marking ready and enqueueing (`gh pr ready`, `gh pr merge N --auto --squash`) also run through the wrapper. The session id is the harness session id, so the hooks match the PR footer. Subagents share their parent's id and fire no hooks; parallel workers are separate top-level sessions. Exit 3 from `resume`, `checkpoint` or `release --decision` means the PR footer names another session: stop. Exit 3 from `claim` means held or not ready: run `next` again. Details in [6.3, 6.4](spec.md) and [13](spec.md).
