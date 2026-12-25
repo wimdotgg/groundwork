@@ -54,7 +54,7 @@ First written against `epic/334` `f0bdd61d`, re-checked at 21:48Z against `epic/
 | #55 | `issue/54` `94c00b7f` -> `main` | One workflow comment; base change with a workflow edit (#381) | Yes |
 | #57 | `probe/380-update` `be983193` -> `main` | One docs file; `main` update, sync and base change (#381). Never merged | Yes |
 | #66 | `issue/65` `9494005d` -> `main` | One docs file; Gate on a merge group | No: docs have no code owner, state `CLEAN` without a review |
-| #71 | `issue/70` `4feead99` -> `main` | One docs file; moves `main` once more for the last probe of #381 | No |
+| #71 | `issue/70` `4feead93` -> `main` | One docs file; moves `main` once more for the last probe of #381 | No |
 
 Before the visit #53, #55 and #66 had every check green. #57 is red only in `PR metadata`, because it has no issue. Fallback issue #56 holds the `pull_request_target` signal on its branch, without a PR. `probe/380-base` is a plain branch at `86e7b1e1`.
 
