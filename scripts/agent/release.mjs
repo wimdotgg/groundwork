@@ -3,7 +3,7 @@ import path from 'node:path';
 import { loadConfig, repoRoot, CONFIG_DIR } from '../lib/config.mjs';
 import { apiPath, createClient, currentRepo, repoFromEnv } from '../lib/github.mjs';
 import {
-  DEFAULT_BASE, findNearestEpic, isValidSessionId, parseFooter,
+  DEFAULT_BASE, findNearestEpic, footerRefusal, isValidSessionId, parseFooter,
 } from '../lib/issue-model.mjs';
 import {
   addMarker, fillTemplate, findFooterBreak, hasMarker, parseSections, parseStateSection, replaceSection, templateSection,
@@ -72,9 +72,8 @@ async function releaseDecision(context, number, session) {
   if (!pull) throw new ReleaseRefusal(`no pull request for issue/${number}`);
   const holder = parseFooter(pull.body)?.session ?? null;
   if (holder !== session) {
-    throw new ReleaseRefusal(`PR #${pull.number} footer names session ${holder ?? 'none'}, not ${session}`, {
-      exitCode: EXIT_HELD_BY_OTHER, session: holder,
-    });
+    const message = holder === null ? footerRefusal(pull.body, pull.number) : `PR #${pull.number} footer names session ${holder}, not ${session}`;
+    throw new ReleaseRefusal(message, { exitCode: EXIT_HELD_BY_OTHER, session: holder });
   }
   if (pull.state !== 'open') throw new ReleaseRefusal(`PR #${pull.number} is not open`);
   const issuePath = apiPath(`${REPO_PATH}/issues/{number}`, { ...repo, number });
