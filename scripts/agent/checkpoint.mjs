@@ -8,7 +8,7 @@ import { CONFIG_DIR, ConfigError, loadConfig, repoRoot } from '../lib/config.mjs
 import { apiPath, currentRepo, createClient, GitHubError, repoFromEnv } from '../lib/github.mjs';
 import { DEFAULT_BASE, footerRefusal, isValidSessionId, parseFooter } from '../lib/issue-model.mjs';
 import {
-  fillTemplate, parseSections, parseStateSection, replaceSection, stripCommentsAndFences, templatePlaceholders,
+  fillTemplate, hasMarkerLine, parseSections, parseStateSection, replaceSection, stripCommentsAndFences, templatePlaceholders,
 } from '../lib/markdown.mjs';
 import './token.mjs'; // exits on an unsupported Node before the script runs
 
@@ -53,6 +53,11 @@ function parseInput(text) {
   if (comments.length > 0) {
     throw new CheckpointError(`input fields have an unclosed comment or code fence: ${comments.join(', ')}; close or remove the comment or fence`);
   }
+  // The `x` stands for the State label: a fence opening on a field's first line does not open there.
+  const released = STATE_FIELDS.filter((name) => [fields[name], `x${fields[name]}`].some((text) => hasMarkerLine(text, 'released')));
+  if (released.length > 0) {
+    throw new CheckpointError(`input fields hold the released marker alone on a line, which would release this claim: ${released.join(', ')}; put it in backticks inside a sentence or remove it`);
+  }
   return { fields, journal: input.journal.trim() };
 }
 
@@ -84,10 +89,12 @@ function render({ input, header, templates, limits }) {
 }
 
 async function findPullRequest({ client, repo, branch }) {
-  const pulls = await client.request('GET', apiPath('/repos/{owner}/{repo}/pulls', repo), {
+  const pulls = await client.paginate(apiPath('/repos/{owner}/{repo}/pulls', repo), {
     query: { head: `${repo.owner}:${branch}`, state: 'open' },
   });
-  return pulls.data[0] ?? null;
+  // GitHub answers `head=owner:branch` with PRs from the owner's forks too.
+  const ownRepository = `${repo.owner}/${repo.repo}`.toLowerCase();
+  return pulls.find((pull) => pull.head?.repo?.full_name?.toLowerCase() === ownRepository) ?? null;
 }
 
 async function push({ git, branch, base }) {

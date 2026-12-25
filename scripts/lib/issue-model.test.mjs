@@ -917,6 +917,21 @@ test('parseFooter keeps honest template, marker, prose, table, rule and CRLF bod
   for (const body of controls) assert.deepEqual(parseFooter(body), expectedFooter);
 });
 
+test('footerSessions names visible then hidden sessions and skips closed quotes', () => {
+  const one = '---\nAgent: a/b · session one';
+  const two = '---\nAgent: c/d · session two';
+  const cases = [
+    [`${one}\n${two}`, ['one', 'two']],
+    [`${one}\n<!-- open\n${two}`, ['one', 'two']],
+    [`\`\`\`\n${two}`, ['two']],
+    [`<!--\n${two}\n-->\n${one}`, ['one']],
+    [`\`\`\`\n${two}\n\`\`\`\n${one}`, ['one']],
+    ['no footer', []],
+    [null, []],
+  ];
+  for (const [body, sessions] of cases) assert.deepEqual(model.footerSessions(body), sessions, String(body));
+});
+
 test('footerRefusal explains a missing footer in one line', () => {
   const refusal = model.footerRefusal('text', 7);
   assert.match(refusal, /no Agent footer at its end outside comments and fences.*newest claim or takeover comment.*gh pr edit 7 --body-file <file>/);

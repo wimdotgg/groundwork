@@ -42,18 +42,26 @@ export class ReleaseRefusal extends Error {
 
 const newestFirst = (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at);
 
+const isOwnHead = (pull, repoRef) => String(pull.head?.repo?.full_name ?? '').toLowerCase() === `${repoRef.owner}/${repoRef.repo}`.toLowerCase();
+
+// A PR of a fork is returned only when this repository has none, so that the caller can refuse it.
+function preferOwnHead(pulls, repoRef) {
+  const own = pulls.filter((pull) => isOwnHead(pull, repoRef));
+  return own.length > 0 ? own : pulls;
+}
+
 async function findPull(client, repoRef, number) {
   const pulls = await client.paginate(apiPath(`${REPO_PATH}/pulls`, repoRef), {
     query: { head: `${repoRef.owner}:issue/${number}`, state: 'all' },
   });
-  const candidates = pulls.filter((pull) => pull.head?.ref === `issue/${number}`).sort(newestFirst);
+  const candidates = preferOwnHead(pulls.filter((pull) => pull.head?.ref === `issue/${number}`), repoRef).sort(newestFirst);
   return candidates.find((candidate) => candidate.state === 'open') ?? candidates[0] ?? null;
 }
 
 async function findEpicPull(client, repoRef, number) {
   const head = `epic/${number}`;
   const pulls = await client.paginate(apiPath(`${REPO_PATH}/pulls`, repoRef), { query: { head: `${repoRef.owner}:${head}`, state: 'all' } });
-  const candidates = pulls.filter((pull) => pull.head?.ref === head && pull.base?.ref === DEFAULT_BASE).sort(newestFirst);
+  const candidates = preferOwnHead(pulls.filter((pull) => pull.head?.ref === head && pull.base?.ref === DEFAULT_BASE), repoRef).sort(newestFirst);
   return candidates.find((candidate) => candidate.state === 'open') ?? candidates.find((candidate) => candidate.merged_at) ?? candidates[0] ?? null;
 }
 
@@ -69,11 +77,11 @@ function markBeforeFooter(body, marker) {
 async function releaseDecision(context, number, session) {
   const { client, repo } = context;
   const pull = await findPull(client, repo, number);
-  if (!pull) throw new ReleaseRefusal(`no pull request for issue/${number}`);
+  if (!pull || !isOwnHead(pull, repo)) throw new ReleaseRefusal(`no pull request for issue/${number}`);
   const holder = parseFooter(pull.body)?.session ?? null;
+  if (holder === null) throw new ReleaseRefusal(footerRefusal(pull.body, pull.number));
   if (holder !== session) {
-    const message = holder === null ? footerRefusal(pull.body, pull.number) : `PR #${pull.number} footer names session ${holder}, not ${session}`;
-    throw new ReleaseRefusal(message, { exitCode: EXIT_HELD_BY_OTHER, session: holder });
+    throw new ReleaseRefusal(`PR #${pull.number} footer names session ${holder}, not ${session}`, { exitCode: EXIT_HELD_BY_OTHER, session: holder });
   }
   if (pull.state !== 'open') throw new ReleaseRefusal(`PR #${pull.number} is not open`);
   const issuePath = apiPath(`${REPO_PATH}/issues/{number}`, { ...repo, number });
@@ -188,7 +196,6 @@ async function planMergedRelease(context, { number, pull }) {
   const base = pull.base?.ref ?? 'unknown';
   const isChildBase = base !== DEFAULT_BASE;
   if (isChildBase) {
-    validateHeadRepository(pull, repo, { number });
     validateIssueForClose(issue, repo, number);
   }
   const needsNearestEpic = isChildBase || issue.type?.name === 'Spike';
@@ -232,6 +239,7 @@ async function releaseMerged(context, number, session) {
     return releaseMergedEpic(context, { number, session, issue });
   }
   if (!pull.merged_at) throw new ReleaseRefusal(`PR #${pull.number} is not merged`);
+  validateHeadRepository(pull, repo, { number, action: pull.base?.ref === DEFAULT_BASE ? 'release' : 'close' });
   const handover = renderHandover(context, { number, pull, session });
   const { close, handoverExists, issuePath, spikePlan } = await planMergedRelease(context, { number, pull });
   if (close) await client.request('PATCH', issuePath, { body: { state: 'closed', state_reason: 'completed' } });

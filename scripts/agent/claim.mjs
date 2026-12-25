@@ -7,7 +7,7 @@ import { sameLogin } from '../lib/trust.mjs';
 import {
   TITLE_TYPES, claimCommitMessage, findNearestEpic, isValidAgent, isValidSessionId, leaseState, loadIssueFacts,
   parseClaimCommit, parseConventionalTitle, parseFooter, resolveBase,
-  footerAnalysis, footerRefusal,
+  footerAnalysis, footerRefusal, footerSessions,
 } from '../lib/issue-model.mjs';
 import { unmetReadiness } from './next.mjs';
 import { fillTemplate, findClosingRefs, hasMarkerLine, removeMarkerLine, stripCommentsAndFences, templateSection } from '../lib/markdown.mjs';
@@ -91,7 +91,7 @@ function prTitleFor(prefix, issue) {
   return `${prefix}${parsed.breaking ? '!' : ''}: ${parsed.summary}`;
 }
 
-/** @returns {Promise<number[]>} the draft PRs on other issues that this session holds; a released draft is not held */
+/** @returns {Promise<{ number: number, body: string|null }[]>} the draft PRs on other issues that this session holds; a released draft is not held */
 async function findHeldDrafts(context) {
   const { client, repo, number, session } = context;
   const pulls = await client.paginate(apiPath(`${REPO_PATH}/pulls`, repoParams(repo)), { query: { state: 'open' } });
@@ -101,8 +101,7 @@ async function findHeldDrafts(context) {
       && pull.head.ref !== issueBranch(number)
       && isOurPull(context, pull)
       && !hasMarkerLine(pull.body ?? '', 'released')
-      && footerSession(pull.body) === session)
-    .map((pull) => pull.number);
+      && footerSessions(pull.body).includes(session));
 }
 
 async function findOpenPull(context) {
@@ -256,7 +255,10 @@ function takeoverRefusal(number, analysis) {
 async function takeOver(context, branchSha, pull, issue) {
   const { client, repo, number, session, agent, templates } = context;
   const held = { exitCode: EXIT_HELD, reason: `${issueBranch(number)} is held by another session` };
-  if (!await isTakeoverCandidate(context, pull, issue)) return held;
+  if (!await isTakeoverCandidate(context, pull, issue)) {
+    const refusal = footerRefusal(pull.body, pull.number);
+    return refusal ? { exitCode: EXIT_ERROR, reason: refusal } : held;
+  }
   const headCommit = (await client.request('GET', apiPath(`${REPO_PATH}/git/commits/{branchSha}`, repoParams(repo, { branchSha })))).data;
   if (isRecentForeignTakeover(context, headCommit)) return held;
   const strippedBody = removeMarkerLine(pull.body ?? '', 'released');
@@ -322,7 +324,9 @@ export async function runClaim(context) {
   const { client, repo, config, number, session } = context;
   const held = await findHeldDrafts(context);
   if (held.length >= config.limits.tasksPerWorker) {
-    return { exitCode: EXIT_ERROR, reason: `session ${session} already holds draft PR #${held[0]}; finish or release it first` };
+    const [draft] = held;
+    const reason = [`session ${session} already holds draft PR #${draft.number}; finish or release it first`, footerRefusal(draft.body, draft.number)];
+    return { exitCode: EXIT_ERROR, reason: reason.filter(Boolean).join('; ') };
   }
   const issue = (await client.request('GET', apiPath(`${REPO_PATH}/issues/{number}`, repoParams(repo, { number })))).data;
   const prefix = titlePrefix(issue.type?.name);
