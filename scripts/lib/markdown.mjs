@@ -320,6 +320,39 @@ function liveLines(text) {
   return { lines, tailStart: tailStart === -1 ? lines.length : tailStart };
 }
 
+/** Required-section diagnostics: hidden-tail headings are not live. @param {string} body @returns {{ line: number, sections: string[] }|null} */
+export function unclosedComment(body) {
+  const { lines, tailStart } = liveLines(normalizeNewlines(body));
+  if (tailStart === lines.length) return null;
+  const sections = lines.slice(tailStart).flatMap(({ text }) => SECTION_HEADING.exec(text)?.[1].replace(TRAILING_GROUP, '').trim() ?? []);
+  return { line: tailStart + 1, sections };
+}
+
+/** Maps live section boundaries to source offsets so stripped newlines cannot shift them. */
+function sectionSourceMap(body, name) {
+  const text = normalizeNewlines(body), { dead } = scanDead(text);
+  const offsets = Array.from({ length: text.length }, (_, index) => index).filter((index) => !dead[index]);
+  const lines = offsets.map((index) => text[index]).join('').split('\n'), footerBreak = findFooterBreak(lines);
+  const headingName = (line) => SECTION_HEADING.exec(line)?.[1].replace(TRAILING_GROUP, '').trim();
+  const start = lines.findIndex((line) => headingName(line) === name);
+  if (start === -1) return null;
+  const next = lines.findIndex((line, index) => index > start && (index === footerBreak || SECTION_HEADING.test(line))), end = next === -1 ? lines.length : next;
+  const sourceOffset = (line) => offsets[lines.slice(0, line).join('\n').length + (line > 0 ? 1 : 0)] ?? text.length;
+  return { text, dead, from: sourceOffset(start), to: sourceOffset(end) };
+}
+
+/** Release-note diagnostics quote source, not stripped content. @param {string} body @param {string} name @returns {string|null} */
+export function firstHiddenLine(body, name) {
+  const mapped = sectionSourceMap(body, name);
+  if (mapped === null) return null;
+  for (let index = mapped.from; index < mapped.to; index++) {
+    if (!mapped.dead[index]) continue;
+    const lineStart = mapped.text.lastIndexOf('\n', index - 1) + 1;
+    return mapped.text.slice(lineStart, lineEndAt(mapped.text, lineStart));
+  }
+  return null;
+}
+
 /**
  * Replaces the content of the first level-2 section `name`, keeping its heading line,
  * or inserts `## name` plus the content before a hidden tail, appending it when there is

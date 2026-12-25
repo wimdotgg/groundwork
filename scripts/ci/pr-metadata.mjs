@@ -11,7 +11,7 @@ import {
   parseConventionalTitle, resolveBase, validateIssueBody, validateTaskBody,
 } from '../lib/issue-model.mjs';
 import {
-  criterionIds, findClosingRefs, parseSections, parseTable, stripCommentsAndFences,
+  criterionIds, findClosingRefs, firstHiddenLine, parseSections, parseTable, stripCommentsAndFences, unclosedComment,
 } from '../lib/markdown.mjs';
 import {
   isTrustedAuthor, latestLabeledEvent, normalizeLabel, resolveActor, sameLogin, validLabels,
@@ -581,18 +581,15 @@ function issueErrors(issue, config) {
   return errors;
 }
 
-function standaloneBaseErrors(facts, config) {
-  const { issue } = facts;
-  if (!issue || !isStandaloneTask(issue) || isHotfixLane(issue, config) || facts.pr.baseRef === 'main') return [];
-  return [`Issue #${issue.number} is standalone; the PR base must be main`];
-}
-
 function taskBaseErrors(facts) {
   const { issue, expectedBase, pr } = facts;
   if (!issue) return [];
   if (issue.ancestors.length === 0) {
-    if (!pr.baseRef?.startsWith('epic/')) return [];
-    return [`Issue #${issue.number} has no Epic ancestor; retarget from ${inlineCode(pr.baseRef)} with gh pr edit ${pr.number} --base main`];
+    if (pr.baseRef === 'main') return [];
+    if (pr.baseRef?.startsWith('epic/')) {
+      return [`Issue #${issue.number} has no Epic ancestor; retarget from ${inlineCode(pr.baseRef)} with gh pr edit ${pr.number} --base main`];
+    }
+    return [`Issue #${issue.number} has no Epic ancestor; the PR base must be main; retarget with gh pr edit ${pr.number} --base main`];
   }
   if (!expectedBase || pr.baseRef === expectedBase) return [];
   return [`Issue #${issue.number} belongs to an Epic; base must be ${inlineCode(expectedBase)}, not ${inlineCode(pr.baseRef)}. Retarget with gh pr edit ${pr.number} --base ${expectedBase}`];
@@ -666,10 +663,16 @@ function evidenceTable(body) {
   };
 }
 
+function hiddenSectionSuffix(body, name) {
+  const hidden = unclosedComment(body);
+  return hidden?.sections.includes(name)
+    ? `: the unclosed comment on line ${hidden.line} hides it; close the comment with --> before that heading.` : '';
+}
+
 function evidenceErrors(facts, evidence) {
   const required = acceptanceCriteria(facts.issue);
   if (required.length === 0) return [];
-  if (!evidence.exists) return ['## Evidence section is missing'];
+  if (!evidence.exists) return [`## Evidence section is missing${hiddenSectionSuffix(facts.pr.body, 'Evidence')}`];
   if (!evidence.hasEvidenceColumn) return ['## Evidence table has no column whose header starts with `Evidence`'];
   const missing = required.filter((id) => !evidence.documented.has(id));
   return missing.length === 0 ? [] : [`## Evidence has no evidence for ${missing.join(', ')}`];
@@ -698,7 +701,7 @@ function stateSection(markdown) {
 
 function stateProblems(facts, evidence) {
   const section = stateSection(facts.pr.body);
-  if (!section) return ['## State section is missing'];
+  if (!section) return [`## State section is missing${hiddenSectionSuffix(facts.pr.body, STATE_SECTION)}`];
   const problems = [];
   const placeholders = [...new Set(`${section.line}\n${section.content}`.match(PLACEHOLDER_TOKEN) ?? [])];
   if (placeholders.length > 0) problems.push(`## State still contains template placeholders: ${placeholders.map(inlineCode).join(', ')}`);
@@ -743,7 +746,7 @@ function correctedTitle(parsed, type, breaking = parsed.breaking) {
   return `${type}${parsed.scope === null ? '' : `(${parsed.scope})`}${breaking ? '!' : ''}: ${parsed.summary}`;
 }
 function landingTitleProblems(pair, title) {
-  const errors = [], warnings = [], children = pair.children ?? [];
+  const errors = [], warnings = [], children = pair.children ?? [], breaking = [];
   const parsed = parseConventionalTitle(title);
   let highest = null, highestRank = -1;
   for (const child of children) {
@@ -754,10 +757,18 @@ function landingTitleProblems(pair, title) {
     }
     const rank = RELEASE_TYPE_RANK[childTitle.type] ?? 0;
     if (rank > highestRank) [highest, highestRank] = [{ ...child, parsed: childTitle }, rank];
-    if (parsed && childTitle.breaking && !parsed.breaking) warnings.push(`Child PR #${child.number} is breaking; correct the landing title to ${inlineCode(correctedTitle(parsed, parsed.type, true))}`);
+    if (parsed && childTitle.breaking && !parsed.breaking) breaking.push(child.number);
   }
+  const refs = breaking.map((number) => `#${number}`).join(', ');
   if (parsed && highest && (RELEASE_TYPE_RANK[parsed.type] ?? 0) < highestRank) {
-    errors.push(`Landing title ${inlineCode(title)} ranks below highest child PR #${highest.number}; correct it to ${inlineCode(correctedTitle(parsed, highest.parsed.type))}`);
+    const corrected = correctedTitle(parsed, highest.parsed.type, parsed.breaking || breaking.length > 0);
+    const breakingNote = breaking.length === 0 ? '' : `; breaking child ${breaking.length === 1 ? 'PR' : 'PRs'} ${refs}`;
+    errors.push(`Landing title ${inlineCode(title)} ranks below highest child PR #${highest.number}${breakingNote}; correct it to ${inlineCode(corrected)}`);
+    return { errors, warnings };
+  }
+  if (parsed && breaking.length > 0) {
+    const verb = breaking.length === 1 ? 'is' : 'are';
+    warnings.push(`Child ${breaking.length === 1 ? 'PR' : 'PRs'} ${refs} ${verb} breaking; correct the landing title to ${inlineCode(correctedTitle(parsed, parsed.type, true))}`);
   }
   return { errors, warnings };
 }
@@ -773,7 +784,7 @@ function firstInvalidLandingNoteLine(notes) {
   const reviewResolution = /:\s*(?:fixed in [0-9a-f]{7,40}\b|answered:)/i;
   for (const line of notes.split('\n')) {
     if (!line.trim()) continue;
-    if (!/^- [\p{L}\p{N}`\[]/u.test(line)) return line;
+    if (!/^- [\p{L}\p{N}`\[]/u.test(line) || /^- `{3,}[^`]*$/.test(line)) return line; // a fence may open inside a bullet
     const text = line.slice(2).replaceAll('`', '').trimEnd();
     if (forbidden.test(text) || state.test(text) || template.test(text) || reviewResolution.test(text)
       || /^Checkpoint \d+/i.test(text) || /^Agent\s*:/i.test(text) || /^(?:AC|E)\d+\b/i.test(text) || /^\d+[.)]/.test(text)) return line;
@@ -784,6 +795,8 @@ function firstInvalidLandingNoteLine(notes) {
 function landingMessageErrors(pr) {
   const sections = parseSections(pr.body), notes = sections.byName[RELEASE_NOTES] ?? '', errors = [];
   if (sections.duplicates.includes(RELEASE_NOTES)) errors.push('Landing body repeats ## Release notes; keep exactly one section');
+  const hidden = firstHiddenLine(pr.body, RELEASE_NOTES);
+  if (hidden !== null) errors.push(`Landing Release notes line ${inlineCode(hidden)} contains a comment or fence; remove it and rewrite it like \`- Added the lane board.\``);
 
   const offending = firstInvalidLandingNoteLine(notes);
   if (offending !== null) errors.push(`Landing Release notes line ${inlineCode(offending)} is refused: Release notes on a landing are bullets only (\`- text\`, one line each) because the text becomes the commit on main and release-please reads it; rewrite it like \`- Added the lane board.\`. Declare a breaking change with \`!\` in the landing title, not in the notes`);
@@ -869,8 +882,8 @@ export function evaluate(facts, config) {
   const evidence = evidenceTable(facts.pr.body);
   const refusals = dependabot.refusal && facts.issue?.type !== DEPENDABOT_REQUIRED_ISSUE_TYPE ? [dependabot.refusal] : [];
   const errors = [...staleNoIssueError(facts), ...refusals, ...closingRefErrors(facts)];
-  if (facts.issue) errors.push(...issueErrors(facts.issue, config), ...standaloneBaseErrors(facts, config));
-  if (!isDependabot) errors.push(...taskBaseErrors(facts));
+  if (facts.issue) errors.push(...issueErrors(facts.issue, config));
+  if (facts.issue && (!isDependabot || facts.issue.ancestors.length === 0)) errors.push(...taskBaseErrors(facts));
   if (isDependabot) errors.push(...dependabotIssueErrors(facts.issue));
   if (!isDependabot) errors.push(...branchErrors(facts));
   errors.push(...headRepoErrors(facts));

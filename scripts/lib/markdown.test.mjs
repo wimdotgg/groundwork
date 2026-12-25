@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   stripCommentsAndFences, parseSections, findClosingRefs, criterionIds, parseTable,
   parseStateSection, templatePlaceholders, replaceSection, hasMarker, addMarker,
-  removeMarker, formFieldLabels, fillTemplate, templateSection,
+  removeMarker, formFieldLabels, fillTemplate, templateSection, unclosedComment, firstHiddenLine,
 } from './markdown.mjs';
 import { validateIssueBody } from './issue-model.mjs';
 
@@ -286,9 +286,10 @@ test('validateIssueBody rejects Spike sections hidden by an unclosed comment', (
   assert.deepEqual(validateIssueBody({ type: 'Spike', body: sections }), { ok: true, errors: [] });
   const result = validateIssueBody({ type: 'Spike', body: `<!-- hidden\n${sections}` });
   assert.equal(result.ok, false);
+  const suffix = ': the unclosed comment on line 1 hides it; close the comment with --> before that heading.';
   assert.deepEqual(result.errors, [
-    'Missing section ## Question', 'Missing section ## Serves',
-    'Missing section ## Timebox', 'Missing section ## Output',
+    `Missing section ## Question${suffix}`, `Missing section ## Serves${suffix}`,
+    `Missing section ## Timebox${suffix}`, `Missing section ## Output${suffix}`,
   ]);
 });
 
@@ -353,4 +354,24 @@ test('templateSection returns the raw section with markers, or null', () => {
   assert.equal(templateSection(file, 'One'), 'first <n>\n<!-- groundwork:claim -->');
   assert.equal(templateSection(file, 'Two'), '<!-- ## Three -->\nsecond');
   assert.equal(templateSection(file, 'Three'), null);
+});
+
+test('unclosedComment names the hidden tail headings and source line', () => {
+  const body = crlf('## Visible\nyes\n<!-- hidden\n## Goal (draft)\ng\n## State  (checkpoint 1)\n');
+  assert.deepEqual(unclosedComment(body), { line: 3, sections: ['Goal', 'State'] });
+  assert.equal(unclosedComment('<!-- closed -->\n## Goal'), null);
+  assert.equal(unclosedComment('before <!-- literal\n## Goal'), null);
+});
+
+test('firstHiddenLine returns the first full hidden source line in one section', () => {
+  const cases = [
+    ['## Release notes\n<!-- note -->', '<!-- note -->'],
+    ['## Release notes\n- ok <!-- note -->', '- ok <!-- note -->'],
+    ['## Release notes\n```js\n- x\n```', '```js'],
+    ['## Release notes\n- ok\n<!-- hidden', '<!-- hidden'],
+    ['<!-- outside -->\n## Release notes\n- `ok`', null],
+    ['## Release notes\n- ok\n## State\n<!-- hidden -->', null],
+    ['## Release notes\n- ok\n---\nAgent: a/b · session s1\n<!-- groundwork:released -->', null],
+  ];
+  for (const [body, expected] of cases) assert.equal(firstHiddenLine(body, 'Release notes'), expected, body);
 });
