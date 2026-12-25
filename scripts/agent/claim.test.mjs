@@ -40,6 +40,10 @@ const POST_REF = 'POST /repos/o/r/git/refs';
 const POST_ISSUE_COMMENT = 'POST /repos/o/r/issues/7/comments';
 const POST_PULL = 'POST /repos/o/r/pulls';
 const POST_PR_COMMENT = 'POST /repos/o/r/issues/12/comments';
+const CLAIM_COMMIT = 'GET /repos/o/r/git/commits/claim-sha';
+const compareKey = (baseSha) => `GET /repos/o/r/compare/${baseSha}...parent-sha`;
+const OWN_CLAIM = ok({ message: 'chore(claim): #7 [session w85-a1]', parents: [{ sha: 'parent-sha' }] });
+const ownClaim = (baseSha) => ({ [CLAIM_COMMIT]: OWN_CLAIM, [compareKey(baseSha)]: ok({ status: 'identical' }) });
 
 const creationRoutes = {
   [OPEN_PULLS]: ok([]),
@@ -239,7 +243,7 @@ test('a rerun without a PR opens it against the epic branch', async () => {
     ...creationRoutes,
     [REF]: ok({ object: { sha: 'claim-sha' } }),
     [ISSUE_PULLS]: ok([]),
-    'GET /repos/o/r/git/commits/claim-sha': ok({ message: 'chore(claim): #7 [session w85-a1]' }),
+    ...ownClaim('epic-sha'),
     'GET /repos/o/r/issues/7/parent': parent(3, 'Epic'),
     'GET /repos/o/r/git/ref/heads/epic/3': ok({ object: { sha: 'epic-sha' } }),
     [ISSUE_COMMENTS]: ok(POINTER),
@@ -247,6 +251,54 @@ test('a rerun without a PR opens it against the epic branch', async () => {
   assert.deepEqual(await run(client), { exitCode: EXIT_CLAIMED, pr: 12 });
   assert.deepEqual(writeKeys(calls), [POST_PULL, POST_PR_COMMENT]);
   assert.equal(bodyOf(calls, POST_PULL).base, 'epic/3');
+});
+
+const rerunRoutes = { ...creationRoutes, [REF]: ok({ object: { sha: 'claim-sha' } }), [ISSUE_PULLS]: ok([]), [CLAIM_COMMIT]: OWN_CLAIM };
+const goneEpic = { 'GET /repos/o/r/issues/7/parent': parent(3, 'Epic'), 'GET /repos/o/r/git/ref/heads/epic/3': ok({}, 404) };
+
+test('a rerun without a PR refuses a claim commit that is not on the base of today, and writes nothing', async () => {
+  for (const status of ['diverged', 'ahead']) {
+    const { client, calls } = recordingClient({ ...rerunRoutes, ...goneEpic, [compareKey('main-sha')]: ok({ status }) });
+    const outcome = await run(client);
+    assert.equal(outcome.exitCode, EXIT_ERROR, status);
+    assert.match(outcome.reason, /^issue\/7 was cut from parent-sha, which is not on main, .*would carry commits of another base/, status);
+    assert.match(outcome.reason, /restore it and rerun claim.*git push origin --delete issue\/7`, then rerun claim$/, status);
+    assert.equal(outcome.reason.includes('\n'), false, status);
+    assert.deepEqual(mutationKeys(calls), [], status);
+  }
+});
+
+test('a rerun without a PR continues when the parent is the base head or its ancestor', async () => {
+  const createdEpic = { ...goneEpic, 'GET /repos/o/r/git/ref/heads/epic/3': ok({ object: { sha: 'epic-sha' } }) };
+  const cases = [
+    ['same head', {}, 'main-sha', 'identical', 'main'],
+    ['base moved forward', {}, 'main-sha', 'behind', 'main'],
+    ['epic/3 created from main after the claim', createdEpic, 'epic-sha', 'behind', 'epic/3'],
+  ];
+  for (const [name, routes, baseSha, status, baseName] of cases) {
+    const { client, calls } = recordingClient({ ...rerunRoutes, ...routes, [compareKey(baseSha)]: ok({ status }) });
+    assert.deepEqual(await run(client), { exitCode: EXIT_CLAIMED, pr: 12 }, name);
+    assert.equal(bodyOf(calls, POST_PULL).base, baseName, name);
+  }
+});
+
+test('a rerun without a PR that cannot read the parent or the comparison exits 1 and writes nothing', async () => {
+  const cases = [
+    ['unread commit', { [CLAIM_COMMIT]: ok({ message: 'failed' }, 500) }, /head commit claim-sha of issue\/7/],
+    ['missing parent', { [CLAIM_COMMIT]: ok({ message: 'chore(claim): #7 [session w85-a1]' }) }, /parent of the claim commit of issue\/7/],
+    ['unknown status', { [compareKey('main-sha')]: ok({ status: 'sideways' }) }, /comparison of main with parent-sha/],
+    ['failed compare', { [compareKey('main-sha')]: ok({ message: 'failed' }, 500) }, /comparison of main with parent-sha.*500 failed/],
+  ];
+  for (const [name, routes, what] of cases) {
+    const { client, calls } = recordingClient({ ...rerunRoutes, ...routes });
+    await assert.rejects(run(client), (error) => {
+      assert.ok(error instanceof GitHubError, name);
+      assert.match(error.message, what, name);
+      assert.match(error.message, /could not be read.*rerun claim/, name);
+      return true;
+    }, name);
+    assert.deepEqual(mutationKeys(calls), [], name);
+  }
 });
 
 test('AC2: a 422 on the ref exits 3 and makes no further call', async () => {
@@ -282,7 +334,7 @@ test('AC4: a rerun after a failed PR creation completes the missing steps with n
     ...creationRoutes,
     [REF]: ok({ object: { sha: 'claim-sha' } }),
     [ISSUE_PULLS]: ok([]),
-    'GET /repos/o/r/git/commits/claim-sha': ok({ message: 'chore(claim): #7 [session w85-a1]' }),
+    ...ownClaim('main-sha'),
     [ISSUE_COMMENTS]: ok(POINTER),
   });
   assert.deepEqual(await run(client), { exitCode: EXIT_CLAIMED, pr: 12 });
@@ -326,7 +378,7 @@ test('a rerun posts the pointer unless it names this session', async () => {
     ...creationRoutes,
     [REF]: ok({ object: { sha: 'claim-sha' } }),
     [ISSUE_PULLS]: ok([]),
-    'GET /repos/o/r/git/commits/claim-sha': ok({ message: 'chore(claim): #7 [session w85-a1]' }),
+    ...ownClaim('main-sha'),
   };
   const other = recordingClient({ ...rerun, [ISSUE_COMMENTS]: ok(OTHER_POINTER) });
   await run(other.client);
@@ -345,7 +397,7 @@ test('AC1: a rerun by the owning session skips the readiness check, since its ow
     ...creationRoutes,
     [REF]: ok({ object: { sha: 'claim-sha' } }),
     [ISSUE_PULLS]: ok([]),
-    'GET /repos/o/r/git/commits/claim-sha': ok({ message: 'chore(claim): #7 [session w85-a1]' }),
+    ...ownClaim('main-sha'),
   });
   const outcome = await run(client, async () => ({ code: 'claimed', reason: 'unreachable' }));
   assert.equal(outcome.exitCode, EXIT_CLAIMED);
