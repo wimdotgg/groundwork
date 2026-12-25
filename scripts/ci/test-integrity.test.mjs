@@ -177,7 +177,6 @@ test('repeated unterminated regex classes finish quickly', () => {
   const patch = `-test('critical', run);\n+const pattern = /${'[a]'.repeat(24)}\n test('unchanged', run);`;
   const start = performance.now();
   assertFilenameError(evaluation(patch));
-  evaluation(`+${'=/['.repeat(10_000)}`);
   assert.ok(performance.now() - start < 1000);
 });
 
@@ -203,3 +202,25 @@ for (const [label, patch] of [
 }
 
 test('removed declaration behind a leading comment counts', () => assertFilenameError(evaluation("-/* smoke */ test('critical', run);\n+const d = 'test(';")));
+function bestTime(patch) {
+  let best = Infinity;
+  for (let run = 0; run < 3; run += 1) {
+    const start = performance.now();
+    evaluation(patch);
+    best = Math.min(best, performance.now() - start);
+  }
+  return best;
+}
+for (const [label, input, size] of [
+  ['[/] after x = /', (length) => `+x = /${'[/]'.repeat(length)}\n test('unchanged', run);`, 1_000],
+  ['=/[', (length) => `+${'=/['.repeat(length)}\n test('unchanged', run);`, 4_000],
+  ['unclosed quote', (length) => `+const value = '${'a'.repeat(length)}`, 10_000],
+  ['unclosed template', (length) => `+const value = \`${'a'.repeat(length)}`, 10_000],
+]) {
+  test(`${label} masking growth stays below quadratic`, () => {
+    evaluation(input(size));
+    const short = bestTime(input(size));
+    const long = bestTime(input(size * 4));
+    assert.ok(long / short < 10, `${label}: short ${short} ms, long ${long} ms`);
+  });
+}

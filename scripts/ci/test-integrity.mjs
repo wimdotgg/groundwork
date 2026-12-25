@@ -118,7 +118,7 @@ const QUOTED = String.raw`'(?:\\[\s\S]|[^'\\\n])*(?:'|(?=\n|$))|"(?:\\[\s\S]|[^"
 const TEMPLATE = '`(?:\\\\[\\s\\S]|[^`\\\\])*(?:`|$)';
 // Regex classes are capped at 200 characters: without a cap, many unclosed ones on a line take quadratic time.
 const TOKEN_PATTERNS = {
-  javascript: new RegExp(String.raw`//[^\n]*|/\*[\s\S]*?(?:\*/|$)|${QUOTED}|${TEMPLATE}|/(?<!\*\/)(?<!(?:\+\+|--)\s*\/)(?<=(?:[([{=,:;!&|?+\-*%^~<>]|\breturn|^|\n)\s*/)(?:\\[^\n]|\[(?:\\[^\n]|[^\]\\\n]){0,200}\]|[^/\\\n\[])*(?:/|$)`, 'g'),
+  javascript: new RegExp(String.raw`//[^\n]*|/\*[\s\S]*?(?:\*/|$)|${QUOTED}|${TEMPLATE}|/(?<!\*\/)(?<!(?:\+\+|--)\s*\/)(?<=(?:[([{=,:;!&|?+\-*%^~<>]|\breturn|^|\n)\s*/)(?:\\[^\n]|\[(?:\\[^\n]|[^\]\\\n]){0,200}\]|[^/\\\n\[])*(?:/|[^\n]*)`, 'g'),
   python: new RegExp(String.raw`'''[\s\S]*?(?:'''|$)|"""[\s\S]*?(?:"""|$)|#[^\n]*|${QUOTED}`, 'g'),
 };
 const KEY_PATTERN = /(?:\b(?:skip|todo)\b|(['"])(?:skip|todo)\1|\[\s*(['"])(?:skip|todo)\2\s*\])\s*:/g;
