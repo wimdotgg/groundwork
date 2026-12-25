@@ -177,6 +177,7 @@ test('repeated unterminated regex classes finish quickly', () => {
   const patch = `-test('critical', run);\n+const pattern = /${'[a]'.repeat(24)}\n test('unchanged', run);`;
   const start = performance.now();
   assertFilenameError(evaluation(patch));
+  evaluation(`+${'=/['.repeat(10_000)}`);
   assert.ok(performance.now() - start < 1000);
 });
 
