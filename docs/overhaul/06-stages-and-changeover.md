@@ -1,9 +1,9 @@
 # Context part 06: Stages and changeover
-This document defines the 12 approved overhaul stages (`S0` through `S6D`), the 97 tasks (six not planned), stage locks, transition bridges (`B1` through `B35`), changeover rules, stop/finish procedures, and baseline module disposition agreed on 2026-12-22.
+This document defines the 12 approved overhaul stages (`S0` through `S6D`), the 98 tasks (six not planned), stage locks, transition bridges (`B1` through `B35`), changeover rules, stop/finish procedures, and baseline module disposition agreed on 2026-12-22.
 
 ## Approved scope and epic shape
 
-The owner approved the entire overhaul plan (`S0` through `S6D`) on 2026-12-22: **1 Epic, 12 stage issues, and 95 tasks (108 issues total)**, now 97 tasks and 110 issues since #464 and #467 (2026-12-25). Six tasks are not planned. Depth 3 is allowed because the Epic has more than 12 tasks.
+The owner approved the entire overhaul plan (`S0` through `S6D`) on 2026-12-22: **1 Epic, 12 stage issues, and 95 tasks (108 issues total)**, now 98 tasks and 111 issues since #464, #467 and #477 (2026-12-25). Six tasks are not planned. Depth 3 is allowed because the Epic has more than 12 tasks.
 
 The collecting branch is `epic/334`. The task tables below are historical, including their `Lands on` and `Blocked by` columns: every task collects on `epic/334` except `#426`, which lands on `main` before the conversion, and `#440`, which lands on `main` at the end. Live issues give current blockers and scope. `epic/339`, `epic/340`, `epic/342`, `epic/343` and `epic/344` in the tables below were planned and never created.
 `S2-8` (#368), `S3-LD` (#378), `S4A-6` (#386), `S5-LD` (#407), `S6A-LD` (#417) and `S6D-10` (#439) are not planned. Their rows record the replaced plan; do not claim them or create another collecting branch.
@@ -90,7 +90,7 @@ CI validators run from the PR base commit, so a PR is judged by existing base ru
 | `B19` | Config keys | `S4A-1`, `S5-1`, `S6B-3`, `S6D-8`, `S6D-F` | Unknown/missing key breaks config loader | `S4A-1` accepts old and new; keys leave config before loader; `accounts.agent` never changes; `S6D-8` removes `apps.admin` and `app:admin` together; `S6D-F` removes `legacyEpics` from config and loader | `S4A-1`, `S6B-3`, `S6D-8`, `S6D-F` |
 | `B20` | Settings keys | `S4B-8`, `S6B-1`, `S6B-3` | `settings-plan` reads PR settings with base loader | Land loader support one PR before new key (`S6B-1` before `S6B-3`) | `S6B-1` |
 | `B21` | Scripts run from worktree | `S2-2`, `S2-5`, `S4B-10`, `S6D-1` | Stale worktree uses old claim/check scripts | Always `git fetch`, then merge `origin/epic/334`, before claim/resume/ready | `S0-1`, all gates |
-| `B22` | `next` API call load | Epic size (97 tasks, 6 not planned) | ~11 calls per task risks API budget without retry | `S1A-3` skips blocked tasks from list payload; until then use `claim N` from the Epic | `S1A-3` |
+| `B22` | `next` API call load | Epic size (98 tasks, 6 not planned) | ~11 calls per task risks API budget without retry | `S1A-3` skips blocked tasks from list payload; until then use `claim N` from the Epic | `S1A-3` |
 | `B23` | `release --decision` | `S1A-2` | Never checks/sets `needs-decision` label | Refuse with next step if issue lacks `needs-decision` | `S1A-2` |
 | `B24` | Actions policy (`K2`) | `S1B-K2`, `S2-C` | Full settings sync could overwrite manual policy | Policy-as-code lands in `S1B-K2` before the `S2-C` drill import and the live apply in `#389`; read back after each | `S1B-K2`, `S2-C` |
 | `B25` | Edit hook (`S1B-H`) | `S1B-H` | Could block workers or probe notes | Allow on `issue/N`, `epic/N`, `plan/N`, `sync/N`, ignored paths, and outside repo; fail open with warning | `S1B-H` |
@@ -105,7 +105,7 @@ CI validators run from the PR base commit, so a PR is judged by existing base ru
 | `B34` | Landing lock | `S2-9`, `S4A-6` | A landing closes while sibling work remains open | `-LD` follows the branch tasks; `-C` follows `-LD`; the next stage follows `-C`; a landing closes only an open, unblocked leaf that blocks every other open stage task. Dropped 2026-12-23 with the stage branches | Every `-LD`, `S2-9`, `S4A-6` |
 | `B35` | Landing PR lifecycle | `S2-8`, `S2-9` | A landing is drafted, leased, or lost after a branch child merges | Landing PR is ready with no lease; `claim` and `release --decision` print the next step without changing it; `resolve-thread` accepts it; branch children close through `release --merged` and are not offered while open. Dropped 2026-12-23 with the stage branches | `S2-8` |
 
-## Stage breakdown and 97-task index (6 not planned)
+## Stage breakdown and 98-task index (6 not planned)
 
 Line numbers in `Touches` (`X*` expands to `X.mjs` and `X.test.mjs`) are estimated changed lines; `!` marks PRs exceeding 400 lines that require an exception.
 
@@ -170,7 +170,7 @@ Line numbers in `Touches` (`X*` expands to `X.mjs` and `X.test.mjs`) are estimat
 - **Interim trade-off (`D5 = A`, accepted by owner):** Until Stage 4 introduces keeper Gate, `epic/*` workflows run from the epic head and `.github/` changes rely on the owner's landing review.
 - **Owner steps:** sitting for `S2-P` (disposable repos + two test Apps, 7 steps). No child approvals; the closing task gets one second-agent review of the whole stage. In `S2-C`, in the drill repository, export rulesets, run `check`, import `main.json` and `epic-branches.json`, set repository options by hand, read back `allow_merge_commit: true`, squash-only `main`, `epic/*` and K2, and accept and close the classic drill Epic after its one-squash landing. The live apply is in `#389`. **Back-out:** stop creating new `epic/*` branches. Before `#426`, ask the owner whether to land merged work or discard `epic/334`; after landing, revert its one squash. Restore exported rulesets/settings and revert code in reverse.
 
-### Stage 3 (`S3`): Defect repairs (10 tasks)
+### Stage 3 (`S3`): Defect repairs (11 tasks)
 
 **Goal:** Repair all accepted baseline defects (`K1`, `C1`, `C2`, `C5`, `C8`, `SS-3`, `SS-4`, `SS-8`, `RE11`, `RE12`) and record PR `#333` as waiting for `#426` and recovery in `#389` (`E4`).
 
@@ -185,8 +185,9 @@ Line numbers in `Touches` (`X*` expands to `X.mjs` and `X.test.mjs`) are estimat
 | `S3-7` | Fresh-clone hooks skip with a next step | Bug M | 180 | `S3-2`, `S3-3`, `S3-4`, `S3-5`, `S3-6`, `S3-8`, `S3-9` | `scripts/agent/token*`, `scripts/agent/checkpoint*`, `.claude/settings.json`, `docs/setup.md` | 3 PR 7; `RE11` | `epic/339` |
 | `S3-8` | fix(settings): keep kit-updated projects without event policies green (S3-8) | Bug S | - | #371 | `scripts/lib/settings.test.mjs`, `scripts/owner/setup.test.mjs` | #464 | `epic/334` |
 | `S3-9` | fix(agent): close five gaps in the epic-branch scripts (S3-9) | Bug M | 250 | `S3-2`, `S3-6` | `scripts/agent/next*`, `scripts/agent/resolve-thread*`, `scripts/ci/pr-metadata*`, `scripts/ci/fixtures/pr-metadata.json`, `docs/spec.md` | #467 | `epic/334` |
+| `S3-10` | fix(agent): repair eight findings of the stage 3 review (S3-10) | Bug M | 360 | - | `scripts/agent/token.test.mjs`, `scripts/groundwork/deny-rules.test.mjs`, `scripts/agent/claim.mjs`, `scripts/agent/claim.test.mjs`, `scripts/agent/checkpoint.test.mjs`, `scripts/agent/release.mjs`, `scripts/agent/release.test.mjs`, `scripts/lib/issue-model.mjs`, `scripts/lib/issue-model.test.mjs`, `scripts/lib/markdown.mjs`, `scripts/lib/markdown.test.mjs`, `scripts/ci/test-integrity.mjs`, `scripts/ci/test-integrity.test.mjs` | #477 | `epic/334` |
 | `S3-LD` | Land stage 3 on `main` | Chore S | 0 | `S3-7` | none of its own; lands `epic/339` | Stage landing | `main` |
-| `S3-C` | Stage 3 evidence and `#333` recovery (closes `S3`) | Chore S | 100 | `S3-LD` | `docs/spec.md`, `docs/adopt.md`, `docs/overhaul/log.md` | 3 PR 8; PR `#333` | `main` |
+| `S3-C` | Stage 3 evidence and `#333` recovery (closes `S3`) | Chore S | 100 | `S3-LD`, `S3-10` | `docs/spec.md`, `docs/adopt.md`, `docs/overhaul/log.md` | 3 PR 8; PR `#333` | `main` |
 
 - **Owner steps:** no stage approval or PR `#333` recovery here. The owner reviews this stage at `#426`; `#389` recovers PR `#333` after that landing. **Back-out:** before `#426`, revert child squashes on `epic/334` in reverse. After `#426`, revert the landing squash on `main`; rolling back its K1 repair restores the PR `#333` block until re-applied.
 

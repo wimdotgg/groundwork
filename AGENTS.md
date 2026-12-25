@@ -110,10 +110,10 @@ Run every script as `node scripts/agent/token.mjs exec -- node scripts/agent/<na
    - `POST /git/refs` for `refs/heads/issue/N`. Only HTTP 201 means claimed;
    - pointer comment on the issue with `<!-- groundwork:claim -->`;
    - draft PR from `issue/N` with the PR template, `Closes #N`, initial `## State`; then the claim comment on the PR.
-   - Exit 3: held, not claimable, or Definition of Ready unmet; run `next` again. Exit 1: stop and report. A rerun by the same session completes missing steps. On a takeover candidate `claim` takes over (6.4).
-3. After a takeover, or when revived: `node scripts/agent/token.mjs exec -- node scripts/agent/resume.mjs N --session <id>`, then continue from its briefing. Exit 3 or 1: stop.
+   - Exit 3: held, not claimable, or Definition of Ready unmet; run `next` again. Exit 1 with an Agent-footer repair command: repair the PR body as directed and rerun; any other exit 1: stop and report. A rerun by the same session completes missing steps. On a takeover candidate `claim` takes over (6.4).
+3. After a takeover, or when revived: `node scripts/agent/token.mjs exec -- node scripts/agent/resume.mjs N --session <id>`, then continue from its briefing. Exit 3: stop. Exit 1 with an Agent-footer repair command: repair the PR body as directed and rerun; any other exit 1: stop.
 4. Build on `issue/N`; push early through the wrapper; merge the PR's base in (`origin/main` or `origin/epic/E`), never rebase.
-5. `node scripts/agent/token.mjs exec -- node scripts/agent/checkpoint.mjs --session <id>` at the required moments (6.5), from `.artifacts/checkpoint.json`.
+5. `node scripts/agent/token.mjs exec -- node scripts/agent/checkpoint.mjs --session <id>` at the required moments (6.5), from `.artifacts/checkpoint.json`. Exit 1 with an Agent-footer repair command: repair the PR body as directed and rerun; any other exit 1: stop.
 6. Mark ready when Definition of Done is met: `node scripts/agent/token.mjs exec -- gh pr ready N`.
 7. Fix review findings. Resolve each thread: `node scripts/agent/token.mjs exec -- node scripts/agent/resolve-thread.mjs <PR> <thread id> --session <id>`; `--list` prints the unresolved thread ids. It refuses a PR whose footer names another session (exit 3). After 3 rounds comment the question and options on the issue, apply `needs-decision` to the issue, then run `node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --decision --session <id>`.
 8. Enqueue a PR to `main`: `node scripts/agent/token.mjs exec -- gh pr merge N --auto --squash`. For a child to `epic/E`, use the chained merge and handover command under Commands.

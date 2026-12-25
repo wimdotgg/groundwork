@@ -138,6 +138,8 @@ Set-Content "$dir\<app>.json" '{"appId":"<App ID>","slug":"<app>","clientId":"<c
 
 Elsewhere: move the PEM outside every repository, `chmod 600` it, and add `export GROUNDWORK_AGENT_KEY_FILE=<path>` and `export GROUNDWORK_AGENT_CLIENT_ID=<client ID>` to your shell profile. On Windows, delete the downloaded `.pem` once the DPAPI file exists.
 
+Without these variables or the Windows store, the automatic checkpoint exits 0 with a setup hint and saves nothing; every explicit command fails. Set the credentials, then rerun:
+
 - Verify: `node scripts/agent/token.mjs exec -- gh repo view <org>/groundwork --json nameWithOwner` prints `<org>/groundwork`.
 
 Your own `gh` and Git Credential Manager logins may stay on the machine. Agents reach GitHub only through `token.mjs exec`: agent scripts refuse to run without its `GH_TOKEN`, and `.claude/settings.json` sets `GH_CONFIG_DIR` and `GCM_INTERACTIVE=never` and denies bare `gh` (spec 2.1). Keep those entries in any copy of the settings.
