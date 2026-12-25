@@ -13,6 +13,6 @@ A plan states:
 
 The owner reads the **merged** file, then applies `accepted` to the Epic. In this interim design the label is not tied to a plan SHA, so a later plan edit does not void it.
 
-A changed goal, criterion or needed child goes through a new `plan/E` PR. The session tells the owner, who re-reads the merged change and removes `accepted` if they disagree.
+A changed goal, criterion or needed child goes through a new `plan/E` PR. The session tells the owner; the children it affects wait until the owner has read the merged version, removed `accepted` and applied it again. A change of order needs no new acceptance. No script checks this (spec 7.1 item 4).
 
 Overhaul Epic #334 predates plan files and has no `docs/plans/334.md`. Overhaul logs, probes and gate records stay in `docs/overhaul/`, outside this contract.
