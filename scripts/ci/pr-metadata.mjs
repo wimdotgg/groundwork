@@ -710,12 +710,14 @@ export function landingSquashMessage({ number, title, body }) {
 function firstInvalidLandingNoteLine(notes) {
   const forbidden = new RegExp(`^(?:${FORBIDDEN_NOTES_HEADINGS.join('|')})(?:\\s*:|$)`, 'i');
   const state = /^(?:Done|In progress|Next|Proven|Unproven|Rejected|Gotchas|Open)\s*:/i;
+  const template = /^(?:\[[ x]\]|(?:Problem|Change|Epic plan|Risk|Rollback)\s*:)/i;
+  const reviewResolution = /:\s*(?:fixed in [0-9a-f]{7,40}\b|answered:)/i;
   for (const line of notes.split('\n')) {
     if (!line.trim()) continue;
     if (!/^- [\p{L}\p{N}`\[]/u.test(line)) return line;
     const text = line.slice(2).replaceAll('`', '').trimEnd();
-    if (forbidden.test(text) || state.test(text) || /^Checkpoint \d+/i.test(text) || /^Agent\s*:/i.test(text)
-      || /^(?:AC|E)\d+\b/i.test(text) || /^\d+[.)]/.test(text)) return line;
+    if (forbidden.test(text) || state.test(text) || template.test(text) || reviewResolution.test(text)
+      || /^Checkpoint \d+/i.test(text) || /^Agent\s*:/i.test(text) || /^(?:AC|E)\d+\b/i.test(text) || /^\d+[.)]/.test(text)) return line;
   }
   return null;
 }

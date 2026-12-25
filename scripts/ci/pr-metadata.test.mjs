@@ -211,7 +211,7 @@ test('landingSquashMessage returns only deliberate Release notes and survives a 
 });
 
 test('landing Release notes reject release-please controls and planning residue', () => {
-  const lines = ['## Release notes\na\n## Release notes\nb', '## Release notes\n### Evidence', '## Release notes\nDone: x',
+  const lines = ['## Release notes\n- a\n## Release notes\n- b', '## Release notes\n### Evidence', '## Release notes\nDone: x',
     '## Release notes\nCheckpoint 2 · now', '## Release notes\nfeat: split', '## Release notes\nRelease-As: 2.0.0',
     '## Release notes\nfeat(api v2): split', '## Release notes\nfeat(api v2)!: split', '## Release notes\n### Evidence:\nlog',
     '## Release notes\n### Evidence ###\nlog', '## Release notes\ntext\n  ### Evidence\nlog', '## Release notes\n**Evidence**\nlog',
@@ -221,12 +221,16 @@ test('landing Release notes reject release-please controls and planning residue'
     '1. Evidence', '- ### Evidence', '> ### Evidence', 'What changed\n---', 'a | b\n---|---', '- Checkpoint 2 · now',
     '**Checkpoint 2** · now', '- Agent: a/b · session s', 'setup(foo, bar()) now works.', 'a plain prose line',
     '  an indented continuation line', '- Evidence', '- Evidence: log', '- Next: ship it', '- `Evidence`: log', '- AC1 done',
-    '- E2 done', '- 1. Evidence', '- 1) Evidence', '- BREAKING CHANGE: x', '- Release-As: 9.9.9'];
+    '- E2 done', '- 1. Evidence', '- 1) Evidence', '- BREAKING CHANGE: x', '- Release-As: 9.9.9',
+    '- Missing guard: fixed in 1a2b3c4', '- R1: answered: known limit', '- [ ] `npm test`: pass', '- [x] AC1 done',
+    '- [x] Evidence: log', '- Problem: x', '- Change: x', '- Epic plan: x', '- Risk: high', '- Rollback: revert'];
   for (const body of lines) {
     const input = pair('landing');
     input.facts.pr.body = `Epic: #3\n${body.startsWith('##') || body.startsWith('<!--') ? body : `## Release notes\n${body}`}`;
     assert.equal(evaluate(input.facts, config).conclusion, 'fail', body);
   }
+  const repeated = pair('landing'); repeated.facts.pr.body = 'Epic: #3\n## Release notes\n- a\n## Release notes\n- b';
+  assert.match(evaluate(repeated.facts, config).errors.join('\n'), /repeats ## Release notes/);
   for (const title of ['docs: land release-as whatever', 'docs: land breaking change whatever', 'docs: land breaking-change whatever',
     'docs: land BEGIN_NESTED_COMMIT feat: y END_NESTED_COMMIT']) {
     const input = pair('landing'); input.facts.pr.title = title;
@@ -238,7 +242,7 @@ test('landing Release notes reject release-please controls and planning residue'
 
 test('landing Release notes allow safe bullets and links', () => {
   for (const notes of ['- State machine added\n- Added: lanes\n- See [the plan](https://example.test/plan) with `inline code`.',
-    '- See [the plan](https://example.test/plan).', '- Note!: x', '- feat: x', '- setup(foo, bar()) now works.']) {
+    '- See [the plan](https://example.test/plan).', '- [The plan](https://example.test/plan) changed', '- Note!: x', '- feat: x', '- setup(foo, bar()) now works.']) {
     const input = pair('landing'); input.facts.pr.body = `Epic: #3\n## Release notes\n${notes}`;
     assert.equal(evaluate(input.facts, config).conclusion, 'pass', notes);
   }
