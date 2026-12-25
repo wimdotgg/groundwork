@@ -590,7 +590,9 @@ for (const [step, breakStep] of Object.entries(BROKEN_STEPS)) {
       await writeAll(project, { 'scripts/lib/a.mjs': 'a-old\r\n' });
       const head = await project.git(['rev-parse', 'HEAD']);
       breakStep(project, project.git);
-      await assert.rejects(execute(project, releasesClient(OLD_TREE, NEW_TREE)), /the tree was restored/);
+      // The write case leaves a directory at a created path; rollback reports it instead of removing it.
+      const reported = step === 'write' ? /EISDIR.*restoring the tree also failed: .*scripts.agent.fresh\.mjs/ : /the tree was restored/;
+      await assert.rejects(execute(project, releasesClient(OLD_TREE, NEW_TREE)), reported);
       assert.equal(await readProject(project, 'scripts/lib/a.mjs'), 'a-old\r\n');
       assert.equal(await project.git(['status', '--porcelain']), '');
       assert.equal(await project.git(['rev-parse', 'HEAD']), head);
@@ -622,6 +624,25 @@ test('a file that cannot be put back is reported with the original failure', asy
     };
     await assert.rejects(execute(project, releasesClient(OLD_TREE, NEW_TREE)), /^AggregateError: commit failed second line; restoring the tree also failed: .*a\.mjs/);
     assert.equal((await readProject(project, '.github/groundwork/kit-version.txt')).trim(), OLD_TAG);
+  });
+});
+
+test('rollback never deletes a directory that turned up at a planned new path', async () => {
+  await withProject({ ...PROJECT_FILES, '.gitignore': 'scripts/agent/\n' }, {}, async (project) => {
+    const git = project.git;
+    const calls = [];
+    project.git = async (args) => {
+      calls.push(args);
+      // The last Git call between the audit and the first write.
+      if (args.join(' ') === 'rev-parse HEAD') await writeAll(project, { 'scripts/agent/fresh.mjs/keep.txt': 'mine\r\n' });
+      return git(args);
+    };
+    const error = await execute(project, releasesClient(OLD_TREE, NEW_TREE)).catch((thrown) => thrown);
+    assert.equal(await readProject(project, 'scripts/agent/fresh.mjs/keep.txt'), 'mine\r\n');
+    assert.match(error.message, /^EISDIR.*restoring the tree also failed: .*fresh\.mjs/);
+    assert.equal(await git(['status', '--porcelain']), '');
+    assert.equal((await readProject(project, '.github/groundwork/kit-version.txt')).trim(), OLD_TAG);
+    assert.ok(!calls.some((args) => args.includes('clean')));
   });
 });
 

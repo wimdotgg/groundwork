@@ -405,12 +405,13 @@ async function restoreFile(root, { filePath, content, mode }) {
 }
 
 /**
- * Undoes a failed run and returns the error to throw. `reset` restores what Git tracks; created paths are cleaned
+ * Undoes a failed run and returns the error to throw. `reset` restores what Git tracks; created paths are removed
  * and untracked files it overwrote or removed are written back. Every step runs even when an earlier one failed.
  */
 async function rollBack({ root, git, plan, error }) {
   const steps = [() => git(['reset', '--hard', plan.head])];
-  if (plan.createdPaths.length > 0) steps.push(() => git([LITERAL_PATHS, 'clean', '-fdx', '--', ...plan.createdPaths]));
+  // Not recursive: a directory at a created path holds files this run did not write, so it is reported instead.
+  steps.push(...plan.createdPaths.map((filePath) => () => rm(path.join(root, filePath), { force: true })));
   steps.push(...plan.restorePoints.map((point) => () => restoreFile(root, point)));
   const failures = [];
   for (const step of steps) await step().catch((failure) => failures.push(failure));
