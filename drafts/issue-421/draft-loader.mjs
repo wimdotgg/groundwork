@@ -1,0 +1,17 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { isDeepStrictEqual } from 'node:util';
+import { compareStates, loadDesiredState } from './fix/scripts/lib/settings.mjs';
+const root = (s) => new URL(`./shapes/${s}`, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const file = `${root('migrated')}/.github/groundwork/settings.json`;
+const raw = JSON.parse(await readFile(file, 'utf8'));
+delete raw.teamAccess;
+await writeFile(file, `${JSON.stringify(raw, null, 2)}\n`);
+const today = await loadDesiredState({ root: root('today') });
+const migrated = await loadDesiredState({ root: root('migrated') });
+console.log('draft loader: today keys', Object.keys(today.settings).join(','), '| rulesets', today.rulesets.length);
+console.log('draft loader: migrated keys', Object.keys(migrated.settings).join(','), '| rulesets', migrated.rulesets.length);
+const context = { repoKind: 'control', config: { controlRepo: 'groundwork', accounts: { owner: 'o', agent: 'a' }, apps: {}, deploy: 'none' }, signals: { kitInstalled: true, codeScanningConfigured: true, pass2Ran: true } };
+const live = { teamAccess: { readable: true, value: [{ team: 'agents', permission: 'push' }] } };
+const same = isDeepStrictEqual(compareStates(today, live, context), compareStates(migrated, live, context));
+console.log('draft comparison rows equal for both shapes:', same);
+if (!same) process.exitCode = 1;

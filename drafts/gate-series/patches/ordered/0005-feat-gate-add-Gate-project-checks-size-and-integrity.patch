@@ -1,0 +1,441 @@
+From 7bf32bb38d23e2ef2dd25b6954ec9bdccd80dc7d Mon Sep 17 00:00:00 2001
+From: draft <draft@localhost>
+Date: Fri, 25 Dec 2026 21:24:04 +0200
+Subject: [PATCH 5/9] feat(gate): add Gate project checks, size and integrity
+
+---
+ scripts/ci/fixtures/gate.json      |  55 ++++++++++
+ scripts/ci/pr-size.test.mjs        |  12 +++
+ scripts/ci/test-integrity.test.mjs |  12 +++
+ scripts/gate/checks.mjs            | 158 +++++++++++++++++++++++++++++
+ scripts/gate/checks.test.mjs       | 137 +++++++++++++++++++++++++
+ 5 files changed, 374 insertions(+)
+ create mode 100644 scripts/ci/fixtures/gate.json
+ create mode 100644 scripts/gate/checks.mjs
+ create mode 100644 scripts/gate/checks.test.mjs
+
+diff --git a/scripts/ci/fixtures/gate.json b/scripts/ci/fixtures/gate.json
+new file mode 100644
+index 0000000..ad9db8d
+--- /dev/null
++++ b/scripts/ci/fixtures/gate.json
+@@ -0,0 +1,55 @@
++{
++  "prUrl": "https://github.com/wimdotgg/groundwork/pull/7",
++  "headSha": "head111",
++  "config": { "checks": { "required": ["test", "lint"] } },
++  "run": { "name": "test", "headSha": "head111", "event": "pull_request", "status": "completed", "conclusion": "success", "url": "https://github.com/wimdotgg/groundwork/actions/runs/1", "startedAt": "2026-12-25T10:00:00Z", "failingCommand": null },
++  "checkCases": [
++    { "description": "every configured check passes", "runs": [{}, { "name": "lint" }] },
++    { "description": "one of two checks is missing", "runs": [{}], "kind": "check-missing", "text": "`lint` has no run" },
++    { "description": "merge-group evidence does not count", "runs": [{ "name": "lint" }, { "event": "merge_group" }], "kind": "check-missing", "text": "pull_request run" },
++    { "description": "push evidence does not count", "runs": [{ "name": "lint" }, { "event": "push" }], "kind": "check-missing", "text": "pull_request run" },
++    { "description": "a run of another head does not count", "runs": [{ "name": "lint" }, { "headSha": "old222" }], "kind": "check-missing", "text": "head111" },
++    { "description": "a failure names the command", "runs": [{ "name": "lint" }, { "conclusion": "failure", "failingCommand": "npm test" }], "kind": "check-failed", "text": "Run `npm test` locally" },
++    { "description": "a failure without a command names the run", "runs": [{ "name": "lint" }, { "conclusion": "failure" }], "kind": "check-failed", "text": "actions/runs/1" },
++    { "description": "neutral is not a pass", "runs": [{ "name": "lint" }, { "conclusion": "neutral" }], "kind": "check-failed", "text": "`neutral`" },
++    { "description": "skipped is not a pass", "runs": [{ "name": "lint" }, { "conclusion": "skipped" }], "kind": "check-failed", "text": "`skipped`" },
++    { "description": "an unfinished run is not a pass", "runs": [{ "name": "lint" }, { "status": "in_progress", "conclusion": null }], "kind": "check-pending", "text": "not completed" },
++    { "description": "a newer failure beats an older success", "runs": [{ "name": "lint" }, {}, { "conclusion": "failure", "startedAt": "2026-12-25T11:00:00Z" }], "kind": "check-failed", "text": "`failure`" },
++    { "description": "a newer success beats an older failure", "runs": [{ "name": "lint" }, { "startedAt": "2026-12-25T11:00:00Z" }, { "conclusion": "failure" }] },
++    { "description": "a run without a start time is the newest", "runs": [{ "name": "lint" }, {}, { "status": "queued", "conclusion": null, "startedAt": null }], "kind": "check-pending", "text": "not completed" },
++    { "description": "epoch 0 is a time, not a missing one", "runs": [{ "name": "lint" }, {}, { "conclusion": "failure", "startedAt": "1970-01-01T00:00:00Z" }] },
++    { "description": "runs started together must all pass", "runs": [{ "name": "lint" }, {}, { "conclusion": "failure" }], "kind": "check-failed", "text": "`failure`" }
++  ],
++  "exception": { "grantedBy": "wianvdm", "commitId": "head111", "headSha": "head111", "prNumber": 7 },
++  "rejectedExceptions": [
++    { "grantedBy": "wimdotgg-agent[bot]" },
++    { "commitId": "old222" },
++    { "headSha": "old222" },
++    { "prNumber": 8 },
++    { "items": [] },
++    { "items": ["something else"] }
++  ],
++  "sizeFacts": {
++    "eventName": "pull_request",
++    "author": "wimdotgg-agent[bot]",
++    "validLabels": ["size-exception"],
++    "pr": { "number": 7, "headSha": "head111" },
++    "files": [
++      { "filename": "src/a.js", "previousFilename": null, "status": "modified", "additions": 300, "deletions": 0, "patch": null },
++      { "filename": "src/b.js", "previousFilename": null, "status": "modified", "additions": 100, "deletions": 50, "patch": null },
++      { "filename": "package-lock.json", "previousFilename": null, "status": "modified", "additions": 900, "deletions": 0, "patch": null }
++    ]
++  },
++  "sizeItems": ["450/2"],
++  "integrityFacts": {
++    "eventName": "pull_request",
++    "validLabels": ["integrity-exception"],
++    "pr": { "number": 7, "headSha": "head111" },
++    "files": [
++      { "filename": "scripts/a.test.mjs", "previousFilename": null, "status": "removed", "additions": 0, "deletions": 9, "patch": null },
++      { "filename": "src/b.js", "previousFilename": null, "status": "modified", "additions": 1, "deletions": 0, "patch": "+run(); // e\u0073lint-disable-line" },
++      { "filename": "src/c.js", "previousFilename": null, "status": "modified", "additions": 1, "deletions": 0, "patch": "+run();" }
++    ]
++  },
++  "integrityItems": ["src/b.js", "scripts/a.test.mjs"]
++}
+diff --git a/scripts/ci/pr-size.test.mjs b/scripts/ci/pr-size.test.mjs
+index 8036a04..e6299f6 100644
+--- a/scripts/ci/pr-size.test.mjs
++++ b/scripts/ci/pr-size.test.mjs
+@@ -10,6 +10,7 @@ import { createFixtureClient } from '../lib/github.mjs';
+ import { loadConfig, repoRoot } from '../lib/config.mjs';
+ import { collect, evaluate } from './pr-size.mjs';
+ import { collect as collectMetadata, evaluate as evaluateMetadata } from './pr-metadata.mjs';
++import { evaluateSize } from '../gate/checks.mjs';
+ 
+ const root = repoRoot(import.meta.url);
+ const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
+@@ -254,3 +255,14 @@ test('sync collect ignores main-only size, never lists PR files, and propagates
+   await git('branch', '-D', 'epic/3');
+   await assert.rejects(runPair('sync', options), /fetch refs failed/);
+ });
++
++test('the Gate size adapter leaves the legacy result unchanged', async () => {
++  const fixtures = JSON.parse(await readFile(new URL('./fixtures/gate.json', import.meta.url), 'utf8'));
++  const facts = structuredClone(fixtures.sizeFacts);
++  const before = evaluate(facts, config);
++  evaluateSize(facts, config, { exception: null, prUrl: fixtures.prUrl });
++  assert.deepEqual(evaluate(facts, config), before);
++  assert.deepEqual(facts, fixtures.sizeFacts);
++  assert.equal(before.conclusion, 'pass');
++  assert.ok(before.warnings.length > 0);
++});
+diff --git a/scripts/ci/test-integrity.test.mjs b/scripts/ci/test-integrity.test.mjs
+index bd08abc..523ba01 100644
+--- a/scripts/ci/test-integrity.test.mjs
++++ b/scripts/ci/test-integrity.test.mjs
+@@ -7,6 +7,7 @@ import { performance } from 'node:perf_hooks';
+ import { createFixtureClient } from '../lib/github.mjs';
+ import { loadConfig, repoRoot } from '../lib/config.mjs';
+ import { collect, evaluate } from './test-integrity.mjs';
++import { evaluateIntegrity } from '../gate/checks.mjs';
+ 
+ const root = repoRoot(import.meta.url);
+ const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
+@@ -255,3 +256,14 @@ for (const [label, patch] of [
+ ]) {
+   test(`${label} masking stays below quadratic`, () => assertFinishes(label, patch));
+ }
++
++test('the Gate integrity adapter leaves the legacy result unchanged', async () => {
++  const fixtures = JSON.parse(await readFile(new URL('./fixtures/gate.json', import.meta.url), 'utf8'));
++  const facts = structuredClone(fixtures.integrityFacts);
++  const before = evaluate(facts, config);
++  evaluateIntegrity(facts, config, { exception: null, prUrl: fixtures.prUrl });
++  assert.deepEqual(evaluate(facts, config), before);
++  assert.deepEqual(facts, fixtures.integrityFacts);
++  assert.equal(before.conclusion, 'pass');
++  assert.ok(before.warnings.length > 0);
++});
+diff --git a/scripts/gate/checks.mjs b/scripts/gate/checks.mjs
+new file mode 100644
+index 0000000..e2fece6
+--- /dev/null
++++ b/scripts/gate/checks.mjs
+@@ -0,0 +1,158 @@
++import { evaluate as evaluatePrSize } from '../ci/pr-size.mjs';
++import { evaluate as evaluateTestIntegrity } from '../ci/test-integrity.mjs';
++import { normalizeLabel, sameLogin } from '../lib/trust.mjs';
++import { gateResult } from './evaluate.mjs';
++import { createFailure, quote } from './guidance.mjs';
++
++// Probe-dependent (A9): not observed yet whether a check run may survive a base change, so none does.
++const BASE_CHANGE_KEEPS_EVIDENCE = false;
++const PULL_REQUEST_EVENT = 'pull_request';
++const SIZE_COUNTS_PATTERN = /^(\d+) changed lines across (\d+) files/;
++const SUPPRESSION_PROBLEM = ': suppression added: ';
++const RERUN = 'Re-run the signal workflow run on this PR so Gate collects the facts again.';
++
++function refuse(name, failure, prUrl) {
++  return gateResult(name, { failures: [createFailure({ ...failure, item: prUrl })] });
++}
++
++function unread(name, what, prUrl) {
++  return refuse(name, { kind: `${name}-unread`, what: `${what} could not be read`, why: 'Gate never passes on missing evidence.', next: RERUN }, prUrl);
++}
++
++// Only a run that is not completed may lack a start time: it is still queued, so it counts as the newest.
++const startTime = (run) => (Number.isNaN(Date.parse(run.startedAt)) ? Infinity : Date.parse(run.startedAt));
++const undated = (run) => run.status === 'completed' && startTime(run) === Infinity;
++// null says the base never changed; anything unparseable says it was not read.
++const unreadTime = (time) => time !== null && Number.isNaN(Date.parse(time));
++const passed = (run) => run.status === 'completed' && run.conclusion === 'success';
++
++function unpassedCheck(name, run) {
++  if (run.status !== 'completed') {
++    return { kind: 'check-pending', what: `Required check ${quote(name)} is not completed`, why: 'Only a completed successful run passes.', next: `Wait for this run to complete: ${quote(run.url)}` };
++  }
++  const command = run.failingCommand;
++  return {
++    kind: 'check-failed',
++    what: `Required check ${quote(name)} ended ${quote(run.conclusion)}${command ? ` at ${quote(command)}` : ''}`,
++    why: 'Only the conclusion success passes; neutral and skipped do not.',
++    next: command ? `Run ${quote(command)} locally, fix it and push; run log: ${quote(run.url)}` : `Open ${quote(run.url)}, fix the failing step and push.`,
++  };
++}
++
++function checkProblem(name, { runs, headSha, staleUpTo }) {
++  const eligible = runs.filter((run) => run.name === name && run.event === PULL_REQUEST_EVENT && run.headSha === headSha);
++  if (eligible.length === 0) {
++    return {
++      kind: 'check-missing',
++      what: `Required check ${quote(name)} has no run on the current head`,
++      why: `Only a pull_request run on head ${quote(headSha)} counts; a merge_group or push run does not.`,
++      next: `Make the workflow with the ${quote(name)} job run on pull_request, then push the PR branch.`,
++    };
++  }
++  if (eligible.some(undated)) {
++    return { kind: 'check-unread', what: `The start time of a completed ${quote(name)} run could not be read`, why: 'Gate never passes on missing evidence.', next: RERUN };
++  }
++  const fresh = eligible.filter((run) => startTime(run) > staleUpTo);
++  if (fresh.length === 0) {
++    return {
++      kind: 'check-stale',
++      what: `Required check ${quote(name)} has not run since the base of this PR changed`,
++      why: 'A run started at or before the base change tested another base.',
++      next: 'Close and reopen the PR so the project checks run again on the new base.',
++    };
++  }
++  const newest = Math.max(...fresh.map(startTime));
++  // Runs that started together cannot be ordered, so each of them has to pass.
++  const unpassed = fresh.find((run) => startTime(run) === newest && !passed(run));
++  return unpassed ? unpassedCheck(name, unpassed) : null;
++}
++
++export function evaluateChecks({ headSha, prUrl, runs, config, baseChangedAt }, baseChangeKeepsEvidence = BASE_CHANGE_KEEPS_EVIDENCE) {
++  const required = config?.checks?.required ?? [];
++  if (required.length === 0) {
++    return refuse('checks', {
++      kind: 'checks-unconfigured',
++      what: 'No project check is configured',
++      why: 'An empty checks.required list would let any change pass.',
++      next: 'Name the project checks in checks.required of .github/groundwork/config.json through a PR.',
++    }, prUrl);
++  }
++  if (!headSha || !Array.isArray(runs) || unreadTime(baseChangedAt)) return unread('checks', 'The head, its check runs or the last base change', prUrl);
++  const staleUpTo = baseChangeKeepsEvidence || baseChangedAt === null ? -Infinity : Date.parse(baseChangedAt);
++  const failures = required.map((name) => checkProblem(name, { runs, headSha, staleUpTo }))
++    .filter(Boolean).map((problem) => createFailure({ ...problem, item: prUrl }));
++  return gateResult('checks', { failures, details: `${required.length} project checks required.` });
++}
++
++function sizeCounts({ details }) {
++  const counts = SIZE_COUNTS_PATTERN.exec(details);
++  return counts ? [`${counts[1]}/${counts[2]}`] : [];
++}
++
++function offendingFiles(_legacy, facts, config) {
++  return facts.files
++    .filter((file) => evaluateTestIntegrity({ ...facts, files: [file] }, config).conclusion === 'fail')
++    .map((file) => file.filename);
++}
++
++function sizeFailures(legacy, { found, liftable, facts, config }) {
++  const { prChangedLines, prFiles } = config.limits;
++  const exception = `Only an owner review can record a size exception, for ${found.join(', ')} (lines/files) on head ${quote(facts.pr?.headSha)}.`;
++  return [{
++    what: `PR is over the size limit: ${legacy.errors.join('; ')}`,
++    why: liftable ? exception : 'No exception lifts this size cap.',
++    next: `Split the PR to at most ${prChangedLines} changed lines and ${prFiles} files.`,
++  }];
++}
++
++function integrityFailures(legacy, { found }) {
++  const why = `Only an owner review can record an integrity exception, naming exactly ${found.map(quote).join(', ')}.`;
++  return legacy.errors.map((problem) => ({
++    what: quote(problem),
++    why,
++    next: problem.includes(SUPPRESSION_PROBLEM) ? 'Remove the added suppression named above and push.' : 'Restore the guarded test, threshold or check named above and push.',
++  }));
++}
++
++const SIZE_RULE = { name: 'size', label: 'size-exception', evaluate: evaluatePrSize, found: sizeCounts, failures: sizeFailures };
++const INTEGRITY_RULE = { name: 'integrity', label: 'integrity-exception', evaluate: evaluateTestIntegrity, found: offendingFiles, failures: integrityFailures };
++
++const sameItems = (items, found) => Array.isArray(items) && found.length > 0
++  && JSON.stringify([...items].sort()) === JSON.stringify([...found].sort());
++
++function covers(exception, { pr, owner }, found) {
++  if (!exception || !pr?.headSha || !Number.isInteger(pr.number)) return false;
++  if (!sameLogin(exception.grantedBy, owner) || exception.prNumber !== pr.number) return false;
++  if (exception.commitId !== pr.headSha || exception.headSha !== pr.headSha) return false;
++  return sameItems(exception.items, found);
++}
++
++function evaluateGuarded(rule, facts, { config, exception, prUrl }) {
++  if (!facts?.eventName || !Array.isArray(facts.files)) return unread(rule.name, 'The changed file list', prUrl);
++  // Labels never pass Gate; only the recorded exception does.
++  const validLabels = (facts.validLabels ?? []).filter((label) => normalizeLabel(label) !== rule.label);
++  const guarded = { ...facts, validLabels };
++  const legacy = rule.evaluate(guarded, config);
++  const { details } = legacy;
++  if (legacy.conclusion === 'skip') return { name: rule.name, conclusion: 'skip', failures: [], warnings: [], details };
++  if (legacy.conclusion === 'pass') return gateResult(rule.name, { warnings: legacy.warnings, details });
++  const found = rule.found(legacy, guarded, config);
++  // The recorded exception stands where the label stood, so it lifts nothing the label never lifted (the sync cap).
++  const liftable = rule.evaluate({ ...guarded, validLabels: [...validLabels, rule.label] }, config).conclusion === 'pass';
++  if (liftable && covers(exception, { pr: facts.pr, owner: config.accounts.owner }, found)) {
++    const warnings = legacy.errors.map((error) => `Owner ${rule.name} exception applied: ${quote(error)}`);
++    return gateResult(rule.name, { warnings, details });
++  }
++  const failures = rule.failures(legacy, { found, liftable, facts, config })
++    .map((failure) => createFailure({ ...failure, kind: rule.name, item: prUrl }));
++  return gateResult(rule.name, { failures, details });
++}
++
++// facts: what the legacy collector returns, plus pr: { number, headSha }.
++export function evaluateSize(facts, config, { exception, prUrl }) {
++  return evaluateGuarded(SIZE_RULE, facts, { config, exception, prUrl });
++}
++
++export function evaluateIntegrity(facts, config, { exception, prUrl }) {
++  return evaluateGuarded(INTEGRITY_RULE, facts, { config, exception, prUrl });
++}
+diff --git a/scripts/gate/checks.test.mjs b/scripts/gate/checks.test.mjs
+new file mode 100644
+index 0000000..4330c8d
+--- /dev/null
++++ b/scripts/gate/checks.test.mjs
+@@ -0,0 +1,137 @@
++import { fileURLToPath } from 'node:url';
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { readFile } from 'node:fs/promises';
++import { loadConfig } from '../lib/config.mjs';
++import { evaluateChecks, evaluateIntegrity, evaluateSize } from './checks.mjs';
++
++const fixtures = JSON.parse(await readFile(new URL('../ci/fixtures/gate.json', import.meta.url), 'utf8'));
++const { prUrl, headSha, run, sizeFacts, integrityFacts } = fixtures;
++const config = await loadConfig({ root: fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url)) });
++
++function checks(overrides, keepsEvidence) {
++  return evaluateChecks({ headSha, prUrl, runs: [], config: fixtures.config, baseChangedAt: null, ...overrides }, keepsEvidence);
++}
++
++for (const { description, runs, kind, text } of fixtures.checkCases) {
++  test(description, () => {
++    const result = checks({ runs: runs.map((entry) => ({ ...run, ...entry })) });
++    assert.equal(result.conclusion, kind ? 'fail' : 'pass');
++    assert.deepEqual(result.failures.map((failure) => failure.kind), kind ? [kind] : []);
++    if (!kind) return;
++    const [failure] = result.failures;
++    assert.ok(`${failure.what} ${failure.why} ${failure.next}`.includes(text), JSON.stringify(failure));
++    assert.equal(failure.item, prUrl);
++  });
++}
++
++test('each unmet check gets its own failure', () => {
++  assert.equal(checks({}).failures.length, 2);
++});
++
++test('no configured check, run list or head fails', () => {
++  assert.equal(checks({ config: { checks: { required: [] } } }).failures[0].kind, 'checks-unconfigured');
++  assert.equal(checks({ config: {} }).failures[0].kind, 'checks-unconfigured');
++  assert.equal(checks({ runs: null }).failures[0].kind, 'checks-unread');
++  assert.equal(checks({ headSha: null }).failures[0].kind, 'checks-unread');
++});
++
++test('a completed run with an unreadable start time is unread evidence', () => {
++  for (const startedAt of [null, undefined, 'soon']) {
++    const result = checks({ runs: [{ ...run, name: 'lint' }, { ...run, startedAt }] });
++    assert.deepEqual(result.failures.map((failure) => failure.kind), ['check-unread']);
++  }
++});
++
++test('A9 decides whether a run survives a base change', () => {
++  const runs = [run, { ...run, name: 'lint' }];
++  const changed = { runs, baseChangedAt: run.startedAt };
++  assert.deepEqual(checks(changed).failures.map((failure) => failure.kind), ['check-stale', 'check-stale']);
++  assert.match(checks(changed).failures[0].next, /run again on the new base/);
++  assert.equal(checks(changed, true).conclusion, 'pass');
++  assert.equal(checks({ runs, baseChangedAt: '2026-12-25T09:00:00Z' }).conclusion, 'pass');
++});
++
++test('an unread base change fails whatever A9 says', () => {
++  for (const baseChangedAt of [undefined, 'soon']) {
++    assert.equal(checks({ baseChangedAt }).failures[0].kind, 'checks-unread');
++    assert.equal(checks({ baseChangedAt }, true).failures[0].kind, 'checks-unread');
++  }
++});
++
++const GUARDED = [
++  { name: 'size', evaluate: evaluateSize, facts: sizeFacts, items: fixtures.sizeItems },
++  { name: 'integrity', evaluate: evaluateIntegrity, facts: integrityFacts, items: fixtures.integrityItems },
++];
++
++for (const { name, evaluate, facts, items } of GUARDED) {
++  const recorded = { ...fixtures.exception, items };
++  const judge = (exception, judged = facts) => evaluate(judged, config, { exception, prUrl });
++
++  test(`${name}: the owner label alone does not pass`, () => {
++    const result = judge(null);
++    assert.equal(result.conclusion, 'fail');
++    assert.ok(result.failures.every((failure) => failure.kind === name && failure.item === prUrl && failure.next));
++  });
++
++  test(`${name}: an exact current-head owner exception passes with a warning`, () => {
++    const result = judge(recorded);
++    assert.equal(result.conclusion, 'pass');
++    assert.ok(result.warnings.every((warning) => warning.startsWith(`Owner ${name} exception applied`)));
++    assert.ok(result.warnings.length > 0);
++  });
++
++  test(`${name}: a stale, foreign or inexact exception fails`, () => {
++    for (const change of fixtures.rejectedExceptions) {
++      assert.equal(judge({ ...recorded, ...change }).conclusion, 'fail', JSON.stringify(change));
++    }
++    assert.equal(judge(recorded, { ...facts, pr: null }).conclusion, 'fail');
++    assert.equal(judge({ ...recorded, prNumber: undefined }, { ...facts, pr: { headSha } }).conclusion, 'fail');
++  });
++
++  test(`${name}: unread files fail even with an exception`, () => {
++    const result = judge(recorded, { ...facts, files: null });
++    assert.equal(result.failures[0].kind, `${name}-unread`);
++  });
++}
++
++test('size passes within the limit, excluded files aside', () => {
++  const [first, , lockfile] = sizeFacts.files;
++  const result = evaluateSize({ ...sizeFacts, files: [first, lockfile] }, config, { exception: null, prUrl });
++  assert.equal(result.conclusion, 'pass');
++  assert.match(result.details, /^300 changed lines across 1 files/);
++});
++
++test('size failure names the counts and head an exception would record', () => {
++  const [failure] = evaluateSize(sizeFacts, config, { exception: null, prUrl }).failures;
++  assert.match(failure.what, /450 changed lines exceed the limit of 400/);
++  assert.match(failure.why, /450\/2 \(lines\/files\) on head `head111`/);
++});
++
++test('no exception lifts the sync cap', () => {
++  const pair = { kind: 'sync', epic: 3, contractErrors: [], sync: { conflicted: [], changed: [{ path: 'a.js', lines: 450 }] } };
++  const exception = { ...fixtures.exception, items: ['450/1'] };
++  const result = evaluateSize({ ...sizeFacts, pair, files: [] }, config, { exception, prUrl });
++  assert.equal(result.conclusion, 'fail');
++  assert.equal(result.failures[0].why, 'No exception lifts this size cap.');
++});
++
++test('integrity exception must name every weakened file and no other', () => {
++  const [first] = fixtures.integrityItems;
++  for (const items of [[first], [...fixtures.integrityItems, 'src/c.js']]) {
++    const result = evaluateIntegrity(integrityFacts, config, { exception: { ...fixtures.exception, items }, prUrl });
++    assert.equal(result.conclusion, 'fail');
++    assert.ok(result.failures.every((failure) => failure.why.includes('`scripts/a.test.mjs`, `src/b.js`')));
++  }
++});
++
++test('integrity NEXT fits the violation', () => {
++  const [deleted, suppressed] = evaluateIntegrity(integrityFacts, config, { exception: null, prUrl }).failures;
++  assert.match(deleted.next, /^Restore the guarded test/);
++  assert.match(suppressed.next, /^Remove the added suppression/);
++});
++
++test('integrity is not a pass outside a pull request event', () => {
++  const result = evaluateIntegrity({ ...integrityFacts, eventName: 'merge_group' }, config, { exception: null, prUrl });
++  assert.equal(result.conclusion, 'skip');
++});
+-- 
+2.55.0.windows.5
+

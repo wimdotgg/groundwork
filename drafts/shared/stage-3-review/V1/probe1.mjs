@@ -1,0 +1,37 @@
+import { readFile } from 'node:fs/promises';
+import { evaluate } from '../../../scripts/ci/test-integrity.mjs';
+import { evaluate as pm, dependabotUpdateType } from '../../../scripts/ci/pr-metadata.mjs';
+import * as md from '../../../scripts/lib/markdown.mjs';
+import * as im from '../../../scripts/lib/issue-model.mjs';
+const config = JSON.parse(await readFile('.github/groundwork/config.json','utf8'));
+const S='\u0073kip';
+function ti(label, patch, {file='scripts/a.test.mjs', decl}={}) {
+  const c = decl ? {...config, testIntegrity:{...config.testIntegrity,testDeclarationPatterns:decl}} : config;
+  const r = evaluate({eventName:'pull_request',validLabels:[],files:[{filename:file,previousFilename:null,status:'modified',additions:1,deletions:1,patch,patchSource:'github'}]},c);
+  console.log(label,'=>',r.conclusion,r.errors.map(e=>e.slice(0,120)).join(' | '));
+}
+const rb=['^\\s*(?:it|test)\\s+["\']'];
+ti('ruby rename one word->two', `-  it "works" do\n+  it "works well" do`, {file:'spec/a.spec.rb',decl:rb});
+ti('ruby rename two->two', `-  it "a b" do\n+  it "a c" do`, {file:'spec/a.spec.rb',decl:rb});
+ti('js quote pattern rename', `-test('works', run);\n+test('works well', run);`, {decl:["\\btest\\(\\s*['\"`]"]});
+ti('js quote pattern template', "-test('works', run);\n+test(`works ${x}`, run);", {decl:["\\btest\\(\\s*['\"`]"]});
+ti('js quote pattern decoy', `-test('works well', run);\n+const d = "test('a b'";`, {decl:["\\btest\\(\\s*['\"]"]});
+ti('json key with space', `-{"test name": 1}\n+{"test name": 2}`, {file:'fixtures/a.json',decl:['"test name"\\s*:']});
+ti('go table', `+\t\t{name: "x", ${S}: true},`, {file:'a_test.go'});
+ti('ts param', `+function f(a: string, ${S}: boolean) {}`);
+ti('switch label', `+    case x: a = 1; break;\n+    ${S}: for (;;) {}`);
+ti('ternary multi', `+const v = c\n+  ? a\n+  : ${S};`);
+ti('ternary obj', `+const v = c ? { a, b } : ${S};`);
+ti('comment apostrophe', `-test('a', run); // don't\n+test('b', run); // can't`);
+ti('move into describe', `-test('a', run);\n+describe('x', () => {\n+  test('a', run);\n+});`);
+ti('test.each', `-test('a', run);\n+test.each([1,2])('a', run);`);
+ti('merge into one t.test', `-test('a', run);\n+test('b', async (t) => {`);
+ti('css url', `-test('a', run);\n+test('a', () => get('http://x/y'));`);
+ti('division same line', `-test('a', () => ok(b));\n+test('a', () => ok(a(1) / 2));`);
+ti('regex w quote', `-test('a', run);\n+x.replace(/'/g, ''); test('a', run);`);
+ti('regex after paren', `-test('a', run);\n+if (x) /'/.test(y); test('a', run);`);
+ti('html fixture', `-<p>it (old)</p>\n+<p>it (new)</p>`, {file:'fixtures/a.html'});
+ti('context above template in fixture', " `;\n-test('a', run);\n+test('b', run);\n const t = `");
+ti('template both', " foo`;\n const a = `x ${y}`;\n-test('a', run);\n+test('b', run);");
+ti('escaped backtick end', "+const a = `x\\`\n test('a', run);");
+ti('add template line in open template', " const t = `\n+more\n `;\n test('a', run);");

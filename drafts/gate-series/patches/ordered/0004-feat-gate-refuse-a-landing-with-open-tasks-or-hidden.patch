@@ -1,0 +1,434 @@
+From b321fe8196f035f08e8d4fc2e6aa825ab3dcfd81 Mon Sep 17 00:00:00 2001
+From: draft <draft@localhost>
+Date: Fri, 25 Dec 2026 21:07:58 +0200
+Subject: [PATCH 4/9] feat(gate): refuse a landing with open tasks or hidden
+ release notes text
+
+---
+ scripts/gate/landing.mjs      | 162 ++++++++++++++++++++++
+ scripts/gate/landing.test.mjs | 244 ++++++++++++++++++++++++++++++++++
+ 2 files changed, 406 insertions(+)
+ create mode 100644 scripts/gate/landing.mjs
+ create mode 100644 scripts/gate/landing.test.mjs
+
+diff --git a/scripts/gate/landing.mjs b/scripts/gate/landing.mjs
+new file mode 100644
+index 0000000..1fef420
+--- /dev/null
++++ b/scripts/gate/landing.mjs
+@@ -0,0 +1,162 @@
++// The landing rules of #384: no open task (AC8), no hidden text in or above Release notes (AC9).
++import { parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
++import { gateResult } from './evaluate.mjs';
++import { createFailure, quote } from './guidance.mjs';
++
++const NAME = 'landing';
++const COMPLETED = 'completed';
++const RELEASE_NOTES = 'Release notes';
++// Anywhere on the line, since comments or instructions may come first; a backtick marks a prose mention.
++const RAW_HEADING = /(?<![`#])##[ \t]+Release notes\b/i;
++const SECTION_HEADING = /^##[ \t]+Release notes[ \t]*(?:\([^()]*\))?[ \t]*$/;
++const NEXT_HEADING = /^##[ \t]+\S/;
++// The prefix is indentation and list markers. A backtick run followed by another backtick is inline code, not a fence.
++const FENCE_OPEN = /^([ \t]*(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)*)(?:(`{3,})[^`]*|(~{3,}).*)$/;
++// Escapes match first, so that an escaped backtick opens no code span.
++const ESCAPE_OR_CODE = /\\.|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g;
++const HIDDEN_HTML = /<!--|<\?|<![A-Za-z[]/;
++// Also inside bullets and quotes. A label still open at the line end may close as a definition on a later line.
++const LINK_DEFINITION = /^(?:[ \t]*(?:>|(?:[-+*]|\d{1,9}[.)])(?=[ \t])))*[ \t]*\[(?:\\.|[^[\]\\])*(?:\]:|\\?$)/;
++const TEMPLATE_COMMENT = /<!--.*?-->/g;
++const MARKER = /^<!-- groundwork:\S+ -->$/;
++// Copied, like the issue match in hasReason, from scripts/agent/plan-lint.mjs: Gate and plan-lint --close agree.
++const NOT_PLANNED_REASON = /not planned|dropped|won'?t|superseded|duplicate|obsolete|no longer|cancel/i;
++const REASON_WORDS = '"not planned", "dropped", "won\'t", "superseded", "duplicate", "obsolete", "no longer" or "cancel"';
++
++function isHidden(line) {
++  const text = line.replace(ESCAPE_OR_CODE, '');
++  return HIDDEN_HTML.test(text) || LINK_DEFINITION.test(text);
++}
++
++function unreadable(subject, item) {
++  return createFailure({
++    kind: 'landing-unreadable',
++    what: `Could not read ${subject}`,
++    why: 'a landing rule cannot pass on a fact that was not read',
++    next: `Rerun the Gate check on ${item}`,
++    item,
++  });
++}
++
++/** The Decisions a reader sees: an unclosed comment in a list item survives stripping and hides what follows. */
++function shownDecisions(epicBody) {
++  const lines = stripCommentsAndFences(epicBody).split('\n');
++  const open = lines.findIndex((line) => line.replace(ESCAPE_OR_CODE, '').includes('<!--'));
++  const shown = open === -1 ? lines : lines.slice(0, open);
++  return parseSections(shown.join('\n')).byName.Decisions ?? '';
++}
++
++function hasReason(decisions, number) {
++  const named = new RegExp(`(?<![\\w/])#${number}(?!\\d)`);
++  return decisions.split('\n').some((line) => !isHidden(line) && named.test(line) && NOT_PLANNED_REASON.test(line));
++}
++
++function isSettled(task, decisions) {
++  if (task.state !== 'closed') return false;
++  return task.stateReason === COMPLETED || hasReason(decisions, task.number);
++}
++
++function unsettledTaskFailure(task, epic) {
++  const reasonLine = `a line in ## Decisions of #${epic} that names #${task.number} and says why with ${REASON_WORDS}`;
++  const closed = task.state === 'closed';
++  return createFailure({
++    kind: 'landing-open-task',
++    what: closed
++      ? `Task #${task.number} ${quote(task.title)} is closed, not completed, and has no reason in ## Decisions of #${epic}`
++      : `Task #${task.number} ${quote(task.title)} is still open`,
++    why: `main must never hold half of Epic #${epic}`,
++    next: closed
++      ? `Add ${reasonLine}`
++      : `Finish #${task.number} and merge it into epic/${epic}, or close it as not planned and add ${reasonLine}`,
++    item: task.url,
++  });
++}
++
++function issueFailures(issue, { epic, decisions }) {
++  if (!Number.isInteger(issue.subIssueCount)) return [unreadable(`the sub-issue count of #${issue.number}`, issue.url)];
++  // An issue with sub-issues is not a task: only the tasks under it count.
++  if (issue.subIssueCount > 0 || isSettled(issue, decisions)) return [];
++  return [unsettledTaskFailure(issue, epic)];
++}
++
++function taskFailures({ landing, prUrl, epicBody, descendants, readError }) {
++  if (!Number.isInteger(landing?.epic)) return [unreadable('which Epic this landing is for', prUrl)];
++  const { epic, task } = landing;
++  if (readError !== null) return [unreadable(`the sub-issues of #${epic}: ${quote(String(readError))}`, prUrl)];
++  // An empty list, or one without the landing's own task, is a partial read.
++  const complete = Array.isArray(descendants) && descendants.length > 0
++    && (task === null || descendants.some((issue) => issue.number === task));
++  if (!complete) return [unreadable(`the sub-issues of #${epic}: the list is missing, empty or incomplete`, prUrl)];
++  if (typeof epicBody !== 'string') return [unreadable(`the body of #${epic}`, prUrl)];
++  const decisions = shownDecisions(epicBody);
++  return descendants.filter((issue) => issue.number !== task)
++    .flatMap((issue) => issueFailures(issue, { epic, decisions }));
++}
++
++function closesFence(line, opener) {
++  return new RegExp(`^ {0,3}${opener[0]}{${opener.length},}[ \\t]*$`).test(line);
++}
++
++/**
++ * Last line of the fence opened at `start`. A fence behind a prefix may sit in a list item and end with it,
++ * so it gives -1 unless it closes at that indentation or deeper.
++ */
++function fenceEnd(lines, start, [, prefix, backticks, tildes]) {
++  for (let index = start + 1; index < lines.length; index += 1) {
++    const indent = lines[index].search(/\S/);
++    if (indent !== -1 && indent < prefix.length) return -1;
++    if (closesFence(lines[index].slice(prefix.length), backticks ?? tildes)) return index;
++  }
++  return prefix === '' ? lines.length : -1;
++}
++
++/** Index of the first line in or above the section that a reader may not see or the squash drops, else -1. */
++function findHiddenLine(lines, allowed) {
++  let inSection = false;
++  for (let index = 0; index < lines.length; index += 1) {
++    const line = lines[index];
++    const opener = FENCE_OPEN.exec(line);
++    // Above the section a fence renders as code; inside it the squash body loses it.
++    const end = opener && !inSection ? fenceEnd(lines, index, opener) : -1;
++    if (opener && end === -1) return index;
++    if (opener) {
++      index = end;
++      continue;
++    }
++    if (inSection && NEXT_HEADING.test(line)) return -1;
++    if (MARKER.test(line.trim()) || (!inSection && allowed.has(line.trim()))) continue;
++    if (isHidden(line)) return index;
++    inSection ||= SECTION_HEADING.test(line);
++  }
++  return -1;
++}
++
++function hiddenFailure({ lines, index, problem }, prUrl) {
++  return createFailure({
++    kind: 'landing-hidden-text',
++    what: `Line ${index + 1} of the PR body ${problem}: ${quote(lines[index])}`,
++    why: 'the squash commit on main must hold exactly what a reader of the rendered PR sees',
++    next: `Edit line ${index + 1} of the PR body: remove the hidden text, or close the comment or fence`,
++    item: prUrl,
++  });
++}
++
++function releaseNotesFailures({ pr, prUrl, template }) {
++  if (typeof pr?.body !== 'string') return [unreadable('the PR body', prUrl)];
++  const lines = pr.body.replace(/\r\n?/g, '\n').split('\n');
++  const heading = lines.findIndex((line) => RAW_HEADING.test(line));
++  const live = parseSections(pr.body).byName[RELEASE_NOTES] !== undefined;
++  if (heading === -1 && !live) return [];
++  if (typeof template !== 'string') return [unreadable('the pull request template', prUrl)];
++  const index = findHiddenLine(lines, new Set(template.match(TEMPLATE_COMMENT)));
++  if (index !== -1) return [hiddenFailure({ lines, index, problem: 'holds or may hide text a reader does not see' }, prUrl)];
++  if (live) return [];
++  return [hiddenFailure({ lines, index: heading, problem: 'is a Release notes heading that opens no section' }, prUrl)];
++}
++
++export function evaluateLanding(facts) {
++  if (facts.landing === null) {
++    return { name: NAME, conclusion: 'skip', failures: [], warnings: [], details: 'not a landing' };
++  }
++  return gateResult(NAME, { failures: [...taskFailures(facts), ...releaseNotesFailures(facts)] });
++}
+diff --git a/scripts/gate/landing.test.mjs b/scripts/gate/landing.test.mjs
+new file mode 100644
+index 0000000..80f8d30
+--- /dev/null
++++ b/scripts/gate/landing.test.mjs
+@@ -0,0 +1,244 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
++import { evaluateLanding } from './landing.mjs';
++
++const TEMPLATE = readFileSync(new URL('../../.github/pull_request_template.md', import.meta.url), 'utf8')
++  .replace(/\r\n/g, '\n');
++const PR_URL = 'https://github.com/o/r/pull/9';
++const FILLED = TEMPLATE.replace('## Release notes\n', '## Release notes\n- Added the lane board.\n')
++  .replace('<issue>', '1');
++
++const url = (number) => `https://github.com/o/r/issues/${number}`;
++const task = (number, extra = {}) => ({
++  number, title: `Task ${number}`, url: url(number), state: 'closed', stateReason: 'completed', subIssueCount: 0, ...extra,
++});
++const open = (number, extra = {}) => task(number, { state: 'open', stateReason: null, ...extra });
++const notPlanned = (number) => task(number, { stateReason: 'not_planned' });
++const decisions = (line) => `## Goal\nx\n\n## Decisions\n${line}\n`;
++const evaluate = (facts = {}) => evaluateLanding({
++  landing: { epic: 10, task: null },
++  pr: { body: FILLED },
++  prUrl: PR_URL,
++  epicBody: decisions(''),
++  descendants: [task(1)],
++  readError: null,
++  template: TEMPLATE,
++  ...facts,
++});
++const withBody = (body) => evaluate({ pr: { body } });
++const items = (result) => result.failures.map((failure) => failure.item);
++
++test('a PR that is not a landing is skipped', () => {
++  const result = evaluate({ landing: null });
++  assert.equal(result.conclusion, 'skip');
++  assert.deepEqual(result.failures, []);
++});
++
++test('AC8: an epic landing with every task completed passes', () => {
++  const result = evaluate({ descendants: [task(1), task(2)] });
++  assert.equal(result.name, 'landing');
++  assert.equal(result.conclusion, 'pass');
++});
++
++test('AC8: each open task is one failure with its URL and next step', () => {
++  const result = evaluate({ descendants: [open(1), task(2), open(3)] });
++  assert.equal(result.conclusion, 'fail');
++  assert.deepEqual(items(result), [url(1), url(3)]);
++  assert.match(result.failures[0].what, /#1 `Task 1` is still open/);
++  assert.match(result.failures[0].next, /merge it into epic\/10, or close it as not planned .*## Decisions of #10/);
++});
++
++test('AC8: a task closed as not planned passes only with its reason in Decisions', () => {
++  const facts = { descendants: [notPlanned(5)] };
++  const withReason = evaluate({ ...facts, epicBody: decisions('- 2026-12-25: #5 dropped, #7 covers it.') });
++  assert.equal(withReason.conclusion, 'pass');
++  const without = evaluate(facts);
++  assert.deepEqual(items(without), [url(5)]);
++  assert.match(without.failures[0].next, /^Add a line in ## Decisions of #10 that names #5/);
++});
++
++test('AC8: the reason uses a word plan-lint --close accepts, and NEXT names them', () => {
++  const descendants = [notPlanned(5)];
++  const words = ['not planned', 'Dropped', "won't", 'wont', 'superseded', 'duplicate', 'obsolete', 'no longer', 'cancelled'];
++  for (const word of words) {
++    assert.equal(evaluate({ descendants, epicBody: decisions(`- #5: ${word}`) }).conclusion, 'pass', word);
++  }
++  const [failure] = evaluate({ descendants }).failures;
++  assert.match(failure.next, /"not planned", "dropped", "won't", "superseded", "duplicate", "obsolete", "no longer" or "cancel"$/);
++});
++
++test('AC8: only a visible Decisions line with the whole number and a reason counts', () => {
++  const bodies = [
++    decisions('- #50 dropped as obsolete'),
++    decisions('- see #5'),
++    decisions('- #5 claimed by another session'),
++    decisions('- #5'),
++    decisions('- [x] 2026-12-25: #5, #7'),
++    decisions('<!-- #5 dropped as obsolete -->'),
++    decisions('```\n#5 dropped as obsolete\n```'),
++    decisions('[//]: # (#5 dropped as obsolete)'),
++    decisions('- [//]: # (#5 dropped as obsolete)'),
++    decisions('<? #5 dropped as obsolete ?>'),
++    '## Goal\n#5 dropped as obsolete\n',
++  ];
++  for (const epicBody of bodies) {
++    assert.equal(evaluate({ epicBody, descendants: [notPlanned(5)] }).conclusion, 'fail', epicBody);
++  }
++});
++
++test('AC8: an unclosed comment in a list item ends what counts in Decisions', () => {
++  const descendants = [notPlanned(5)];
++  for (const epicBody of [decisions('- <!-- x\n- #5 dropped'), '## Goal\n- <!-- x\n\n## Decisions\n- #5 dropped\n']) {
++    assert.equal(evaluate({ descendants, epicBody }).conclusion, 'fail', epicBody);
++  }
++  for (const epicBody of [decisions('- #5 dropped\n- <!-- x'), decisions('- `<!--` x\n- #5 dropped')]) {
++    assert.equal(evaluate({ descendants, epicBody }).conclusion, 'pass', epicBody);
++  }
++});
++
++test('a landing without a readable Epic is refused, not thrown', () => {
++  for (const landing of [undefined, {}, { epic: '10', task: null }]) {
++    assert.match(evaluate({ landing }).failures[0].what, /which Epic this landing is for/);
++  }
++});
++
++test('AC8: a close with no state reason and an unknown state both block', () => {
++  const descendants = [task(1, { stateReason: null }), task(2, { state: 'OPEN' })];
++  assert.deepEqual(items(evaluate({ descendants })), [url(1), url(2)]);
++});
++
++test('AC8: an issue/L landing leaves out only L and judges no stage Feature', () => {
++  const landing = { epic: 10, task: 4 };
++  const stage = open(2, { subIssueCount: 2 });
++  assert.equal(evaluate({ landing, descendants: [stage, task(3), open(4)] }).conclusion, 'pass');
++  const other = [stage, open(4), open(6, { subIssueCount: 1 }), open(7)];
++  assert.deepEqual(items(evaluate({ landing, descendants: other })), [url(7)]);
++});
++
++test('AC8: an incomplete sub-issue read refuses and names the failed read', () => {
++  const cases = [
++    [{ readError: 'HTTP 502 on sub_issues of #3' }, /sub-issues of #10: `HTTP 502 on sub_issues of #3`/],
++    [{ readError: undefined }, /sub-issues of #10/],
++    [{ descendants: null }, /sub-issues of #10/],
++    [{ descendants: [] }, /sub-issues of #10: the list is missing, empty or incomplete/],
++    [{ landing: { epic: 10, task: 4 }, descendants: [task(1)] }, /sub-issues of #10: the list .*incomplete/],
++    [{ descendants: [task(1, { subIssueCount: null })] }, /sub-issue count of #1$/],
++    [{ epicBody: null }, /body of #10/],
++    [{ pr: { body: null } }, /the PR body/],
++    [{ template: null }, /pull request template/],
++  ];
++  for (const [facts, what] of cases) {
++    const result = evaluate(facts);
++    assert.equal(result.conclusion, 'fail');
++    assert.match(result.failures[0].what, what);
++    assert.match(result.failures[0].next, /^Rerun /);
++  }
++});
++
++const HEADING = '## Release notes';
++const above = (text) => FILLED.replace('## Summary', () => `## Summary\n${text}`);
++const inside = (text) => FILLED.replace(HEADING, () => `${HEADING}\n${text}`);
++
++function assertRefused(body, line) {
++  const result = withBody(body);
++  assert.equal(result.conclusion, 'fail', body);
++  assert.equal(result.failures.length, 1);
++  const [failure] = result.failures;
++  const number = body.split('\n').lastIndexOf(line) + 1;
++  assert.ok(failure.what.startsWith(`Line ${number} of the PR body `), failure.what);
++  assert.ok(failure.what.includes(line.trim().replace(/\s+/g, ' ').replaceAll('`', "'")), failure.what);
++  assert.match(failure.next, new RegExp(`^Edit line ${number} .*remove the hidden text, or close the comment`));
++  assert.equal(failure.item, PR_URL);
++}
++
++test('AC9: hidden forms above and inside the section are refused with their line', () => {
++  const forms = [
++    '[//]: # (secret)',
++    '- [//]: # (secret)',
++    '> 1. [x]: https://example.com "secret"',
++    '[^note]: secret',
++    '[',
++    '<?secret?>',
++    'text <?secret?>',
++    '<!DOCTYPE secret>',
++    '<![CDATA[secret]]>',
++    '<!-- secret -->',
++    '- <!-- secret',
++    '<!-- groundwork:x and secret -->',
++    '\\` <!-- secret --> \\`',
++  ];
++  for (const form of forms) {
++    assertRefused(above(form), form);
++    assertRefused(inside(form), form);
++  }
++});
++
++test('AC9: a comment or instruction before the heading does not skip the checks', () => {
++  const lines = [`<!-- secret -->${HEADING}`, `<!---->${HEADING}`, `<?pi?>${HEADING}`, '##<!-- x --> Release notes'];
++  for (const line of lines) {
++    assertRefused(`${line}\n- x`, line);
++    assertRefused(`[//]: # (hidden)\n${line}\n- x`, '[//]: # (hidden)');
++  }
++});
++
++test('AC9: a link label continued past a trailing backslash is refused', () => {
++  assertRefused(above('[foo\\\nbar]: https://example.com "secret"'), '[foo\\');
++});
++
++test('AC9: an unclosed comment above the section is refused', () => {
++  assertRefused(above('<!-- secret'), '<!-- secret');
++});
++
++test('AC9: a fence or a template comment inside the section is refused', () => {
++  assertRefused(inside('```'), '```');
++  const comment = TEMPLATE.split('\n').find((line) => line.startsWith('<!-- Only plan/E and epic/E PRs use'));
++  assertRefused(inside(comment), comment);
++});
++
++test('AC9: a fence that does not close inside its list item is refused', () => {
++  for (const opener of ['  ```', '- ```', '1. ~~~', '- - ```']) {
++    assertRefused(above(`- item\n${opener}\n[//]: # (secret)\n\`\`\`\n~~~`), opener);
++  }
++  const closed = above('- item\n  ```\n  [//]: # (shown)\n\n  ```\n  ~~~\n  code\n  ~~~');
++  assert.deepEqual(withBody(closed).failures, []);
++});
++
++test('AC9: an edited template comment is refused', () => {
++  const body = FILLED.replace('other PRs leave it empty. An', 'secret. An');
++  assertRefused(body, body.split('\n').find((line) => line.includes('secret')));
++});
++
++test('AC9: a section heading that opens no section is refused', () => {
++  const hidden = [
++    `\`\`\`\n${HEADING}\n- x\n\`\`\``,
++    `~~~\n${HEADING}\n- x`,
++    `<!--\n${HEADING}\n- x\n-->`,
++    `<!-- ${HEADING} -->`,
++    `  ${HEADING}\n- x`,
++    `\`\`\` a \` b\n${HEADING}\n- x`,
++  ];
++  for (const body of hidden) assert.equal(withBody(body).conclusion, 'fail', body);
++  assert.match(withBody(hidden[0]).failures[0].what, /^Line 2 .*opens no section/);
++});
++
++test('AC9: the filled template, an empty visible section and no heading all pass', () => {
++  const bodies = [
++    FILLED,
++    FILLED.replaceAll('\n', '\r\n'),
++    TEMPLATE,
++    'No sections here.\n<!-- unclosed',
++    'Describes the `## Release notes` section.',
++    `${HEADING}\n\n## State\n<!-- note -->`,
++    `${HEADING}\n- Added x.\n\n---\nAgent: a/b · session s1\n\n<!-- groundwork:released -->`,
++    `<!-- groundwork:fmt -->\n${HEADING}\n`,
++    `Uses \`<!--\`, \`<?php\` and \`[a]: b\`.\n- [ ] box\n[link](https://example.com)\n${HEADING}\n`,
++    `\`\`\`\n[//]: # (shown as code)\n\`\`\`\n${HEADING}\n`,
++  ];
++  for (const body of bodies) assert.deepEqual(withBody(body).failures, [], body);
++});
++
++test('a landing reports open tasks and hidden text together', () => {
++  const result = evaluate({ descendants: [open(1)], pr: { body: above('<?x?>') } });
++  assert.deepEqual(items(result), [url(1), PR_URL]);
++});
+-- 
+2.55.0.windows.5
+

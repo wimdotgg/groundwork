@@ -1,0 +1,196 @@
+diff --git a/scripts/groundwork/bootstrap-repo.test.mjs b/scripts/groundwork/bootstrap-repo.test.mjs
+index fc6f4c6..319c3a5 100644
+--- a/scripts/groundwork/bootstrap-repo.test.mjs
++++ b/scripts/groundwork/bootstrap-repo.test.mjs
+@@ -1,7 +1,8 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { GitHubError, createFixtureClient } from '../lib/github.mjs';
+-import { SettingsError } from '../lib/settings.mjs';
++import { SettingsError, rulesetNameLiteral } from '../lib/settings.mjs';
++import { rulesetNameLiteral as legacyRulesetNameLiteral } from './apply-settings.mjs';
+ import {
+   readBlobContents,
+   commitBootstrapTree,
+@@ -13,7 +14,9 @@ import {
+   readBlobTexts,
+   readKitVersion,
+   readReleaseTree,
++  requireReplacedRulesets,
+   resolveTagCommit,
++  rulesetRows,
+ } from './bootstrap-repo.mjs';
+ 
+ const ORG = 'acme';
+@@ -378,3 +381,58 @@ test('#309 AC2 the protected main row names only active rulesets', async () => {
+   const mixed = await protectionRow([{ name: 'trial', enforcement: 'evaluate' }, { name: 'guard', enforcement: 'active' }]);
+   assert.equal(mixed, 'set by a ruleset: "guard"; disable it and name it in replaceRulesets');
+ });
++
++// --- #421 ruleset name literals and the issue-format count ----------------------------------------------------------
++
++const SPECIAL_NAMES = ['main', 'a "b" \\ c', 'règles 📌', 'a`b', '<a>|b', 'n'.repeat(300)];
++const ESCAPED_NAME = 'règles <📌>|`';
++const ESCAPED_LITERAL = String.raw`"r\u00e8gles \u003c\ud83d\udccc\u003e\u007c\u0060"`;
++
++test('#421 AC1 the library literal equals the legacy apply-settings literal', () => {
++  for (const name of SPECIAL_NAMES) assert.equal(rulesetNameLiteral(name), legacyRulesetNameLiteral(name));
++});
++
++test('#421 AC1 ruleset rows print exact literals and split a long one into parts that parse back', () => {
++  const row = (name) => ({ name, enforcement: 'active', target: 'branch' });
++  assert.deepEqual(rulesetRows([row(ESCAPED_NAME)], 'sync'), [
++    { name: 'sync', detail: `enforcement active, target branch, name ${ESCAPED_LITERAL}` },
++  ]);
++  const long = ESCAPED_NAME.repeat(8);
++  const [head, ...parts] = rulesetRows([row(long)], 'sync');
++  assert.equal(head.detail, 'enforcement active, target branch, name in parts below');
++  assert.ok(parts.length > 1);
++  assert.equal(JSON.parse(parts.map(({ detail }) => detail.slice(1, -1)).join('')), long);
++});
++
++test('#421 AC1 replaceRulesets refusals and the protected main row print exact literals', async () => {
++  const client = createFixtureClient(gapRoutes([{ id: 1, name: ESCAPED_NAME, source_type: 'Repository' }]));
++  for (const [names, ending] of [
++    [undefined, `: ${ESCAPED_LITERAL}`],
++    [['a`b'], `named but absent: ${String.raw`"a\u0060b"`}; not named: ${ESCAPED_LITERAL}`],
++  ]) {
++    await assert.rejects(requireReplacedRulesets({ client, org: ORG, repo: REPO, names }), (error) => error.message.endsWith(ending));
++  }
++  assert.equal(
++    await protectionRow([{ name: ESCAPED_NAME, enforcement: 'active' }]),
++    `set by a ruleset: ${ESCAPED_LITERAL}; disable it and name it in replaceRulesets`,
++  );
++});
++
++const EMPTY_SERVES_BODY = ['Outcome', 'Serves', 'Scope', 'Touches', 'Acceptance criteria', 'Verification plan', 'Risk', 'Context']
++  .map((heading) => `## ${heading}\n\n${heading === 'Serves' ? '' : '- [ ] AC1: x'}\n`).join('\n');
++
++test('#421 open issues are counted with issue-format syntax validation', async () => {
++  const issue = { type: { name: 'Chore' }, body: EMPTY_SERVES_BODY };
++  const parentUrl = 'https://api.github.com/repos/acme/shop/issues/1';
++  const invalidBody = EMPTY_SERVES_BODY.replace('## Serves\n\n', '## Serves\n\nnot-an-E\n');
++  for (const [body, parent, count] of [
++    [EMPTY_SERVES_BODY, {}, '0'],
++    [EMPTY_SERVES_BODY, { parent_issue_url: null }, '0'],
++    [EMPTY_SERVES_BODY, { parent_issue_url: parentUrl }, '0'],
++    [invalidBody, {}, '1'],
++  ]) {
++    const routes = { ...reportRoutes([]), [`GET ${REPO_PATH}/issues?per_page=100&state=open`]: reply(200, [{ ...issue, body, ...parent }]) };
++    const rows = await readAdoptionReport({ client: createFixtureClient(routes), org: ORG, repo: REPO, kitLabels: [], empty: false, tree: [], rulesets: [] });
++    assert.equal(rows.find((row) => row.name === 'open issues failing issue-format').detail, count);
++  }
++});
+diff --git a/scripts/lib/settings.test.mjs b/scripts/lib/settings.test.mjs
+index 047cc29..9d0c080 100644
+--- a/scripts/lib/settings.test.mjs
++++ b/scripts/lib/settings.test.mjs
+@@ -1,6 +1,6 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
++import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+ import os from 'node:os';
+ import path from 'node:path';
+ import { fileURLToPath } from 'node:url';
+@@ -9,7 +9,7 @@ import { GitHubError, createFixtureClient } from './github.mjs';
+ import { evaluate as evaluateSettingsPlan } from '../ci/settings-plan.mjs';
+ import {
+   PROTECTED_LABELS_EVENT_POLICY as EVENT_POLICY, SettingsError, appliesToKind, assertionState, compareStates, loadDesiredState,
+-  readLiveState, readSignals, repoKind, resolvePlaceholders,
++  readLiveState, readSignals, repoKind, resolvePlaceholders, rulesetNameLiteral,
+ } from './settings.mjs';
+ 
+ const REAL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+@@ -1030,3 +1030,91 @@ test('readSignals output feeds compareStates: null signals make dependent rows u
+   const rows = compareStates(desired, live, { repoKind: 'project', config: CONFIG, signals: await signals(routes) });
+   assert.equal(find(rows, 'variables', 'DEPLOY_ENABLED').result, 'unreadable');
+ });
++
++const RULESET_NAME_LITERALS = [
++  ['ASCII', 'main', '"main"'],
++  ['quote and backslash', 'a "b" \\ c', String.raw`"a \"b\" \\ c"`],
++  ['non-ASCII and astral', 'règles 📌', String.raw`"r\u00e8gles \ud83d\udccc"`],
++  ['backtick', 'a`b', String.raw`"a\u0060b"`],
++  ['angle brackets and pipe', '<a>|b', String.raw`"\u003ca\u003e\u007cb"`],
++  ['long', 'n'.repeat(300), `"${'n'.repeat(300)}"`],
++];
++
++for (const [kind, name, literal] of RULESET_NAME_LITERALS) {
++  test(`#421 AC1 rulesetNameLiteral escapes a ${kind} name`, () => {
++    assert.equal(rulesetNameLiteral(name), literal);
++  });
++}
++
++test('#421 AC3 the real settings load with and without teamAccess matches the raw JSON files', async () => {
++  const directory = path.join(REAL_ROOT, '.github', 'groundwork');
++  const readJson = async (name) => JSON.parse(await readFile(path.join(directory, name), 'utf8'));
++  const settings = await readJson('settings.json');
++  const labels = await readJson('labels.json');
++  const names = (await readdir(path.join(directory, 'rulesets'))).filter((name) => name.endsWith('.json')).sort();
++  const raw = {
++    settings,
++    labels: labels.labels,
++    rulesets: await Promise.all(names.map((name) => readJson(path.join('rulesets', name)))),
++  };
++  assert.deepEqual(await loadDesiredState({ root: REAL_ROOT }), raw);
++  const { teamAccess: _teamAccess, ...withoutTeamAccess } = settings;
++  const files = {
++    'settings.json': withoutTeamAccess,
++    'labels.json': labels,
++    ...Object.fromEntries(raw.rulesets.map((ruleset) => [`rulesets/${ruleset.name}.json`, ruleset])),
++  };
++  const migrated = await withTempRoot(files, (root) => loadDesiredState({ root }));
++  assert.deepEqual(migrated, { ...raw, settings: withoutTeamAccess });
++});
++
++const compareDesired = (desired, live = liveState()) => compareStates(desired, live, { repoKind: 'control', config: CONFIG, signals: SIGNALS });
++
++test('#421 AC3 an empty and an absent teamAccess compare identically against a live team', () => {
++  const empty = desiredState();
++  empty.settings.teamAccess = [];
++  const absent = desiredState();
++  delete absent.settings.teamAccess;
++  const rows = compareDesired(absent);
++  assert.deepEqual(rows, compareDesired(empty));
++  assert.equal(rows.some((entry) => entry.section === 'teamAccess'), false);
++});
++
++test('#421 AC3 a non-empty teamAccess reports match, differ and missing', () => {
++  const desired = desiredState();
++  desired.settings.teamAccess = [
++    { team: 'agents', permission: 'push' }, { team: 'ops', permission: 'admin' }, { team: 'gone', permission: 'pull' },
++  ];
++  const live = liveState();
++  live.teamAccess.value.push({ team: 'ops', permission: 'pull' });
++  const results = compareDesired(desired, live).filter((entry) => entry.section === 'teamAccess').map((entry) => [entry.key, entry.result]);
++  assert.deepEqual(results, [['agents', 'match'], ['ops', 'differ'], ['gone', 'missing']]);
++});
++
++for (const [kind, teamAccess, message] of [
++  ['null', null, /teamAccess must be an array/],
++  ['a string', 'agents', /teamAccess must be an array/],
++  ['a list of names', ['agents'], /teamAccess entries must be objects/],
++  ['a nested list', [[]], /teamAccess entries must be objects/],
++]) {
++  test(`#421 AC3 loadDesiredState rejects teamAccess as ${kind}`, () => assertLoadFails((files) => { files['settings.json'].teamAccess = teamAccess; }, message));
++}
++
++test('#421 AC3 an extra-approval pull_request parameter loads unchanged and is compared', async () => {
++  const rule = { type: 'pull_request', parameters: { require_extra_approval_for_unattributed_changes: true } };
++  const files = validFiles();
++  files['rulesets/main.json'].rules = [rule];
++  const loaded = await withTempRoot(files, (root) => loadDesiredState({ root }));
++  assert.deepEqual(loaded.rulesets[0].rules, [rule]);
++  const desired = desiredState();
++  desired.rulesets[0].rules = loaded.rulesets[0].rules;
++  for (const [parameters, result] of [
++    [{ require_extra_approval_for_unattributed_changes: true }, 'match'],
++    [{ require_extra_approval_for_unattributed_changes: false }, 'differ'],
++    [{}, 'differ'],
++  ]) {
++    const live = liveState();
++    live.rulesets.value[0].rules = [{ type: 'pull_request', parameters }];
++    assert.equal(find(compareDesired(desired, live), 'rulesets', 'main.rules.pull_request').result, result);
++  }
++});

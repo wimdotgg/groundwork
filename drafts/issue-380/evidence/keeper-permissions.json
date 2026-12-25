@@ -1,0 +1,8 @@
+{
+  "command": "keeper-permissions",
+  "recordedAt": "2026-12-25T19:25:06.503Z",
+  "repo": "wimdotgg/groundwork-drill",
+  "slug": "wimdotgg-test-keeper",
+  "status": "not-readable",
+  "message": "keeper App wimdotgg-test-keeper does not exist yet or is not readable; use the owner permission check"
+}

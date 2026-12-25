@@ -1,0 +1,404 @@
+From 70325526ca2e04a9e04b91585f21a87a0420b0c1 Mon Sep 17 00:00:00 2001
+From: draft <draft@localhost>
+Date: Fri, 25 Dec 2026 21:26:59 +0200
+Subject: [PATCH 7/9] feat(gate): evaluate second-agent review evidence (#387)
+
+---
+ scripts/gate/review.mjs      | 163 ++++++++++++++++++++++++++
+ scripts/gate/review.test.mjs | 214 +++++++++++++++++++++++++++++++++++
+ 2 files changed, 377 insertions(+)
+ create mode 100644 scripts/gate/review.mjs
+ create mode 100644 scripts/gate/review.test.mjs
+
+diff --git a/scripts/gate/review.mjs b/scripts/gate/review.mjs
+new file mode 100644
+index 0000000..c356dc1
+--- /dev/null
++++ b/scripts/gate/review.mjs
+@@ -0,0 +1,163 @@
++import { isValidAgent, isValidSessionId } from '../lib/issue-model.mjs';
++import { sameLogin } from '../lib/trust.mjs';
++import { gateResult } from './evaluate.mjs';
++import { createFailure, quote } from './guidance.mjs';
++
++// Probe-dependent (A7, A9): not observed yet, so every base update or base change needs a fresh review (B13).
++const CLEAN_BASE_UPDATE_KEEPS_EVIDENCE = false;
++const BASE_CHANGE_KEEPS_EVIDENCE = false;
++
++const REVIEWER_FORMAT = 'Reviewer: MODEL/HARNESS · session SESSION_ID';
++const REVIEWER_LINE = /^Reviewer: (\S+) · session (\S+)$/;
++const REVIEWED_KINDS = ['main', 'dependabot'];
++const EXEMPT_KINDS = {
++  release: 'release PR: no second-agent review; the owner approval rule decides it',
++  child: 'child PR into an epic branch: checks only, no second-agent review',
++};
++
++function postReview(prUrl) {
++  const command = `node scripts/agent/token.mjs exec -- gh pr review ${prUrl} --comment --body-file review.md`;
++  return `from a session other than the author's, run \`${command}\` with \`${REVIEWER_FORMAT}\` as the first line of review.md`;
++}
++
++const PROBLEMS = {
++  unread: () => ({
++    what: 'The review facts could not be read',
++    why: 'Gate never passes on a missing head, reviewer account, review list, base-change time or base-update list.',
++    next: 'Re-run the Gate job from the Checks tab of this PR.',
++  }),
++  kind: ({ prKind }) => ({
++    what: `Unknown PR kind ${quote(prKind)}`,
++    why: 'Gate cannot tell whether this PR is exempt from the second-agent review.',
++    next: 'Fix the PR kind that scripts/gate/main.mjs passes to the review evaluator.',
++  }),
++  footer: ({ session }) => ({
++    what: session === null ? 'The PR body has no agent footer' : `The PR footer session ${quote(session)} is malformed`,
++    why: 'Without the author session, a self-review cannot be ruled out.',
++    next: "Put `Agent: MODEL/HARNESS · session SESSION_ID` with the author's session under a `---` line in the PR body.",
++  }),
++  missing: ({ prUrl }) => ({
++    what: 'No second-agent review on this PR',
++    why: 'This PR needs a comment review by the agent App from another session.',
++    next: `For the first review, ${postReview(prUrl)}.`,
++  }),
++  'wrong-author': ({ prUrl }) => ({
++    what: 'The reviewer line comes from an account other than the agent App',
++    why: 'Only reviews posted by the agent App count.',
++    next: `To post it as the agent App, ${postReview(prUrl)}.`,
++  }),
++  pending: () => ({
++    what: 'The newest agent review is still pending',
++    why: 'A pending review is a draft that nobody submitted.',
++    next: 'Submit the pending review as a comment review from the reviewer session.',
++  }),
++  dismissed: ({ prUrl }) => ({
++    what: 'The newest agent review was dismissed',
++    why: 'A dismissed review no longer counts.',
++    next: `To replace the dismissed review, ${postReview(prUrl)}.`,
++  }),
++  verdict: ({ prUrl }) => ({
++    what: 'The newest agent review is not a comment review',
++    why: 'Agents never approve or request changes; only a comment review counts.',
++    next: `To post a comment review, ${postReview(prUrl)}.`,
++  }),
++  malformed: ({ prUrl }) => ({
++    what: 'The newest agent review has no valid reviewer line',
++    why: `The first or last non-empty line must be exactly \`${REVIEWER_FORMAT}\`.`,
++    next: `To fix the identity line, ${postReview(prUrl)}.`,
++  }),
++  'wrong-session': ({ prUrl, session }) => ({
++    what: `The newest agent review comes from the author session ${quote(session)}`,
++    why: 'A self-review never counts.',
++    next: `For an independent review, ${postReview(prUrl)}.`,
++  }),
++  stale: ({ prUrl, headSha }) => ({
++    what: `The newest agent review is not of the current head ${quote(headSha)}`,
++    why: 'A review covers only the commit it was posted on.',
++    next: `To review the current head, ${postReview(prUrl)}.`,
++  }),
++  'base-changed': ({ prUrl }) => ({
++    kind: 'review-stale',
++    what: 'The newest agent review is not newer than the last base change',
++    why: 'A base change alters what the PR merges into, so earlier evidence is void.',
++    next: `For a fresh review against the new base, ${postReview(prUrl)}.`,
++  }),
++};
++
++function reviewerSession(body) {
++  const lines = String(body ?? '').split(/\r\n?|\n/).map((line) => line.trim()).filter(Boolean);
++  const match = [lines.at(0), lines.at(-1)]
++    .map((line) => REVIEWER_LINE.exec(line ?? ''))
++    .find((found) => found && isValidAgent(found[1]) && isValidSessionId(found[2]));
++  return match?.[2] ?? null;
++}
++
++function headProblem(review, { headSha, keptCommits }) {
++  if (review.commitId === headSha) return null;
++  if (keptCommits === null) return 'unread';
++  return keptCommits.includes(review.commitId) ? null : 'stale';
++}
++
++function baseProblem(review, voidedAt) {
++  if (voidedAt === null) return null;
++  // An unreadable submission time compares as not newer.
++  return Date.parse(review.submittedAt) > Date.parse(voidedAt) ? null : 'base-changed';
++}
++
++/** Why an agent review does not count, or null when it does. */
++function problemOf(review, context) {
++  if (review.state === 'PENDING') return 'pending';
++  if (review.state === 'DISMISSED') return 'dismissed';
++  if (review.state !== 'COMMENTED') return 'verdict';
++  const reviewer = reviewerSession(review.body);
++  if (reviewer === null) return 'malformed';
++  if (reviewer === context.session) return 'wrong-session';
++  return headProblem(review, context) ?? baseProblem(review, context.voidedAt);
++}
++
++function newestOf(reviews) {
++  // A pending review has no submission time, so it counts as the oldest.
++  const submitted = (review) => Date.parse(review.submittedAt) || 0;
++  return reviews.reduce((newest, review) => (submitted(review) >= submitted(newest) ? review : newest));
++}
++
++function problemAmong(reviews, { agent, ...context }) {
++  // A thread reply is a comment review with an empty body; it says nothing about why no review counts.
++  const isReply = (review) => review.state === 'COMMENTED' && String(review.body ?? '').trim() === '';
++  const byAgent = reviews.filter((review) => sameLogin(review.author, agent) && !isReply(review));
++  if (byAgent.length === 0) return reviews.some((review) => reviewerSession(review.body) !== null) ? 'wrong-author' : 'missing';
++  if (byAgent.some((review) => problemOf(review, context) === null)) return null;
++  return problemOf(newestOf(byAgent), context);
++}
++
++function keptCommitsOf(cleanBaseUpdateFrom, keepsEvidence) {
++  if (!keepsEvidence) return [];
++  return Array.isArray(cleanBaseUpdateFrom) ? cleanBaseUpdateFrom : null;
++}
++
++const isText = (value) => typeof value === 'string' && value.trim() !== '';
++const isReadTime = (time) => time === null || (typeof time === 'string' && !Number.isNaN(Date.parse(time)));
++const isReviewList = (reviews) => Array.isArray(reviews) && reviews.every((review) => typeof review === 'object' && review !== null && !Array.isArray(review));
++
++function problemWith({ headSha, reviews, session, agent, prKind, cleanBaseUpdateFrom, baseChangedAt }, keeps) {
++  if (!REVIEWED_KINDS.includes(prKind)) return 'kind';
++  if (!isText(headSha) || !isText(agent) || !isReviewList(reviews) || !isReadTime(baseChangedAt)) return 'unread';
++  // A Dependabot PR has no footer, so there is no author session to exclude.
++  const footerNotNeeded = prKind === 'dependabot' && session === null;
++  if (!footerNotNeeded && (!isText(session) || !isValidSessionId(session))) return 'footer';
++  const keptCommits = keptCommitsOf(cleanBaseUpdateFrom, keeps.cleanUpdate);
++  const voidedAt = keeps.baseChange ? null : baseChangedAt;
++  return problemAmong(reviews, { headSha, session, agent, keptCommits, voidedAt });
++}
++
++export function evaluateReview(facts, keepsAfterUpdate = CLEAN_BASE_UPDATE_KEEPS_EVIDENCE, keepsAfterBaseChange = BASE_CHANGE_KEEPS_EVIDENCE) {
++  const { prKind, prUrl } = facts;
++  if (Object.hasOwn(EXEMPT_KINDS, prKind)) {
++    return { name: 'review', conclusion: 'skip', failures: [], warnings: [], details: EXEMPT_KINDS[prKind] };
++  }
++  const input = { ...facts, session: facts.session ?? null };
++  const problem = problemWith(input, { cleanUpdate: keepsAfterUpdate, baseChange: keepsAfterBaseChange });
++  if (problem === null) return gateResult('review', { details: 'a second-agent review of the current head counts' });
++  const failure = createFailure({ kind: `review-${problem}`, ...PROBLEMS[problem](input), item: prUrl });
++  return gateResult('review', { failures: [failure] });
++}
+diff --git a/scripts/gate/review.test.mjs b/scripts/gate/review.test.mjs
+new file mode 100644
+index 0000000..5da51f1
+--- /dev/null
++++ b/scripts/gate/review.test.mjs
+@@ -0,0 +1,214 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { evaluateReview } from './review.mjs';
++
++const PR_URL = 'https://github.com/o/r/pull/7';
++const HEAD = 'a'.repeat(40);
++const OLD_HEAD = 'b'.repeat(40);
++const AGENT = 'groundwork-agent[bot]';
++const LINE = 'Reviewer: gpt-6/codex · session reviewer-1';
++const FORMAT = 'Reviewer: MODEL/HARNESS · session SESSION_ID';
++
++const review = (overrides) => ({
++  author: AGENT, state: 'COMMENTED', commitId: HEAD, submittedAt: '2026-12-25T10:00:00Z', body: `${LINE}\n\nNo findings.`, ...overrides,
++});
++
++const facts = (overrides) => ({
++  prUrl: PR_URL, headSha: HEAD, reviews: [review()], session: 'author-1', agent: AGENT, prKind: 'main',
++  cleanBaseUpdateFrom: [], baseChangedAt: null, ...overrides,
++});
++
++function assertPasses(result) {
++  assert.equal(result.conclusion, 'pass', result.failures[0]?.what);
++  assert.deepEqual(result.failures, []);
++}
++
++function assertFails(result, kind) {
++  assert.equal(result.name, 'review');
++  assert.equal(result.conclusion, 'fail');
++  assert.deepEqual(result.failures.map((failure) => failure.kind), [kind]);
++  assert.equal(result.failures[0].item, PR_URL);
++}
++
++const PROBLEM_FIXTURES = {
++  'review-missing': { reviews: [] },
++  'review-stale': { reviews: [review({ commitId: OLD_HEAD })] },
++  'review-wrong-author': { reviews: [review({ author: 'someone' })] },
++  'review-wrong-session': { session: 'reviewer-1' },
++  'review-malformed': { reviews: [review({ body: 'No findings.' })] },
++  'review-dismissed': { reviews: [review({ state: 'DISMISSED' })] },
++  'review-pending': { reviews: [review({ state: 'PENDING', submittedAt: null })] },
++};
++
++test('the reviewer line counts first or last among non-empty lines', () => {
++  const bodies = [LINE, `${LINE}\nFindings`, `Findings\n${LINE}`, `\n\n  ${LINE}  \r\n\r\nFindings`, `Findings\r\n\r\n${LINE}\r\n\r\n`];
++  for (const body of bodies) {
++    assertPasses(evaluateReview(facts({ reviews: [review({ body })] })));
++  }
++});
++
++test('a missing, misplaced or malformed reviewer line fails with the exact format', () => {
++  const bodies = [
++    'Findings', `Summary\n${LINE}\nFindings`, `${LINE} (second pass)`,`> ${LINE}`, 'reviewer: gpt-6/codex · session reviewer-1',
++    'Reviewer: gpt-6 · session reviewer-1', 'Reviewer: gpt 6/codex · session reviewer-1', 'Reviewer: gpt:6/codex · session reviewer-1',
++    'Reviewer: gpt-6/codex/x · session reviewer-1', 'Reviewer: gpt-6/codex · session review/1', 'Reviewer: gpt-6/codex - session reviewer-1',
++  ];
++  for (const body of bodies) {
++    const result = evaluateReview(facts({ reviews: [review({ body })] }));
++    assertFails(result, 'review-malformed');
++    assert.ok(result.failures[0].why.includes(FORMAT));
++    assert.ok(result.failures[0].next.includes(FORMAT));
++  }
++});
++
++test('an approval, a change request or an unknown state does not count', () => {
++  for (const state of ['APPROVED', 'CHANGES_REQUESTED', undefined]) {
++    assertFails(evaluateReview(facts({ reviews: [review({ state })] })), 'review-verdict');
++  }
++});
++
++test('each refused review has its own guidance and leaves the inputs unchanged', () => {
++  const failures = Object.entries(PROBLEM_FIXTURES).map(([kind, overrides]) => {
++    const input = facts(overrides);
++    const before = structuredClone(input);
++    const result = evaluateReview(input);
++    assertFails(result, kind);
++    assert.deepEqual(input, before);
++    return result.failures[0];
++  });
++  for (const field of ['what', 'why', 'next']) {
++    assert.equal(new Set(failures.map((failure) => failure[field])).size, failures.length, field);
++  }
++});
++
++test('a review of an earlier head is stale after an own-diff edit', () => {
++  const stale = facts(PROBLEM_FIXTURES['review-stale']);
++  assertFails(evaluateReview(stale), 'review-stale');
++  assertFails(evaluateReview(stale, true), 'review-stale');
++});
++
++test('by default a clean base update voids the review (A7 not observed)', () => {
++  const updated = facts({ reviews: [review({ commitId: OLD_HEAD })], cleanBaseUpdateFrom: [OLD_HEAD] });
++  assertFails(evaluateReview(updated), 'review-stale');
++  assertFails(evaluateReview(updated, false), 'review-stale');
++});
++
++test('when A7 keeps evidence, a clean base update preserves the review', () => {
++  const updated = facts({ reviews: [review({ commitId: OLD_HEAD })], cleanBaseUpdateFrom: [OLD_HEAD] });
++  assertPasses(evaluateReview(updated, true));
++});
++
++test('an unread base-update list fails only when the rule needs it', () => {
++  const stale = facts({ reviews: [review({ commitId: OLD_HEAD })], cleanBaseUpdateFrom: null });
++  assertFails(evaluateReview(stale, true), 'review-unread');
++  assertPasses(evaluateReview(facts({ cleanBaseUpdateFrom: null }), true));
++});
++
++test('an unread head, agent account or review list fails', () => {
++  for (const overrides of [{ headSha: null, reviews: [review({ commitId: null })] }, { agent: '' }, { reviews: null }]) {
++    assertFails(evaluateReview(facts(overrides)), 'review-unread');
++  }
++});
++
++test('a PR to main needs a footer session, and a valid one', () => {
++  for (const session of [null, undefined, '', 'reviewer-1,', 7]) {
++    assertFails(evaluateReview(facts({ session })), 'review-footer');
++  }
++});
++
++test('a Dependabot PR without a footer still needs an agent review', () => {
++  const dependabot = { prKind: 'dependabot', session: null };
++  assertPasses(evaluateReview(facts(dependabot)));
++  assertFails(evaluateReview(facts({ ...dependabot, reviews: [] })), 'review-missing');
++  assertFails(evaluateReview(facts({ ...dependabot, reviews: [review({ author: 'someone' })] })), 'review-wrong-author');
++});
++
++test('a Dependabot PR with a footer refuses a self-review', () => {
++  assertFails(evaluateReview(facts({ prKind: 'dependabot', session: 'reviewer-1' })), 'review-wrong-session');
++  assertPasses(evaluateReview(facts({ prKind: 'dependabot' })));
++});
++
++test('release and child PRs skip the review rule with a reason, whatever was reviewed', () => {
++  for (const prKind of ['release', 'child']) {
++    for (const reviews of [[], [review()], null]) {
++      const result = evaluateReview(facts({ prKind, reviews, session: null }));
++      assert.equal(result.conclusion, 'skip');
++      assert.deepEqual(result.failures, []);
++      assert.match(result.details, new RegExp(prKind));
++    }
++  }
++});
++
++test('an unknown PR kind fails', () => {
++  assertFails(evaluateReview(facts({ prKind: undefined })), 'review-kind');
++});
++
++test('one counted review passes beside newer refused ones', () => {
++  const newer = review({ body: 'Fixed.', submittedAt: '2026-12-25T11:00:00Z' });
++  assertPasses(evaluateReview(facts({ reviews: [review(), newer] })));
++});
++
++test('the newest agent review gives the reason, whatever the input order', () => {
++  const older = review({ commitId: OLD_HEAD });
++  const newer = review({ body: 'Findings', submittedAt: '2026-12-25T11:00:00Z' });
++  const stranger = review({ author: 'someone', submittedAt: '2026-12-25T12:00:00Z' });
++  for (const reviews of [[older, newer, stranger], [stranger, newer, older]]) {
++    assertFails(evaluateReview(facts({ reviews })), 'review-malformed');
++  }
++});
++
++test('by default a base change voids a review submitted at or before it (A9 not observed)', () => {
++  for (const baseChangedAt of ['2026-12-25T10:00:00Z', '2026-12-25T11:00:00Z']) {
++    const changed = facts({ baseChangedAt });
++    assertFails(evaluateReview(changed), 'review-stale');
++    assertFails(evaluateReview(changed, false, false), 'review-stale');
++    assert.match(evaluateReview(changed).failures[0].next, /fresh review.*gh pr review/);
++  }
++  const unsubmitted = facts({ baseChangedAt: '2026-12-25T09:00:00Z', reviews: [review({ submittedAt: null })] });
++  assertFails(evaluateReview(unsubmitted), 'review-stale');
++});
++
++test('a review submitted after the base change, or with no base change, counts', () => {
++  assertPasses(evaluateReview(facts({ baseChangedAt: '2026-12-25T09:59:59Z' })));
++  assertPasses(evaluateReview(facts({ baseChangedAt: null })));
++});
++
++test('when A9 keeps evidence, a base change preserves the review', () => {
++  assertPasses(evaluateReview(facts({ baseChangedAt: '2026-12-25T11:00:00Z' }), false, true));
++});
++
++test('an unread base-change time fails whatever A9 says', () => {
++  for (const baseChangedAt of [undefined, '', 'yesterday']) {
++    assertFails(evaluateReview(facts({ baseChangedAt })), 'review-unread');
++    assertFails(evaluateReview(facts({ baseChangedAt }), false, true), 'review-unread');
++  }
++});
++
++test('an agent review with an empty body never gives the reason', () => {
++  const reply = review({ body: '', submittedAt: '2026-12-25T11:00:00Z' });
++  assertFails(evaluateReview(facts({ reviews: [review({ commitId: OLD_HEAD }), reply] })), 'review-stale');
++  for (const body of ['', ' \n ', null]) {
++    assertFails(evaluateReview(facts({ reviews: [review({ body })] })), 'review-missing');
++  }
++});
++
++test('only an empty comment review is passed over for the reason', () => {
++  for (const [state, kind] of [['PENDING', 'pending'], ['DISMISSED', 'dismissed'], ['APPROVED', 'verdict']]) {
++    assertFails(evaluateReview(facts({ reviews: [review({ state, body: '' })] })), `review-${kind}`);
++  }
++  const reviews = [review({ body: '' }), review({ author: 'someone' })];
++  assertFails(evaluateReview(facts({ reviews })), 'review-wrong-author');
++});
++
++test('the newest review is chosen by time, not by text', () => {
++  const later = review({ commitId: OLD_HEAD, submittedAt: '2026-12-25T11:00:00Z' });
++  const earlier = review({ body: 'Findings', submittedAt: '2026-12-25T12:00:00+02:00' });
++  assertFails(evaluateReview(facts({ reviews: [later, earlier] })), 'review-stale');
++});
++
++test('a blank, mistyped or malformed fact fails as unread', () => {
++  const cases = [{ headSha: ' ', reviews: [review({ commitId: ' ' })] }, { agent: ' ' }, { baseChangedAt: 0 }];
++  for (const overrides of [...cases, { reviews: [null] }, { reviews: [review(), 'x'] }, { reviews: [[]] }]) {
++    assertFails(evaluateReview(facts(overrides)), 'review-unread');
++  }
++});
+-- 
+2.55.0.windows.5
+

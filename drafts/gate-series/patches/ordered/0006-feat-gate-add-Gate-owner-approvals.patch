@@ -1,0 +1,213 @@
+From 56cd7aedf4289678e2bd4e0cd8abf01ecaf34616 Mon Sep 17 00:00:00 2001
+From: draft <draft@localhost>
+Date: Fri, 25 Dec 2026 21:24:06 +0200
+Subject: [PATCH 6/9] feat(gate): add Gate owner approvals
+
+---
+ scripts/ci/fixtures/gate-approvals.json | 30 ++++++++++
+ scripts/gate/approvals.mjs              | 75 +++++++++++++++++++++++++
+ scripts/gate/approvals.test.mjs         | 73 ++++++++++++++++++++++++
+ 3 files changed, 178 insertions(+)
+ create mode 100644 scripts/ci/fixtures/gate-approvals.json
+ create mode 100644 scripts/gate/approvals.mjs
+ create mode 100644 scripts/gate/approvals.test.mjs
+
+diff --git a/scripts/ci/fixtures/gate-approvals.json b/scripts/ci/fixtures/gate-approvals.json
+new file mode 100644
+index 0000000..8499a71
+--- /dev/null
++++ b/scripts/ci/fixtures/gate-approvals.json
+@@ -0,0 +1,30 @@
++{
++  "prUrl": "https://github.com/wimdotgg/groundwork/pull/7",
++  "headSha": "head111",
++  "pr": { "number": 7, "author": "wimdotgg-agent[bot]", "headSha": "head111" },
++  "needed": [
++    { "kind": "protected", "item": ".github/workflows/ci.yml" },
++    { "kind": "adoption", "item": "#12" },
++    { "kind": "major-update", "item": "actions/checkout" },
++    { "kind": "size", "item": "450/2" },
++    { "kind": "integrity", "item": "scripts/a.test.mjs" }
++  ],
++  "approval": { "author": "wianvdm", "state": "APPROVED", "commitId": "head111", "submittedAt": "2026-12-25T10:00:00Z" },
++  "approvalCases": [
++    { "description": "owner approval of the head passes", "reviews": [{}] },
++    { "description": "a later comment keeps the approval", "reviews": [{}, { "state": "COMMENTED", "submittedAt": "2026-12-25T11:00:00Z" }] },
++    { "description": "an approval after requested changes passes, whatever the list order", "reviews": [{ "submittedAt": "2026-12-25T11:00:00Z" }, { "state": "CHANGES_REQUESTED" }] },
++    { "description": "no review fails", "reviews": [], "why": "No approval by the owner" },
++    { "description": "an agent approval fails", "reviews": [{ "author": "wimdotgg-agent[bot]" }], "why": "No approval by the owner" },
++    { "description": "another account's approval fails", "reviews": [{ "author": "somebody" }], "why": "No approval by the owner" },
++    { "description": "an approval of an earlier head fails", "reviews": [{ "commitId": "old222" }], "why": "Every update, a clean base update included" },
++    { "description": "later requested changes void the approval", "reviews": [{}, { "state": "CHANGES_REQUESTED", "submittedAt": "2026-12-25T11:00:00Z" }], "why": "CHANGES_REQUESTED" },
++    { "description": "requested changes tied with an approval fail, approval first", "reviews": [{}, { "state": "CHANGES_REQUESTED" }], "why": "CHANGES_REQUESTED" },
++    { "description": "requested changes tied with an approval fail, approval last", "reviews": [{ "state": "CHANGES_REQUESTED" }, {}], "why": "CHANGES_REQUESTED" },
++    { "description": "an approval of an earlier head tied with one of the head fails", "reviews": [{ "commitId": "old222" }, {}], "why": "not the current head" },
++    { "description": "a dismissed approval fails", "reviews": [{}, { "state": "DISMISSED", "submittedAt": "2026-12-25T11:00:00Z" }], "why": "DISMISSED" },
++    { "description": "an unreadable review time fails", "reviews": [{}, { "state": "CHANGES_REQUESTED", "submittedAt": null }], "why": "No approval by the owner" },
++    { "description": "a self-approval by an owner author fails", "reviews": [{}], "pr": { "author": "wianvdm" }, "why": "self-approval" },
++    { "description": "one login for owner and agent fails", "reviews": [{}], "agent": "wianvdm", "why": "same login" }
++  ]
++}
+diff --git a/scripts/gate/approvals.mjs b/scripts/gate/approvals.mjs
+new file mode 100644
+index 0000000..fe23489
+--- /dev/null
++++ b/scripts/gate/approvals.mjs
+@@ -0,0 +1,75 @@
++import { sameLogin } from '../lib/trust.mjs';
++import { gateResult } from './evaluate.mjs';
++import { createFailure, quote } from './guidance.mjs';
++
++const NAME = 'approvals';
++// Probe-dependent (A7): not observed yet whether an approval may survive a clean base update, so none does.
++const CLEAN_BASE_UPDATE_KEEPS_EVIDENCE = false;
++// Probe-dependent (A9): not observed yet whether an approval may survive a base change, so none does.
++const BASE_CHANGE_KEEPS_EVIDENCE = false;
++const UNDECIDED_STATES = ['COMMENTED', 'PENDING'];
++const UNREAD = {
++  why: 'The reviews, head, author, base updates or last base change could not be read, and Gate never passes on missing evidence.',
++  next: 'Re-run the signal workflow run on this PR so Gate collects the facts again.',
++};
++
++// Reviews submitted at the same time cannot be ordered, so all of them are returned.
++function newestDecisions(reviews, owner) {
++  const decisions = reviews.filter((review) => sameLogin(review.author, owner) && !UNDECIDED_STATES.includes(review.state));
++  // An unreadable time could belong to the newest review, so then nothing decides.
++  if (decisions.some((review) => Number.isNaN(Date.parse(review.submittedAt)))) return [];
++  const newest = Math.max(...decisions.map((review) => Date.parse(review.submittedAt)));
++  return decisions.filter((review) => Date.parse(review.submittedAt) === newest);
++}
++
++// null says the base never changed; anything unparseable says it was not read.
++const unreadTime = (time) => time !== null && Number.isNaN(Date.parse(time));
++
++function approveStep(prUrl, headSha) {
++  return `Owner: open ${prUrl}/files and submit Review changes, Approve, on head ${quote(headSha)}.`;
++}
++
++function decisionProblem(decision, { headSha, cleanBaseUpdateFrom, baseChangedAt }, keeps) {
++  if (decision.state !== 'APPROVED') return `The newest owner review is ${decision.state}, which voids any earlier approval.`;
++  if (!keeps.baseChange && baseChangedAt !== null && Date.parse(decision.submittedAt) <= Date.parse(baseChangedAt)) {
++    return `The owner approved before the base of this PR changed at ${quote(baseChangedAt)}.`;
++  }
++  const keptShas = keeps.cleanBaseUpdate ? cleanBaseUpdateFrom : [];
++  if (decision.commitId === headSha || keptShas.includes(decision.commitId)) return null;
++  const rule = keeps.cleanBaseUpdate ? 'Only a clean base update keeps an approval.' : 'Every update, a clean base update included, needs a new approval.';
++  return `The owner approved ${quote(decision.commitId)}, not the current head. ${rule}`;
++}
++
++// An approval covers the whole PR, so one reason applies to every needed item.
++function refusal(input, keeps) {
++  const { pr, prUrl, headSha, reviews, owner, agent, cleanBaseUpdateFrom, baseChangedAt } = input;
++  if (!headSha || !pr?.author || !Array.isArray(reviews) || unreadTime(baseChangedAt)) return UNREAD;
++  if (keeps.cleanBaseUpdate && !Array.isArray(cleanBaseUpdateFrom)) return UNREAD;
++  if (sameLogin(owner, agent)) {
++    return {
++      why: 'The owner and agent accounts are the same login, so the agent could approve itself.',
++      next: 'Owner: set accounts.owner and accounts.agent in .github/groundwork/config.json to different logins.',
++    };
++  }
++  if (sameLogin(pr.author, owner)) {
++    return { why: 'The PR author is the owner, and a self-approval does not count.', next: `Have the agent account open this change as a new PR in place of ${prUrl}.` };
++  }
++  const decisions = newestDecisions(reviews, owner);
++  const next = approveStep(prUrl, headSha);
++  if (decisions.length === 0) return { why: 'No approval by the owner is recorded; reviews by other accounts do not count.', next };
++  const why = decisions.map((decision) => decisionProblem(decision, input, keeps)).find(Boolean);
++  return why ? { why, next } : null;
++}
++
++export function evaluateApprovals(input, cleanBaseUpdateKeepsEvidence = CLEAN_BASE_UPDATE_KEEPS_EVIDENCE, baseChangeKeepsEvidence = BASE_CHANGE_KEEPS_EVIDENCE) {
++  const { needed, prUrl } = input;
++  if (!Array.isArray(needed)) {
++    const what = 'The items that need owner approval are unknown';
++    return gateResult(NAME, { failures: [createFailure({ kind: 'approval-unread', what, ...UNREAD, item: prUrl })] });
++  }
++  const reason = refusal(input, { cleanBaseUpdate: cleanBaseUpdateKeepsEvidence, baseChange: baseChangeKeepsEvidence });
++  const failures = reason ? needed.map(({ kind, item }) => createFailure({
++    kind: `approval-${kind}`, what: `No current owner approval for ${kind} ${quote(item)}`, ...reason, item: prUrl,
++  })) : [];
++  return gateResult(NAME, { failures, details: `${needed.length} items need owner approval.` });
++}
+diff --git a/scripts/gate/approvals.test.mjs b/scripts/gate/approvals.test.mjs
+new file mode 100644
+index 0000000..941035e
+--- /dev/null
++++ b/scripts/gate/approvals.test.mjs
+@@ -0,0 +1,73 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { readFile } from 'node:fs/promises';
++import { evaluateApprovals } from './approvals.mjs';
++
++const fixtures = JSON.parse(await readFile(new URL('../ci/fixtures/gate-approvals.json', import.meta.url), 'utf8'));
++const { prUrl, headSha, needed, approval } = fixtures;
++
++function input({ reviews = [{}], pr, agent = 'wimdotgg-agent[bot]', ...rest }) {
++  return {
++    pr: { ...fixtures.pr, ...pr }, prUrl, headSha, needed, owner: 'wianvdm', agent, cleanBaseUpdateFrom: [], baseChangedAt: null,
++    reviews: reviews.map((review) => ({ ...approval, ...review })), ...rest,
++  };
++}
++
++function assertRefused(result, why) {
++  assert.equal(result.conclusion, 'fail');
++  assert.equal(result.failures.length, needed.length);
++  result.failures.forEach((failure, index) => {
++    assert.equal(failure.kind, `approval-${needed[index].kind}`);
++    assert.ok(failure.what.includes(needed[index].item), failure.what);
++    assert.ok(failure.why.includes(why), failure.why);
++    assert.ok(failure.next);
++    assert.equal(failure.item, prUrl);
++  });
++}
++
++for (const { description, why, ...overrides } of fixtures.approvalCases) {
++  test(description, () => {
++    const result = evaluateApprovals(input(overrides));
++    if (why) return assertRefused(result, why);
++    assert.equal(result.conclusion, 'pass');
++  });
++}
++
++test('A7 decides whether an approval survives a clean base update', () => {
++  const updated = input({ reviews: [{ commitId: 'old222' }], cleanBaseUpdateFrom: ['old222'] });
++  assertRefused(evaluateApprovals(updated), 'needs a new approval');
++  assert.equal(evaluateApprovals(updated, true).conclusion, 'pass');
++});
++
++test('an own-diff edit voids the approval even when clean updates keep it', () => {
++  const edited = input({ reviews: [{ commitId: 'old222' }], cleanBaseUpdateFrom: ['other333'] });
++  assertRefused(evaluateApprovals(edited, true), 'Only a clean base update');
++});
++
++test('A7 retention needs the clean base updates as a list', () => {
++  for (const cleanBaseUpdateFrom of ['old222 old333', null, undefined]) {
++    const updated = input({ reviews: [{ commitId: 'old222' }], cleanBaseUpdateFrom });
++    assertRefused(evaluateApprovals(updated, true), 'could not be read');
++  }
++});
++
++test('A9 decides whether an approval survives a base change', () => {
++  const changed = input({ baseChangedAt: approval.submittedAt });
++  assertRefused(evaluateApprovals(changed), 'before the base of this PR changed');
++  assert.equal(evaluateApprovals(changed, false, true).conclusion, 'pass');
++  assert.equal(evaluateApprovals(input({ baseChangedAt: '2026-12-25T09:00:00Z' })).conclusion, 'pass');
++});
++
++test('nothing to approve passes without a review', () => {
++  assert.equal(evaluateApprovals(input({ reviews: [], needed: [] })).conclusion, 'pass');
++});
++
++test('missing facts fail', () => {
++  for (const missing of [{ headSha: '' }, { reviews: null }, { pr: null }, { baseChangedAt: undefined }, { baseChangedAt: 'soon' }]) {
++    assertRefused(evaluateApprovals({ ...input({}), ...missing }), 'could not be read');
++    assertRefused(evaluateApprovals({ ...input({}), ...missing }, false, true), 'could not be read');
++  }
++  const unknown = evaluateApprovals(input({ needed: null }));
++  assert.equal(unknown.conclusion, 'fail');
++  assert.equal(unknown.failures[0].kind, 'approval-unread');
++});
+-- 
+2.55.0.windows.5
+

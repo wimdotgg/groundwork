@@ -1,0 +1,20 @@
+{
+  "fixture": {
+    "issue": "chore(probes): add signal and judge fixture",
+    "pr": "chore(probes): add signal and judge fixture"
+  },
+  "queue": {
+    "issue": "chore(probes): clarify failure alert comment",
+    "pr": "chore(probes): clarify failure alert comment"
+  },
+  "fallback": {
+    "issue": "chore(probes): add pull_request_target signal fallback",
+    "pr": "chore(probes): add pull_request_target signal fallback"
+  },
+  "update": {
+    "pr": "chore(probes): add main-update probe fixture"
+  },
+  "epic": {
+    "pr": "chore(probes): add Epic sync probe fixture"
+  }
+}

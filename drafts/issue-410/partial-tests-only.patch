@@ -1,0 +1,324 @@
+diff --git a/scripts/look.test.mjs b/scripts/look.test.mjs
+new file mode 100644
+index 0000000..19db745
+--- /dev/null
++++ b/scripts/look.test.mjs
+@@ -0,0 +1,318 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++import { createFixtureClient } from './lib/github.mjs';
++import { loadConfig, repoRoot } from './lib/config.mjs';
++import { ISSUE_TYPES } from './lib/issue-model.mjs';
++import { loadDesiredState } from './lib/settings.mjs';
++import { look, readOnly, run } from './look.mjs';
++
++const root = repoRoot(import.meta.url);
++const config = await loadConfig({ root });
++const desired = await loadDesiredState({ root });
++const TARGET = 'octo/demo';
++const BASE = `/repos/${TARGET}`;
++const OWNER = config.accounts.owner;
++const ALLOWED_PATH = new RegExp(`^/(installation/repositories|repos/(octo/demo|${config.org}/${config.controlRepo})/)`);
++const DECISION = 'decision: open (keep, merge or add-beside)';
++const ok = (data, headers = {}) => ({ status: 200, data, headers });
++const denied = (status, message) => ({ status, data: { message }, headers: {} });
++const blob = (path, sha = 'a1', mode = '100644') => ({ path, type: 'blob', sha, mode });
++const dir = (path) => ({ path, type: 'tree', sha: 'd1', mode: '040000' });
++const encoded = (text) => ok({ content: Buffer.from(text).toString('base64'), encoding: 'base64' });
++const counted = (path, key, items) => ({ [`${path}?per_page=100`]: ok({ total_count: items.length, [key]: items }),
++  [`${path}?per_page=1`]: ok({ total_count: items.length, [key]: items }) });
++const ALL_TYPES = ISSUE_TYPES.map((name) => ({ name, is_enabled: true }));
++const workflow = (name, on, body = 'jobs: {}') => `name: ${name}\non:\n${on}\n${body}\n`;
++const CI = workflow('CI', '  push:\n    branches: [main]', 'jobs:\n  check:\n    steps:\n      - run: npm test');
++const FILES = { '.github/workflows/ci.yml': CI, 'package.json': '{"scripts":{"test":"node --test"}}' };
++
++function paged(suffix, items, query = '') {
++  const routes = {};
++  for (let page = 1; (page - 1) * 100 < Math.max(items.length, 1); page += 1) {
++    const more = page * 100 < items.length;
++    const link = more ? { link: `<https://api.github.com${BASE}${suffix}?${query}page=${page + 1}&per_page=100>; rel="next"` } : {};
++    routes[`${suffix}?${query}${page === 1 ? '' : `page=${page}&`}per_page=100`] = ok(items.slice(page * 100 - 100, page * 100), link);
++  }
++  return routes;
++}
++
++/** Routes of a healthy public organization repository; `overrides` keys are paths under the repository. */
++function healthy({ branch = 'main', repo = {}, files = FILES, extraTree = [], kit = [blob('AGENTS.md')] } = {}, overrides = {}) {
++  const workflows = Object.keys(files).filter((path) => path.startsWith('.github/workflows/'))
++    .map((path) => ({ name: path.split('/').pop(), path, state: 'active' }));
++  const table = {
++    '': ok({ private: false, visibility: 'public', archived: false, owner: { type: 'Organization' }, default_branch: branch,
++      allow_squash_merge: true, allow_auto_merge: true, ...repo }),
++    ...paged('/releases', []), ...paged('/issues', [], 'state=open&'), ...paged('/pulls', [], 'state=open&'), ...paged('/labels', []),
++    ...paged('/rulesets', [], 'includes_parents=true&'), ...paged('/tags', []),
++    ...counted(`${BASE}/actions/workflows`.slice(BASE.length), 'workflows', workflows),
++    ...counted('/actions/secrets', 'secrets', []),
++    [`/dependency-graph/compare/${branch}...${branch}`]: ok([]),
++    '/issue-types': ok(ALL_TYPES),
++    [`/git/trees/${branch}?recursive=1`]: ok({ truncated: false, tree: [...Object.keys(files).map((path) => blob(path)), ...extraTree] }),
++    [`/repos/${config.org}/${config.controlRepo}/git/trees/HEAD?recursive=1`]: ok({ truncated: false, tree: kit }),
++    ...Object.fromEntries(Object.entries(files).map(([path, text]) => [`/contents/${path}?ref=${branch}`, encoded(text)])),
++  };
++  const installed = [{ full_name: TARGET }];
++  Object.assign(table, counted('/installation/repositories', 'repositories', installed)
++    && Object.fromEntries(Object.entries(counted('/installation/repositories', 'repositories', installed)).map(([k, v]) => [`/installation${k.slice('/installation'.length)}`, v])));
++  const full = (key) => (key.startsWith('/repos/') || key.startsWith('/installation') ? key : `${BASE}${key}`);
++  return Object.fromEntries(Object.entries({ ...table, ...overrides }).map(([key, route]) => [`GET ${full(key)}`, route]));
++}
++
++const report = (options, overrides, typeLabels) => look({ client: createFixtureClient(healthy(options, overrides)), target: TARGET, config, desired, typeLabels });
++const section = (text, name) => text.split(`\n${name}:`)[1]?.split(/\n(?=\S)/)[0] ?? '';
++
++async function cli(argv, options, overrides = {}) {
++  const out = [];
++  const err = [];
++  const calls = [];
++  const client = createFixtureClient(healthy(options, overrides), { onCall: (call) => calls.push(call) });
++  const code = await run(argv, { client, config, desired, stdout: (text) => out.push(text), stderr: (text) => err.push(text) });
++  return { code, out: out.join(''), err: err.join(''), calls };
++}
++
++test('AC1: only GET reads, byte-identical twice, no write method on the transport', async () => {
++  const writes = [];
++  const calls = [];
++  const build = () => {
++    const client = createFixtureClient(healthy(), { onCall: (call) => calls.push(call) });
++    const record = (method) => (...args) => { writes.push(method); return client.request(method, ...args); };
++    return { ...client, request: (method, ...args) => (method === 'GET' ? client.request(method, ...args) : record(method)(...args)),
++      graphql: () => { writes.push('graphql'); return client.graphql(); } };
++  };
++  const first = await look({ client: build(), target: TARGET, config, desired });
++  assert.equal(first, await look({ client: build(), target: TARGET, config, desired }));
++  assert.deepEqual(writes, []);
++  assert.ok(calls.length > 15 && calls.every(({ method }) => method === 'GET'));
++  assert.deepEqual(calls.map(({ path }) => path).filter((path) => !ALLOWED_PATH.test(path)), []);
++  const api = readOnly(createFixtureClient({}));
++  assert.deepEqual(Object.keys(api).sort(), ['get', 'list']);
++  assert.ok(Object.isFrozen(api));
++});
++
++test('AC1: at most 6 requests at once', async () => {
++  let active = 0;
++  let peak = 0;
++  const client = createFixtureClient(healthy());
++  const slow = (method) => async (...args) => {
++    active += 1;
++    peak = Math.max(peak, active);
++    await new Promise((resolve) => setImmediate(resolve));
++    active -= 1;
++    return client[method](...args);
++  };
++  await look({ client: { ...client, request: slow('request'), paginate: slow('paginate') }, target: TARGET, config, desired });
++  assert.ok(peak > 1 && peak <= 6, `peak ${peak}`);
++});
++
++test('AC2: facts for a public organization and a public personal repository', async () => {
++  const text = await report();
++  const facts = ['target: "octo/demo"', 'visibility: public', 'account kind: Organization', 'default branch: "main"', 'latest release: none',
++    'open issues: 0', 'open pull requests: 0'];
++  for (const fact of facts) assert.ok(text.includes(`\n  ${fact}\n`), fact);
++  assert.match(text, /^Look octo\/demo: NOT PROVEN \(1 unreadable\)\n/);
++  assert.doesNotMatch(text, /blocks: yes/);
++  const releases = [{ tag_name: 'v1.1.0', published_at: '2025-03-01' }, { tag_name: 'v2.0.0-rc.1', prerelease: true, published_at: '2025-04-01' },
++    { tag_name: 'v3.0.0', draft: true, published_at: null }, { tag_name: 'v1.0.0', published_at: '2025-01-01' }];
++  const personal = await report({ repo: { owner: { type: 'User' } } }, paged('/releases', releases));
++  assert.match(personal, /account kind: User\n {2}latest release: "v1.1.0"\n/);
++});
++
++const BLOCKERS = [
++  ['private', { repo: { private: true, visibility: 'private' } }, {}, 'repository visibility is private', 'owner'],
++  ['archived', { repo: { archived: true } }, {}, 'repository is archived', 'owner'],
++  ['empty', {}, { '/git/trees/main?recursive=1': denied(409, 'Git Repository is empty.') }, 'repository is empty', 'owner'],
++  ['trunk', { branch: 'trunk', repo: { default_branch: 'trunk' } }, {}, 'default branch is "trunk"', 'owner'],
++  ['no test command', { files: { '.github/workflows/ci.yml': workflow('CI', '  pull_request:') } }, {}, 'no test command found', 'agent'],
++  ['direct-push release tool', { extraTree: [blob('.releaserc.json')] }, {}, 'direct-push release tool', 'owner'],
++  ['tag-only release', { files: { ...FILES, '.github/workflows/publish.yml': workflow('Publish', '  push:\n    tags: ["v*"]') } }, {},
++    'tag-only release workflow', 'owner'],
++  ['agent App missing', {}, counted('/installation/repositories', 'repositories', []), 'agent App "wimdotgg-agent" is not installed', 'owner'],
++  ['dependency graph off', {}, { '/dependency-graph/compare/main...main': denied(403, 'Forbidden') }, 'dependency graph is off', 'owner'],
++  ['issue type missing', {}, { '/issue-types': ok(ALL_TYPES.slice(0, 3)) }, 'issue type "Chore" is missing', 'owner'],
++  ['merge queue on a personal account', { repo: { owner: { type: 'User' } } }, {}, 'merge queue is unavailable', 'agent'],
++  ['squash merge off', { repo: { allow_squash_merge: false } }, {}, 'allow_squash_merge is false', 'owner'],
++  ['repository secret', {}, counted('/actions/secrets', 'secrets', [{ name: 'TOKEN' }]), 'repository Actions secret "TOKEN"', 'owner'],
++  ['deploy on push', { files: { ...FILES, '.github/workflows/deploy.yml': workflow('Deploy', '  push:\n    branches: [main]', 'jobs:\n  ship:\n    environment: production') } },
++    {}, 'deploy workflow ".github/workflows/deploy.yml"', 'owner'],
++  ['ruleset name', {}, paged('/rulesets', [{ name: 'Main', target: 'branch', enforcement: 'active', source: TARGET }], 'includes_parents=true&'),
++    'ruleset "Main"', 'owner'],
++];
++
++for (const [title, options, overrides, what, who] of BLOCKERS) {
++  test(`AC2: blocker with WHAT, WHY and NEXT: ${title}`, async () => {
++    const text = await report(options, overrides);
++    assert.match(text, /^Look octo\/demo: BLOCKED \(\d+ blockers?, \d+ unreadable\)\n/);
++    assert.ok(text.split('\n').some((line) => line.startsWith('  [blocks: yes] WHAT ') && line.includes(what)
++      && / WHY \S.* NEXT \S/.test(line) && line.includes(` NEXT ${who} `)), `${what}\n${text}`);
++  });
++}
++
++test('AC2: exact WHAT, WHY and NEXT of the private blocker, and a clean release-please repository', async () => {
++  const text = await report({ repo: { private: true, visibility: 'private' } });
++  assert.ok(text.includes('  [blocks: yes] WHAT repository visibility is private WHY enforced rules need a public repository on the free plan '
++    + 'NEXT owner open https://github.com/octo/demo/settings and make the repository public\n'));
++  const uses = '    steps:\n      - uses: googleapis/release-please-action@v4';
++  const files = { ...FILES, '.github/workflows/release.yml': workflow('Release', '  push:\n    branches: [main]', `jobs:\n  release:\n${uses}`) };
++  const clean = await report({ files });
++  assert.doesNotMatch(clean, /blocks: yes/);
++  assert.match(clean, /\[blocks: no\] WHAT release-please/);
++});
++
++test('AC3: lists spanning several pages are printed in full, sorted, without truncation', async () => {
++  const labels = Array.from({ length: 130 }, (_, index) => ({ name: `label-${String(index).padStart(3, '0')}` }));
++  const tags = Array.from({ length: 101 }, (_, index) => ({ name: `v1.0.${index}` }));
++  const issues = Array.from({ length: 101 }, (_, index) => ({ number: index + 1, labels: [], user: { login: OWNER },
++    parent_issue_url: 'https://api.github.com/repos/octo/demo/issues/500' }));
++  const pulls = Array.from({ length: 101 }, (_, index) => ({ number: 1000 - index, head: { ref: `b${index}`, repo: { full_name: TARGET } }, user: { login: OWNER } }));
++  const text = await report({}, { ...paged('/labels', labels), ...paged('/tags', tags), ...paged('/issues', issues, 'state=open&'),
++    ...paged('/pulls', pulls, 'state=open&') });
++  assert.doesNotMatch(text, /and \d+ more/);
++  assert.ok(text.includes('  "label-000"\n') && text.includes('  "label-129"\n'));
++  assert.ok(text.includes('  count: 101\n') && text.includes('  "v1.0.100"\n'));
++  assert.ok(text.includes('\n  open issues: 101\n') && text.includes('\n  open pull requests: 101\n'));
++  const rows = section(text, 'issues').split('\n').filter((line) => line.startsWith('  #'));
++  assert.deepEqual(rows.slice(0, 3).map((row) => row.split(' ')[2]), ['#1', '#2', '#3']);
++  assert.equal(rows.length, 101);
++  assert.ok(section(text, 'pull requests').includes('  #1000 | head: "b0"'));
++});
++
++test('AC3: issue rows keep native type, fallback label, parent, trust and baseline; PR rows keep outsider handling', async () => {
++  const issue = (number, extra) => ({ number, labels: [], user: { login: OWNER }, ...extra });
++  const issues = [
++    issue(1, { type: { name: 'Bug' }, labels: [{ name: 'x' }], parent_issue_url: 'https://api.github.com/repos/octo/demo/issues/9' }),
++    issue(2, { labels: [{ name: 'type:feature' }], user: { login: 'stranger' } }),
++    issue(3, { pull_request: {} }),
++    issue(4, { parent_issue_url: 'https://api.github.com/repos/other/repo/issues/5', labels: [{ name: 'type:feature' }], type: { name: 'Spike' } }),
++    issue(5),
++  ];
++  const head = (ref, repo) => ({ ref, repo });
++  const pulls = [{ number: 10, head: head('feat', { full_name: TARGET }), user: { login: OWNER } },
++    { number: 11, head: head('fork', { full_name: 'x/demo' }), user: { login: OWNER } },
++    { number: 12, head: head('gone', null), user: { login: OWNER } },
++    { number: 13, head: head('bump', { full_name: TARGET }), user: { login: 'dependabot[bot]' } },
++    { number: 14, head: head('anon', { full_name: TARGET }), user: null }];
++  const text = await report({}, { ...paged('/issues', issues, 'state=open&'), ...paged('/pulls', pulls, 'state=open&'),
++    '/issues/2/parent': denied(404, 'No parent issue found'), '/issues/5/parent': ok({ number: 7 }) }, { 'type:feature': 'Feature' });
++  const rows = section(text, 'issues');
++  assert.ok(rows.includes(`  #1 | native type: Bug | resolved type: Bug | labels: ["x"] | parent: #9 | author: "${OWNER}" | trusted: yes | baseline eligible: yes\n`));
++  assert.ok(rows.includes('  #2 | native type: none | resolved type: Feature | labels: ["type:feature"] | parent: none | author: "stranger" | trusted: no |'));
++  assert.ok(rows.includes('resolved type: Spike | labels: ["type:feature"] | parent: other/repo#5 |'));
++  assert.ok(rows.includes('  #5 | native type: none | resolved type: none | labels: [] | parent: #7 |'));
++  assert.doesNotMatch(rows, /#3 /);
++  const prs = section(text, 'pull requests');
++  const outsider = Object.fromEntries(prs.split('\n').filter(Boolean).map((row) => [row.trim().split(' ')[0], row.endsWith('yes')]));
++  assert.deepEqual(outsider, { '#10': false, '#11': true, '#12': true, '#13': false, '#14': true });
++  assert.ok(text.includes('WHAT open Dependabot pull request #13') && text.includes('WHAT outsider pull request #12'));
++});
++
++test('AC4: collisions give an open decision row per path and never pick one', async () => {
++  const kit = [blob('AGENTS.md', 'k1'), blob('CLAUDE.md', 'k2'), blob('.github/CODEOWNERS', 'k3'), blob('.github/pull_request_template.md', 'k4'),
++    blob('.github/workflows/check.yml', 'k5'), blob('docs/README.md', 'k6'), blob('docs/guide.md', 'k7'), blob('scripts/verify', 'k8'),
++    blob('LICENSE', 'k9'), blob('Tools/run.mjs', 'k10'), blob('scripts/owner/setup.mjs'), blob('admin-ops/x.md'), blob('.github/workflows/reusable-a.yml'),
++    blob('.github/workflows/admin-run.yml')];
++  const extraTree = [blob('AGENTS.md', 'k1'), blob('claude.md', 'z'), blob('CODEOWNERS'), blob('docs/CODEOWNERS'), blob('docs'),
++    blob('.github/PULL_REQUEST_TEMPLATE/default.md'), blob('.github/ISSUE_TEMPLATE/bug.md'), blob('scripts/verify', 'k8', '120000'), dir('LICENSE'),
++    dir('tools'), blob('tools/other.mjs'), blob('release.config.js')];
++  const files = { ...FILES, '.github/workflows/check.yml': CI };
++  const labels = paged('/labels', [{ name: 'Accepted' }]);
++  const rulesets = paged('/rulesets', [{ name: 'MAIN', target: 'branch', enforcement: 'active', source: TARGET }], 'includes_parents=true&');
++  const rows = section(await report({ kit, extraTree, files }, { ...labels, ...rulesets }), 'collisions');
++  const expected = ['"AGENTS.md" | identical', '"CLAUDE.md" | case-variant file "claude.md"', '".github/workflows/check.yml" | differs',
++    '"docs/README.md" | file where a folder is needed: "docs"', '"scripts/verify" | symlink where a file is needed', '"LICENSE" | directory where a file is needed',
++    '"Tools/run.mjs" | case-variant folder "tools"', '"CODEOWNERS" | existing asset', '"docs/CODEOWNERS" | existing asset',
++    '".github/PULL_REQUEST_TEMPLATE/default.md" | existing asset', '".github/ISSUE_TEMPLATE/bug.md" | existing asset', '"release.config.js" | existing asset',
++    'ruleset "MAIN" | same name as kit ruleset "main"', 'label "Accepted" | same name as kit label "accepted"'];
++  for (const row of expected) assert.ok(rows.includes(`  ${row} | ${DECISION}\n`) || rows.includes(`  ${row}`), row);
++  assert.equal(rows.split('\n').filter((line) => line.includes('|')).every((line) => line.endsWith(DECISION)), true);
++  assert.doesNotMatch(rows, /guide\.md|scripts\/owner|admin-ops|reusable|admin-run/);
++});
++
++const UNREADABLE = [
++  ['secrets 403', counted('/actions/secrets', 'secrets', []), { '/actions/secrets?per_page=100': denied(403, 'Resource not accessible by integration'),
++    '/actions/secrets?per_page=1': denied(403, 'Resource not accessible by integration') }, 'secrets',
++  'WHAT repository Actions secrets WHY 403 Resource not accessible by integration NEXT owner open https://github.com/octo/demo/settings/secrets/actions'],
++  ['workflows 404', {}, { '/actions/workflows?per_page=100': denied(404, 'Not Found'), '/actions/workflows?per_page=1': denied(404, 'Not Found') },
++    'workflows', 'WHAT workflows WHY 404 Not Found NEXT owner open https://github.com/octo/demo/actions'],
++  ['rulesets 403', {}, { '/rulesets?includes_parents=true&per_page=100': denied(403, 'Upgrade to GitHub Pro') }, 'rulesets', 'WHAT rulesets WHY 403 Upgrade'],
++  ['hidden squash setting', {}, {}, null, 'WHAT release App "wimdotgg-release" installation'],
++];
++
++for (const [title, , overrides, name, line] of UNREADABLE) {
++  test(`AC5: ${title} is unreadable, never none or a match`, async () => {
++    const text = await report({}, overrides);
++    assert.ok(text.includes(line), line);
++    assert.doesNotMatch(text, /NOT PROVEN \(1 unreadable\)/.test(text) && name ? /^$/ : /READY/);
++    if (name) assert.ok(text.includes(`\n${name}: unreadable\n`), name);
++  });
++}
++
++test('AC5: secret names only, values never requested or printed; null parent and truncated tree are unreadable', async () => {
++  const calls = [];
++  const secrets = counted('/actions/secrets', 'secrets', [{ name: 'TOKEN', value: 's3cr3t', encrypted_value: 'abc' }]);
++  const client = createFixtureClient(healthy({}, secrets), { onCall: (call) => calls.push(call) });
++  const text = await look({ client, target: TARGET, config, desired });
++  assert.ok(text.includes('\nsecrets:\n  "TOKEN"\n'));
++  assert.doesNotMatch(text, /s3cr3t|abc/);
++  assert.deepEqual(calls.filter(({ path }) => /secrets\/[^?]/.test(path)), []);
++  const issues = paged('/issues', [{ number: 2, labels: [], user: { login: OWNER } }], 'state=open&');
++  const hidden = await report({}, { ...issues, '/issues/2/parent': denied(403, 'Resource not accessible by integration') });
++  assert.ok(hidden.includes('parent: unreadable') && hidden.includes('WHAT issue #2 parent WHY 403'));
++  const silent = await report({}, { ...issues, '/issues/2/parent': ok({}) });
++  assert.ok(silent.includes('parent: unreadable') && !silent.includes('parent: none'));
++  const truncated = await report({}, { '/git/trees/main?recursive=1': ok({ truncated: true, tree: [] }) });
++  assert.ok(truncated.includes('\ncollisions: unreadable\n') && !truncated.includes('collisions: none'));
++  assert.match(truncated, /WHAT file listing WHY truncated/);
++  assert.doesNotMatch(truncated, /no test command found/);
++});
++
++test('AC6: tags ranked by version, workflows, Dependabot pull requests and the placeholder check are listed', async () => {
++  const names = ['v1.9.9', 'v2.0.0-rc.1', 'v1.10.0', 'vnext', 'v2.0.0'];
++  const placeholder = workflow('Placeholders', '  pull_request:', 'jobs:\n  scan:\n    steps:\n      - run: grep -r "<placeholder>" .');
++  const files = { ...FILES, '.github/workflows/placeholder.yml': placeholder };
++  const pulls = [{ number: 5, head: { ref: 'bump', repo: { full_name: TARGET } }, user: { login: 'dependabot[bot]' } }];
++  const text = await report({ files }, { ...paged('/tags', names.map((name) => ({ name }))), ...paged('/pulls', pulls, 'state=open&') });
++  assert.ok(text.includes('\ntags:\n  count: 5\n  highest version: "v2.0.0"\n  "v1.10.0"\n  "v1.9.9"\n  "v2.0.0"\n  "v2.0.0-rc.1"\n  "vnext"\n'));
++  assert.ok(text.includes('  "ci.yml" | ".github/workflows/ci.yml" | active | triggers: push\n'));
++  assert.ok(text.includes('WHAT open Dependabot pull request #5') && text.includes('WHAT template placeholder check ".github/workflows/placeholder.yml"'));
++  assert.ok(text.includes('WHAT push workflow ".github/workflows/ci.yml" does not look like a deploy'));
++  assert.doesNotMatch(text, /delete/);
++});
++
++test('AC7: malformed targets and options fail with no request and no report', async () => {
++  const cases = [[[], 'target'], [['octo'], 'target'], [['octo/demo/x'], 'target'], [['oc to/demo'], 'target'], [[TARGET, '--bogus'], 'option'],
++    [[TARGET, '--type-label', 'x=Nope'], 'type-label'], [[TARGET, '--type-label', 'novalue'], 'type-label']];
++  for (const [argv, what] of cases) {
++    const { code, out, err, calls } = await cli(argv);
++    assert.deepEqual([code, out, calls.length], [1, '', 0], argv.join(' '));
++    assert.match(err, new RegExp(`^look failed\\nWHAT ${what}\\b.*\\nWHY .+\\nNEXT .+\\n$`), err);
++  }
++  const help = await cli(['--help']);
++  assert.equal(help.code, 0);
++  assert.match(help.out, /Usage: node scripts\/look\.mjs OWNER\/REPO/);
++});
++
++const FAILURES = [
++  ['missing repository', { '': denied(404, 'Not Found') }, 'repository'],
++  ['server error', paged('/labels', []) && { '/labels?per_page=100': denied(500, 'Server Error') }, 'labels'],
++  ['bad credentials', { '/tags?per_page=100': denied(401, 'Bad credentials') }, 'tags'],
++  ['rate limit', { '/pulls?per_page=100&state=open': denied(403, 'API rate limit exceeded for installation') }, 'pull requests'],
++  ['malformed page', { '/labels?per_page=100': ok({ not: 'a list' }) }, 'labels'],
++  ['network failure', { '/releases?per_page=100': undefined }, 'releases'],
++  ['incomplete list', { '/actions/workflows?per_page=1': ok({ total_count: 3, workflows: [] }) }, 'workflows'],
++];
++
++for (const [title, overrides, what] of FAILURES) {
++  test(`AC7: ${title} fails nonzero with the failed field and a next action`, async () => {
++    const { code, out, err } = await cli([TARGET], {}, overrides);
++    assert.deepEqual([code, out], [1, '']);
++    assert.match(err, new RegExp(`^look failed\\nWHAT ${what}\\nWHY .+\\nNEXT .+\\n$`), err);
++  });
++}
++
++test('AC7: blockers still exit 0 with a full report, and --type-label is accepted', async () => {
++  const { code, out, err } = await cli([TARGET, '--type-label', 'type:bug=Bug'], { repo: { private: true, visibility: 'private' } });
++  assert.deepEqual([code, err], [0, '']);
++  assert.match(out, /^Look octo\/demo: BLOCKED/);
++});

@@ -1,0 +1,13 @@
+{
+  "fields": {
+    "Done": "Repair contracts in docs/spec.md worded as present rules; glob hotspot notes in docs/adopt.md and docs/setup.md; stage 3 closing entry in docs/overhaul/log.md",
+    "In progress": "Filling AC6 and the final checks: GAP_IN_PROGRESS",
+    "Next": "Merge into epic/334 on green checks, release 379 --merged, then close issue 339 as completed",
+    "Proven": "Rollback tree of the ten stage 3 commits equals 6e9d371d; GATE_MODE absent; full suite GAP_SUITE",
+    "Unproven": "Live takeover and release --decision; hooks in Claude Code without credentials; macOS; real kit update; bypass actors and Actions policies",
+    "Rejected": "Recovering PR #333 here: it waits for #426 and is recovered in #389",
+    "Gotchas": "Five Bugs have only local failing-first evidence; the #464 run at f4d9951 passed and proves nothing",
+    "Open": "GAP_OPEN"
+  },
+  "journal": "Stage 3 closing entry and spec wording drafted.\nAC6: #370 merged as ead3e32b, #338 closed as completed.\nFinal look at the diff: GAP_FINAL_REVIEW."
+}

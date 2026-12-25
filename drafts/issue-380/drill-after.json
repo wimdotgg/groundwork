@@ -1,0 +1,176 @@
+{
+ "rulesets": [
+  {
+   "id": 30426354,
+   "name": "epic-branches",
+   "enforcement": "active",
+   "updated_at": "2026-12-24T15:25:23.583+02:00",
+   "conditions": {
+    "ref_name": {
+     "exclude": [],
+     "include": [
+      "refs/heads/epic/*"
+     ]
+    }
+   },
+   "rules": [
+    {
+     "type": "deletion"
+    },
+    {
+     "type": "non_fast_forward"
+    },
+    {
+     "type": "pull_request",
+     "parameters": {
+      "required_approving_review_count": 0,
+      "dismiss_stale_reviews_on_push": true,
+      "required_reviewers": [],
+      "require_code_owner_review": false,
+      "dismissal_restriction": {
+       "enabled": false,
+       "allowed_actors": []
+      },
+      "require_last_push_approval": false,
+      "required_review_thread_resolution": true,
+      "require_extra_approval_for_unattributed_changes": true,
+      "allowed_merge_methods": [
+       "squash",
+       "merge"
+      ]
+     }
+    },
+    {
+     "type": "required_status_checks",
+     "parameters": {
+      "strict_required_status_checks_policy": true,
+      "do_not_enforce_on_create": true,
+      "required_status_checks": [
+       {
+        "context": "Check",
+        "integration_id": 15368
+       },
+       {
+        "context": "PR metadata",
+        "integration_id": 15368
+       },
+       {
+        "context": "pr-size",
+        "integration_id": 15368
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "dependabot/github_actions/minor-and-patch-02d17b3372": "a7332eb979af607027e02c23c9caa6430168ddbe",
+  "epic/2": "d80c9bc56f656dea4a9b18cf7b98c176786360da",
+  "epic/14": "9805efe8033cc75affb1845f3989be458eaf7b27",
+  "epic/21": "5dce2017c8661d917794d8eac467c0bbc8ca6f73",
+  "epic/22": "5dce2017c8661d917794d8eac467c0bbc8ca6f73",
+  "epic/35": "108951c68385613bd47d246e8833b79156bfd0b2",
+  "epic/43": "90786adfd48ddacc66f314a1cce587f4cd5f7f85",
+  "issue/3": "1a85b1d8ab6fc86f566fe8f29150b5d6acaccf12",
+  "issue/8": "88000dfc37f95fc7dc205d2e16fb33bafaa24908",
+  "issue/17": "3513324a9841f84df0749ad5b18edaff4e8c4a2d",
+  "issue/20": "fbbae774d6a2498dd1c5327be3f1f4394d4cad2c",
+  "issue/22": "1f1a410a7962e35e46bc27041d12adc68da86114",
+  "issue/23": "f3a94f76850157b3a45b608d5b7a307d14239ec2",
+  "issue/24": "71d50691b806bef35aefed9044b74d68fa4ccf6e",
+  "issue/25": "985b4b03054cbb6d85cca7ee779e577fd5289b0e",
+  "issue/26": "ad6e48de7bf045c6d23b547b22d6a4638e696691",
+  "issue/33": "11c94e212990ca5b8ae032fbbabef5e0a66e075a",
+  "issue/39": "87b8dd3fc431b88c4b49555dd93de5ec2e903e70",
+  "issue/41": "dab993158b173bd7d19e388308271b5bd39c13b2",
+  "issue/47": "bfb9d6b49f56482428941c1ed39d3e940cbab13b",
+  "issue/50": "97f7de48f88306deb2e3777490bd7a580d1cc129",
+  "issue/52": "5ba94c0ca64c4ab3bf85fb73b1207f606aec8e4a",
+  "issue/54": "8735f46599c5c055978f50a5bf87c5db0057c54b",
+  "issue/56": "c7459fb1aaedfa73a3a0c9307fdfef038464579b",
+  "main": "5b390c08ccc4886ff88b9233c282525ea4b70791",
+  "plan/21": "5dce2017c8661d917794d8eac467c0bbc8ca6f73",
+  "plan/35": "e29df7f3876673c3842b2153c9adca917bf91ff8",
+  "plan/43": "86bba216f879a971fb6e46b1781b516f3a2673c2",
+  "probe/a2-dry": "7161df84366e5065101c072455c1007d4ab7fa9c",
+  "probe/a2-dry-target": "5dce2017c8661d917794d8eac467c0bbc8ca6f73",
+  "probe/a2-prep": "7161df84366e5065101c072455c1007d4ab7fa9c",
+  "probe/a2-run": "7161df84366e5065101c072455c1007d4ab7fa9c",
+  "probe/380-base": "5b390c08ccc4886ff88b9233c282525ea4b70791",
+  "probe/380-epic": "ea39a44ac1396867b6c6f6a5ecba2df851a006ae",
+  "probe/380-update": "4781c34dce8745e931d541c59598c01ce19c99a6"
+ },
+ "prs": [
+  {
+   "autoMergeRequest": null,
+   "baseRefName": "main",
+   "headRefName": "probe/380-epic",
+   "headRefOid": "ea39a44ac1396867b6c6f6a5ecba2df851a006ae",
+   "number": 58,
+   "title": "chore(probes): add Epic sync probe fixture"
+  },
+  {
+   "autoMergeRequest": null,
+   "baseRefName": "main",
+   "headRefName": "probe/380-update",
+   "headRefOid": "4781c34dce8745e931d541c59598c01ce19c99a6",
+   "number": 57,
+   "title": "chore(probes): add main-update probe fixture"
+  },
+  {
+   "autoMergeRequest": null,
+   "baseRefName": "main",
+   "headRefName": "issue/54",
+   "headRefOid": "8735f46599c5c055978f50a5bf87c5db0057c54b",
+   "number": 55,
+   "title": "chore(probes): clarify failure alert comment"
+  },
+  {
+   "autoMergeRequest": null,
+   "baseRefName": "main",
+   "headRefName": "issue/52",
+   "headRefOid": "5ba94c0ca64c4ab3bf85fb73b1207f606aec8e4a",
+   "number": 53,
+   "title": "chore(probes): add signal and judge fixture"
+  },
+  {
+   "autoMergeRequest": null,
+   "baseRefName": "main",
+   "headRefName": "dependabot/github_actions/minor-and-patch-02d17b3372",
+   "headRefOid": "a7332eb979af607027e02c23c9caa6430168ddbe",
+   "number": 1,
+   "title": "build: bump the minor-and-patch group across 1 directory with 5 updates"
+  }
+ ],
+ "issues": [
+  {
+   "number": 43,
+   "state": "OPEN",
+   "labels": [],
+   "body": "## Goal\nDemonstrate the classic Epic path from a reviewed plan to a future landing in the disposable drill repository.\n\n## Success criteria\n- [ ] E1 `epic/43` contains a merged `plan/43` PR whose only file is `docs/plans/43.md` and whose body names `Epic: #43` without a closing keyword.\n- [ ] E2 The protected-change child adds one harmless comment-only line in `.github/workflows/deploy.yml`.\n- [ ] E3 The integration child adds `docs/drill-epic.md` after the protected-change child is complete.\n\n## Constraints\nKeep the Epic open until its landing. Open the draft landing PR right after acceptance. Children use distinct files and the integration child is blocked by every other lane.\n\n## Plan\n1. Create `epic/43` at refreshed `main` and merge a plan PR containing only `docs/plans/43.md`.\n2. Implement #44, the protected workflow comment task.\n3. Run exactly one `sync/43` after #44 so #45 is shown stale, then merge the sync.\n4. Implement #45, the integration documentation task, after #44 and the sync.\n\n## Decisions\n- Use one protected workflow comment lane and one documentation integration lane to exercise the current branch and dependency rules without changing workflow behavior.\n\n## Open questions\nNone\n",
+   "comments": 2,
+   "updatedAt": "2026-12-25T11:09:53Z"
+  },
+  {
+   "number": 44,
+   "state": "OPEN",
+   "labels": [
+    "size:S"
+   ],
+   "body": "## Outcome\nOne workflow file contains a new harmless explanatory comment, with no workflow behavior change.\n\n## Serves\nE2\n\n## Scope\nAdd exactly one comment-only line to `.github/workflows/deploy.yml`. Do not change triggers, permissions, jobs, steps, or any other file.\n\n## Touches\n`.github/workflows/deploy.yml`\n\n## Acceptance criteria\n- [ ] AC1 `.github/workflows/deploy.yml` has one added comment line and no other content changes.\n\n## Verification plan\nInspect `git diff -- .github/workflows/deploy.yml` and confirm the only added line begins with `#`; run the repository checks, including actionlint.\n\n## Risk\nlow\n\n## Context\nThis is #44, the protected-change lane of the current-rules classic Epic #43. The owner reviews the workflow change at the eventual Epic landing.\n",
+   "comments": 1,
+   "updatedAt": "2026-12-25T11:04:51Z"
+  },
+  {
+   "number": 45,
+   "state": "OPEN",
+   "labels": [
+    "size:S"
+   ],
+   "body": "## Outcome\n`docs/drill-epic.md` records the classic Epic drill structure after the protected-change lane and single sync are complete.\n\n## Serves\nE3\n\n## Scope\nAdd one Markdown document, `docs/drill-epic.md`, describing the plan, protected-change child, integration dependency, completed sync, and future landing stage. Make no other file changes.\n\n## Touches\n`docs/drill-epic.md`\n\n## Acceptance criteria\n- [ ] AC1 `docs/drill-epic.md` exists and identifies Epic #43, the merged plan, the completed protected-change child and sync, and the remaining landing stage.\n\n## Verification plan\nRead the new document, verify its issue and branch references against the drill repository, and run the required repository checks.\n\n## Risk\nlow\n\n## Context\nThis is the integration task for the current-rules classic Epic #43 and is blocked by the protected-change child.\n",
+   "comments": 1,
+   "updatedAt": "2026-12-25T11:09:59Z"
+  }
+ ]
+}

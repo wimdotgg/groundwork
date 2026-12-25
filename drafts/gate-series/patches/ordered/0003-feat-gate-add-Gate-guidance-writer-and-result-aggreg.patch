@@ -1,0 +1,423 @@
+From 955b50bff1f81c5366c0f9a68c1b9a728df31d3b Mon Sep 17 00:00:00 2001
+From: draft <draft@localhost>
+Date: Fri, 25 Dec 2026 21:10:43 +0200
+Subject: [PATCH 3/9] feat(gate): add Gate guidance writer and result
+ aggregator
+
+---
+ scripts/gate/evaluate.mjs      | 132 +++++++++++++++++++++++++++++++++
+ scripts/gate/evaluate.test.mjs |  88 ++++++++++++++++++++++
+ scripts/gate/guidance.mjs      |  98 ++++++++++++++++++++++++
+ scripts/gate/guidance.test.mjs |  61 +++++++++++++++
+ 4 files changed, 379 insertions(+)
+ create mode 100644 scripts/gate/evaluate.mjs
+ create mode 100644 scripts/gate/evaluate.test.mjs
+ create mode 100644 scripts/gate/guidance.mjs
+ create mode 100644 scripts/gate/guidance.test.mjs
+
+diff --git a/scripts/gate/evaluate.mjs b/scripts/gate/evaluate.mjs
+new file mode 100644
+index 0000000..5be6a2d
+--- /dev/null
++++ b/scripts/gate/evaluate.mjs
+@@ -0,0 +1,132 @@
++import { createFailure, failureFor } from './guidance.mjs';
++
++const CONCLUSIONS = new Set(['pass', 'fail', 'skip', 'pending']);
++const SINGLE_LINE_BREAK = /[\r\n\u2028\u2029]/;
++const COMPARE_TEXT = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
++
++const isPlainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
++const isNonBlankString = (value) => typeof value === 'string' && value.trim() !== '';
++
++export function gateResult(name, { failures = [], warnings = [], details = '' } = {}) {
++  if (!Array.isArray(failures) || !Array.isArray(warnings)) {
++    throw new TypeError('gateResult failures and warnings must be arrays');
++  }
++  const conclusion = failures.length === 0 ? 'pass' : 'fail';
++  return { name, conclusion, failures: [...failures], warnings: [...warnings], details };
++}
++
++function isValidFailure(failure) {
++  try {
++    createFailure(failure);
++    return true;
++  } catch {
++    return false;
++  }
++}
++
++function isDenseArray(value, checkItem) {
++  if (!Array.isArray(value)) return false;
++  for (let index = 0; index < value.length; index += 1) {
++    if (!(index in value) || !checkItem(value[index])) return false;
++  }
++  return true;
++}
++
++function shapeProblem(result) {
++  if (!isPlainObject(result)) return 'result must be an object';
++  if (!isNonBlankString(result.name)) return 'name must be a non-empty string';
++  const { conclusion, failures, warnings, details } = result;
++  if (typeof conclusion !== 'string' || !CONCLUSIONS.has(conclusion)) return `unknown conclusion ${String(conclusion)}`;
++  if (!isDenseArray(failures, isValidFailure)) return 'failures must be valid Failure objects';
++  if (!isDenseArray(warnings, (w) => typeof w === 'string')) return 'warnings must be strings';
++  if (typeof details !== 'string') return 'details must be a string';
++  if ((conclusion === 'pass' || conclusion === 'skip') && failures.length > 0) return `${conclusion} result cannot carry failures`;
++  if ((conclusion === 'fail' || conclusion === 'pending') && failures.length === 0) return `${conclusion} result requires at least one failure`;
++  return null;
++}
++
++function collectValidPayload(result, failures, warnings) {
++  if (Array.isArray(result?.failures)) failures.push(...result.failures.filter(isValidFailure));
++  if (Array.isArray(result?.warnings)) warnings.push(...result.warnings.filter((w) => typeof w === 'string'));
++}
++
++function failureKey(failure) {
++  if (!isPlainObject(failure)) return '';
++  return [failure.kind, failure.what, failure.why, failure.next, failure.item].map((v) => String(v ?? '')).join('\x1f');
++}
++
++function entrySortKey(entry) {
++  const failures = Array.isArray(entry?.failures) ? entry.failures.map(failureKey).join('\x1e') : '';
++  const warnings = Array.isArray(entry?.warnings) ? entry.warnings.map((w) => String(w ?? '')).join('\x1e') : '';
++  return [String(entry?.conclusion ?? ''), String(entry?.details ?? ''), failures, warnings].join('\x1d');
++}
++
++function processNamed(name, entries, { isRequired, item }, state) {
++  if (!entries) {
++    state.failures.push(failureFor('missing-result', { name, item }));
++    state.detailParts.push(`${name}: missing`);
++    return;
++  }
++  if (entries.length > 1) state.failures.push(failureFor('duplicate-result', { name, item }));
++  const ordered = entries.length > 1 ? [...entries].sort((a, b) => COMPARE_TEXT(entrySortKey(a), entrySortKey(b))) : entries;
++  for (const entry of ordered) {
++    const problem = shapeProblem(entry);
++    if (problem) {
++      collectValidPayload(entry, state.failures, state.warnings);
++      state.failures.push(failureFor('malformed-result', { name, detail: problem, item }));
++      state.detailParts.push(`${name}: malformed`);
++      continue;
++    }
++    state.failures.push(...entry.failures);
++    state.warnings.push(...entry.warnings);
++    if (entry.conclusion === 'skip' && isRequired) state.failures.push(failureFor('skipped-required', { name, item }));
++    state.detailParts.push(entry.details ? `${name}: ${entry.conclusion} (${entry.details})` : `${name}: ${entry.conclusion}`);
++  }
++}
++
++function validateRequired(required, item) {
++  if (!Array.isArray(required) || required.length === 0) {
++    return { names: [], failures: [failureFor('empty-required', { item })] };
++  }
++  const names = [...new Set(required.filter(isNonBlankString))];
++  const malformed = names.length !== required.length;
++  return { names, failures: malformed ? [failureFor('malformed-required', { item })] : [] };
++}
++
++function partitionResults(results, item) {
++  const byName = new Map();
++  const unnamed = [];
++  if (!Array.isArray(results)) {
++    return { byName, unnamed, failures: [failureFor('malformed-result', { name: 'results', detail: 'results must be an array', item })] };
++  }
++  for (const entry of results) {
++    if (!isPlainObject(entry) || !isNonBlankString(entry.name)) unnamed.push(entry);
++    else if (byName.has(entry.name)) byName.get(entry.name).push(entry);
++    else byName.set(entry.name, [entry]);
++  }
++  return { byName, unnamed, failures: [] };
++}
++
++export function combineResults({ required, results, item } = {}) {
++  if (!isNonBlankString(item) || SINGLE_LINE_BREAK.test(item)) {
++    throw new TypeError('combineResults item must be a non-empty single-line string');
++  }
++  const req = validateRequired(required, item);
++  const part = partitionResults(results, item);
++  const state = { failures: [...req.failures, ...part.failures], warnings: [], detailParts: [] };
++  const requiredSet = new Set(req.names);
++  const extraNames = [...part.byName.keys()].filter((name) => !requiredSet.has(name)).sort(COMPARE_TEXT);
++  for (const name of [...req.names, ...extraNames]) {
++    processNamed(name, part.byName.get(name), { isRequired: requiredSet.has(name), item }, state);
++  }
++  for (const entry of part.unnamed) {
++    collectValidPayload(entry, state.failures, state.warnings);
++    state.failures.push(failureFor('malformed-result', { name: '<unnamed>', detail: 'missing or invalid result name', item }));
++  }
++  return {
++    conclusion: state.failures.length === 0 ? 'pass' : 'fail',
++    failures: state.failures,
++    warnings: state.warnings,
++    details: state.detailParts.join('; '),
++  };
++}
+diff --git a/scripts/gate/evaluate.test.mjs b/scripts/gate/evaluate.test.mjs
+new file mode 100644
+index 0000000..dfeffd0
+--- /dev/null
++++ b/scripts/gate/evaluate.test.mjs
+@@ -0,0 +1,88 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { combineResults, gateResult } from './evaluate.mjs';
++import { failureFor } from './guidance.mjs';
++
++const ITEM = 'https://github.com/wimdotgg/groundwork/pull/7';
++const res = (over = {}) => ({ name: 'a', conclusion: 'pass', failures: [], warnings: [], details: '', ...over });
++
++test('gateResult derives pass or fail from failures.length and rejects non-array inputs', () => {
++  const f = failureFor('missing-result', { name: 'metadata', item: ITEM });
++  assert.deepEqual(gateResult('metadata', { warnings: ['w'], details: 'ok' }), res({ name: 'metadata', warnings: ['w'], details: 'ok' }));
++  assert.equal(gateResult('metadata', { failures: [f] }).conclusion, 'fail');
++  assert.throws(() => gateResult('metadata', { failures: 'bad' }), TypeError);
++  assert.throws(() => gateResult('metadata', { warnings: null }), TypeError);
++});
++
++test('combineResults requires a non-empty single-line item', () => {
++  for (const item of [undefined, null, '', '   ', `${ITEM}\nEvil`]) {
++    assert.throws(() => combineResults({ required: ['a'], results: [gateResult('a')], item }), TypeError);
++  }
++});
++
++test('combineResults preserves failures/warnings, orders deterministically, and counts extras', () => {
++  const f1 = failureFor('missing-result', { name: 'beta', item: ITEM });
++  const f2 = failureFor('skipped-required', { name: 'extra', item: ITEM });
++  const a = gateResult('alpha', { warnings: ['wa'], details: 'ok' });
++  const b = gateResult('beta', { failures: [f1], warnings: ['wb'] });
++  const z = res({ name: 'zebra', conclusion: 'skip', warnings: ['wz'], details: 's' });
++  const x = gateResult('extra', { failures: [f2] });
++  const first = combineResults({ required: ['beta', 'alpha'], results: [z, a, x, b], item: ITEM });
++  const second = combineResults({ required: ['beta', 'alpha'], results: [b, x, z, a], item: ITEM });
++  assert.deepEqual(first, second);
++  assert.equal(first.conclusion, 'fail');
++  assert.deepEqual(first.failures, [f1, f2]);
++  assert.deepEqual(first.warnings, ['wb', 'wa', 'wz']);
++  assert.match(first.details, /^beta: fail; alpha: pass \(ok\); extra: fail; zebra: skip/);
++});
++
++test('combineResults orders duplicates deterministically using all failures and warnings', () => {
++  const f1 = failureFor('malformed-result', { name: 'a', detail: 'same', item: ITEM });
++  const f2 = failureFor('missing-result', { name: 'x', item: ITEM });
++  const f3 = failureFor('duplicate-result', { name: 'y', item: ITEM });
++  const dupOne = gateResult('a', { failures: [f1, f2], warnings: ['w1', 'w2'], details: 'same' });
++  const dupTwo = gateResult('a', { failures: [f1, f3], warnings: ['w1', 'w3'], details: 'same' });
++  const left = combineResults({ required: ['a'], results: [dupOne, dupTwo], item: ITEM });
++  const right = combineResults({ required: ['a'], results: [dupTwo, dupOne], item: ITEM });
++  assert.deepEqual(left, right);
++  assert.equal(left.failures[0].kind, 'duplicate-result');
++  assert.deepEqual(left.warnings, ['w1', 'w3', 'w1', 'w2']);
++});
++
++test('combineResults keeps valid payloads from named and unnamed malformed results', () => {
++  const fNamed = failureFor('missing-result', { name: 'x', item: ITEM });
++  const fUnnamed = failureFor('skipped-required', { name: 'y', item: ITEM });
++  const out = combineResults({
++    required: ['a'],
++    results: [res({ failures: [fNamed], warnings: ['w-named'] }), res({ name: '', conclusion: 'fail', failures: [fUnnamed], warnings: ['w-unnamed'] })],
++    item: ITEM,
++  });
++  assert.equal(out.conclusion, 'fail');
++  assert.ok(out.failures.includes(fNamed) && out.failures.includes(fUnnamed));
++  assert.equal(out.failures.filter((entry) => entry.kind === 'malformed-result').length, 2);
++  assert.deepEqual(out.warnings, ['w-named', 'w-unnamed']);
++});
++
++test('combineResults fails closed on empty/malformed required, missing, pending, required skip, and malformed results', () => {
++  const f = failureFor('missing-result', { name: 'checks', item: ITEM });
++  const sparse = [];
++  sparse[1] = f;
++  for (const [required, results, kind] of [
++    [[], [res()], 'empty-required'], [['a', 'a'], [res()], 'malformed-required'],
++    [['a', ' '], [res()], 'malformed-required'], [['a'], [], 'missing-result'],
++    [['a'], [res({ conclusion: 'skip' })], 'skipped-required'], [['a'], 'bad', 'malformed-result'],
++  ]) assert.equal(combineResults({ required, results, item: ITEM }).failures[0].kind, kind);
++  const pending = combineResults({ required: ['a'], results: [res({ conclusion: 'pending', failures: [f] })], item: ITEM });
++  assert.equal(pending.conclusion, 'fail');
++  assert.deepEqual(pending.failures, [f]);
++  for (const bad of [
++    res({ failures: [f] }), res({ conclusion: 'fail' }), res({ conclusion: 'pending' }), res({ conclusion: 'skip', failures: [f] }),
++    res({ conclusion: 'fail', failures: ['bad'] }), res({ conclusion: 'fail', failures: sparse }), res({ warnings: [42] }),
++    res({ details: null }), res({ conclusion: Symbol('pass') }), res({ conclusion: 'bogus' }), res({ warnings: 'not-array' }),
++    null, res({ name: '' }),
++  ]) {
++    const out = combineResults({ required: ['a'], results: [bad], item: ITEM });
++    assert.equal(out.conclusion, 'fail');
++    assert.ok(out.failures.some((entry) => entry.kind === 'malformed-result'));
++  }
++});
+diff --git a/scripts/gate/guidance.mjs b/scripts/gate/guidance.mjs
+new file mode 100644
+index 0000000..699d314
+--- /dev/null
++++ b/scripts/gate/guidance.mjs
+@@ -0,0 +1,98 @@
++const MAX_QUOTED_LENGTH = 200;
++const CAP_ELLIPSIS = '...';
++const CAP_PREFIX = MAX_QUOTED_LENGTH - CAP_ELLIPSIS.length;
++const SINGLE_LINE_BREAK = /[\r\n\u2028\u2029]/;
++const INVISIBLE_CONTROLS = /[\p{Cf}\p{Bidi_Control}]/gu;
++const UNSAFE_WHITESPACE = /[\s\u0000-\u001f\u007f]+/g;
++const FAILURE_FIELDS = ['kind', 'what', 'why', 'next', 'item'];
++const MAIN_FAULT_NEXT = 'Report this Gate fault in an issue; the fix belongs in scripts/gate/main.mjs.';
++
++/** @typedef {{ kind: string, what: string, why: string, next: string, item: string }} Failure */
++
++export function quote(text) {
++  const cleaned = String(text ?? '')
++    .replace(INVISIBLE_CONTROLS, '')
++    .replace(UNSAFE_WHITESPACE, ' ')
++    .trim()
++    .replaceAll('`', "'");
++  if (cleaned === '') return '`(empty)`';
++  if (cleaned.length <= MAX_QUOTED_LENGTH) return `\`${cleaned}\``;
++  let end = CAP_PREFIX;
++  const lastCode = cleaned.charCodeAt(end - 1);
++  if (lastCode >= 0xd800 && lastCode <= 0xdbff) end -= 1;
++  return `\`${cleaned.slice(0, end)}${CAP_ELLIPSIS}\``;
++}
++
++export function createFailure(fields) {
++  if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
++    throw new TypeError('Failure must be an object');
++  }
++  const failure = {};
++  for (const field of FAILURE_FIELDS) {
++    const value = fields[field];
++    if (typeof value !== 'string' || value.trim() === '' || SINGLE_LINE_BREAK.test(value)) {
++      throw new TypeError(`Failure ${field} must be a non-empty single-line string`);
++    }
++    failure[field] = value;
++  }
++  return Object.freeze(failure);
++}
++
++export const FAILURE_KINDS = Object.freeze({
++  'empty-required': {
++    what: () => 'No required Gate evaluators were configured',
++    why: 'Gate fails closed when the required evaluator list is empty.',
++    next: () => MAIN_FAULT_NEXT,
++  },
++  'malformed-required': {
++    what: () => 'Required Gate evaluator list has a blank or duplicate name',
++    why: 'Gate requires unique non-empty evaluator names so no check is skipped or masked.',
++    next: () => MAIN_FAULT_NEXT,
++  },
++  'missing-result': {
++    what: (v) => `Required Gate evaluator ${quote(v.name)} produced no result`,
++    why: 'A missing evaluator result fails closed instead of passing by omission.',
++    next: () => 'Re-run the Gate job from the Checks tab of this PR.',
++  },
++  'duplicate-result': {
++    what: (v) => `Gate evaluator ${quote(v.name)} reported more than once`,
++    why: 'Duplicate evaluator results create an ambiguous Gate verdict.',
++    next: () => MAIN_FAULT_NEXT,
++  },
++  'malformed-result': {
++    what: (v) => `Gate evaluator ${quote(v.name)} returned a malformed result: ${quote(v.detail)}`,
++    why: 'Gate rejects invalid result shapes and conclusion/failure mismatches.',
++    next: () => 'Report this Gate fault in an issue; the fix belongs in the evaluator module under scripts/gate/.',
++  },
++  'skipped-required': {
++    what: (v) => `Required Gate evaluator ${quote(v.name)} returned skip`,
++    why: 'A required Gate evaluator cannot bypass checks by returning skip.',
++    next: () => MAIN_FAULT_NEXT,
++  },
++});
++
++export function failureFor(kind, values = {}) {
++  if (!Object.hasOwn(FAILURE_KINDS, kind)) throw new Error(`Unknown failure kind: ${kind}`);
++  const spec = FAILURE_KINDS[kind];
++  const input = values && typeof values === 'object' ? values : {};
++  return createFailure({
++    kind,
++    what: spec.what(input),
++    why: spec.why,
++    next: spec.next(input),
++    item: input.item,
++  });
++}
++
++export function renderFailure(failure) {
++  const valid = createFailure(failure);
++  return `WHAT: ${valid.what}\nWHY: ${valid.why}\nNEXT: ${valid.next}\nITEM: ${valid.item}`;
++}
++
++const escapeData = (text) => String(text).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
++
++export function renderAnnotation(failure) {
++  const valid = createFailure(failure);
++  const kind = escapeData(valid.kind).replaceAll(':', '%3A').replaceAll(',', '%2C');
++  return `::error title=Gate ${kind}::${escapeData(renderFailure(valid))}`;
++}
+diff --git a/scripts/gate/guidance.test.mjs b/scripts/gate/guidance.test.mjs
+new file mode 100644
+index 0000000..351c74d
+--- /dev/null
++++ b/scripts/gate/guidance.test.mjs
+@@ -0,0 +1,61 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { FAILURE_KINDS, createFailure, failureFor, quote, renderAnnotation, renderFailure } from './guidance.mjs';
++
++test('quote flattens whitespace, neutralizes backticks, strips format/bidi controls, and handles empty and surrogate caps', () => {
++  assert.equal(quote('  line1\n\t## heading\r\n`rm`  '), "`line1 ## heading 'rm'`");
++  assert.equal(quote('a\u061C\u00AD\u{E0001}\u200B\u202E\u2066\uFEFFb'), '`ab`');
++  assert.equal(quote(''), '`(empty)`');
++  assert.equal(quote('  \n\u061C\u00AD\u{E0001}\u200B\u202E\uFEFF  '), '`(empty)`');
++  const capped = quote('x'.repeat(5000));
++  assert.ok(capped.startsWith('`') && capped.endsWith('...`') && capped.length <= 202);
++  const emojiCap = quote(`${'a'.repeat(196)}${'😀'.repeat(5)}`);
++  assert.ok(emojiCap.isWellFormed());
++  assert.equal(emojiCap, `\`${'a'.repeat(196)}...\``);
++});
++
++test('createFailure freezes valid failures and rejects non-string, empty, or multiline fields', () => {
++  const failure = createFailure({
++    kind: 'missing-result', what: 'what', why: 'why', next: 'next', item: 'https://github.com/o/r/pull/1',
++  });
++  assert.equal(Object.isFrozen(failure), true);
++  for (const bad of [null, 'str', { kind: 'a', what: '', why: 'b', next: 'c', item: 'd' },
++    { kind: 'a', what: 'line1\nline2', why: 'b', next: 'c', item: 'd' },
++    { kind: 'a', what: 'b', why: 'c\rd', next: 'e', item: 'f' }]) {
++    assert.throws(() => createFailure(bad), TypeError);
++  }
++});
++
++test('failureFor throws on unknown kind or bad item and keeps every kind to four single lines under hostile input', () => {
++  assert.throws(() => failureFor('unknown-kind', { item: 'https://github.com/o/r/pull/1' }));
++  assert.throws(() => failureFor('toString', { item: 'https://github.com/o/r/pull/1' }));
++  assert.throws(() => failureFor('empty-required', { item: 'https://github.com/o/r/pull/1\nEvil' }), TypeError);
++  const hostile = `a\n## Injected\r\n<!-- hidden --> <script> @octocat \`code\` \u061C\u00AD\u{E0001}\u202E${'z'.repeat(5000)}`;
++  const values = { item: 'https://github.com/o/r/pull/1', name: hostile, detail: hostile };
++  for (const kind of Object.keys(FAILURE_KINDS)) {
++    const failure = failureFor(kind, values);
++    const lines = renderFailure(failure).split('\n');
++    assert.equal(lines.length, 4, `${kind} produced ${lines.length} lines`);
++    assert.match(lines[0], /^WHAT: \S/);
++    assert.match(lines[1], /^WHY: \S/);
++    assert.match(lines[2], /^NEXT: (Re-run the Gate job from the Checks tab of this PR\.|Report this Gate fault in an issue; the fix belongs in .*scripts\/gate\/)/);
++    assert.ok(!lines[2].includes('then Re-run'), `${kind} used prohibited join`);
++    assert.match(lines[3], /^ITEM: https:\/\/github\.com\/o\/r\/pull\/1$/);
++    const unquoted = `${failure.what} ${failure.why} ${failure.next}`.replace(/`[^`]*`/g, '');
++    assert.ok(!unquoted.includes('<!--') && !unquoted.includes('<script>') && !/@\w+/.test(unquoted), `${kind} leaked HTML or mention`);
++  }
++});
++
++test('renderFailure and renderAnnotation preserve fields and escape workflow commands', () => {
++  const failure = createFailure({
++    kind: 'malformed-result:1,2', what: '100% bad%0A', why: 'because', next: 'fix it', item: 'https://github.com/o/r/pull/7',
++  });
++  assert.equal(
++    renderFailure(failure),
++    'WHAT: 100% bad%0A\nWHY: because\nNEXT: fix it\nITEM: https://github.com/o/r/pull/7',
++  );
++  assert.equal(
++    renderAnnotation(failure),
++    '::error title=Gate malformed-result%3A1%2C2::WHAT: 100%25 bad%250A%0AWHY: because%0ANEXT: fix it%0AITEM: https://github.com/o/r/pull/7',
++  );
++});
+-- 
+2.55.0.windows.5
+

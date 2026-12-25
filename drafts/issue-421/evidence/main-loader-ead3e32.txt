@@ -1,0 +1,6 @@
+origin/main loader: today keys schemaVersion,repository,controlRepository,teamAccess,security,actions,variables,environments | rulesets 5
+origin/main loader: migrated keys schemaVersion,repository,controlRepository,security,actions,variables,environments | rulesets 5
+origin/main comparison rows equal for both shapes: true
+draft loader: today keys schemaVersion,repository,controlRepository,teamAccess,security,actions,variables,environments | rulesets 5
+draft loader: migrated keys schemaVersion,repository,controlRepository,security,actions,variables,environments | rulesets 5
+draft comparison rows equal for both shapes: true

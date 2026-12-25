@@ -1,0 +1,42 @@
+diff --git a/scripts/groundwork/bootstrap-repo.mjs b/scripts/groundwork/bootstrap-repo.mjs
+index a605138..6db3143 100644
+--- a/scripts/groundwork/bootstrap-repo.mjs
++++ b/scripts/groundwork/bootstrap-repo.mjs
+@@ -1,9 +1,8 @@
+ import { createHash } from 'node:crypto';
+ import { setTimeout as delay } from 'node:timers/promises';
+ import { GitHubError, apiPath } from '../lib/github.mjs';
+-import { validateIssueBody } from '../lib/issue-model.mjs';
+-import { SettingsError } from '../lib/settings.mjs';
+-import { rulesetNameLiteral } from './apply-settings.mjs';
++import { validateIssueSyntax } from '../lib/issue-model.mjs';
++import { SettingsError, rulesetNameLiteral } from '../lib/settings.mjs';
+ import { normalizeLabel, sameLogin } from '../lib/trust.mjs';
+ import { ADOPT_KEPT_PATHS, ADOPT_UNWRITTEN_PATHS, CODEOWNERS_PATH, SYMLINK_MODE } from './bootstrap-tree.mjs';
+ 
+@@ -477,7 +476,7 @@ export async function readAdoptionReport({ client, org, repo, kitLabels, empty,
+   const tags = empty ? [] : (await client.paginate(repoPath(org, repo, '/git/matching-refs/tags/v'))).map((ref) => String(ref.ref).slice(TAG_REF_PREFIX.length));
+   const environments = await client.paginate(repoPath(org, repo, '/environments'), { itemsKey: 'environments' });
+   const issues = (await client.paginate(repoPath(org, repo, '/issues'), { query: { state: 'open' } })).filter((issue) => !issue.pull_request);
+-  const unformatted = issues.filter((issue) => !validateIssueBody({ type: issue.type?.name ?? null, body: issue.body ?? '' }).ok);
++  const unformatted = issues.filter((issue) => !validateIssueSyntax({ type: issue.type?.name ?? null, body: issue.body ?? '' }).ok);
+   return [
+     ...rulesetRows(rulesets, 'rulesets the sync deletes'),
+     { name: 'labels the sync deletes', detail: listNames(labels) },
+diff --git a/scripts/lib/settings.mjs b/scripts/lib/settings.mjs
+index 79d2fa8..5b53a6a 100644
+--- a/scripts/lib/settings.mjs
++++ b/scripts/lib/settings.mjs
+@@ -71,6 +71,12 @@ export class SettingsError extends Error {
+   }
+ }
+ 
++/**
++ * A ruleset name as an ASCII JSON string literal that pastes into `--args`: run pages show printable ASCII only and turn
++ * `<>|` and backticks into quotes, so those characters and every non-ASCII one become `\u` escapes.
++ */
++export const rulesetNameLiteral = (name) => JSON.stringify(name).replace(/[^\x20-\x7e]|[`<>|]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
++
+ const isPlainObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+ 
+ async function readJsonFile(file) {

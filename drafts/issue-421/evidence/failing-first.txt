@@ -1,0 +1,91 @@
+✔ AC1 latestReleaseTag throws without a v* tag and makes no write call (13.5727ms)
+✔ AC1 latestReleaseTag compares tags numerically and ignores other refs (0.9942ms)
+✔ AC10 resolveTagCommit returns the commit of a lightweight tag (0.9339ms)
+✔ AC10 resolveTagCommit dereferences an annotated tag to its commit (0.7953ms)
+✔ AC10 resolveTagCommit throws when the tag points at something other than a commit (41.849ms)
+✔ AC10 readReleaseTree reads the tree by commit SHA, keeps blobs and throws on a truncated tree (1.832ms)
+✔ readBlobTexts decodes UTF-8 blobs and rejects a path outside the tree (1.1556ms)
+✔ AC2 inspectRepo returns absent on 404 (0.8572ms)
+✔ AC2 inspectRepo returns fresh for the one-commit auto_init state by the admin bot (1.1554ms)
+✔ AC2 inspectRepo compares the commit author through sameLogin (0.8294ms)
+✔ AC2 inspectRepo returns ours when kit-version.txt exists, even off main (0.5166ms)
+✔ AC2 inspectRepo returns foreign for two commits (0.3888ms)
+✔ AC2 inspectRepo returns foreign for a commit by another author (0.3017ms)
+✔ AC2 inspectRepo returns foreign for a commit with no linked author (0.3772ms)
+✔ AC2 inspectRepo returns foreign for a root file besides README.md (0.4071ms)
+✔ AC2 inspectRepo returns foreign for an empty repository (409) (0.4071ms)
+✔ AC2 inspectRepo returns foreign for an empty repository with a 409 kit read (0.4619ms)
+✔ AC2 inspectRepo returns foreign for a non-main default branch (1.6578ms)
+✔ AC2 readKitVersion returns the pinned tag and rejects other content (0.7989ms)
+✔ AC3 createRepo makes one call with the restricted token when it succeeds (0.6771ms)
+✔ AC5 createRepo throws a 403 after one mint, with no installation-wide retry (0.4009ms)
+✔ AC5 createRepo throws a 404 after one mint, with no installation-wide retry (0.4018ms)
+✔ AC5 createRepo throws a 422 after one mint (0.3656ms)
+✔ AC5 createRepo throws a non-GitHub error after one mint (0.2884ms)
+✔ readBlobContents reads control blobs for sha entries only, as base64 without line breaks (0.6566ms)
+✔ AC4 commitBootstrapTree creates each kept blob in the target, paced by sleep (1.7674ms)
+✔ AC4 commitBootstrapTree writes nothing when kit-version.txt is already on main (0.4875ms)
+✔ commitBootstrapTree throws SettingsError when a created blob sha differs from the control sha, before any tree write (0.5622ms)
+✔ commitBootstrapTree throws SettingsError, not TypeError, when blobs is missing (0.3855ms)
+✔ readBlobContents throws SettingsError for a control blob response without content (0.3071ms)
+✔ commitBootstrapTree throws SettingsError for a sha entry without base64 and creates no tree (0.535ms)
+✔ #309 AC1 a first name over the list budget shows cut, then the count of the rest (2.9756ms)
+✔ #309 AC2 the protected main row names only active rulesets (2.5616ms)
+✖ #421 AC1 the library literal equals the legacy apply-settings literal (0.4884ms)
+✔ #421 AC1 ruleset rows print exact literals and split a long one into parts that parse back (0.8557ms)
+✔ #421 AC1 replaceRulesets refusals and the protected main row print exact literals (2.385ms)
+✖ #421 an empty Serves fails issue-format only for an issue with a parent (26.6235ms)
+<worktree>/.artifacts/issue-421/scratch/scripts/lib/settings.test.mjs:12
+  readLiveState, readSignals, repoKind, resolvePlaceholders, rulesetNameLiteral,
+                                                             ^^^^^^^^^^^^^^^^^^
+SyntaxError: The requested module './settings.mjs' does not provide an export named 'rulesetNameLiteral'
+    at #asyncInstantiate (node:internal/modules/esm/module_job:455:21)
+    at async ModuleJob.run (node:internal/modules/esm/module_job:553:5)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.22.1
+✖ scripts\lib\settings.test.mjs (1427.2748ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 35
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1679.6355
+
+✖ failing tests:
+
+test at scripts\groundwork\bootstrap-repo.test.mjs:392:1
+✖ #421 AC1 the library literal equals the legacy apply-settings literal (0.4884ms)
+  TypeError [Error]: settingsLibrary.rulesetNameLiteral is not a function
+      at TestContext.<anonymous> (<worktree>/.artifacts/issue-421/scratch/scripts/groundwork/bootstrap-repo.test.mjs:393:66)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at scripts\groundwork\bootstrap-repo.test.mjs:425:1
+✖ #421 an empty Serves fails issue-format only for an issue with a parent (26.6235ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  '1' !== '0'
+  
+      at TestContext.<anonymous> (<worktree>/.artifacts/issue-421/scratch/scripts/groundwork/bootstrap-repo.test.mjs:431:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '1',
+    expected: '0',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\lib\settings.test.mjs:1:1
+✖ scripts\lib\settings.test.mjs (1427.2748ms)
+  'test failed'
+exit 1

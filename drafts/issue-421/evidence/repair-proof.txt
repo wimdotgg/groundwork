@@ -1,0 +1,133 @@
+R1: required_status_checks deleted from every loaded rule in u2-r1-mutant/scripts/lib/settings.mjs
+command: cd u2-r1-mutant && node --test --test-name-pattern='#421 AC3 the real settings load' scripts/lib/settings.test.mjs
+✖ #421 AC3 the real settings load with and without teamAccess matches the raw JSON files (31.4372ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 273.0751
+
+✖ failing tests:
+
+test at scripts\lib\settings.test.mjs:1049:1
+✖ #421 AC3 the real settings load with and without teamAccess matches the raw JSON files (31.4372ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+  
+    {
+      labels: [
+        {
+          color: '0e8a16',
+          description: 'Epic authorized by the owner',
+  ...
+                do_not_enforce_on_create: true,
+  -             required_status_checks: [
+  -               {
+  -                 context: 'Check',
+  -                 integration_id: 15368
+  -               },
+  -               {
+  -                 context: 'PR metadata',
+  -                 integration_id: 15368
+  -               },
+  -               {
+  -                 context: 'pr-size',
+  -                 integration_id: 15368
+  -               }
+  -             ],
+                strict_required_status_checks_policy: true
+              },
+              type: 'required_status_checks'
+            }
+          ],
+  ...
+                do_not_enforce_on_create: false,
+  -             required_status_checks: [
+  -               {
+  -                 context: 'Check',
+  -                 integration_id: 15368
+  -               },
+  -               {
+  -                 context: 'PR metadata',
+  -                 integration_id: 15368
+  -               },
+  -               {
+  -                 context: 'pr-size',
+  -                 integration_id: 15368
+  -               }
+  -             ],
+                strict_required_status_checks_policy: false
+              },
+              type: 'required_status_checks'
+            },
+            {
+  
+      at TestContext.<anonymous> (<worktree>/.artifacts/issue-421/evidence/u2-r1-mutant/scripts/lib/settings.test.mjs:1060:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: {
+      settings: { schemaVersion: 1, repository: [Object], controlRepository: [Object], teamAccess: [], security: [Object], actions: [Object], variables: [Object], environments: [Object] },
+      labels: [
+        [Object], [Object], [Object],
+        [Object], [Object], [Object],
+        [Object], [Object], [Object],
+        [Object], [Object], [Object],
+        [Object], [Object], [Object],
+        [Object], [Object], [Object]
+      ],
+      rulesets: [ [Object], [Object], [Object], [Object], [Object] ]
+    },
+    expected: {
+      settings: { schemaVersion: 1, repository: [Object], controlRepository: [Object], teamAccess: [], security: [Object], actions: [Object], variables: [Object], environments: [Object] },
+      labels: [
+        [Object], [Object], [Object],
+        [Object], [Object], [Object],
+        [Object], [Object], [Object],
+        [Object], [Object], [Object],
+        [Object], [Object], [Object],
+        [Object], [Object], [Object]
+      ],
+      rulesets: [ [Object], [Object], [Object], [Object], [Object] ]
+    },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+exit code: 1
+
+R2: base validateIssueBody filter in u2-r2-base/scripts/groundwork/bootstrap-repo.mjs
+command: cd u2-r2-base && node --test --test-name-pattern='#421 open issues are counted' scripts/groundwork/bootstrap-repo.test.mjs
+✖ #421 open issues are counted with issue-format syntax validation (8.6888ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 231.9462
+
+✖ failing tests:
+
+test at scripts\groundwork\bootstrap-repo.test.mjs:424:1
+✖ #421 open issues are counted with issue-format syntax validation (8.6888ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  '1' !== '0'
+  
+      at TestContext.<anonymous> (<worktree>/.artifacts/issue-421/evidence/u2-r2-base/scripts/groundwork/bootstrap-repo.test.mjs:436:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '1',
+    expected: '0',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+exit code: 1

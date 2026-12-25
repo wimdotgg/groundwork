@@ -1,0 +1,65 @@
+# Paused work of epic #334
+
+This branch keeps drafts, evidence and records of [epic #334](https://github.com/wimdotgg/groundwork/issues/334) while its work is on hold. It starts at `epic/334` badcc5828bd87e091c7dfa7db99a4c73d2c54a61. It is never merged, has no PR, and only `drafts/` differs from that commit. Delete it after #440.
+
+The issues win over every file here, and the live `epic/334` wins over both. **No draft was tested or reviewed on badcc58**, which is newer than every draft; there only `git apply --check` and `git am` ran, on 2026-12-25. A draft is a proposal: the task that uses it still needs its claim, its review and a full test run on the final code.
+
+## Get a draft
+
+From the root of your worktree, after the claim, with your task number:
+
+```bash
+git fetch origin drafts/334 && mkdir -p .artifacts && git archive FETCH_HEAD drafts/issue-379 | tar -x -C .artifacts
+```
+
+Then read `.artifacts/drafts/issue-379/README.md`. `.artifacts/` is ignored by Git. Gate tasks also need `drafts/gate-series`; #381 needs `drafts/issue-380`. `drafts/.gitattributes` keeps every line ending as it was; `git apply` needs that.
+
+## Folders
+
+| Folder | Task | State |
+|---|---|---|
+| `issue-379` | #379 closes stage 3 | Patch, log entry and PR text written and reviewed |
+| `issue-421` | #421 settings per project | Patch reviewed, pass |
+| `issue-424` | #424 safe kit updates | Patch reviewed, pass; 554 lines need the owner's `size-exception` or a split |
+| `issue-410` | #410 read-only Look | Contract and tests that never ran; no program |
+| `issue-380` | #380 stage 4A probes | Draft PR #479 is open; the test App was dropped, several files here are history |
+| `issue-381` | #381 approval probes | Uses the material of `issue-380` |
+| `issue-382`, `-383`, `-384`, `-385`, `-387`, `-481`, `-484`, `-485` | Gate tasks | One README each; the patches are in `gate-series` |
+| `gate-series` | Nine ordered Gate patches | Suite green on all nine together; no passed review |
+| `shared` | Stage 3 review, lane plan, owner steps, small open points, decisions made for the owner | Records |
+
+The order to resume is in the epic, "Where things stand".
+
+## Second review of the task order
+
+Due before #412 is claimed. The result will stand here.
+
+## How this branch was made
+
+On 2026-12-25 the files were copied by shell from ignored working folders into a separate clone and committed as the agent App. The repository's edit guard allows edits only on `issue/`, `epic/`, `plan/` and `sync/` branches; the coordinating session allowed this one exception under the owner's delegation, because the branch holds copies and is never merged (D-40 in `shared/decisions-for-the-owner.md`).
+
+`SHA256SUMS` lists every file with its checksum. Patches, contracts and scripts are byte for byte the originals. New text: every `README.md`, `shared/decisions-for-the-owner.md`, `shared/open-points.md`, `gate-series/reviews.md` (recovered review findings) and `issue-380/owner-page-draft.md`. Changed copies: `shared/owner-steps.md` and `shared/lanes.md` (corrected, each says where), and the files below, where machine paths became `<worktree>`:
+
+- `issue-380/draft/sitting-2.md`
+- `issue-380/s4a-prep/runbook.md`
+- `issue-421/evidence/failing-first.txt`
+- `issue-421/evidence/repair-proof.txt`
+- `shared/stage-3-review/V4/findings.md`
+
+## Left out on purpose
+
+| Left out | Why |
+|---|---|
+| Scratch clones, whole source trees, mutated copies | They are `epic/334` plus the patches |
+| Raw test logs | The totals and the failing-first output are in the READMEs or `evidence/`; every suite has to run again on the final code |
+| The 1 MB of pull request facts for the Gate replay | Public data; `gate-series/replay/collect.mjs` collects it again |
+| `build-patch.sh` of #379 | It needs whole copies of four documents; the README of #379 shows how to carry the patch to a newer base without it |
+| The first version of #383 with its own trace rules (689 lines) | Rejected: it repeated the rules of #384 |
+| The mutated control copy and the log of the Gate replay | Both can be made again with `gate-series/replay/`; the log was never stored |
+| The two settings trees for the #421 loader scripts | Copies of `.github/groundwork/`, one without the key `teamAccess`; rebuild them if the scripts are needed |
+| The full reviews of #387 and #481 | Lost; `gate-series/reviews.md` has their repair lists |
+| Earlier patch rounds and per-task duplicates of the Gate patches | Replaced by the final ones |
+| Prompts, delegation packets, run ledgers | Working files; their verdicts are in the READMEs |
+| Copies of issue and PR bodies, and their edit scripts | The live issues hold the result |
+| The manifest of the test App | The test App was dropped (D-38, D-39) |
+| The coordinating session's own notes and chat | Private; its decisions are in `shared/decisions-for-the-owner.md` |

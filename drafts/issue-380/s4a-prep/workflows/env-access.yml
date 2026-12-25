@@ -1,0 +1,13 @@
+name: env-access
+on:
+  push:
+    branches: [probe/380-env-access]
+permissions: {}
+jobs:
+  env-access:
+    runs-on: ubuntu-latest
+    environment: main
+    steps:
+      - env:
+          HAS_KEY: ${{ secrets.KEEPER_APP_KEY != '' }}
+        run: echo "$HAS_KEY"
