@@ -1,5 +1,5 @@
 import { GitHubError, apiPath } from './github.mjs';
-import { criterionIds, findFooterBreak, hasMarker, parseSections, stripCommentsAndFences, unclosedComment } from './markdown.mjs';
+import { criterionIds, findFooterBreak, hasMarker, hasMarkerLine, parseSections, stripCommentsAndFences, unclosedComment } from './markdown.mjs';
 import { normalizeLabel, sameLogin, validLabels } from './trust.mjs';
 
 /** @typedef {'Epic'|'Feature'|'Bug'|'Chore'|'Spike'} IssueType */
@@ -211,7 +211,7 @@ function footersIn(lines) {
   return footers;
 }
 
-function footerAnalysis(body) {
+export function footerAnalysis(body) {
   const text = String(body ?? '').replaceAll('\0', '').replace(/\r\n?/g, '\n');
   const lines = text.split('\n');
   // Sentinels locate where an unclosed comment or fence starts in one scan.
@@ -245,7 +245,7 @@ export function parseFooter(body) {
 export function footerRefusal(body, number) {
   const analysis = footerAnalysis(body);
   if (analysis.footer) return null;
-  const latest = `keep the footer of the session named in the newest claim or takeover comment on the PR; repair with \`node scripts/agent/token.mjs exec -- gh pr edit ${number} --body-file <file>\``;
+  const latest = `keep the footer of the session named in the newest claim or takeover comment on the PR; repair with \`node scripts/agent/token.mjs exec -- gh pr edit ${number} --body-file <file>\`; then rerun the command`;
   if (analysis.visible > 1) {
     return `PR #${number} has ${analysis.visible} visible Agent footers; keep one, as the last lines; ${latest}`;
   }
@@ -536,7 +536,7 @@ async function loadPullFacts(client, repoRef, number, config) {
     merged: Boolean(newest.merged_at) || newest.merged === true,
     draft: newest.draft === true,
     inMergeQueue: state === 'open' && await isInMergeQueue(client, repoRef, newest.number),
-    released: hasMarker(newest.body ?? '', 'released'),
+    released: hasMarkerLine(newest.body ?? '', 'released'),
     headRepo: newest.head?.repo?.full_name ?? '',
     labels: (newest.labels ?? []).map(labelName).filter(Boolean),
     createdAt: newest.created_at,
