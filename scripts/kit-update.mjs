@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmod, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { CONFIG_DIR, loadConfig, repoRoot } from './lib/config.mjs';
@@ -48,6 +48,8 @@ export const UNMODIFIED_ONLY_PATHS = ['.github/dependabot.yml', '.claude/setting
 /** Copied only into a project that has no such file; an existing one is never touched. */
 export const CREATE_ONLY_PATHS = ['.github/workflows/deploy.yml'];
 
+// Git reads a path argument as a pattern, so `[a].mjs` would also name a project's `a.mjs`.
+const LITERAL_PATHS = '--literal-pathspecs';
 const TAG_PATTERN = /^v(\d+)\.(\d+)\.(\d+)$/;
 const BRANCH_PATTERN = /^issue\/\d+$/;
 const KIT_VERSION_PATH = `${CONFIG_DIR}/kit-version.txt`;
@@ -150,13 +152,43 @@ function compareTags(left, right) {
   return index === -1 ? 0 : leftParts[index] - rightParts[index];
 }
 
-async function readLocal(root, filePath) {
+/** Whether `content` is the tag's blob, byte for byte or after CRLF became LF (a Windows checkout). */
+function matchesBlob(content, entry) {
+  if (entry === undefined) return false;
+  const unix = Buffer.from(content.toString('latin1').replaceAll('\r\n', '\n'), 'latin1');
+  return [content, unix].some((candidate) => gitBlobSha(candidate) === entry.sha);
+}
+
+async function lstatOrNull(target) {
   try {
-    return await readFile(path.join(root, filePath));
+    return await lstat(target);
   } catch (error) {
     if (error.code === 'ENOENT') return null;
     throw error;
   }
+}
+
+/**
+ * Never follows a link. "other" (a link, a directory at a file path, a file as a parent) is never read or written through.
+ * @returns {Promise<{ state: 'missing' | 'other' } | { state: 'file', content: Buffer, mode: number }>}
+ */
+async function inspectLocal(root, filePath) {
+  const segments = filePath.split('/');
+  for (let length = 1; length < segments.length; length += 1) {
+    const parent = await lstatOrNull(path.join(root, ...segments.slice(0, length)));
+    if (parent === null) return { state: 'missing' };
+    if (!parent.isDirectory()) return { state: 'other' };
+  }
+  const target = path.join(root, filePath);
+  const info = await lstatOrNull(target);
+  if (info === null) return { state: 'missing' };
+  if (!info.isFile()) return { state: 'other' };
+  return { state: 'file', content: await readFile(target), mode: info.mode & 0o777 };
+}
+
+async function readLocal(root, filePath) {
+  const local = await inspectLocal(root, filePath);
+  return local.state === 'file' ? local.content : null;
 }
 
 function controlPath({ org, controlRepo }, suffix) {
@@ -200,10 +232,10 @@ async function readBlob(client, control, entry) {
  */
 function classify({ filePath, local, oldTree }) {
   if (isKitPath(filePath)) return { copy: true, skipped: false };
-  if (CREATE_ONLY_PATHS.includes(filePath)) return { copy: local === null, skipped: false };
+  if (CREATE_ONLY_PATHS.includes(filePath)) return { copy: local.state === 'missing', skipped: false };
   if (!UNMODIFIED_ONLY_PATHS.includes(filePath)) return { copy: false, skipped: false };
   const oldEntry = oldTree.get(filePath);
-  const untouched = local === null ? oldEntry === undefined : oldEntry?.sha === gitBlobSha(local);
+  const untouched = local.state === 'missing' ? oldEntry === undefined : local.state === 'file' && matchesBlob(local.content, oldEntry);
   return { copy: untouched, skipped: !untouched };
 }
 
@@ -212,16 +244,16 @@ async function planFileWrites({ client, control, root, oldTree, newTree }) {
   const writes = new Map();
   const skipped = [];
   for (const entry of newTree.values()) {
-    const local = await readLocal(root, entry.path);
+    const local = await inspectLocal(root, entry.path);
     const { copy, skipped: wasSkipped } = classify({ filePath: entry.path, local, oldTree });
     if (wasSkipped) skipped.push(entry.path);
-    if (!copy || (local !== null && gitBlobSha(local) === entry.sha)) continue;
+    if (!copy || (local.state === 'file' && gitBlobSha(local.content) === entry.sha)) continue;
     writes.set(entry.path, { content: await readBlob(client, control, entry), executable: entry.mode === EXECUTABLE_MODE });
   }
   const removals = [];
   for (const filePath of new Set([...oldTree.keys(), ...newTree.keys()])) {
     const stale = isKitPath(filePath) ? oldTree.has(filePath) && !newTree.has(filePath) : isExcludedPath(filePath);
-    if (stale && (await readLocal(root, filePath)) !== null) removals.push(filePath);
+    if (stale && (await inspectLocal(root, filePath)).state !== 'missing') removals.push(filePath);
   }
   return { writes, removals, skipped };
 }
@@ -238,28 +270,27 @@ async function planConfigMerge({ client, control, root, oldTree, newTree }) {
   return { content: Buffer.from(`${JSON.stringify(merged, null, 2)}\n`), executable: false };
 }
 
-function ignoreMissing(error) {
-  if (error.code === 'ENOENT') return [];
-  throw error;
-}
-
 /** Copies the tag's `ci.yml` with its local reusable-workflow references pinned, as `bootstrap` writes it (13.1). */
 async function planCiWorkflow({ client, control, root, newTree, writes, pinTarget }) {
   if (!newTree.has(CI_WORKFLOW_PATH)) return;
   const original = await readBlob(client, control, newTree.get(CI_WORKFLOW_PATH));
   const content = Buffer.from(pinLocalReferences({ text: original.toString('utf8'), ...pinTarget }));
-  const local = await readLocal(root, CI_WORKFLOW_PATH);
-  if (local !== null && content.equals(local)) return;
+  const local = await inspectLocal(root, CI_WORKFLOW_PATH);
+  if (local.state === 'file' && content.equals(local.content)) return;
   writes.set(CI_WORKFLOW_PATH, { content, executable: newTree.get(CI_WORKFLOW_PATH).mode === EXECUTABLE_MODE });
 }
 
 /** Rewrites the pins of every project workflow, on top of the copy this run already plans for it. */
 async function planPinRewrites({ root, writes, pinTarget }) {
-  const names = (await readdir(path.join(root, WORKFLOWS_DIR)).catch(ignoreMissing)).filter((name) => name.endsWith('.yml'));
+  const directory = path.join(root, WORKFLOWS_DIR);
+  // A link or file in its place is not listed; a planned write under it is refused by the audit.
+  if (!(await lstatOrNull(directory))?.isDirectory()) return;
+  const names = (await readdir(directory)).filter((name) => name.endsWith('.yml'));
   for (const name of names) {
     const filePath = `${WORKFLOWS_DIR}/${name}`;
     const planned = writes.get(filePath);
     const current = planned?.content ?? (await readLocal(root, filePath));
+    if (current === null) continue;
     const rewritten = Buffer.from(rewritePins({ text: current.toString('utf8'), ...pinTarget }));
     if (rewritten.equals(current)) continue;
     writes.set(filePath, { content: rewritten, executable: planned?.executable ?? false });
@@ -291,43 +322,115 @@ async function isAheadOfRemote(git, branch) {
   return Number((await git(['rev-list', '--count', `${remoteRef}..HEAD`])).trim()) > 0;
 }
 
-async function exists(root, filePath) {
-  try {
-    await stat(path.join(root, filePath));
-    return true;
-  } catch (error) {
-    if (error.code === 'ENOENT') return false;
-    throw error;
+/** `git ls-files -v` tag by path; a path with no entry is untracked. Never lists the whole index (output limit). */
+async function trackedTags(git, filePaths) {
+  if (filePaths.length === 0) return new Map();
+  const listing = await git([LITERAL_PATHS, 'ls-files', '-v', '-z', '--', ...filePaths]);
+  return new Map(listing.split('\0').filter(Boolean).map((entry) => [entry.slice(2), entry[0]]));
+}
+
+const blockedConflict = (filePath) => `${filePath}: a directory, link or other non-file is in the way; move it away, then rerun`;
+
+function refusal(conflicts) {
+  const lines = [...conflicts].sort().map((line) => `  ${line}`);
+  return new KitUpdateRefusal(['Nothing was changed. Fix these conflicts, then rerun:', ...lines].join('\n'));
+}
+
+/** Checked before anything reads them: a directory or link there would fail as a bare read error or be followed. */
+async function requireRegularStateFiles(root) {
+  const conflicts = [];
+  for (const filePath of [CONFIG_PATH, KIT_VERSION_PATH]) {
+    if ((await inspectLocal(root, filePath)).state === 'other') conflicts.push(blockedConflict(filePath));
   }
+  if (conflicts.length > 0) throw refusal(conflicts);
+}
+
+/** Each path with what the disk, Git and the two tags say about it. */
+async function describePaths({ root, git, filePaths, trees }) {
+  const files = await Promise.all(filePaths.map(async (filePath) => ({ filePath, local: await inspectLocal(root, filePath) })));
+  const gitTags = await trackedTags(git, files.filter(({ local }) => local.state === 'file').map(({ filePath }) => filePath));
+  return files.map(({ filePath, local }) => ({
+    filePath,
+    local,
+    gitTag: gitTags.get(filePath),
+    isKitContent: local.state === 'file' && [trees.baselines, trees.newTree].some((tree) => matchesBlob(local.content, tree.get(filePath))),
+    isInOldTree: trees.baselines.has(filePath),
+    isInNewTree: trees.newTree.has(filePath),
+  }));
+}
+
+/** Any tag but `H` (skip-worktree, assume-unchanged) means `status` would not have shown a local edit. */
+const isHidden = ({ gitTag }) => gitTag !== undefined && gitTag !== 'H';
+const hiddenConflict = (filePath) =>
+  `${filePath}: Git hides local edits to it; run git update-index --no-skip-worktree --no-assume-unchanged ${filePath}, then rerun`;
+
+function auditWrite(audit, file) {
+  const { filePath, local, gitTag, isKitContent, isInOldTree, isInNewTree } = file;
+  if (local.state === 'missing') audit.createdPaths.push(filePath);
+  else if (local.state === 'other') audit.conflicts.push(blockedConflict(filePath));
+  else if (isHidden(file)) audit.conflicts.push(hiddenConflict(filePath));
+  else if (gitTag === undefined && !isKitContent) {
+    audit.conflicts.push(`${filePath}: untracked file that matches neither tag; commit it or move it away, then rerun`);
+  } else if (gitTag === undefined) audit.restorePoints.push({ filePath, content: local.content, mode: local.mode });
+  else if (isKitPath(filePath) && isInNewTree && !isInOldTree && !isKitContent) {
+    audit.conflicts.push(`${filePath}: tracked file the kit now uses under this name; rename it, commit, then rerun`);
+  }
+}
+
+/** An untracked removal makes `git add` fail, so rollback needs its bytes too. */
+function auditRemoval(audit, file) {
+  const { filePath, local, gitTag } = file;
+  if (local.state === 'other') audit.conflicts.push(blockedConflict(filePath));
+  else if (isHidden(file)) audit.conflicts.push(hiddenConflict(filePath));
+  else if (gitTag === undefined) audit.restorePoints.push({ filePath, content: local.content, mode: local.mode });
+}
+
+/** Sorts the plan's paths before anything is written, and throws every conflict at once. */
+async function auditPlan({ root, git, writes, removals, trees }) {
+  const files = await describePaths({ root, git, filePaths: [...writes.keys(), ...removals], trees });
+  const audit = { conflicts: [], restorePoints: [], createdPaths: [] };
+  for (const file of files.slice(0, writes.size)) auditWrite(audit, file);
+  for (const file of files.slice(writes.size)) auditRemoval(audit, file);
+  if (audit.conflicts.length > 0) throw refusal(audit.conflicts);
+  return audit;
+}
+
+const oneLine = (text) => text.replace(/\s*\r?\n\s*/g, ' ');
+
+async function restoreFile(root, { filePath, content, mode }) {
+  const target = path.join(root, filePath);
+  await mkdir(path.dirname(target), { recursive: true });
+  await writeFile(target, content);
+  await chmod(target, mode);
 }
 
 /**
- * Undoes a failed run. The tree was clean, so `reset` restores everything the plan touched that existed; only paths
- * the plan created are cleaned (ignored ones included), never anything that was already there.
+ * Undoes a failed run and returns the error to throw. `reset` restores what Git tracks; created paths are cleaned
+ * and untracked files it overwrote or removed are written back. Every step runs even when an earlier one failed.
  */
-async function restoreTree({ git, createdPaths }) {
-  await git(['reset', '--hard', 'HEAD']);
-  if (createdPaths.length > 0) await git(['clean', '-fdx', '--', ...createdPaths]);
+async function rollBack({ root, git, plan, error }) {
+  const steps = [() => git(['reset', '--hard', plan.head])];
+  if (plan.createdPaths.length > 0) steps.push(() => git([LITERAL_PATHS, 'clean', '-fdx', '--', ...plan.createdPaths]));
+  steps.push(...plan.restorePoints.map((point) => () => restoreFile(root, point)));
+  const failures = [];
+  for (const step of steps) await step().catch((failure) => failures.push(failure));
+  if (failures.length === 0) {
+    return new Error(`${error.message}; the tree was restored, fix the cause and rerun`, { cause: error });
+  }
+  const message = `${error.message}; restoring the tree also failed: ${failures.map((failure) => failure.message).join('; ')}`;
+  return new AggregateError([error, ...failures], oneLine(message));
 }
 
 async function commitPlan({ root, git, publish, plan, tag }) {
-  const paths = [...plan.writes.keys(), ...plan.removals];
-  const createdPaths = [];
-  for (const filePath of plan.writes.keys()) {
-    if (!(await exists(root, filePath))) createdPaths.push(filePath);
-  }
+  // Rollback resets to this commit, not `HEAD`: `publish` can fail after its commit landed.
+  const head = (await git(['rev-parse', 'HEAD'])).trim();
   try {
     await applyPlan({ root, ...plan });
     // --force: a plan path the project gitignores would otherwise make `add` fail.
-    await git(['add', '-A', '--force', '--', ...paths]);
+    await git([LITERAL_PATHS, 'add', '-A', '--force', '--', ...plan.writes.keys(), ...plan.removals]);
     await publish(['git', 'commit', '-m', `chore(kit): update to ${tag}`]);
   } catch (error) {
-    try {
-      await restoreTree({ git, createdPaths });
-    } catch (restoreError) {
-      throw new AggregateError([error, restoreError], `${error.message}; restoring the tree also failed: ${restoreError.message}`);
-    }
-    throw error;
+    throw await rollBack({ root, git, plan: { ...plan, head }, error });
   }
 }
 
@@ -335,6 +438,14 @@ async function readCurrentTag(root) {
   const text = (await readLocal(root, KIT_VERSION_PATH))?.toString('utf8').trim();
   if (parseTag(text) === null) throw new KitUpdateRefusal(`${KIT_VERSION_PATH} does not hold a vX.Y.Z tag`);
   return text;
+}
+
+/** The old tag's files by path, `ci.yml` as the old kit wrote it (pinned to the old tag), to tell project edits from kit content. */
+async function readBaselines({ client, control, oldTree, pinTarget }) {
+  const oldCi = oldTree.get(CI_WORKFLOW_PATH);
+  if (oldCi === undefined) return oldTree;
+  const text = (await readBlob(client, control, oldCi)).toString('utf8');
+  return new Map(oldTree).set(CI_WORKFLOW_PATH, { sha: gitBlobSha(Buffer.from(pinLocalReferences({ text, ...pinTarget }))) });
 }
 
 /**
@@ -346,6 +457,7 @@ async function readCurrentTag(root) {
  */
 export async function run({ root, tag, client, git, publish }) {
   if (parseTag(tag) === null) throw new KitUpdateRefusal(`${tag ?? '(none)'} is not a vX.Y.Z tag; ${USAGE}`);
+  await requireRegularStateFiles(root);
   const { org, controlRepo } = await loadConfig({ root });
   const control = { org, controlRepo };
   const branch = await requireCleanIssueBranch(git);
@@ -366,7 +478,9 @@ export async function run({ root, tag, client, git, publish }) {
   await planPinRewrites({ root, writes, pinTarget });
   writes.set(KIT_VERSION_PATH, { content: Buffer.from(`${tag}\n`), executable: false });
 
-  await commitPlan({ root, git, publish, plan: { writes, removals }, tag });
+  const baselines = await readBaselines({ client, control, oldTree, pinTarget: { ...pinTarget, tag: currentTag, tagSha: currentTagSha } });
+  const audit = await auditPlan({ root, git, writes, removals, trees: { baselines, newTree } });
+  await commitPlan({ root, git, publish, plan: { writes, removals, ...audit }, tag });
   await publish(['git', 'push', 'origin', branch]);
   return { ok: true, tag, changed: [...writes.keys(), ...removals].sort(), skipped: skipped.sort() };
 }
