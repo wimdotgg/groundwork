@@ -871,9 +871,11 @@ test('parseFooter rejects an only footer hidden by an unclosed comment or fence'
 
 test('parseFooter rejects a second footer in the hidden tail and multiple visible footers', () => {
   for (const opener of ['<!-- note', '~~~']) {
-    const body = `text\n${VISIBLE_FOOTER}\n${opener}\n${OTHER_FOOTER}`;
-    assert.equal(parseFooter(body), null, opener);
-    assert.match(model.footerRefusal(body, 7), /second Agent footer.*keep one/);
+    for (const breakLine of ['---', ' ---', '--- ']) {
+      const body = `text\n${VISIBLE_FOOTER}\n${opener}\n${breakLine}\nAgent: a/b · session other`;
+      assert.equal(parseFooter(body), null, `${opener} ${breakLine}`);
+      assert.match(model.footerRefusal(body, 7), /second Agent footer.*keep one/);
+    }
   }
   for (const body of [`text\n---\nAgent: a/b · session one\nAgent: a/b · session two`, `text\n${VISIBLE_FOOTER}\n${OTHER_FOOTER}`]) {
     assert.equal(parseFooter(body), null);
@@ -910,6 +912,6 @@ test('parseFooter keeps honest template, marker, prose, table, rule and CRLF bod
 
 test('footerRefusal explains a missing footer in one line', () => {
   const refusal = model.footerRefusal('text', 7);
-  assert.match(refusal, /no Agent footer at its end.*newest claim or takeover comment.*gh pr edit 7 --body-file <file>/);
+  assert.match(refusal, /no Agent footer at its end outside comments and fences.*newest claim or takeover comment.*gh pr edit 7 --body-file <file>/);
   assert.equal(refusal.includes('\n'), false);
 });

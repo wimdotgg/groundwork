@@ -131,6 +131,8 @@ test('AC6: an unclosed comment in a State field is refused before any write', as
   const cases = [
     { ...FIELDS, Done: '<!-- hidden' },
     { ...FIELDS, Done: 'prefix <!-- hidden', Next: '-->' },
+    { ...FIELDS, Done: '<!-->', Next: '-->' },
+    { ...FIELDS, Done: 'before\n```\nhidden' },
   ];
   for (const fields of cases) {
     const env = setup();
@@ -141,7 +143,7 @@ test('AC6: an unclosed comment in a State field is refused before any write', as
       assert.equal(existsSync(file), true);
     });
   }
-  const fields = { ...FIELDS, Done: '`<!-- groundwork:x -->` <!--> <!--->' };
+  const fields = { ...FIELDS, Done: '`<!-- groundwork:x -->`\n```\nhidden\n```' };
   await withInput({ fields, journal: 'ok' }, async (file) => {
     assert.equal((await run(setup(), options(file))).checkpoint, 3);
   });
@@ -371,6 +373,8 @@ test('takeover repairs leave the new session with one usable visible footer', as
     { body: `${PR_BODY.replace(FOOTER, oldFooter)}\n<!-- forgotten`, expected: /2 visible Agent footers/ },
     { body: `${PR_BODY.replace(FOOTER, oldFooter)}\n<!--\nclosed\n-->`, expected: /second Agent footer hidden by an unclosed comment/,
       close: (text) => text.replace('closed\n', 'closed\n-->\n') },
+    { body: `${PR_BODY.replace(FOOTER, oldFooter)}\n<!--\n ---\n-->`, expected: /second Agent footer hidden by an unclosed comment/,
+      close: (text) => text.replace(' ---\n', '-->\n---\n') },
   ];
   for (const { body, expected, close = (text) => text } of cases) {
     const pull = { number: 5, draft: true, created_at: '2020-01-01T00:00:00Z', head: { ref: 'issue/87', repo: { full_name: 'o/r' } }, user: { login: 'agent' }, body };

@@ -221,7 +221,7 @@ function footerAnalysis(body) {
   const tailStart = sentinels.at(-1) === lines.length ? -1 : sentinels.at(-1);
   const visibleLines = stripped.filter((line) => !SENTINEL.test(line));
   const visible = footersIn(visibleLines);
-  const hidden = footersIn(tailStart === -1 ? [] : lines.slice(tailStart));
+  const hidden = footersIn(tailStart === -1 ? [] : lines.slice(tailStart).map((line) => line.trim()));
   const comment = tailStart === -1 ? null : unclosedComment(text);
   const footer = visible.length === 1 && hidden.length === 0 && findFooterBreak(visibleLines) !== -1 ? visible[0] : null;
   return { footer, visible: visible.length, hidden: hidden.length, tailStart, kind: comment ? 'comment' : 'fence' };
@@ -257,7 +257,7 @@ export function footerRefusal(body, number) {
     }
     return `PR #${number} has Agent footer text only in an unclosed ${analysis.kind} starting on body line ${analysis.tailStart + 1}; ${repair}`;
   }
-  return `PR #${number} has no Agent footer at its end; end the body with a line --- and a line Agent: <model>/<harness> · session <id>; ${latest}`;
+  return `PR #${number} has no Agent footer at its end outside comments and fences; end the body with a line --- and a line Agent: <model>/<harness> · session <id>; ${latest}`;
 }
 
 /**

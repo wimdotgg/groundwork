@@ -8,7 +8,7 @@ import { CONFIG_DIR, ConfigError, loadConfig, repoRoot } from '../lib/config.mjs
 import { apiPath, currentRepo, createClient, GitHubError, repoFromEnv } from '../lib/github.mjs';
 import { DEFAULT_BASE, footerRefusal, isValidSessionId, parseFooter } from '../lib/issue-model.mjs';
 import {
-  fillTemplate, parseSections, parseStateSection, replaceSection, templatePlaceholders,
+  fillTemplate, parseSections, parseStateSection, replaceSection, stripCommentsAndFences, templatePlaceholders,
 } from '../lib/markdown.mjs';
 import './token.mjs'; // exits on an unsupported Node before the script runs
 
@@ -27,7 +27,9 @@ export class CheckpointError extends Error {
   }
 }
 
-const hasUnclosedComment = (text) => text.replace(/<!--(?:-?>|[\s\S]*?-->)/g, ' ').includes('<!--');
+const hasUnclosedComment = (text) => text.replace(/<!--[\s\S]*?-->/g, ' ').includes('<!--');
+const hasUnclosedBlock = (text) => hasUnclosedComment(text)
+  || !stripCommentsAndFences(`x${text}\nEND`).endsWith('END');
 
 function parseInput(text) {
   let input;
@@ -47,8 +49,10 @@ function parseInput(text) {
   }
   const splitters = STATE_FIELDS.filter((name) => fields[name].split(/\r?\n/).some((line) => line === FOOTER_BREAK || line.startsWith('## ')));
   if (splitters.length > 0) throw new CheckpointError(`input fields would split the State section: ${splitters.join(', ')}`);
-  const comments = STATE_FIELDS.filter((name) => hasUnclosedComment(fields[name]));
-  if (comments.length > 0) throw new CheckpointError(`input fields have an unclosed comment: ${comments.join(', ')}; close or remove the comment`);
+  const comments = STATE_FIELDS.filter((name) => hasUnclosedBlock(fields[name]));
+  if (comments.length > 0) {
+    throw new CheckpointError(`input fields have an unclosed comment or code fence: ${comments.join(', ')}; close or remove the comment or fence`);
+  }
   return { fields, journal: input.journal.trim() };
 }
 
