@@ -224,7 +224,13 @@ export function footerAnalysis(body) {
   const hidden = footersIn(tailStart === -1 ? [] : lines.slice(tailStart).map((line) => line.trim()));
   const comment = tailStart === -1 ? null : unclosedComment(text);
   const footer = visible.length === 1 && hidden.length === 0 && findFooterBreak(visibleLines) !== -1 ? visible[0] : null;
-  return { footer, visible: visible.length, hidden: hidden.length, tailStart, kind: comment ? 'comment' : 'fence' };
+  const sessions = [...visible, ...hidden].map((found) => found.session);
+  return { footer, visible: visible.length, hidden: hidden.length, sessions, tailStart, kind: comment ? 'comment' : 'fence' };
+}
+
+/** @returns {string[]} every session a footer names, visible before hidden: an unreadable footer must still hold its task */
+export function footerSessions(body) {
+  return footerAnalysis(body).sessions;
 }
 
 /**
@@ -245,7 +251,7 @@ export function parseFooter(body) {
 export function footerRefusal(body, number) {
   const analysis = footerAnalysis(body);
   if (analysis.footer) return null;
-  const latest = `keep the footer of the session named in the newest claim or takeover comment on the PR; repair with \`node scripts/agent/token.mjs exec -- gh pr edit ${number} --body-file <file>\`; then rerun the command`;
+  const latest = `keep the footer of the session named in the newest claim or takeover comment on the PR, or of the session that opened the PR when it has no such comment; repair with \`node scripts/agent/token.mjs exec -- gh pr edit ${number} --body-file <file>\`; then rerun the command`;
   if (analysis.visible > 1) {
     return `PR #${number} has ${analysis.visible} visible Agent footers; keep one, as the last lines; ${latest}`;
   }

@@ -451,6 +451,32 @@ test('AC5: a session holding a draft PR on another issue is refused with exit 1 
   assert.deepEqual(calls, [], 'no request beyond the draft PR listing (paginate)');
 });
 
+const OWN_UNREADABLE = [
+  ['the first of two visible footers', `${FOOTER}\n${foreignFooter}`],
+  ['the second of two visible footers', `${foreignFooter}\n${FOOTER}`],
+  ['behind an unclosed comment', `${foreignFooter}\n<!-- open\n${FOOTER}`],
+  ['behind an unclosed fence', `${foreignFooter}\n\`\`\`\n${FOOTER}`],
+];
+
+test('a draft whose unreadable footer names this session is held, with the repair', async () => {
+  for (const [name, body] of OWN_UNREADABLE) {
+    const held = pullOf({ number: 20, head: { ref: 'issue/9', repo: { full_name: 'o/r' } }, body });
+    const { client, calls } = recordingClient({ [OPEN_PULLS]: ok([held]) });
+    const outcome = await run(client);
+    assert.equal(outcome.exitCode, EXIT_ERROR, name);
+    assert.match(outcome.reason, /holds draft PR #20;.*PR #20 has .*footer.*gh pr edit 20 --body-file <file>/, name);
+    assert.deepEqual(calls, [], name);
+  }
+});
+
+test('a session named only in a quoted footer can claim', async () => {
+  for (const quote of [`<!--\n${FOOTER}\n-->`, `\`\`\`\n${FOOTER}\n\`\`\``]) {
+    const other = pullOf({ number: 20, head: { ref: 'issue/9', repo: { full_name: 'o/r' } }, body: `${quote}\n${foreignFooter}` });
+    const { client } = recordingClient({ ...creationRoutes, [OPEN_PULLS]: ok([other]) });
+    assert.equal((await run(client)).exitCode, EXIT_CLAIMED, quote);
+  }
+});
+
 test('AC5: another session\'s draft PR and this session\'s ready PR do not block the claim', async () => {
   const others = [
     pullOf({ number: 20, head: { ref: 'issue/9', repo: { full_name: 'o/r' } }, body: `x\n\n${foreignFooter}\n` }),
@@ -544,6 +570,28 @@ test('a quoted released marker neither releases another draft nor enables takeov
   const { client, calls } = recordingClient({ ...takeoverRoutes, [ISSUE_PULLS]: ok([quoted]), [PR_COMMENTS]: ok(comments) });
   assert.equal((await run(client)).exitCode, EXIT_HELD);
   assert.deepEqual(mutationKeys(calls), []);
+});
+
+test('a live PR with an unreadable footer exits 1 with its repair, a readable foreign one exits 3', async () => {
+  const comments = [{ user: { login: AGENT_LOGIN }, created_at: NOW.toISOString() }];
+  const labelled = { number: 7, title: 'Build the thing', type: { name: 'Feature' }, labels: [{ name: 'needs-decision' }] };
+  const unreadable = `${OLD_FOOTER}\n${FOOTER}`;
+  const takeover = ok({ tree: { sha: 'head-tree' }, message: 'chore(claim): #7 takeover [session other]', committer: { date: NOW.toISOString() } });
+  const cases = [
+    ['fresh lease', unreadable, { [PR_COMMENTS]: ok(comments) }, EXIT_ERROR],
+    ['needs-decision', unreadable, { 'GET /repos/o/r/issues/7': ok(labelled) }, EXIT_ERROR],
+    ['recent takeover', unreadable, { [HEAD_COMMIT]: takeover }, EXIT_HELD],
+    ['readable', OLD_FOOTER, { [PR_COMMENTS]: ok(comments) }, EXIT_HELD],
+  ];
+  for (const [name, body, routes, exitCode] of cases) {
+    const pull = pullOf({ created_at: STALE_PULL.created_at, body });
+    const { client, calls } = recordingClient({ ...takeoverRoutes, [ISSUE_PULLS]: ok([pull]), ...routes });
+    const outcome = await run(client);
+    assert.equal(outcome.exitCode, exitCode, name);
+    assert.deepEqual(mutationKeys(calls), [], name);
+    if (exitCode === EXIT_HELD) continue;
+    assert.match(outcome.reason, /PR #12 has 2 visible Agent footers.*gh pr edit 12 --body-file <file>/, name);
+  }
 });
 
 test('AC2: a rejected ref update (422, 403 or a non-200 success) exits 3, posts nothing and changes no PR', async () => {

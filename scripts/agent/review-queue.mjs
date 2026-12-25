@@ -1,12 +1,12 @@
 import { parseArgs } from 'node:util';
 import { GitHubError, apiPath, createClient, currentRepo, repoFromEnv } from '../lib/github.mjs';
 import { loadConfig, repoRoot } from '../lib/config.mjs';
-import { parseFooter } from '../lib/issue-model.mjs';
+import { footerRefusal, footerSessions, parseFooter } from '../lib/issue-model.mjs';
 import { sameLogin } from '../lib/trust.mjs';
 import { dependabotCommitsAreTrusted, dependabotUpdateType, loadCommitFacts } from '../ci/pr-metadata.mjs';
 import './token.mjs'; // exits on an unsupported Node before the script runs
 
-/** @typedef {{ number: number, title: string, session: string|null }} ReviewEntry   session: the PR footer's, null without a footer */
+/** @typedef {{ number: number, title: string, session: string|null, reason?: string }} ReviewEntry   session: the PR footer's, null when none is readable */
 /** @typedef {{ number: number, title: string }} DependabotEntry */
 
 const REPO_PATH = '/repos/{owner}/{repo}';
@@ -61,6 +61,10 @@ function targetsDefaultBranch(pull) {
 
 async function awaitsReview(client, repoRef, { pull, config }) {
   const session = parseFooter(pull.body)?.session ?? null;
+  // No review clears a footer that names a session but cannot be read: its author may be the reviewer.
+  if (session === null && footerSessions(pull.body).length > 0) {
+    return { number: pull.number, title: pull.title, session, reason: footerRefusal(pull.body, pull.number) };
+  }
   const reviews = await client.paginate(apiPath(`${REPO_PATH}/pulls/{number}/reviews`, { ...repoRef, number: pull.number }));
   const reviewedElsewhere = reviews.some((review) => {
     const reviewer = reviewerSession(review, { config, headSha: pull.head.sha });
@@ -111,7 +115,7 @@ export async function reviewQueue(client, repoRef, { config }) {
 export function formatOutput({ review, dependabot }, { json }) {
   if (json) return JSON.stringify({ ok: true, review, dependabot });
   const lines = [
-    ...review.map((entry) => `review #${entry.number}: ${entry.title}${entry.session ? ` [session ${entry.session}]` : ''}`),
+    ...review.map((entry) => `review #${entry.number}: ${entry.title}${entry.session ? ` [session ${entry.session}]` : ''}${entry.reason ? ` (${entry.reason})` : ''}`),
     ...dependabot.map((entry) => `enqueue #${entry.number}: ${entry.title}`),
   ];
   return lines.length > 0 ? lines.join('\n') : 'nothing to review';
