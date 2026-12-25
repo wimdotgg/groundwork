@@ -677,7 +677,7 @@ test('#366 AC5: GitHub read-back exposes only the enabled undeclared parameter a
   const rows = compareStates(desired, live, { repoKind: 'control', config: CONFIG, signals: SIGNALS });
   const parameter = 'main.rules.pull_request.require_extra_approval_for_unattributed_changes';
   assert.deepEqual(rows.filter((entry) => entry.result !== 'match').map((entry) => entry.key).sort(), [
-    'main.bypass_actors', parameter,
+    'main.bypass_actors', 'main.rules.pull_request', parameter,
   ]);
   assert.equal(find(rows, 'rulesets', 'main.bypass_actors').result, 'unreadable');
   const extra = find(rows, 'rulesets', parameter);
@@ -701,7 +701,7 @@ test('#366 AC5: an undeclared zero is extra while empty and off parameters stay 
   }];
   const rows = compareStates(desired, live, { repoKind: 'control', config: CONFIG, signals: SIGNALS });
   assert.deepEqual(rows.filter((entry) => entry.result !== 'match').map((entry) => entry.key), [
-    'main.rules.pull_request.zero',
+    'main.rules.pull_request', 'main.rules.pull_request.zero',
   ]);
   assert.equal(find(rows, 'rulesets', 'main.rules.pull_request.zero').live, 0);
 });
@@ -1116,5 +1116,150 @@ test('#421 AC3 an extra-approval pull_request parameter loads unchanged and is c
     const live = liveState();
     live.rulesets.value[0].rules = [{ type: 'pull_request', parameters }];
     assert.equal(find(compareDesired(desired, live), 'rulesets', 'main.rules.pull_request').result, result);
+  }
+});
+
+/** The desired state with and without teamAccess: both settings shapes must classify drift alike. */
+function desiredShapes() {
+  const without = desiredState();
+  delete without.settings.teamAccess;
+  return [desiredState(), without];
+}
+
+const PULL_REQUEST_KEY = 'main.rules.pull_request';
+const DECLARED_PULL_REQUEST = {
+  type: 'pull_request',
+  parameters: { required_approving_review_count: 0, require_code_owner_review: true, dismissal_restriction: { enabled: false } },
+};
+const livePullRequest = (parameters = {}) => ({ ...DECLARED_PULL_REQUEST, parameters: { ...DECLARED_PULL_REQUEST.parameters, ...parameters } });
+const READ_ONLY_KEYS = ['ruleset_id', 'ruleset_source', 'ruleset_source_type'];
+
+function mainRulesetRows({ desiredRule = DECLARED_PULL_REQUEST, liveRule = livePullRequest(), conditions }, desired = desiredState()) {
+  desired.rulesets[0].rules = [desiredRule];
+  const live = liveState();
+  live.rulesets.value[0].rules = [liveRule];
+  Object.assign(live.rulesets.value[0].conditions, conditions);
+  return compareDesired(desired, live);
+}
+
+const resultOf = (key, overrides) => find(mainRulesetRows(overrides), 'rulesets', key).result;
+
+test('C3 reports writable required_reviewers drift', () => {
+  const reviewers = [{ file_patterns: ['src/**'], minimum_approvals: 1, reviewer: { id: 42, type: 'Team' } }];
+  const liveRule = livePullRequest({ required_reviewers: reviewers });
+  for (const desired of desiredShapes()) {
+    const rows = mainRulesetRows({ liveRule }, desired);
+    assert.deepEqual(find(rows, 'rulesets', PULL_REQUEST_KEY), {
+      section: 'rulesets', key: PULL_REQUEST_KEY, desired: DECLARED_PULL_REQUEST, live: liveRule, result: 'differ',
+    });
+    assert.equal(find(rows, 'rulesets', `${PULL_REQUEST_KEY}.required_reviewers`).result, 'extra');
+    // apply-settings PUTs the desired ruleset, which would drop the live value.
+    assert.equal(Object.hasOwn(desired.rulesets[0].rules[0].parameters, 'required_reviewers'), false);
+  }
+});
+
+test('C3 ignores read-only keys only at the top level of a rule', () => {
+  for (const key of READ_ONLY_KEYS) {
+    assert.equal(resultOf(PULL_REQUEST_KEY, { liveRule: { ...livePullRequest(), [key]: 'x' } }), 'match', key);
+    assert.equal(resultOf(PULL_REQUEST_KEY, { liveRule: livePullRequest({ [key]: 'x' }) }), 'differ', key);
+    assert.equal(resultOf('main.conditions', { conditions: { [key]: 'x' } }), 'differ', key);
+  }
+});
+
+test('C3 still matches the empty and off values GitHub reads back', () => {
+  const liveRule = livePullRequest({ required_reviewers: [], dismissal_restriction: { enabled: false, allowed_actors: [] } });
+  assert.equal(resultOf(PULL_REQUEST_KEY, { liveRule }), 'match');
+});
+
+test('C3 reports an unknown writable value at any depth as differ', () => {
+  const checks = (entries) => ({ type: 'required_status_checks', parameters: { required_status_checks: entries } });
+  const desiredChecks = checks([{ context: 'a' }, { context: 'b' }]);
+  const checksKey = 'main.rules.required_status_checks';
+  assert.equal(resultOf(checksKey, { desiredRule: desiredChecks, liveRule: checks([{ context: 'b' }, { context: 'a' }]) }), 'match');
+  const inElement = checks([{ context: 'a', integration_id: 1 }, { context: 'b' }]);
+  assert.equal(resultOf(checksKey, { desiredRule: desiredChecks, liveRule: inElement }), 'differ');
+  for (const liveRule of [
+    { ...livePullRequest(), unknown: true },
+    livePullRequest({ unknown: true }),
+    livePullRequest({ dismissal_restriction: { enabled: false, unknown: 'x' } }),
+  ]) {
+    assert.equal(resultOf(PULL_REQUEST_KEY, { liveRule }), 'differ', JSON.stringify(liveRule));
+  }
+  assert.equal(resultOf('main.conditions', { conditions: { repository_name: { include: ['x'] } } }), 'differ');
+  assert.equal(resultOf('main.conditions', { conditions: { ref_name: { include: ['~DEFAULT_BRANCH'], exclude: [], unknown: 1 } } }), 'differ');
+});
+
+const SCANNING_KEYS = ['secret_scanning', 'secret_scanning_push_protection'].map((name) => `security_and_analysis.${name}.status`);
+const bothScanners = (value) => ({ secret_scanning: value, secret_scanning_push_protection: value });
+const scanningExpected = (live, result) => SCANNING_KEYS.map((key) => ({ section: 'repository', key, desired: 'enabled', live, result }));
+const redacted = (shown) => `redacted (${shown}); needs admin access to the repository`;
+
+function scanningDesired(desired = desiredState()) {
+  desired.settings.repository.security_and_analysis = bothScanners({ status: 'enabled' });
+  return desired;
+}
+
+function scanningRows(repository, desired) {
+  const live = liveState();
+  live.repository = section(repository);
+  return compareDesired(scanningDesired(desired), live).filter((entry) => SCANNING_KEYS.includes(entry.key));
+}
+
+test('C6 reports redacted security_and_analysis as unreadable', () => {
+  for (const desired of desiredShapes()) {
+    for (const [repository, shown] of [
+      [{}, 'absent'],
+      [{ security_and_analysis: null }, 'null'],
+      [{ security_and_analysis: 'hidden' }, '"hidden"'],
+    ]) {
+      assert.deepEqual(scanningRows(repository, desired), scanningExpected(redacted(shown), 'unreadable'), shown);
+    }
+  }
+});
+
+test('C6 separates present secret-scanning values from hidden and absent ones', () => {
+  for (const [value, live, result] of [
+    [{}, null, 'missing'],
+    [{ secret_scanning: {} }, null, 'missing'],
+    [bothScanners(null), null, 'unreadable'],
+    [bothScanners({ status: 'enabled' }), 'enabled', 'match'],
+    [bothScanners({ status: 'disabled' }), 'disabled', 'differ'],
+    [bothScanners({ status: null }), null, 'differ'],
+  ]) {
+    assert.deepEqual(scanningRows({ security_and_analysis: value }), scanningExpected(live, result), JSON.stringify(value));
+  }
+});
+
+test('C6 names the missing permission in the rendered settings-plan row', () => {
+  const desired = scanningDesired();
+  const live = liveState();
+  delete live.repository.value.security_and_analysis;
+  const { details } = evaluateSettingsPlan({
+    eventName: 'pull_request', touched: true, repoKind: 'control', desired, loadError: null,
+    live, signals: SIGNALS, baseSettings: desired.settings,
+  }, CONFIG);
+  for (const key of SCANNING_KEYS) {
+    const line = details.split('\n').find((entry) => entry.includes(key));
+    assert.ok(line.includes(redacted('absent')) && line.endsWith('| unreadable |'), line);
+  }
+});
+
+test('C6 shows the raw blocking value for other hidden parents', () => {
+  for (const [actions, live] of [[{}, null], [{ workflow: 'hidden' }, 'hidden']]) {
+    const state = liveState();
+    state.actions = section(actions);
+    const hidden = find(compare(state), 'actions', 'workflow.default_workflow_permissions');
+    assert.deepEqual([hidden.live, hidden.result], [live, 'unreadable']);
+  }
+});
+
+test('C6 keeps a deferred or undecidable default setup under a hidden parent', () => {
+  const live = liveState();
+  live.security.value.code_scanning_default_setup = null;
+  for (const [signalState, result] of [
+    [BEFORE_PASS_2, 'deferred'], [{ ...SIGNALS, codeScanningConfigured: null, pass2Ran: null }, 'unreadable'], [SIGNALS, 'unreadable'],
+  ]) {
+    const rows = compare(live, { signals: signalState });
+    assert.equal(find(rows, 'security', 'code_scanning_default_setup.state').result, result);
   }
 });
