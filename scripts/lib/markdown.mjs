@@ -72,10 +72,11 @@ function isHiddenCommentStart(text, index) {
 /** Start of the line that ends the paragraph holding `from`, or the text length. */
 function paragraphEnd(text, from) {
   const firstEnd = lineEndAt(text, from);
-  if (ATX_HEADING.test(text.slice(text.lastIndexOf('\n', from) + 1, firstEnd))) return firstEnd;
-  const cell = TABLE_ROW.test(text.slice(text.lastIndexOf('\n', from) + 1, firstEnd)) ? text.slice(from, firstEnd).search(/(?<!\\)\|/) : -1;
+  const firstLine = text.slice(text.lastIndexOf('\n', from) + 1, firstEnd);
+  if (ATX_HEADING.test(firstLine)) return firstEnd;
+  const cell = TABLE_ROW.test(firstLine) ? text.slice(from, firstEnd).search(/(?<!\\)\|/) : -1;
   if (cell !== -1) return from + cell;
-  const quoted = QUOTE_PREFIX.test(text.slice(text.lastIndexOf('\n', from) + 1, firstEnd));
+  const quoted = QUOTE_PREFIX.test(firstLine);
   let lineStart = firstEnd + 1;
   while (lineStart < text.length) {
     const lineEnd = lineEndAt(text, lineStart);
