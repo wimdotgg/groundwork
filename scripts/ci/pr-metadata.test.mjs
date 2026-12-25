@@ -40,7 +40,7 @@ sync21.facts.pair.sync.conflicted.push('f20');
 sync21.facts.pair.sync.changed.push({ path: 'f20', lines: 0 });
 sync21.facts.pr.body += '\n- `f20`';
 const BASES = { child: { facts: child, expected: structuredClone(PASS) }, branchless: { facts: branchless, expected: structuredClone(PASS) },
-  hotfix: { facts: cases.find((entry) => entry.description === 'standalone: p0 hotfix with size:S and base dev -> pass').facts, expected: structuredClone(PASS) },
+  hotfix: { facts: cases.find((entry) => entry.description === 'standalone: p0 hotfix with size:S and base dev -> fail').facts, expected: structuredClone(PASS) },
   standalone: { facts: cases.find((entry) => entry.description === 'standalone: valid size:S task targeting main -> pass').facts, expected: structuredClone(PASS) },
   plan: pair('plan'), sync: pair('sync'), landing: pair('landing'), sync20, sync21 };
 
@@ -145,8 +145,45 @@ test('landing title ranks feat over fix and other child types', () => {
     const result = evaluate(input.facts, config); assert.equal(result.conclusion, conclusion);
     if (correction) assert.ok([...result.errors, ...result.warnings].join('\n').includes(correction));
   }
-  const breaking = pair('landing'); breaking.facts.pair.children = [{ number: 12, title: 'feat!: child' }];
-  assert.match(evaluate(breaking.facts, config).warnings[0], /#12.*docs!: update Epic/);
+  const breaking = pair('landing'); breaking.facts.pr.title = 'feat: update Epic'; breaking.facts.pair.children = [{ number: 12, title: 'feat!: child' }];
+  assert.match(evaluate(breaking.facts, config).warnings[0], /#12.*feat!: update Epic/);
+});
+
+test('landing title combines rank and breaking corrections without duplicate advice', () => {
+  const both = pair('landing');
+  both.facts.pr.title = 'chore: x'; both.facts.pair.children = [{ number: 11, title: 'feat: high' }, { number: 12, title: 'fix!: b' }];
+  const result = evaluate(both.facts, config), advice = [...result.errors, ...result.warnings].filter((message) => message.includes('correct'));
+  assert.equal(advice.length, 1); assert.ok(advice[0].includes('`feat!: x`')); assert.ok(result.errors.includes(advice[0]));
+  assert.match(advice[0], /breaking child PR #12/);
+  const breaking = pair('landing');
+  breaking.facts.pr.title = 'chore: x'; breaking.facts.pair.children = [{ number: 12, title: 'chore!: b' }, { number: 13, title: 'docs!: c' }];
+  const warning = evaluate(breaking.facts, config);
+  assert.equal(warning.conclusion, 'pass'); assert.equal(warning.warnings.length, 1);
+  assert.match(warning.warnings[0], /#12.*#13.*chore!: x/);
+  const rank = pair('landing');
+  rank.facts.pr.title = 'chore: x'; rank.facts.pair.children = [{ number: 12, title: 'feat: b' }];
+  const ranked = evaluate(rank.facts, config);
+  assert.ok(ranked.errors.some((error) => error.includes('`feat: x`'))); assert.deepEqual(ranked.warnings, []);
+});
+
+test('every parentless issue base refuses non-main once with retarget advice', () => {
+  for (const baseRef of ['dev', 'plan/50', 'sync/50', 'issue/9', 'epic/3']) {
+    const input = structuredClone(BASES.hotfix.facts); input.pr.baseRef = baseRef;
+    const errors = evaluate(input, config).errors.filter((error) => error.includes('gh pr edit 7 --base main'));
+    assert.equal(errors.length, 1, baseRef); assert.match(errors[0], /base must be main|has no Epic ancestor/);
+  }
+  const main = structuredClone(BASES.hotfix.facts); main.pr.baseRef = 'main';
+  assert.equal(evaluate(main, config).conclusion, 'pass');
+});
+
+test('Dependabot base checks apply only to standalone issues', () => {
+  const base = withDefaults(structuredClone(cases.find((entry) => entry.description === 'dependabot issue type: Closes a Chore issue -> pass').facts));
+  Object.assign(base, { expectedBase: 'epic/3' }); base.pr.baseRef = 'main';
+  assert.equal(evaluate(base, config).conclusion, 'pass');
+  Object.assign(base.issue, { ancestors: [], labels: ['size:S'], validLabels: ['size:S'], subIssueCount: 0 });
+  base.expectedBase = null; base.pr.baseRef = 'dev';
+  const errors = evaluate(base, config).errors.filter((error) => error.includes('gh pr edit 7 --base main'));
+  assert.equal(errors.length, 1);
 });
 
 test('landing title collection reads every page and failed page reads throw', async () => {
@@ -358,12 +395,64 @@ test('landing Release notes allow safe bullets and links', () => {
   }
 });
 
+test('landing Release notes refuse every hidden comment or fence line', () => {
+  const cases = [
+    ['<!-- Release-As: 2.0.0 -->', '<!-- Release-As: 2.0.0 -->'],
+    ['<!-- Closes #3 -->', '<!-- Closes #3 -->'],
+    ['```', '```\n- hidden\n```'],
+    ['- Added `code`. <!-- hidden -->', '- Added `code`. <!-- hidden -->'],
+    ['<!-- hidden', '<!-- hidden'],
+  ];
+  for (const [line, text] of cases) {
+    const input = pair('landing');
+    input.facts.pr.body = `Epic: #3\n## Release notes\n- Added the lane board.\n${text}`;
+    const errors = evaluate(input.facts, config).errors, quoted = line.replaceAll('`', "'");
+    assert.ok(errors.some((error) => error.includes(`Landing Release notes line \`${quoted}\` contains a comment or fence`)
+      && error.includes('rewrite it like `- Added the lane board.`')), line);
+  }
+});
+
+test('landing Release notes keep source offsets after multi-line hidden blocks', () => {
+  const prefix = 'Epic: #3\n<!-- outside\ncomment -->\n```\noutside\n```\n## Release notes\n- Added the lane board.\n';
+  for (const [suffix, line] of [['', null], ['<!-- hidden\nnote -->', '<!-- hidden'], ['<!-- hidden -->\n## State\nDone: x', '<!-- hidden -->']]) {
+    const input = pair('landing'); input.facts.pr.body = `${prefix}${suffix}`;
+    const result = evaluate(input.facts, config);
+    if (line === null) assert.equal(result.conclusion, 'pass');
+    else assert.ok(result.errors.some((error) => error.includes(`Landing Release notes line \`${line}\` contains a comment or fence`)), suffix);
+  }
+});
+
+test('landing Release notes ignore outside comments and footer groundwork markers', () => {
+  for (const body of [
+    'Epic: #3\n<!-- Closes #4 -->\n## Release notes\n- Added the lane board.',
+    'Epic: #3\n## Release notes\n- Added the lane board.\n\n---\nAgent: a/b · session s1\n<!-- groundwork:released -->',
+  ]) {
+    const input = pair('landing'); input.facts.pr.body = body;
+    assert.equal(evaluate(input.facts, config).conclusion, 'pass', body);
+  }
+});
+
 test('landing squash rejects closing keywords after backticks are removed', () => {
   for (const [title, note] of [['docs: update `Closes #3`', ''], ['docs: update Epic', '`Closes #3`'], ['docs: update Epic', 'closes GH-3'],
     ['docs: land <!-- closes #3 -->', ''], ['docs: land <!<!---- closes #3 --->->', ''], ['docs: update Epic', 'This closes\n#3'],
     ['docs: update Epic', '~~Closes~~ #3']]) {
     const input = pair('landing'); Object.assign(input.facts.pr, { title, body: `Epic: #3\n## Release notes\n${note}` });
     assert.match(evaluate(input.facts, config).errors.join('\n'), /closing keyword.*remove.*main.*close/);
+  }
+});
+
+test('PR missing Evidence and State explain an unclosed comment; draft State stays a warning', () => {
+  for (const section of ['Evidence', 'State']) {
+    const input = structuredClone(BASES.standalone.facts);
+    input.pr.body = input.pr.body.replace(`## ${section}`, `<!-- hidden\n## ${section}`);
+    const line = input.pr.body.slice(0, input.pr.body.indexOf('<!-- hidden')).split('\n').length;
+    const expected = `## ${section} section is missing: the unclosed comment on line ${line} hides it; close the comment with --> before that heading.`;
+    const result = evaluate(input, config);
+    assert.ok(result.errors.includes(expected), `${section}: ${result.errors.join(' | ')}`);
+    if (section === 'Evidence') continue;
+    input.pr.draft = true;
+    const draft = evaluate(input, config);
+    assert.ok(draft.warnings.includes(expected)); assert.ok(!draft.errors.includes(expected));
   }
 });
 
