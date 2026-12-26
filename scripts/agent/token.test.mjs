@@ -162,6 +162,7 @@ test('resolveRepository: accepts github.com origins and refuses the rest without
       'https://github.com/acme/repo#x', 'https://github.com/acme/..', 'https://github.com/ac_me/repo', 'git@evil.test:acme/repo', 'git@github.com:/acme/repo',
       'ssh://git@ssh.github.com/acme/repo', 'ssh://git@github.com:443/acme/repo', 'ssh://s3cret@github.com/acme/repo',
       'https://github.com:8443/acme/repo', 'https://github.com:443@evil.test/acme/repo', 'git@github.com:acme/repo//', 'ssh://git@github.com/acme/repo.git/extra',
+      'https://evil.test\\@github.com/acme/repo', 'https://evil.test\\@github.com:443/acme/repo',
     ];
     for (const url of refused) {
       git(checkout.root, 'config', 'remote.origin.url', url);

@@ -26,7 +26,7 @@ const NOT_INSTALLED_STATUSES = [403, 404];
 const OWNER_PATTERN = /^[A-Za-z0-9-]+$/;
 const REPO_PATTERN = /^[A-Za-z0-9._-]+$/;
 const ORIGIN_PATTERNS = [
-  /^https:\/\/(?:[^/?#@]*@)?github\.com(?::443)?\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/i,
+  /^https:\/\/(?:[^\\/?#@]*@)?github\.com(?::443)?\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/i,
   /^git@github\.com:([^/]+)\/([^/]+?)(?:\.git)?\/?$/i,
   /^ssh:\/\/git@(?:github\.com(?::22)?|ssh\.github\.com:443)\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/i,
 ];
