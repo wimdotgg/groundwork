@@ -9,6 +9,7 @@ import { compare, failureText, notRead, quote, renderReport } from './look-repor
 import { inspectRules } from './look-rules.mjs';
 import { inspectLists } from './look-lists.mjs';
 import { inspectFiles } from './look-files.mjs';
+import { inspectTree } from './look-tree.mjs';
 
 const TARGET_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const DOT_SEGMENT = /(?:^|\/)\.\.?(?:\/|$)/;
@@ -16,20 +17,12 @@ const USAGE = 'Usage: node scripts/agent/token.mjs exec -- node scripts/look.mjs
 const VISIBILITIES = ['public', 'private', 'internal'];
 const ACCOUNT_KINDS = ['User', 'Organization'];
 
-function notInstalled(field, reason, decisions) {
-  const entry = Object.freeze({ field, reason, by: 'agent', next: `check them by hand, or rerun once look-${field} is part of Look` });
-  // Named, so a test can tell a stand-in from an installed part.
-  return async function notInstalledPart() {
-    return { findings: [], unreadable: [entry], sections: [], decisions };
-  };
-}
-
 // Each part takes { read, target, config, desired, typeLabels, repo, lists } and returns { findings, unreadable, sections, decisions? }.
 export const PARTS = [
   inspectRules,
   inspectLists,
   inspectFiles,
-  notInstalled('tree', 'this version does not compare files or look for a test command', { rows: [], complete: false }),
+  inspectTree,
 ];
 
 // An item without what Look reads from it is a wrong answer, not a value to print.
