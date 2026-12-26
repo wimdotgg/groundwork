@@ -313,6 +313,7 @@ test('repoRoot throws ConfigError for a non-file URL', () => {
 });
 
 const GATE_DEFAULTS = { legacyEpics: [], checks: { required: [] }, protected: [], dependency: { majorApproval: 'on' } };
+const STATUS_DEFAULTS = { staleHours: 4, failureAttempts: 3 };
 // Gate replaces these, so naming one as a project check would block what Gate accepts.
 const REPLACED_CHECKS = ['Check', 'test-integrity', 'PR metadata', 'pr-size'];
 const REQUIRED_CHECKS = [
@@ -337,7 +338,7 @@ async function assertRejectsValues(key, values, pattern) {
 }
 
 test('#382 AC4: an old config loads with the Gate defaults and its existing values unchanged', async () => {
-  assert.deepEqual(await loadFixture({}), { ...fixtureConfig(), ...GATE_DEFAULTS });
+  assert.deepEqual(await loadFixture({}), { ...fixtureConfig(), ...GATE_DEFAULTS, ...STATUS_DEFAULTS });
 });
 
 test('#382 AC4: a new config keeps every Gate value and the agent account', async () => {
@@ -348,7 +349,7 @@ test('#382 AC4: a new config keeps every Gate value and the agent account', asyn
     dependency: { majorApproval: 'off' },
   };
   const loaded = await loadFixture(gate);
-  assert.deepEqual(loaded, { ...fixtureConfig(), ...gate });
+  assert.deepEqual(loaded, { ...fixtureConfig(), ...STATUS_DEFAULTS, ...gate });
   assert.equal(loaded.accounts.agent, 'acme-agent');
 });
 
@@ -425,4 +426,116 @@ test('#382 AC2: CODEOWNERS gives scripts/gate/ to the repository owner', async (
   const { accounts } = await loadConfig({ root: realRoot });
   const rule = text.split('\n').map((line) => line.trim().split(/\s+/)).find(([pattern]) => pattern === '/scripts/gate/');
   assert.deepEqual(rule?.slice(1).map((owner) => owner.toLowerCase()), [`@${accounts.owner}`]);
+});
+
+const DEAD_WORK_KINDS = ['stale-draft', 'branch-without-pr', 'stalled-pr', 'stalled-green-child', 'approved-landing'];
+const LEGACY_LIMIT_KEYS = ['activeWorkers', 'reviewRounds', 'sameFailureAttempts', 'ciReruns'];
+const readRepoFile = (...segments) => readFile(path.join(realRoot, ...segments), 'utf8');
+
+async function statusSection() {
+  const [, section] = (await readRepoFile('AGENTS.md')).split(/^## Status and stale work \(6\.9\)\r?$/m);
+  assert.ok(section, 'AGENTS.md has no "Status and stale work (6.9)" section');
+  return section.split(/^## /m)[0];
+}
+
+test('#402 AC1: AGENTS.md orders answered items, dead work and owner waits, with both notices', async () => {
+  if (!isControlRepo) return;
+  const section = await statusSection();
+  assert.match(section, /prints notices, then answered items, dead work and owner waits, in that order/);
+  assert.match(section, /An answered question is not waiting/);
+  assert.match(section, /`github-unreachable`/);
+  assert.match(section, /`sweep-down`/);
+});
+
+test('#402 AC2: an old config loads with the stale-work and failure defaults', async () => {
+  const { staleHours, failureAttempts } = await loadFixture({});
+  assert.deepEqual({ staleHours, failureAttempts }, STATUS_DEFAULTS);
+});
+
+test('#402 AC2: a new config loads at both bounds of each key', async () => {
+  for (const bounds of [{ staleHours: 1, failureAttempts: 2 }, { staleHours: 168, failureAttempts: 5 }]) {
+    const { staleHours, failureAttempts } = await loadFixture(bounds);
+    assert.deepEqual({ staleHours, failureAttempts }, bounds);
+  }
+});
+
+test('#402 AC2: out-of-range and non-integer values are refused', async () => {
+  await assertRejectsValues('staleHours', [0, 169, 1.5, '4', null], /staleHours must be an integer from 1 to 168/);
+  await assertRejectsValues('failureAttempts', [1, 6, 2.5, '4', null], /failureAttempts must be an integer from 2 to 5/);
+});
+
+test('#402 AC2: a misspelled key is refused', async () => {
+  await assertRejectsConfig((config) => { config.staleHour = 4; }, /unknown top-level key "staleHour"/);
+});
+
+test('#402 AC2: a refused value says WHAT, WHY and NEXT without claiming it decides merges', async () => {
+  await assertRejectsConfig(
+    (config) => { config.staleHours = 0; },
+    /WHAT: .+ WHY: (?!.*decides merges).+ NEXT: fix staleHours in \.github\/groundwork\/config\.json through a PR the owner reviews\./,
+  );
+});
+
+test('#402 AC3: locked tasks, unanswered questions and owner-only work are never stale', async () => {
+  if (!isControlRepo) return;
+  const section = await statusSection();
+  const rule = section.split('\n').find((line) => line.startsWith('- Never stale'));
+  assert.match(rule ?? '', /locked future tasks/);
+  assert.match(rule, /unanswered `needs-decision`/);
+  assert.match(rule, /only missing item is the owner/);
+  assert.match(section, /has no result while no check on the head is queued or running/);
+  assert.match(section, /A PR with a queued or running check is not dead work/);
+  assert.match(section, /issue N is closed while its PR is open.+`issue closed`.+owner action: reopen #N, or close the PR/);
+  assert.match(section, /`claim` refuses a closed issue/);
+  assert.match(
+    section,
+    /^- Sync: .+`git switch -c sync\/E origin\/epic\/E`, `W git merge origin\/main`, `W git push origin sync\/E`.+`W gh pr merge <PR> --merge`/m,
+  );
+});
+
+test('#402 AC4: the size:S and size:M labels keep their names and the one-of rule', async () => {
+  if (!isControlRepo) return;
+  const { labels } = JSON.parse(await readRepoFile('.github', 'groundwork', 'labels.json'));
+  const sizes = labels.map((label) => label.name).filter((name) => name === 'size:S' || name === 'size:M');
+  assert.deepEqual(sizes, ['size:S', 'size:M']);
+  assert.match(await readRepoFile('AGENTS.md'), /exactly one of `size:S` or `size:M`/);
+});
+
+test('#402 AC5: the control repo config loads every limit, the agent account and the Gate keys', async () => {
+  if (!isControlRepo) return;
+  const raw = JSON.parse(await readRepoFile('.github', 'groundwork', 'config.json'));
+  const config = await loadConfig({ root: realRoot });
+  assert.deepEqual(Object.keys(config.limits).sort(), Object.keys(fixtureConfig().limits).sort());
+  assert.equal(config.accounts.agent, raw.accounts.agent.toLowerCase());
+  for (const key of Object.keys(GATE_DEFAULTS).filter((name) => Object.hasOwn(raw, name))) {
+    assert.deepEqual(config[key], raw[key]);
+  }
+  for (const key of Object.keys(STATUS_DEFAULTS)) {
+    assert.ok(Object.hasOwn(raw, key), `config.json does not set ${key}`);
+    assert.equal(config[key], raw[key]);
+  }
+});
+
+test('#402 AC5: removing a legacy limit key is still refused', async () => {
+  for (const key of LEGACY_LIMIT_KEYS) {
+    await assertRejectsConfig((config) => { delete config.limits[key]; }, new RegExp(`limits\\.${key} must be`));
+  }
+});
+
+test('#402 AC6: every dead-work kind has a row with all five cells and a next step', async () => {
+  if (!isControlRepo) return;
+  const section = await statusSection();
+  assert.match(section, /Each row shows kind, age in hours, link, holder or evidence, and next step/);
+  const rows = section.split('\n')
+    .filter((line) => line.startsWith('| `'))
+    .map((line) => line.trim().split('|').slice(1, -1).map((cell) => cell.trim()));
+  assert.deepEqual(rows.map(([kind]) => kind), DEAD_WORK_KINDS.map((kind) => `\`${kind}\``));
+  for (const cells of rows) {
+    assert.equal(cells.length, 5);
+    assert.ok(cells.every(Boolean), `empty cell in ${cells[0]}`);
+    assert.match(cells[4], /`[^`]+`|chained merge and handover/);
+  }
+  const nextSteps = Object.fromEntries(rows.map((cells) => [cells[0], cells[4]]));
+  assert.match(nextSteps['`branch-without-pr`'], /gh pr create --draft .+--body-file <file>`, then `claim N`/);
+  assert.match(nextSteps['`stalled-pr`'], /gh pr ready <PR> --undo/);
+  assert.match(nextSteps['`approved-landing`'], /gh pr merge <PR> --auto --squash --subject "<title> \(#<PR>\)" --body/);
 });

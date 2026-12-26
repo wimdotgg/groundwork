@@ -122,7 +122,7 @@ Run every script as `node scripts/agent/token.mjs exec -- node scripts/agent/<na
 
 ## Leases and takeover (6.4)
 
-- A claim is a lease only while the PR is draft. Ready, queued and awaiting-owner PRs never expire.
+- A claim is a lease only while the PR is draft. Ready, queued and awaiting-owner PRs never expire. A stale ready PR is listed under 6.9 instead.
 - Lease expires after the configured lease (`limits.draftLeaseMinutes`, default 4 hours) without an agent-account PR comment (claim, checkpoint, takeover each post one), falling back to the PR `created_at`. PR `updated_at` and commit dates are not used.
 - A ref with no PR expires 15 minutes after the pointer comment, or when there is none, after the claim commit's committer date (GitHub stamps it, since `claim` creates it through the API).
 - Takeover candidates: draft PRs with an expired lease or the `<!-- groundwork:released -->` body marker, and no `needs-decision` on the issue or PR. Release adds the marker; takeover removes it.
@@ -152,10 +152,32 @@ Run every script as `node scripts/agent/token.mjs exec -- node scripts/agent/<na
 
 Comment the question and options on the issue, apply `needs-decision` to the issue, then run `release --decision` when:
 - 3 review rounds do not converge;
-- the same failure occurs 3 times;
+- the same failure occurs `failureAttempts` times (default 3, 2 to 5);
 - work falls outside the epic's success criteria (open a new proposed epic instead);
 - a rule conflicts with the task;
 - the same test flakes a second time.
+
+## Status and stale work (6.9)
+
+- `W` below is `node scripts/agent/token.mjs exec --`.
+- `gw status` (#403) prints notices, then answered items, dead work and owner waits, in that order. An empty group prints nothing. An item shows once, in its first group; dead work follows the table's order, oldest first, then by number.
+- Answered: an open issue whose `needs-decision` question has an owner comment newer than the label, or whose label is gone while its draft PR still has the `<!-- groundwork:released -->` marker. Age runs from that comment, else from the label's removal. An answered question is not waiting. Next: `W gh issue edit N --remove-label needs-decision` if the label is still there, then `claim N`.
+- Dead work is only the kinds below, `staleHours` (default 4, 1 to 168) old or older. `stale-draft` and `stalled-pr` also wait until `limits.draftLeaseMinutes` has passed, because `claim` refuses a takeover before that. Each row shows kind, age in hours, link, holder or evidence, and next step.
+
+| Kind | Selected | Age since | Holder or evidence | Next |
+|---|---|---|---|---|
+| `stale-draft` | Draft `issue/N` PR without the released marker | Last agent-account PR comment, else PR creation | Footer session | `claim N`, then `resume N` |
+| `branch-without-pr` | `issue/N` branch that never had a PR, issue open | Claim pointer comment, else claim commit; neither: `unknown`, still listed | Claim commit's session | Fill the PR template (`Closes #N`, State, your own Agent footer) into a file, then `W gh pr create --draft --head issue/N --base <base> --title "<title>" --body-file <file>`, then `claim N` (`claim` reuses that PR and does not repair its title or body) |
+| `stalled-pr` | Ready `issue/N` PR that is red, conflicted or behind | Newest of: marked ready, last push (repository activity), agent-account comment, check result on the head | Footer session; failed checks, `conflicted` or `behind` | `W gh pr ready <PR> --undo`, `claim N`, `resume N`, then repair |
+| `stalled-green-child` | Ready `issue/N` PR into `epic/E`, green, current and unmerged | As `stalled-pr` | Footer session, head SHA | The chained merge and handover under Commands |
+| `approved-landing` | Ready `epic/E` PR to `main` with an owner approval that still counts, unmerged | That approval | Footer session; failed checks, `conflicted` or `behind` | Green: `W gh pr merge <PR> --auto --squash --subject "<title> (#<PR>)" --body "<release notes or empty>"`. Behind or conflicted: sync, below. Red: `W gh pr checks <PR>`, then repair through a child of E |
+
+- If issue N is closed while its PR is open, the row's evidence is `issue closed` and its next step is an owner action: reopen #N, or close the PR. `claim` refuses a closed issue.
+- Sync: finish the open `sync/E` PR. Without one: `git fetch origin`, `git switch -c sync/E origin/epic/E`, `W git merge origin/main`, `W git push origin sync/E`, then `W gh pr create --head sync/E --base epic/E --title "<title>" --body-file <file>`, and merge it with `W gh pr merge <PR> --merge` (spec 7.1).
+- Red means a required check failed, or has no result while no check on the head is queued or running. A PR with a queued or running check is not dead work. A check that only waits for the owner is not red.
+- Never stale, however old: an issue without a branch or PR (locked future tasks included), an unanswered `needs-decision`, and work whose only missing item is the owner.
+- Owner waits are the `inbox` sections, minus items already shown.
+- Notices are never an empty inbox: `github-unreachable` when a GitHub read fails, with what is known locally; `sweep-down` when `gate-sweep.yml` is on `main` and its newest scheduled run is missing, failed or `staleHours` old or older, naming that workflow.
 
 ## Trust boundary (6.7)
 
@@ -185,6 +207,6 @@ Comment the question and options on the issue, apply `needs-decision` to the iss
 ## Limits (16)
 
 - PR size: 400 changed lines, 20 files; only the owner's `size-exception` lifts it. A sync counts only its non-`main` changes and a valid `epic/E` landing is exempt (spec 7.1).
-- Review rounds 3. Same failure 3 attempts. CI reruns 1, then open a `flaky` issue.
+- Review rounds 3. Same failure `failureAttempts` (default 3). CI reruns 1, then open a `flaky` issue.
 - Merge queue: 1 automatic re-enqueue.
 - Active workers 4, each in its own git worktree.
