@@ -19,8 +19,10 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `issue-594`, `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | reviewed |
 | `issue-405` | dependency updates | reviewed |
 | `issue-406` | release lane, first-push scan | reviewed |
+| `issue-408` | lane drills, closes stage 5 | first draft; one repair not read yet |
 | `issue-409` | contract of Look, install and On | reviewed |
 | `issue-416`, `issue-604`, `issue-605` | rules and command of On, first drill | reviewed |
+| `issue-419` | evidence of On, closes stage 6A | reviewed, with marked gaps |
 | `issue-425` | settings drift report | reviewed |
 
 In each: `README.md` first; `criteria.md` is a copy of the live issue's criteria from 2026-12-26 about 10:00Z.

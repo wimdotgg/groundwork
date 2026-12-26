@@ -1,0 +1,300 @@
+Edits of docs/spec.md for #408. The id names the task whose dated note in #408 asks for the edit.
+@@ docs/spec.md [423 2.5]
+`settings.json` `teamAccess` is `[]`, so `apply-settings`
+====
+`settings.json` has no `teamAccess`, so `apply-settings`
+@@end
+@@ docs/spec.md [layout agent human]
+  agent/  token.mjs next.mjs claim.mjs checkpoint.mjs resume.mjs release.mjs plan-lint.mjs review-queue.mjs
+  human/  inbox.mjs
+====
+  agent/  token.mjs next.mjs claim.mjs checkpoint.mjs resume.mjs release.mjs plan-lint.mjs review-queue.mjs
+          resolve-thread.mjs pick-up.mjs edit-guard.mjs
+  human/  inbox.mjs status.mjs dead-work.mjs work-facts.mjs
+  gate/                           the judge, its posts and the sweep (7.2)
+@@end
+@@ docs/spec.md [layout lib gw]
+issue-model.mjs settings.mjs ci.mjs   (13.1)
+  kit-update.mjs                  (13, 13.1)
+  gw.mjs                          chat intake (6.3, 13)
+====
+issue-model.mjs settings.mjs ci.mjs   (13.1)
+          adoption.mjs epic-plan.mjs plan-text.mjs approval-view.mjs
+  kit-update.mjs                  (13, 13.1)
+  look.mjs look-*.mjs             the read-only report on a repository before its adoption
+  gw.mjs                          chat intake, `status`, `pick-up` and `install` (6.3, 6.9, 13)
+@@end
+@@ docs/spec.md [layout install]
+apply-settings.mjs create-issue-types.mjs admin-run.mjs
+    stubs/ verify
+====
+apply-settings.mjs create-issue-types.mjs admin-run.mjs gate-rules.mjs
+    install-tree.mjs install-merge.mjs install-preview.mjs install-write.mjs   [control] the additive install (13.1)
+    stubs/ verify
+@@end
+@@ docs/spec.md [537 4.3]
+(the test reads form `label:` lines with a regex, no YAML parser).
+====
+(the test reads form `label:` lines with a regex, no YAML parser). It does not check an issue of the adoption baseline (13.1, `lib/adoption.mjs`).
+@@end
+@@ docs/spec.md [394 6.1]
+`review-queue` (13) clears a PR only for a review with that line on its current head.
+====
+`review-queue` (13) clears a PR only when Gate's second-agent review rule accepts the review.
+@@end
+@@ docs/spec.md [402 6.4]
+Ready, queued and awaiting-you PRs never expire.
+====
+Ready, queued and awaiting-you PRs never expire. A stale ready PR is listed as dead work instead (6.9).
+@@end
+@@ docs/spec.md [600 6.5]
+`checkpoint.mjs` pushes the branch, rewrites `## State` from the template, and posts the journal comment, in one command.
+====
+`checkpoint.mjs` pushes the branch, rewrites `## State` from the template, and posts the journal comment, in one command. It refuses a State field in which Gate finds no letter or digit, and one with text between `<` and `>`, also in backticks, and names the field.
+@@end
+@@ docs/spec.md [402 6.6]
+the same failure 3 times; work falls outside
+====
+the same failure `failureAttempts` times (default 3); work falls outside
+@@end
+@@ docs/spec.md [402 6.9]
+The agent never runs commands, opens URLs, applies patches or executes code taken from the report.
+====
+The agent never runs commands, opens URLs, applies patches or executes code taken from the report.
+
+### 6.9 Status and stale work
+
+`gw status` answers, in any session: what can continue, what died, and what waits for you. It prints notices, then answered items, dead work and owner waits, in that order. An empty group prints nothing. An item shows once, in its first group. It only reads.
+
+**Answered items.** An open issue is answered when an owner comment is newer than its newest `needs-decision` label event, or when that label is gone while its draft PR still has the released marker (6.4). Age runs from that comment, else from the label's removal. An answered question is not waiting: the row quotes the answer, and the next step removes a remaining label and runs `claim N`.
+
+**Dead work.** The table of kinds in `AGENTS.md` (Status and stale work) is the contract: each row has a kind, age in hours, link, holder or evidence, and next command or owner action. The kinds are `stale-draft`, `branch-without-pr`, `stalled-pr`, `stalled-green-child` and `approved-landing`, in that order, oldest first, then by number. An item is listed from `staleHours` on. `stale-draft` and `stalled-pr` also wait until `limits.draftLeaseMinutes` has passed, because `claim` refuses a takeover before that. A `branch-without-pr` whose claim has no date shows age `unknown` and is listed. A branch whose PR was closed or merged is no dead work: it stays an orphaned claim (4.4). For a ready PR the age runs from the newest of: marked ready, last push (GitHub's repository activity, not a commit date), agent-account comment, check result on the head. Red means a required check failed, or has no result while no check on the head is queued or running. A PR with a queued or running check is not dead work, and a check that only waits for the owner is not red. If issue N is closed while its PR is open, the row's evidence is `issue closed` and its next step is an owner action: reopen #N, or close the PR.
+
+**Never stale, however old:** an issue without a branch or PR, locked future tasks included; an unanswered `needs-decision`; work whose only missing item is the owner.
+
+**Owner waits** are the `inbox` sections, minus items already shown.
+
+**Notices** come first and are never an empty inbox. `github-unreachable`: a GitHub read failed; the command prints what it knows locally and to retry. `sweep-down`: `gate-sweep.yml` is on `main`, and its newest scheduled run is missing, failed or `staleHours` old or older; the notice names that workflow.
+@@end
+@@ docs/spec.md [600 7.2 guidance]
+Every failure says `WHAT`, `WHY` and `NEXT` (one command or owner action) and links the PR or issue to repair.
+====
+Every failure says `WHAT`, `WHY` and `NEXT` (one command or owner action) and links the PR or issue to repair. `WHAT` says what is wrong and holds no command. Commands in `NEXT` go through `token.mjs exec`. A step for the owner starts with "Ask the owner to". Every sentence ends with a full stop. A `NEXT` that asks for a push says which review and approval the push voids.
+@@end
+@@ docs/spec.md [575 7.2 project checks]
+An empty `checks.required` fails too, with `NEXT`: name the project checks in `checks.required` in `.github/groundwork/config.json`.
+====
+An empty `checks.required` fails too. `NEXT` asks the owner to merge a PR that names the project checks there, with their ruleset bypass, or with the ruleset disabled for that one PR where it has no bypass: Gate reads the file from the default branch, so it refuses that PR too. Then Gate runs again.
+@@end
+@@ docs/spec.md [571 7.2 landing size]
+an Epic with an approved plan needs no `accepted` label for them, while
+====
+an Epic with an approved plan needs no `accepted` label for them, and its landing has no size limit, because the owner approves the landing itself, while
+@@end
+@@ docs/spec.md [394 7.2 review]
+needs a comment review of its current head by a second agent from another session (a review of an earlier commit also counts when only clean base updates that Gate has recomputed itself lie between it and the head): the agent App's review with
+====
+needs a comment review that covers its current head, by a second agent from another session. A review covers the commit it was made on and every later head that is reached from it only by clean base updates that Gate recomputed itself; any other commit, or a base change, needs a fresh review. What counts is the agent App's review with
+@@end
+@@ docs/spec.md [412 402 7.2 keys]
+| `dependency.majorApproval` | `on` | `off` drops the owner approval for a major update |
+====
+| `dependency.majorApproval` | `on` | `off` drops the owner approval for a major update |
+| `issueTypeLabels` | none | Labels that stand for an issue type where an issue has no native one, each mapped to one of the five types. The native type wins |
+@@end
+@@ docs/spec.md [394 A7]
+| The owner approves again after every base update |
+====
+| The owner approves again after every base update; a second-agent review is kept only when Gate recomputes the update itself (#496) |
+@@end
+@@ docs/spec.md [504 8.4 issue-format]
+| `issue-format.yml` | `issues`: opened, edited, reopened, typed, untyped |
+====
+| `issue-format.yml` | `issues`: opened, edited, reopened, typed, untyped, labeled, unlabeled; label events on a native type, and those of `needs-format`, are ignored |
+@@end
+@@ docs/spec.md [504 8.4 plan-lint]
+| `issues`: opened, edited, labeled, typed, filtered to type Epic by a job `if`; `workflow_dispatch` with input `epic` |
+====
+| `issues`: opened, edited, labeled, typed, filtered by a job `if` to type Epic, or to an issue without a native type that has a label, where it ends without a post when that is no Epic; `workflow_dispatch` with input `epic` |
+@@end
+@@ docs/spec.md [423 10]
+It is `[]` now (2.5); an empty
+====
+`groundwork` leaves it out (2.5); an empty
+@@end
+@@ docs/spec.md [503 13 claim]
+(a rerun by the same session completes missing steps), 3 held
+====
+(a rerun by the same session completes missing steps; without a PR it exits 1 and writes nothing when the claim commit's parent is not on the base `claim` would choose now), 3 held
+@@end
+@@ docs/spec.md [504 13 plan-lint]
+| epic number, `--post` or `--close` (not both), `--json` | Planning lint
+====
+| epic number, `--post` or `--close` (not both), `--skip-non-epic` (not with `--close`): a non-Epic exits 0 and posts nothing, `--json` | Planning lint
+@@end
+@@ docs/spec.md [403 537 552 415 13 gw]
+| `gw.mjs` | `start --issue N [--type T]`, or `start --type <Feature\|Bug\|Chore\|Spike> --size <S\|M> --title <title> --body-file <path>` |
+====
+| `gw.mjs` | `status [--json]` | The report of 6.9. Reads only. Exit 0, or 1 with `github-unreachable` when a GitHub read failed. |
+| `gw.mjs` | `pick-up --issue N [--type T] [--size S\|M] [--sections FILE] [--write --seen FINGERPRINT]` | Previews the pick-up of one issue of the adoption baseline; `--write` edits that issue (13.1, `lib/adoption.mjs`). |
+| `gw.mjs` | `install OWNER/REPO --clone DIR --issue N [--label NAME]... [--write]` | The first run writes the decision file, a later one prints the preview with the exact title, text and labels of the PR. Reads only without `--write`, which makes the previewed plan one commit on `issue/N`, pushes it as the agent App to github.com and opens one PR. Runs from a groundwork checkout at a release tag; a project's own copy refuses it. It starts itself through `token.mjs exec` unless `GH_TOKEN` is set and `GITHUB_REPOSITORY` names the target, asks GitHub who the token is, and refuses one that is not the agent App's. An open PR on `issue/N` always ends the run with exit 1 and no write; it prints the URL, what differs or that the files were not compared, and the next step. Exit 0 with `--write` means that this run opened the PR with its labels. |
+| `gw.mjs` | `start --issue N [--type T]`, or `start --type <Feature\|Bug\|Chore\|Spike> --size <S\|M> --title <title> --body-file <path>` |
+@@end
+@@ docs/spec.md [398 13 inbox]
+| `human/inbox.mjs` | `--json` | Proposed epics, `needs-decision`,
+====
+| `human/inbox.mjs` | `--json` | Epics whose plan needs a step (for `legacyEpics`: without a valid `accepted`), `needs-decision`,
+@@end
+@@ docs/spec.md [551 13 kit-update values]
+or `config.json` values the project changed. Exit 0 updated
+====
+or `config.json` values the project changed, or a path on the project's list of kept files (13.1). Exit 0 updated
+@@end
+@@ docs/spec.md [424 551 13 kit-update json]
+`--json`: `{ ok, tag, changed[], skipped[] }` or `{ ok: false, reason }`. Refuses before any write: a tag
+====
+`--json`: `{ ok, tag, changed[], skipped[], notices[] }`, with `kept[]` only when the update would have touched a kept file (those paths also stand in `skipped[]`), or `{ ok: false, reason }`. Refuses before any write: a list of kept files it cannot read or use, a tag
+@@end
+@@ docs/spec.md [412 13 next codes]
+or one of `needs-format`, `size` (missing or `size:L`),
+====
+or one of `needs-format`, `type`, `size` (missing or `size:L`),
+@@end
+@@ docs/spec.md [551 13.1 kit paths]
+- Kit paths copied from the tag's tree, overwriting: `.github/ISSUE_TEMPLATE/`,
+====
+- Kit paths copied from the tag's tree, overwriting, except a path on the project's list of kept files: `.github/ISSUE_TEMPLATE/`,
+@@end
+@@ docs/spec.md [403 424 13.1 kit paths]
+`scripts/ci/`, `scripts/lib/`, `scripts/kit-update.mjs`, `scripts/gw.mjs`,
+====
+`scripts/ci/`, `scripts/gate/`, `scripts/lib/`, `scripts/kit-update.mjs`, `scripts/kit-update.test.mjs`, `scripts/gw.mjs`,
+@@end
+@@ docs/spec.md [551 13.1 deletions]
+A file in the old tag's tree and not in the new one is deleted; a file
+====
+A file in the old tag's tree and not in the new one is deleted, unless the project keeps it; a file
+@@end
+@@ docs/spec.md [551 13.1 ci]
+it is overwritten, so a project's edits to it are lost.
+====
+it is overwritten, so a project's edits to it are lost unless the project keeps the file.
+- Before any write it refuses, listing every conflict, when a planned write hits a directory or link, an untracked file that is not the kit's, a project's own file under a new kit name, or edits Git hides. Untracked removals are deleted after the commit and only with the kit's content; anything else stays. The result has `notices[]`. groundwork's own config keys are never added.
+- `.github/groundwork/kept-files.json` (`{ "schemaVersion": 1, "kept": [paths] }`), written by the installer, names the files a project keeps as its own. An update neither writes nor deletes them and gives them no new pins; letter case does not count. The list is read from the project's default branch on GitHub, so a PR cannot un-keep a file without the owner. No list means none. A malformed list, one that names `kit-version.txt`, `config.json` or itself, one that GitHub does not show although the checkout holds it, and a repository the token cannot read refuse before any write.
+@@end
+@@ docs/spec.md [551 13.1 never touched]
+`.github/groundwork/` (but `templates/`,
+====
+`.github/groundwork/` with `kept-files.json` (but `templates/`,
+@@end
+@@ docs/spec.md [551 13.1 exports]
+`rewritePins({ text, org, controlRepo, tag, tagSha }) -> string` (pure) and `main({ argv, ... })`; test seams are the lane's choice.
+====
+`rewritePins({ text, org, controlRepo, tag, tagSha }) -> string` (pure), `auditPlan` and `commitPlan` for the installer, and `main({ argv, ... })`; test seams are the lane's choice.
+
+The additive install (`scripts/groundwork/install-*.mjs`, `[control]`):
+- `planInstall({ kit, kitTexts, target, decisions }) -> { entries, table, leftOut, kept }` (`install-tree.mjs`): the additive install as data, or every problem at once (`InstallPlanError`). Each collision needs `keep`, `merge` or `add-beside`; with the last, ours goes to `.groundwork/groundwork/<path>`. `merge` works for `.gitignore`, `.github/CODEOWNERS`, `AGENTS.md` and `CLAUDE.md` and keeps the project's bytes. In the first two our lines stand above theirs, so their rules win; in the last two ours stand between `<!-- groundwork:begin -->` and `<!-- groundwork:end -->`. Never added: `LICENSE`, `.gitattributes` to a project without one, a second readme, the retired files, and, in a project with a release file or a `v*` tag, all release files.
+- `installCollisions(options) -> [{ path, state, allowed }]` (`install-tree.mjs`): every path that needs a decision with the words that are possible; none means that theirs has to move first. A file of theirs with our path, letter case and extension aside, is a collision. `collisionsOf(written, entries)` (`scripts/look-tree.mjs`) is the one collision rule of Look and the installer.
+- `foreignOwners({ codeowners, paths, owner }) -> [{ path, line, number }]` (`install-merge.mjs`): the files that somebody other than the owner, or nobody, would approve. Where GitHub documents no answer for a wildcard, the stricter reading counts.
+- `previewInstall({ target, clone, issue, labels }, { client, root, now }) -> { text, plan, baseline, title, body, labels, pin }` (`install-preview.mjs`): GET requests and git reads only; the first run returns `text` alone. A rerun lists the issues opened since the baseline; an older issue that the decision file lacks refuses.
+- `readInstall({ clone, root, client }, preview) -> install` (`install-write.mjs`): reads everything the commit needs and refuses when the local `issue/N` holds something else. `commitInstall(install) -> sha`: the one commit of the agent App on `issue/N` of the clone, made in the worktree `.git/groundwork-install` and compared with the plan; a commit that differs is rolled back. A leftover folder or worktree there refuses and stays, unless `issue/N` is checked out in it: that one a stopped run left, and the next run replaces it.
+- `writeInstall({ target, clone, issue, labels }, { client, root, now }) -> { text }` (`install-write.mjs`): goes on from the local commit or the pushed branch of a stopped run. Any other content on `issue/N`, or a closed PR, refuses. Known limit: a branch `issue/N` that somebody creates at the pinned head between the read and the push is moved forward.
+@@end
+@@ docs/spec.md [423 13.1 Limits]
+ *   prChangedLines: number, prFiles: number, tasksPerWorker: number, activeWorkers: number,
+ *   draftLeaseMinutes: number, claimWithoutPrMinutes: number, reviewRounds: number,
+ *   sameFailureAttempts: number, ciReruns: number, stateLines: number, journalLines: number, resumeLines: number }} Limits */
+====
+ *   prChangedLines: number, prFiles: number, tasksPerWorker: number, draftLeaseMinutes: number,
+ *   claimWithoutPrMinutes: number, stateLines: number, journalLines: number, resumeLines: number }} Limits */
+@@end
+@@ docs/spec.md [412 402 13.1 Config]
+ *   deploy: 'scripts'|'none', limits: Limits, sizeExcludeGlobs
+====
+ *   issueTypeLabels?: Record<string, import('./issue-model.mjs').IssueType>, staleHours: number, failureAttempts: number,
+ *   deploy: 'scripts'|'none', limits: Limits, sizeExcludeGlobs
+@@end
+@@ docs/spec.md [402 423 13.1 loadConfig]
+The optional Gate keys, their checks and defaults are in 7.2. |
+====
+The optional Gate keys, their checks and defaults are in 7.2. Optional `staleHours` (integer, 1 to 168, default 4) and `failureAttempts` (integer, 2 to 5, default 3) are refused outside their range. An old file may still carry `activeWorkers`, `reviewRounds`, `sameFailureAttempts` and `ciReruns`: a malformed value is refused, and the keys are left out of the result. |
+@@end
+@@ docs/spec.md [412 13.1 own keys]
+| The Gate keys that are groundwork's own (`legacyEpics`, `checks`).
+====
+| The keys that are groundwork's own (`issueTypeLabels`, `legacyEpics`, `checks`).
+@@end
+@@ docs/spec.md [398 537 13.1 facts]
+ *   ancestors: Array<{ number: number, type: string|null, validLabels: string[], criterionIds?: string[] }>,   nearest first
+====
+ *   ancestors: Array<{ number: number, type: string|null, state: 'open'|'closed', validLabels: string[], criterionIds?: string[], baselined?: true }>,   nearest first
+ *   adoption?: 'baselined'|'picked-up', retainedAncestors?: IssueFacts['ancestors'],   the parent chain of a picked-up issue without an Epic
+ *   epicPlan?: { epic, approved, openPlanPr, next, reviewStep, sequence },   only when the nearest Epic is neither in `legacyEpics` nor baselined
+@@end
+@@ docs/spec.md [398 13.1 loadIssueFacts]
+| `loadIssueFacts(client, { owner, repo, number }, { config }) → Promise<IssueFacts>` |
+====
+| `isLegacyEpic(epic, config) → boolean`; `epicPlanOf(client, repoRef, epic, { config, plans? }) → Promise<EpicPlan\|null>` | `null` for an Epic in `legacyEpics`; one read per Epic while callers share `plans`. The read is `loadEpicPlan` in `lib/epic-plan.mjs`; `isOrderOnlyChange` and `planSequence` in `lib/plan-text.mjs` read the plan file. |
+| `adoptionStateOf(adoption, issue) → 'baselined'\|'picked-up'\|null` (`lib/adoption.mjs`) | The one rule over `.github/groundwork/adoption.json` (`schemaVersion`, `adoptedAt`, `issues`), which is written once, at the install. A listed issue that GitHub created no later than `adoptedAt` is left alone until the first line of its body is `<!-- groundwork:picked-up -->`. A picked-up issue without an Epic above it is standalone and keeps its parent; a baselined Epic approves nothing. CI reads the file from its trusted checkout, agent scripts from the default branch. Without the file nothing changes. When it is broken, Gate and `PR metadata` refuse every PR, scripts that select, label or comment do nothing, and the repair needs the owner. |
+| `loadIssueFacts(client, { owner, repo, number }, { config, plans?, adoption? }) → Promise<IssueFacts>` |
+@@end
+@@ docs/spec.md [394 13.1 footerSessions]
+so an unreadable footer still holds its task. `claim` and `review-queue` use it. |
+====
+so an unreadable footer still holds its task. `claim` uses it. |
+@@end
+@@ docs/spec.md [422 13.1 compareStates]
+or an object whose values are all empty or off. Zero is not off. Pure. |
+====
+or an object whose values are all empty or off. Zero is not off. A rule or conditions row is `differ` when live holds an undeclared value at any depth that is not empty or off, except `ruleset_id`, `ruleset_source` and `ruleset_source_type` on the rule itself. A leaf under a parent that is null, not an object, or absent at the top of the response is `unreadable`, unless its result is `deferred`. Pure. |
+@@end
+@@ docs/spec.md [501 13.1 test-integrity]
+any file with additions whose patch GitHub omits (except removed files). Comment lines
+====
+any file with additions, or a `testGlobs` or `thresholdGlobs` file with deletions, whose patch GitHub omits (except removed files). Comment lines
+@@end
+@@ docs/spec.md [504 13.1 issue-format]
+| `issue-format` | `issues`: opened, edited, reopened, typed, untyped |
+====
+| `issue-format` | `issues`: opened, edited, reopened, typed, untyped, labeled, unlabeled |
+@@end
+@@ docs/spec.md [423 402 16]
+| Active workers | 4 (configurable) | documented runtime |
+====
+| Active workers | 4 | documented runtime |
+@@end
+@@ docs/spec.md [402 16 failure]
+| Same failure | 3 attempts | `AGENTS.md` |
+====
+| Same failure | `failureAttempts`: 3 attempts, 2 to 5 | `AGENTS.md` |
+| Stale work | `staleHours`: 4 hours, 1 to 168 (6.9) | `gw status` |
+@@end
+@@ docs/spec.md [394 13 review-queue]
+| `agent/review-queue.mjs` | `--json` | Open ready PRs targeting the repository's default branch that need a review, and Dependabot PRs to that branch with green checks for the reviewer to enqueue. PRs into `epic/E` are absent; when one needs a review, the working session gives the reviewer its number. A PR is reviewed only when the agent account posted a review on its current head SHA whose first or last non-empty line is `Reviewer: <model>/<harness> · session <id>`; any push reopens it. `--json`: `{ ok, review[], dependabot[] }`. Exit 0 whenever it answers, 1 error. It does not exclude the caller's own session (the reviewer drops entries whose PR footer names its own); PRs without an agent footer (owner, release-please) are always listed. A PR whose footer names a session but cannot be read stays listed with the repair in `reason`, whoever reviewed it. A Dependabot entry is minor or patch only; entries touching `.github/` carry no owner-approval note. Only the agent account's reviews count, so a separate reviewer App (`apps.reviewer`) needs a `review-queue` change first. Dependabot entries use the same commit-trailer classification through the shared metadata path, with green checks; unknown evidence and already-armed PRs stay out. |
+====
+| `agent/review-queue.mjs` | `--json` | Open ready PRs to the repository's default branch, Dependabot included, whose second-agent review does not count under Gate's rule (`gate/review.mjs`, `gate/clean-update.mjs`), and reviewed Dependabot PRs for the reviewer to enqueue. Drafts, PRs into `epic/E` and release PRs (author release App with an `autorelease:` label) are absent. `reason` says why the present review does not count and what to do; a PR without a readable agent footer stays listed with the repair. Dependabot entries in `review[]` also carry `head` and `checks` (`green` or `not green`). `dependabot[]` holds only reviewed minor or patch PRs with trusted commits and green checks that are not armed; one that changes `.github/` has a `reason` naming the owner approval. `--json`: `{ ok, review[], dependabot[] }`. Exit 0 whenever it answers, 1 error. It does not exclude the caller's own session. Only the agent account's reviews count, so a separate reviewer App (`apps.reviewer`) needs a `review-queue` change first. |
+@@end
+@@ docs/spec.md [537 6.3 baseline]
+Takeover candidates (6.4) rank before fresh tasks. Order after that:
+====
+Issues of the adoption baseline are left out, and the last line gives their count. Takeover candidates (6.4) rank before fresh tasks. Order after that:
+@@end
+@@ docs/spec.md [gap 1 lanes]
+**Missing or crashed result.** It blocks like a failure
+====
+**[GAP 408-1: lanes of the sweep and the sync PR of the keeper. Source: `Spec text for #408` in the merged PRs of #594, #404, #598, #601 and #590, and the result of A8 (#401).]**
+
+**Missing or crashed result.** It blocks like a failure
+@@end
+@@ docs/spec.md [gap 2 ruleset]
+- `strict` is off because the merge queue tests each group on top of `main`.
+====
+**[GAP 408-2: `main` without a merge queue, strict updates on, or both as they are when A8 failed. Source: `rulesets/main.json` as #598 merged it. The same fact changes D7, 6.3 step 7, 7.1 item 8, 9.1, 11 and 16.]**
+
+- `strict` is off because the merge queue tests each group on top of `main`.
+@@end
+@@ docs/spec.md [537 4.1 standalone]
+A standalone task is a parentless Feature, Bug, Chore or Spike with no sub-issues and exactly one of `size:S` or `size:M`, without `size:L`.
+====
+A standalone task is a parentless Feature, Bug, Chore or Spike with no sub-issues and exactly one of `size:S` or `size:M`, without `size:L`. An issue picked up from the adoption baseline counts as standalone when no Epic is above it, and keeps its parent (13.1, `lib/adoption.mjs`).
+@@end

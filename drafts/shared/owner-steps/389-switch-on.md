@@ -29,7 +29,9 @@ You see: Gate turns green and the PR merges.
 You see: "main" lists organization admins, "epic-branches" lists nobody.
 
 **7. Switch on the helpers, one by one**
-[Environments](https://github.com/wimdotgg/groundwork/settings/environments) → **main** → variable **GATE_SWEEP_LANES** = the word the agent gives you. One more after each clean run.
+[Environments](https://github.com/wimdotgg/groundwork/settings/environments) → **main** → variable **GATE_SWEEP_LANES** = `merge`. The agent tells you after each clean run; then add the next word, with a comma between them: `update`, then `sync`, then `dependency`.
+You see at the end: `merge,update,sync,dependency`. The word `release` comes later, with #427, not here.
+When the agent says that a test of these helpers has failed in #401, skip this step.
 
 The agent may bring one question from the visit for #401: whether the App also gets the permission **Workflows: Read and write**. Only you decide that.
 

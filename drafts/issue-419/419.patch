@@ -1,0 +1,223 @@
+diff --git a/docs/adopt.md b/docs/adopt.md
+index ffb27bd..2aa0250 100644
+--- a/docs/adopt.md
++++ b/docs/adopt.md
+@@ -1,8 +1,10 @@
+ # Adopting an existing repository
+ 
+-Three steps: **Look** reads and reports, **install** adds groundwork's files in one pull request, **On** makes the rules binding. What exists stays as it is unless you decide otherwise for that item. The contract is spec 14.5. Placeholders follow [setup.md](setup.md), whose Part 1 comes first; `<account>/<repo>` is the repository to adopt, in an organization or on a personal account. If `<account>` is not the organization of Part 1, only Look works for now: how the Apps get there is settled in #419 ([setup.md](setup.md#existing-repositories), step 1).
++Three steps: **Look** reads and reports, **install** adds groundwork's files in one pull request, **On** makes the rules binding. What exists stays as it is unless you decide otherwise for that item. The contract is spec 14.5. Placeholders follow [setup.md](setup.md), whose Part 1 comes first; `<account>/<repo>` is the repository to adopt, in an organization or on a personal account. On any account other than the organization of Part 1 the Apps have to be public first, or the account needs a pair of its own ([setup.md](setup.md#existing-repositories), step 1).
+ 
+-**On is not available yet** (#416, #604, #605, #399). Until then the repository stays unadopted: the installed files are there, but no rule enforces them. The older in-place conversion, which replaces rulesets and labels, is described [at the end](#the-older-way-bootstrap-with-adopt); do not use it for a repository whose settings you want to keep.
++A repository counts as adopted only when the drill of On has passed. Look and the install enforce nothing; the rules bind from the import on, and the drill proves them. [[GAP 419-1: only after a passed sitting: "All three steps have run once from start to end, on a fresh personal repository", with date and link of the stage 6A entry in the log]]
++
++**Which projects still use the admin runner:** every project made by `bootstrap`, and every repository converted with `adopt: true` ([the older way](#the-older-way-bootstrap-with-adopt), which replaces rulesets and labels). They keep it until Stage 6D (#346). A repository adopted by the three steps here never needs it.
+ 
+ ## Look
+ 
+@@ -69,15 +71,16 @@ The contact page still shows the old phone number.
+ - The parent stays. If #103 hangs under #90 and no Epic stands above it, #103 is a standalone task and still hangs under #90.
+ - A native issue type wins. Without one, a label counts that `issueTypeLabels` names exactly, such as `type:maintenance` for `Chore`; two such labels are refused.
+ 
+-## On (not available yet)
++## On
+ 
+-This is what #416 (checks and rules), #604 (`gw on`) and #605 with a second task (drill) will build, so that you can plan for it. Only the first row of the table below works already.
++The order matters: rules that require Gate before it has passed a pull request there would stop every merge.
+ 
+ - **Owner:** the steps under "Existing repositories" in [setup.md](setup.md#existing-repositories): both Apps, the keeper key in an environment that only `main` can use, and `GATE_MODE`.
+-- **Agent:** once Gate has passed one pull request, runs `node scripts/gw.mjs on <account>/<repo>`. It writes the rulesets as files, named `groundwork-main` and so on, and lists the labels of ours that are missing; `--create-labels` adds them.
++- **Agent:** checks that `checks.required` in `.github/groundwork/config.json` names the project's real test. The install leaves that list out, and Gate refuses every pull request without it, so the agent adds it as a second commit to the install pull request before you merge that. Later it needs a pull request of its own with your approval.
++- **Agent:** once Gate has passed one pull request, runs `node scripts/gw.mjs on <account>/<repo>`. It writes the rulesets as files, named `groundwork-main` and so on, and lists the labels of ours that are missing; `--create-labels` adds them. [[GAP 419-2: compare this line and the next four with the merged `gw on` and `gw drill`, and with their output in the fresh repository]]
+ - **Owner:** imports the files under Settings, Rules, Rulesets. Your own rulesets stay.
+ - **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
+-- **Owner:** if the drill fails, Settings, Rules, Rulesets: set each groundwork ruleset to **Disabled**. The repository is not On; repair, then run Look again.
++- **If the drill fails:** the repository is not On. **Owner:** Settings, Rules, Rulesets: set each ruleset that the drill names to **Disabled**. **Agent:** repairs the cause, then runs Look, `gw on` and the drill again. **Owner:** sets the rulesets back to **Active** when the agent asks for it, before the drill.
+ - **Agent:** only after the drill has passed, handles each pull request that is older than the adoption (`adoptedAt` in `adoption.json`), one at a time:
+ 
+ | Open pull request | What happens |
+diff --git a/docs/overhaul/log.md b/docs/overhaul/log.md
+index ace5299..51ac97d 100644
+--- a/docs/overhaul/log.md
++++ b/docs/overhaul/log.md
+@@ -408,3 +408,95 @@ Done at `a1331032` with attacks on each rule, a comparison with the agent script
+ 7. **Generated projects and PR #333:** generated projects get Gate from the release after [#426](https://github.com/wimdotgg/groundwork/issues/426), published in [#427](https://github.com/wimdotgg/groundwork/issues/427). [#333](https://github.com/wimdotgg/groundwork/pull/333) waits for [#426](https://github.com/wimdotgg/groundwork/issues/426) and is recovered in [#389](https://github.com/wimdotgg/groundwork/issues/389); until then no session pushes to, enqueues or merges a Dependabot PR.
+ 
+ **Next tasks:** [#588](https://github.com/wimdotgg/groundwork/issues/588), then [#393](https://github.com/wimdotgg/groundwork/issues/393); [#396](https://github.com/wimdotgg/groundwork/issues/396) writes the gate record of stage 4B ([#391](https://github.com/wimdotgg/groundwork/issues/391) is closed as not planned, its criteria moved there). **Owner steps:** none here; the protected diff is reviewed at [#426](https://github.com/wimdotgg/groundwork/issues/426). **Release:** none affected.
++
++## [[GAP 419-6: UTC time of this entry, ending in Z]]: stage 6A closing
++
++[[GAP 419-7: the outcome in one sentence, after the sitting]] This entry belongs to S6A-C [#419](https://github.com/wimdotgg/groundwork/issues/419), PR [[GAP 419-8: number and link]]. [#343](https://github.com/wimdotgg/groundwork/issues/343) closes after it merges.
++
++### Tasks
++
++Tests are named in the Evidence table of each PR.
++
++| Issue | PR | Squash | Check on the final head |
++|---|---|---|---|
++| [#410](https://github.com/wimdotgg/groundwork/issues/410) | [#498](https://github.com/wimdotgg/groundwork/pull/498) | `82b7aabd` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51868674422/job/160360624712) |
++| [#411](https://github.com/wimdotgg/groundwork/issues/411) | [#539](https://github.com/wimdotgg/groundwork/pull/539) | `ea3b0cab` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51886931137/job/160419436191) |
++| [#412](https://github.com/wimdotgg/groundwork/issues/412) | [#521](https://github.com/wimdotgg/groundwork/pull/521) | `45dff2b2` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51876242592/job/160384928514) |
++| [#413](https://github.com/wimdotgg/groundwork/issues/413) | [#531](https://github.com/wimdotgg/groundwork/pull/531) | `c51dd3a0` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51882866180/job/160406339297) |
++| [#414](https://github.com/wimdotgg/groundwork/issues/414) | [#561](https://github.com/wimdotgg/groundwork/pull/561) | `16fbf263` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51914743671/job/160508186360) |
++| [#415](https://github.com/wimdotgg/groundwork/issues/415) | [#589](https://github.com/wimdotgg/groundwork/pull/589) | `623aad49` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51961061803/job/160654444152) |
++| [#418](https://github.com/wimdotgg/groundwork/issues/418) | [#483](https://github.com/wimdotgg/groundwork/pull/483) | `06f1491c` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51838484981/job/160263779842) |
++| [#489](https://github.com/wimdotgg/groundwork/issues/489) | [#522](https://github.com/wimdotgg/groundwork/pull/522) | `16eaee50` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51875553342/job/160382875187) |
++| [#491](https://github.com/wimdotgg/groundwork/issues/491) | [#518](https://github.com/wimdotgg/groundwork/pull/518) | `ff96d87c` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51873806732/job/160377107971) |
++| [#493](https://github.com/wimdotgg/groundwork/issues/493) | [#514](https://github.com/wimdotgg/groundwork/pull/514) | `27823c85` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51872299155/job/160372283330) |
++| [#494](https://github.com/wimdotgg/groundwork/issues/494) | [#524](https://github.com/wimdotgg/groundwork/pull/524) | `add0efbf` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51877904726/job/160390302113) |
++| [#495](https://github.com/wimdotgg/groundwork/issues/495) | [#511](https://github.com/wimdotgg/groundwork/pull/511) | `bb00b5e2` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51870271498/job/160365743953) |
++| [#537](https://github.com/wimdotgg/groundwork/issues/537) | [#557](https://github.com/wimdotgg/groundwork/pull/557) | `d6640317` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51912935051/job/160502392222) |
++| [#540](https://github.com/wimdotgg/groundwork/issues/540) | [#545](https://github.com/wimdotgg/groundwork/pull/545) | `4e566b65` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51889748799/job/160428348883) |
++| [#550](https://github.com/wimdotgg/groundwork/issues/550) | [#568](https://github.com/wimdotgg/groundwork/pull/568) | `af413ba4` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51918221033/job/160519175240) |
++| [#551](https://github.com/wimdotgg/groundwork/issues/551) | [#562](https://github.com/wimdotgg/groundwork/pull/562) | `f2147956` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51915899740/job/160511814178) |
++| [#552](https://github.com/wimdotgg/groundwork/issues/552) | [#583](https://github.com/wimdotgg/groundwork/pull/583) | `f42efcd2` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51941177635/job/160592046494) |
++| [#558](https://github.com/wimdotgg/groundwork/issues/558) | [#574](https://github.com/wimdotgg/groundwork/pull/574) | `d623ebe3` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51920354480/job/160526236198) |
++| [#563](https://github.com/wimdotgg/groundwork/issues/563) | [#580](https://github.com/wimdotgg/groundwork/pull/580) | `cfa27b4d` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51924955868/job/160540869812) |
++| [#566](https://github.com/wimdotgg/groundwork/issues/566) | [#581](https://github.com/wimdotgg/groundwork/pull/581) | `4334c5ed` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51924547149/job/160539558003) |
++| [#573](https://github.com/wimdotgg/groundwork/issues/573) | [#577](https://github.com/wimdotgg/groundwork/pull/577) | `60c90b0d` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51922771304/job/160534128447) |
++| [#576](https://github.com/wimdotgg/groundwork/issues/576) | [#585](https://github.com/wimdotgg/groundwork/pull/585) | `7764cdee` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51945062623/job/160604234023) |
++| [#409](https://github.com/wimdotgg/groundwork/issues/409), [#416](https://github.com/wimdotgg/groundwork/issues/416), [#604](https://github.com/wimdotgg/groundwork/issues/604), [#605](https://github.com/wimdotgg/groundwork/issues/605), [#609](https://github.com/wimdotgg/groundwork/issues/609) | [[GAP 419-9: one row each, from GitHub after the merge]] | | |
++
++[[GAP 419-10: whether all are closed as completed, read back, with the time; #594 is listed under #343 too: say where it belongs]]. **Final run:** [[GAP 419-11: commit, tests passed of total, files, skipped]].
++
++### Log entries of the tasks
++
++[[GAP 419-12: copy the text under "Log entry" from the PRs of #409 to #418 and their parts, as D-37 asks]]
++
++### Early Look (AC1)
++
++The [record](conversion/look.md) of [#411](https://github.com/wimdotgg/groundwork/issues/411) names the reviewed script commit `1daeefd516e2e758c7c35ad099009224076a1b20`, the [comment review from another session](https://github.com/wimdotgg/groundwork/pull/511#pullrequestreview-6511786595) before the first read, two reports with the same SHA-256, and equal snapshots of the target before and after. Secret names were refused with 403, so none was read or published.
++
++### Evidence from the tests (AC2)
++
++| Criterion | Where |
++|---|---|
++| Native type first, configured label second, in all readers | [[GAP 419-13: test names of #412 and #413 on the final commit]] |
++| Baselined issues untouched; a picked-up issue without an Epic is standalone and keeps its parent | [[GAP 419-14: test names of #414, #537, #566 and #573]] |
++| `keep`, `merge`, `add-beside`; a moved head refuses; branches of open PRs stay | [[GAP 419-15: test names of #415 and its parts, #409]] |
++| On keeps the fixed rules | [[GAP 419-16: test names of #416, #604, #605 and #609]] |
++
++### Fresh repository (AC3, AC4, AC9)
++
++A copy of `epic/334`, as first planned, cannot show this: the install refuses a repository that holds groundwork, and [[GAP 419-17: compare with the merged gw on:]] `gw on` refuses one without `adoption.json`. So the proof uses a small public project without groundwork.
++
++| Point | Result |
++|---|---|
++| Repository, visibility, account, commit of the kit | [[GAP 419-18: from the runbook, steps 0 and 1]] |
++| Look twice before the install: verdict, SHA-256, each unreadable field with the owner's check | [[GAP 419-19: step 2 and visit 3.1]] |
++| Install: PR, files, one decision of each kind, refusal after a moved head, old issues and the open PR unchanged | [[GAP 419-20: steps 3 and 4]] |
++| Real test in `checks.required`; `Check` runs and is not required; checked release path | [[GAP 419-21: steps 4 and 7]] |
++| Look twice on `wimdotgg/groundwork-drill`, which holds groundwork's own control files: verdict and why | [[GAP 419-22: step 0.4; expected BLOCKED, only by the live rulesets that have the names of ours]] |
++| Import of the rulesets, read back | [[GAP 419-23: visit 3.2 and step 7.1]] |
++| Forbidden merge, forbidden tag, missing signal, forged Gate, squash texts, clean-up | [[GAP 419-24: output and PR links of the drill, step 7]] |
++| No admin App and no admin environment | [[GAP 419-25: step 7.5]] |
++| App token through `OWNER/REPO`; public Apps or the fallback | [[GAP 419-26: steps 0.3 and 1.1]] |
++| Keeper environment refuses a branch other than `main` | [[GAP 419-27: run link, step 6.1]] |
++| First task of the "Project setup" Epic: `next` before, `next` after the owner's approval, `claim` | [[GAP 419-28: three outputs, steps 5.2 and 7.6]] |
++| `issue-format` and `plan-lint` on a personal account ([#504](https://github.com/wimdotgg/groundwork/issues/504)) | [[GAP 419-29: three run links with the label read-back after each issue-format run, step 4.2]] |
++| Way back: `groundwork-main` Disabled and Active again | [[GAP 419-30: step 6.6]] |
++| `wianvdm/winzelle-projects` before and after | [[GAP 419-31: comparison, steps 0.5 and 9.1]] |
++
++The repository stays until [#433](https://github.com/wimdotgg/groundwork/issues/433) has used it; the owner then deletes it and the key made for it.
++
++### Stage 6B re-check (AC8)
++
++[[GAP 419-32: each open task of #344 against the current epic: Touches, blockers, estimate, what was corrected; exit code and time of plan-lint 334]]
++
++### Seven invariant answers
++
++1. **Traceability:** [[GAP 419-33: answer and link]]
++2. **Current checks:** [[GAP 419-34: answer and link]]
++3. **Actionable blocks:** [[GAP 419-35: answer; name every refusal met in the fresh repository whose NEXT led nowhere]]
++4. **One merge authority:** [[GAP 419-36: answer for groundwork and for the fresh repository]]
++5. **Approvals, permissions and rulesets:** [[GAP 419-37: answer; the two Apps are public since this stage]]
++6. **Restoration:** [[GAP 419-38: reverts of the stage in a throwaway clone, with the tree]]
++7. **Generated projects and PR #333:** [[GAP 419-39: answer]]
++
++**Next task:** [#426](https://github.com/wimdotgg/groundwork/issues/426). Stage 6C stays locked until `wianvdm/winzelle-projects#129` is closed. **Owner steps:** [[GAP 419-40: what is left]]. **Release:** none affected; [[GAP 419-41: newest release and open release PR, read back]].
+diff --git a/docs/setup.md b/docs/setup.md
+index 9571105..433a12b 100644
+--- a/docs/setup.md
++++ b/docs/setup.md
+@@ -119,7 +119,7 @@ No `--push` on `gh repo create`: the wizard pushes with its own hook-free Git af
+ ### `app-agent` · browser
+ 
+ - Page: https://github.com/organizations/<org>/settings/apps/new (the wizard opens it and lists these values).
+-- Fields and values common to all three Apps: GitHub App name, the slug you chose (check the slug in the App's URL afterwards); Homepage URL `https://github.com/<org>`; Webhook "Active" unchecked; "Where can this GitHub App be installed?" "Only on this account"; no callback URL, user authorization or device flow.
++- Fields and values common to all three Apps: GitHub App name, the slug you chose (check the slug in the App's URL afterwards); Homepage URL `https://github.com/<org>`; Webhook "Active" unchecked; "Where can this GitHub App be installed?" "Only on this account" (for a project on another account see [Existing repositories](#existing-repositories)); no callback URL, user authorization or device flow.
+ - Field: Repository permissions. Value: Contents RW, Pull requests RW, Issues RW, Workflows RW, Actions RW, Commit statuses R, Metadata R. No organization permissions.
+ - Then: "Generate a private key" (the browser downloads a `.pem`); note the App ID and client ID; Install App, choose `<org>`, "All repositories".
+ - Verify: https://github.com/organizations/<org>/settings/installations lists `<app>` with "All repositories", and the App page URL ends in `/apps/<app>`.
+@@ -253,7 +253,7 @@ Pass 1, the probe and pass 2 run through `request.mjs`; every `admin` run waits
+ 
+ 1. Agent runs `node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs bootstrap --repo <name> --args '{"description":"..."}'`. On Windows, run this command in Git Bash. You open the run URL, read the plan, approve. Pass 1 creates the repo, creates the labels, pushes a single `chore: bootstrap from groundwork vX.Y.Z` commit (reusable workflows pinned to the tag's commit SHA), applies settings, team access, environments and security settings, applies rulesets last, sets `GROUNDWORK_READY`, opens the "Project setup" epic (unaccepted), runs a final labels pass and ends with `check`. GitHub's default labels are gone afterwards. It also creates the same `active` `protected-labels-events` policy under **Settings -> Actions -> Policies**: only `.github/workflows/protected-labels.yml`, only `issues` and `pull_request_target`, and no actor allowlist.
+ 2. Agent runs `node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs probe --repo <name>`. No approval. The push to `main` must be rejected (`"protected": true`, status 409 or 422).
+-3. You apply the `accepted` label to the "Project setup" epic. Agents then choose the stack, fill `scripts/verify`, add Dependabot ecosystems, define hotspots and write the README. If the project deploys, they move the stubs in `scripts/stubs/deploy/` to `scripts/`, replace their bodies and list the production secret names in `settings.json`; otherwise they set `"deploy": "none"` in `config.json`. A project bootstrapped before `v0.7.0` has no stubs and writes the scripts directly.
++3. The "Project setup" epic waits for an approved plan, and `next` names the step that is missing. The agent creates `epic/E` and opens the `plan/E` PR into it with `docs/plans/E.md` (spec 7.1), E being the number of the epic. You open that PR, **Files changed**, **Review changes**, **Approve**; the agent merges it, and `next` offers the first task. While `PR metadata` still runs in the project, it also asks for your `accepted` label on the epic. Agents then choose the stack, fill `scripts/verify`, add Dependabot ecosystems, define hotspots and write the README. If the project deploys, they move the stubs in `scripts/stubs/deploy/` to `scripts/`, replace their bodies and list the production secret names in `settings.json`; otherwise they set `"deploy": "none"` in `config.json`. A project bootstrapped before `v0.7.0` has no stubs and writes the scripts directly.
+ 4. Agent runs `node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs bootstrap-pass2 --repo <name>`. You approve once. It refuses while `scripts/verify` is still the stub, missing or unreadable. It enables CodeQL default setup, waits for the first CodeQL run on `main`, adds the `code_scanning` rule to the live `main` ruleset, sets `DEPLOY_ENABLED=true` unless `deploy` is `none`, prints the deploy secrets you must enter in the run summary and ends with `check`. Enter those secrets in the project's `production` environment yourself. A release PR opened before pass 2 has no CodeQL run, so the new `code_scanning` rule blocks it until its branch gets a new head: close and reopen the PR so release-please pushes one, then approve it again (a merge-queue repository offers no "Update branch"). Pass 2 refuses without the `code_scanning` rule in `.github/groundwork/rulesets/main.json`: a project from template `v0.6.0` or later has it, an older one adds it first (setup task 05).
+ 
+ Available now for existing repos: `apply-settings --repo <name> [--ref <sha>]` (after a settings PR merges; you also approve the PR as CODEOWNER), `check --repo <name>` (read-only drift check), `script --repo <name> --script <admin-ops file> [--ref <sha>] [--args <json>]` (one reviewed script from `admin-ops/`; the delegated approval needs `ref` equal to the `main` head) and `selftest` (bootstraps a throwaway `selftest-<run id>` repository, runs `check` and four probes, archives it; deleting it stays yours).
+@@ -272,9 +272,11 @@ A repository that already has work in it goes through Look, install and On: [ado
+ 
+ What only you can do there, `<account>` being the organization or personal account that owns `<repo>`:
+ 
+-1. Install both Apps on `<repo>`: https://github.com/apps/<app>/installations/new and https://github.com/apps/<release-app>/installations/new. The Apps of Part 1 are private to `<org>`, so this works only when `<account>` is `<org>`. For any other account, a personal one included, it is not settled yet whether the Apps become public or that account gets its own (#419). Until then only Look works there, not `install --write` and not On.
+-2. Merge the install PR under the rules the repository has now.
+-3. For On, not available yet (#416, #604, #605, #399): follow steps 2 to 4 of "Gate sweep: owner only" with `<account>/<repo>` in the place of `<org>/groundwork`. The environment `main` with its branch rule comes before the key, the key goes only there, and `GATE_MODE` comes last, here as `active`. Import the rulesets only after Gate has passed one PR there, and let the drill follow at once.
++1. Install both Apps on `<repo>`: https://github.com/apps/<app>/installations/new and https://github.com/apps/<release-app>/installations/new. Choose **Only select repositories** and add `<repo>`. The Apps of Part 1 are private to `<org>`. For any other `<account>`, a personal one included, make both public first: https://github.com/organizations/<org>/settings/apps/<app>/advanced, Danger zone, **Make public**, and the same for `<release-app>`. Others can then install them on their own repositories; they get no key and no access to yours. GitHub does not let you make an App private again while another account has it installed. [[GAP 419-3: which way the sitting took, public Apps or the fallback of separate personal Apps, and what GitHub showed]]
++2. Before Look can come out without a blocker: switch the dependency graph on (https://github.com/<account>/<repo>/settings/security_analysis) and allow squash merging and auto-merge (https://github.com/<account>/<repo>/settings). A new repository has the first and the last of these off.
++3. Merge the install PR under the rules the repository has now.
++4. Check by hand what the report of Look lists under `unreadable`, and what it does not read: who may bypass the existing rulesets, classic branch protection and the environments.
++5. For On: follow steps 2 to 4 of "Gate sweep: owner only" with `<account>/<repo>` in the place of `<org>/groundwork`. The environment `main` with its branch rule comes before the key, the key goes only there, and `GATE_MODE` comes last, here as `active`. `checks.required` has to name the project's test by then; the agent adds it to the install PR. Import the rulesets only after Gate has passed one PR there, and let the drill follow at once.
+ 
+ ## Upstream updates
+ 
+diff --git a/docs/spec.md b/docs/spec.md
+index 7445b73..a078ba5 100644
+--- a/docs/spec.md
++++ b/docs/spec.md
+@@ -50,7 +50,7 @@ Its purpose: a solo human orchestrates, AI agents do the work (plan, implement,
+ | `wimdotgg-release` | GitHub App | Installed on all org repos | None. Key only in each repo's `release` environment. |
+ | `wimdotgg-admin` | GitHub App (App ID 5782869, client ID `Iv23lipUuaiDCWGAKcYI`) | Installed on all org repos | None. Key only in the control repo's `admin` environment. |
+ 
+-App slugs live only in `.github/groundwork/config.json` (`apps.admin`, `apps.agent`, `apps.release`); scripts and rulesets never hardcode them. Bot logins are `<slug>[bot]`. All three Apps are owned by the organization (created at `https://github.com/organizations/<org>/settings/apps/new`, "Only on this account" = the org) and installed on the org with "All repositories" so new project repos are covered without a manual step. `GET /apps/{slug}` for a private org App returns 404 to the agent App.
++App slugs live only in `.github/groundwork/config.json` (`apps.admin`, `apps.agent`, `apps.release`); scripts and rulesets never hardcode them. Bot logins are `<slug>[bot]`. All three Apps are owned by the organization (created at `https://github.com/organizations/<org>/settings/apps/new`, "Only on this account" = the org; the agent and release App become public when a project on another account uses them, 14.5, the admin App never) and installed on the org with "All repositories" so new project repos are covered without a manual step. `GET /apps/{slug}` for a private org App returns 404 to the agent App.
+ GitHub reports the owner login as `WianVDM`. Logins are compared case-insensitively everywhere; `config.json` stores them lower-case.
+ 
+ ### 2.2 Agent App
+@@ -1391,7 +1391,7 @@ Step IDs, their classes and the consent that governs them are in 14.3.
+    10. Run the labels group once more (GitHub seeds its default labels asynchronously, V21), then `check`; any failed row fails the run.
+    Workflows triggered by step 5 before step 8: `ci.yml` passes on the stub, `release-please.yml` starts no run (no `push` trigger, 11). The `auto_init` commit carries no workflows (V13). A rerun on `ours` applies the labels, settings and rulesets of the tag in `kit-version.txt`, so it would delete labels a project added and reset settings the project changed by PR. It resumes only before the Project setup epic is accepted; once the epic is accepted or closed, the rerun refuses before any write and names `apply-settings` as the repair path (owner decision #167 Q4, option C; `findSetupEpic`, 13.1).
+ 2. Agent runs `request.mjs probe --repo <name>` (section 13, no approval, as the agent App). The push to `main` must be rejected.
+-3. You apply `accepted` to "Project setup". Agents choose the stack, fill `scripts/verify`, add ecosystems to Dependabot, define hotspots, and write the README. If the project deploys, they move `scripts/stubs/deploy/` to `scripts/`, replace the bodies and list the production secret names in `settings.json` (setup task 04); otherwise they set `"deploy": "none"` in `config.json`.
++3. The agent opens `epic/E` and the `plan/E` PR for "Project setup"; you approve its head and the agent merges it (7.1). While `PR metadata` still runs in the project, it also asks for `accepted`. Agents choose the stack, fill `scripts/verify`, add ecosystems to Dependabot, define hotspots, and write the README. If the project deploys, they move `scripts/stubs/deploy/` to `scripts/`, replace the bodies and list the production secret names in `settings.json` (setup task 04); otherwise they set `"deploy": "none"` in `config.json`.
+ 4. Agent requests `bootstrap-pass2` (`target_repo` may be the control repository); you approve once. It fails if `scripts/verify` is still the stub. Then: CodeQL default setup, wait until the first CodeQL run on `main` completes (Actions read), add the `code_scanning` rule to the live `main` ruleset, and, unless `"deploy": "none"`, set `DEPLOY_ENABLED=true` and print the deploy secrets you must enter (tier 3 checklist) in the run summary. Projects bootstrapped from releases after `v0.5.0` get the rule in `rulesets/main.json` from the template; earlier ones add it through setup task 05. Pass 2 refuses without it, so `check` and later `apply-settings` runs agree with live; until CodeQL default setup is `configured`, `apply-settings` leaves that rule out and `check` reports it `deferred` (9.1). Once the live rule exists, `check` fails closed on default setup and `DEPLOY_ENABLED` (10). A release PR opened before pass 2 has no CodeQL run, so the new `code_scanning` rule blocks it until its branch gets a new head: close and reopen the PR so release-please pushes one, then approve it again (a merge-queue repository offers no "Update branch"). The run ends with `check`.
+ 
+ ### 14.3 Onboarding: consent, setup state and the owner wizard
+@@ -1478,7 +1478,7 @@ Bootstrap adopts a `foreign` repository in place only when the owner opts in: `r
+ 
+ ### 14.5 Additive adoption: Look, install, On
+ 
+-The way to adopt a repository that already has work in it, on an organization or a personal account. For an account other than the one that owns the Apps, how the Apps get there (public, or Apps of its own) is open until #419; until then only Look works there. It adds beside what is there; nothing that exists changes without a decision on that item. The guide is `docs/adopt.md`. On is the only adopted state: after Look or a merged install PR the repository is still unadopted. Look, the install, the baseline, the pick-up and the branch rule for older PRs are built. **On is a contract and is not built**: #416 brings the checks and rules, #604 `gw on`, #605 and a second task the drill, #399 Gate's workflows in projects.
++The way to adopt a repository that already has work in it, on an organization or a personal account. On an account other than the one that owns the Apps, the agent App and the release App have to be public to be used there; the token then comes from `GET /repos/{owner}/{repo}/installation` as everywhere (2.2). The other way is a pair of Apps owned by that account, of which the keeper App is public so that the agent can look up its ID: the project's `config.json` and the groundwork checkout that installs it both name them, and `gw on` refuses when the two differ. [[GAP 419-4: result of the fresh repository, public Apps or fallback]] It adds beside what is there; nothing that exists changes without a decision on that item. The guide is `docs/adopt.md`. On is the only adopted state: after Look or a merged install PR the repository is still unadopted. [[GAP 419-5: only after a passed sitting: "All of it is built and has run once, on a fresh public personal repository without an admin App", with a link to the stage 6A entry in the log]] Projects made by `bootstrap` or converted by 14.4 keep the admin runner until Stage 6D (#346).
+ 
+ **Look** reads one repository and reports what stands in the way: `node scripts/agent/token.mjs exec -- node scripts/look.mjs OWNER/REPO [--type-label LABEL=Type]...`.
+ 
+@@ -1522,13 +1522,13 @@ It lists every issue that existed, open and closed, without PRs and the setup is
+ 
+ **PRs from before the adoption.** A PR that GitHub created no later than `adoptedAt` keeps its branch name, when its author is trusted (6.7) and the branch is in this repository. Reopening it, another base or new commits change nothing about that. Every other rule holds: an open trusted issue linked, evidence, reviews, approvals. Without `adoption.json`, for a later PR, and for the PR of an outsider or an unknown bot, the branch has to be `issue/N`; the outsider's work is first adopted through a new issue, or the owner closes the PR.
+ 
+-**On** (contract, not built: #416, #604, #605). It needs a public repository, both Apps installed, the owner's login kept from agents as in 2.1, a fresh Look whose only blockers are rulesets with the names of ours and whose unreadable fields the owner has checked, a real test command in `checks.required`, and releases through a checked PR.
++**On** needs a public repository, both Apps installed, the owner's login kept from agents as in 2.1, a fresh Look whose only blockers are rulesets with the names of ours and whose unreadable fields the owner has checked, a real test command in `checks.required`, and releases through a checked PR.
+ 
+ - Rules: they are the kit's own `.github/groundwork/rulesets/`; only `main` differs, without a bypass actor and without `code_scanning`. They allow changes to covered branches only through a PR with the keeper's Gate green on an up-to-date branch, only squash into `main`, no deletion or forced push, and `v*` tags only by the keeper. Gate also requires the project's own checks (`checks.required`), so no rule names them twice. So every merge traces to an issue, is checked, and has the independent review and owner approval that 7.2 asks for. The owner's way out is to disable the ruleset. No merge queue, paid feature, admin App or owner login is needed, on either account kind.
+ - Import: `node scripts/gw.mjs on OWNER/REPO [--name KIT=NAME]... [--create-labels]` checks all of this and writes one file per ruleset, named `groundwork-<name>` unless `--name` says otherwise; the owner imports them on GitHub. A name that is live already gets no file and is listed as "live, not compared": only the drill proves its rules. `--create-labels` adds the kit's labels that are missing and changes no existing one. Existing rulesets stay, and all matching rulesets apply together: with two for `v*` tags, the App that tags needs a bypass in both.
+ - Key: the keeper key sits in the environment `main`, which only the branch `main` can deploy to, never in a repository secret.
+-- Order: merge the install PR; environment and key; `GATE_MODE` = `active`; one PR that Gate passes; import; at once the drill; then the open PRs. Rules that require Gate before it has passed a PR there would stop every merge (#564).
+-- Drill: `node scripts/gw.mjs drill OWNER/REPO`, repeatable, with issues of its own (the install PR has closed the setup issue) and `chore:` PRs. All of these must hold: a forbidden merge and a forbidden `v*` tag are refused; a missing signal blocks with WHAT, WHY and NEXT; a `Gate` from another author counts for nothing; the agent App can create `epic/E` and `plan/E`; the squash has the PR title and an empty body, or the release notes. The last PR removes the drill file. After a failure the owner sets groundwork's rulesets to **Disabled**, the cause is repaired and Look runs again; the repository is not On.
++- Order: add `checks.required` to the install PR, because the install leaves the key out of `config.json`; merge that PR; environment and key; `GATE_MODE` = `active`; one PR that Gate passes; import; at once the drill; then the open PRs. Rules that require Gate before it has passed a PR there would stop every merge (#564).
++- Drill: `node scripts/gw.mjs drill OWNER/REPO`, repeatable, with issues of its own (the install PR has closed the setup issue) and `chore:` PRs. All of these must hold: a forbidden merge and a forbidden `v*` tag are refused; a missing signal blocks with WHAT, WHY and NEXT; a `Gate` from another author counts for nothing; the agent App can create `epic/E` and `plan/E`; the squash has the PR title and an empty body, or the release notes. The last PR removes the drill file. After a failure the repository is not On: the owner sets the rulesets that the drill names to **Disabled**, the cause is repaired, Look and `gw on` run again, the owner sets the rulesets back to **Active**, and the drill runs again.
+ - Open PRs: Gate posts a result on them as soon as `GATE_MODE` is set, which holds none of them back. Only the imported rules do, so the drill follows the import at once, and no open PR is handled before it has passed. Then each is linked to an open trusted issue, one at a time.
+ 
+ ## 15. Harness integration
