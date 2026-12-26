@@ -1,4 +1,4 @@
-# Decisions made for you on epic #334 (D-43 to D-102)
+# Decisions made for you on epic #334 (D-43 to D-104)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
@@ -10,7 +10,7 @@ This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. T
 
 - Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99.
 - Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100.
-- One review round more than the limit: D-57, D-63, D-82, D-95.
+- One review round more than the limit: D-57, D-63, D-82, D-95, D-103.
 
 ## Tasks cut into smaller ones
 
@@ -54,6 +54,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-69: the reviewer's list now includes dependency updates and marks one for merging only after a second agent has reviewed it.
 - D-81: that list merged first without the rule of D-52; a small task (#542) added it afterwards. It is merged.
 - D-82: one part of the status command got a fourth, narrow review of a one-line repair. It passed.
+- D-103: the coordinating session allowed one fourth review round each for #388 and #552. In #388, judge and post could have run in different modes; in #552, a silent failure gave no reason and a test that ships to projects needed the installer, which does not ship. Both were new findings with small repairs. Three rounds stay the rule.
 
 - D-98: today's live check has a hole for dependency updates too. Until its repair (#570) is on `main` with #426, no agent touches such a pull request, #333 included. There is no urgent separate fix, because only our own agents could use the hole, and #333 needs you anyway.
 
@@ -90,6 +91,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-54: if changing the target branch cancels an approval in the practice repository, the last approval goes to the most important test, the one with a hidden change. The record then says what was not tested.
 - D-71: labels in place of issue types (#412) did not wait for the first real run of the repository check.
 - D-76: approved plans decide what is next (#398) without waiting for a task that needs you (#393). That freed three more tasks.
+- D-104: refreshing the drill repository for #392 and #396 needs two things that a real project does not: its copy changes the expected values in the tests that compare the keeper's name, App and workflows (nothing deleted or skipped, named in the evidence), and the owner adds `size-exception` before approving, because the refresh is about 18,000 lines. An agent creates that label in the drill and never applies it.
 - D-91: the newer drafts and this list are saved on the branch `drafts/334`, as you asked on 2026-12-25 for the drafts then. The small address fault of D-46 got its own repair after all (#565).
 
 ## How the work was run
@@ -106,4 +108,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points wait for a decision. They stand with recommendations in `../RESUME.md`. Continue the numbers at D-103.
+Eight points wait for a decision. They stand with recommendations in `../RESUME.md`. Continue the numbers at D-105.
