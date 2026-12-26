@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { AdoptionError } from '../lib/adoption.mjs';
 import { createFixtureClient } from '../lib/github.mjs';
 import { fillTemplate, hasMarker } from '../lib/markdown.mjs';
 import {
@@ -357,14 +358,14 @@ test('arguments: epic number, --post and --json; anything else is refused with t
 });
 
 /** Runs `main` against fixtures and returns the exit code with everything it printed. */
-async function runMain(argv, routes, used = config) {
+async function runMain(argv, routes, used = config, adoption = undefined) {
   const out = [];
   const err = [];
   const { log, error } = console;
   console.log = (line) => out.push(line);
   console.error = (line) => err.push(line);
   try {
-    const exitCode = await main(argv, {}, async () => ({ client: createFixtureClient(routes), repo: REPO, config: used, hotspots: [], template }));
+    const exitCode = await main(argv, {}, async () => ({ client: createFixtureClient(routes), repo: REPO, config: used, hotspots: [], template, adoption }));
     return { exitCode, out, err };
   } finally {
     Object.assign(console, { log, error });
@@ -607,4 +608,26 @@ test('#504 AC1: plan-lint.yml also runs for a labelled issue without a native ty
   assert.match(workflow, /SKIP_NON_EPIC: \$\{\{ github\.event_name == 'issues' && '--skip-non-epic' \|\| '' \}\}/);
   assert.match(workflow, /plan-lint\.mjs "\$EPIC" --post --json \$\{SKIP_NON_EPIC:\+"\$SKIP_NON_EPIC"\} >/);
   assert.equal(workflow.split('--skip-non-epic').length, 2);
+});
+
+test('#414 AC3: with --skip-non-epic a baselined Epic is skipped after its own read and without a write; a manual run lints', async () => {
+  const adoption = { adopted: true, adoptedAt: Date.parse('2026-02-01T00:00:00Z'), baselined: new Set([EPIC]), pickedUp: new Set() };
+  // Only the Epic is served: another read, or a write, would end the run with exit 1.
+  const { exitCode, out, err } = await runMain(SKIP_ARGV, rootOnly({ name: 'Epic' }), config, adoption);
+  assert.deepEqual([exitCode, err], [0, []]);
+  assert.match(JSON.parse(out[0]).skipped, /^#500 is in the adoption baseline.*"pickedUp"/);
+  assert.equal((await runMain([String(EPIC)], planRoutes(healthyPlan()), config, adoption)).exitCode, 0);
+});
+
+test('#414 AC3: a broken manifest fails an issue event before any call, so nothing is posted', async () => {
+  const printed = [];
+  const { error } = console;
+  console.error = (line) => printed.push(line);
+  try {
+    const broken = async () => { throw new AdoptionError('is not valid JSON'); };
+    assert.equal(await main(SKIP_ARGV.slice(0, 2), {}, broken), 1);
+  } finally {
+    console.error = error;
+  }
+  assert.match(printed[0], /^\.github\/groundwork\/adoption\.json is not valid JSON/);
 });

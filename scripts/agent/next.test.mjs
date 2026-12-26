@@ -38,7 +38,7 @@ function issueRoutes(issue) {
   const own = `${BASE}/issues/${number}`;
   const routes = {
     [`GET ${own}`]: { status: 200, data: {
-      number, title: `task ${number}`, type: nativeType(issue, 'Feature'), state: 'open', user: { login: issue.author ?? OWNER },
+      number, created_at: issue.createdAt, title: `task ${number}`, type: nativeType(issue, 'Feature'), state: 'open', user: { login: issue.author ?? OWNER },
       body: issue.body ?? OK_BODY, labels: labels.map((name) => ({ name })), parent_issue_url: parent ? `${BASE}/issues/${parent.number}` : null,
       sub_issues_summary: subIssueCount === null ? {} : { total: subIssueCount },
     } },
@@ -46,7 +46,7 @@ function issueRoutes(issue) {
     ...(parent ? { [`GET ${BASE}/issues/${parent.number}/timeline?per_page=100`]: { status: 200, data: labeledEvents(parent.labels, issue.parentActor ?? OWNER) } } : {}),
     [`GET ${own}/parent`]: parent
       ? { status: 200, data: {
-        number: parent.number, repository_url: `https://api.github.com${BASE}`, type: nativeType(parent, 'Epic'),
+        number: parent.number, created_at: parent.createdAt, repository_url: `https://api.github.com${BASE}`, type: nativeType(parent, 'Epic'), state: parent.state,
         labels: parent.labels.map((name) => ({ name })), body: '## Success criteria\n- [ ] E1 done\n',
       } }
       : { status: 404, data: {} },
@@ -84,7 +84,7 @@ function planRoutes({ number, plan }) {
 function world({ epics = [], bugs = [], tasks = [], onCall, epicQuery }) {
   const userOf = (issue) => ({ login: issue.author ?? OWNER });
   const listed = (issue) => ({
-    number: issue.number, type: nativeType(issue, 'Feature'), user: userOf(issue), labels: (issue.labels ?? []).map((name) => ({ name })),
+    number: issue.number, created_at: issue.createdAt, type: nativeType(issue, 'Feature'), user: userOf(issue), labels: (issue.labels ?? []).map((name) => ({ name })),
     parent_issue_url: issue.parent ? `${BASE}/issues/${issue.parent.number}` : null,
     sub_issues_summary: issue.listSubIssueCount === null ? {} : { total: issue.listSubIssueCount ?? issue.subIssueCount ?? 0 },
     issue_dependencies_summary: issue.issue_dependencies_summary,
@@ -92,7 +92,7 @@ function world({ epics = [], bugs = [], tasks = [], onCall, epicQuery }) {
   const routes = {
     [`GET ${BASE}/git/ref/heads/main`]: { status: 200, data: { object: { sha: 'main-sha' } } },
     [`GET ${BASE}/issues?per_page=100&state=open&type=Epic`]: epicQuery ?? { status: 200, data: epics.map((epic) => ({
-      number: epic.number, labels: epic.labels.map((name) => ({ name })),
+      number: epic.number, created_at: epic.createdAt, labels: epic.labels.map((name) => ({ name })),
     })) },
     [`GET ${BASE}/issues?per_page=100&state=open`]: { status: 200, data: [...epics.filter((epic) => epic.native === null), ...bugs, ...tasks].map(listed) },
   };
@@ -105,7 +105,7 @@ function world({ epics = [], bugs = [], tasks = [], onCall, epicQuery }) {
     routes[`GET ${BASE}/issues/${parent.number}/sub_issues?per_page=100`] = {
       status: 200,
       data: parent.children.map((child) => ({
-        number: child.number, state: child.state ?? 'open', type: nativeType(child, 'Feature'),
+        number: child.number, created_at: child.createdAt, state: child.state ?? 'open', type: nativeType(child, 'Feature'),
         ...('native' in child ? { labels: child.labels.map((name) => ({ name })) } : {}), user: userOf(child),
         sub_issues_summary: { total: child.children?.length ?? 0 },
         issue_dependencies_summary: child.issue_dependencies_summary,
@@ -710,4 +710,66 @@ test('#398 AC6: Epic #334 with a valid accepted label stays ready and causes no 
   const result = await rank({ epics: [accepted(334, [task(12), task(11)])], onCall: ({ path }) => calls.push(path) }, { ...config, legacyEpics: [334] });
   assert.deepEqual(result.ranked.map(({ pick }) => [pick.number, pick.reason]), [[12, 'accepted ancestor'], [11, 'accepted ancestor']]);
   assert.ok(calls.every((path) => !path.includes('plan')));
+});
+
+const adoption = (baselined, pickedUp = []) => ({ adopted: true, adoptedAt: Date.parse(OLD), baselined: new Set(baselined), pickedUp: new Set(pickedUp) });
+const early = { createdAt: minutesAgo(900) };
+const rankAdopted = (spec, used) => rankCandidates({ client: world(spec), repoRef, config, adoption: used, now: NOW });
+
+test('#414 AC2: a baselined issue is offered by no path, until it alone is picked up', async () => {
+  const calls = [];
+  const grouping = { number: 3, type: 'Feature', labels: [], children: [task(4)] };
+  const stale = task(12, { ref: true, pr: { createdAt: minutesAgo(300) } });
+  const spec = {
+    epics: [accepted(10, [task(11), stale, task(13), grouping]), planned(8, '', [task(81)], ['accepted'])],
+    tasks: [standalone(40, 'Feature', early), standalone(41)], bugs: [hotfix(50)], onCall: (call) => calls.push(call),
+  };
+  const result = await rankAdopted(spec, adoption([11, 12, 3, 8, 40, 50]));
+  assert.deepEqual([order(result), result.skipped, result.baselined], [[13, 4, 41], [], 2]);
+  assert.deepEqual([11, 12, 40, 50, 81].map((number) => factLoads(calls, number)), [0, 0, 0, 0, 0]);
+  assert.ok(calls.every(({ path }) => !path.includes('plan') && !path.includes('/issues/8/')));
+  assert.deepEqual(order(await rankAdopted(spec, adoption([11, 12, 3, 8, 50], [40]))), [13, 4, 40, 41]);
+});
+
+test('#414 AC2: a picked-up issue with a parent and no Epic is offered; with an Epic off the walk it says why', async () => {
+  const under = (number, parent) => standalone(number, 'Feature', { parent, ...early });
+  const feature = { number: 3, type: 'Feature', labels: [] };
+  const epics = [
+    [{ number: 8, labels: ['accepted'] }, /^Epic #8 is in the adoption baseline/],
+    [{ number: 9, labels: ['accepted'], state: 'closed' }, /^Epic #9 is closed$/],
+    [{ number: 10, labels: ['accepted'] }, /^the sub-issue walk of Epic #10 does not reach it$/],
+  ];
+  for (const [epic, reason] of epics) {
+    const result = await rankAdopted({ tasks: [under(42, feature), under(43, epic), under(44, feature)] }, adoption([8], [42, 43]));
+    assert.deepEqual(order(result), [42]);
+    assert.deepEqual(result.skipped.map(({ number, code }) => [number, code]), [[43, 'proposed']]);
+    assert.match(result.skipped[0].reason, reason);
+  }
+});
+
+test('#414 AC2: the count of baselined open issues ends the output, and nothing is added without one', async () => {
+  const left = await rankAdopted({ tasks: [standalone(40), standalone(41)] }, adoption([40, 41]));
+  const text = formatOutput({ next: null, ...left }, { json: false });
+  assert.match(text.split('\n').at(-1), /^left out 2 open baselined issues\. Children of baselined Epics are left out too\. .*"pickedUp"/);
+  assert.equal(JSON.parse(formatOutput({ next: null, ...left }, { json: true })).baselined, 2);
+  const none = await rankAdopted({ tasks: [standalone(40)] }, adoption([]));
+  assert.equal('baselined' in none, false);
+  assert.doesNotMatch(formatOutput({ next: null, ...none }, { json: true }), /baselined/);
+});
+
+test('#414 AC6: label-mapped types keep the baseline, and closed stage children stay closed', async () => {
+  const closed = [task(14, { state: 'closed' }), task(15, { state: 'closed' })];
+  const spec = { epics: [accepted(10, [task(11), task(13), ...closed])], tasks: [standalone(40), standalone(41)] };
+  const used = adoption([11, 14, 40]);
+  const native = await rankAdopted(spec, used);
+  assert.deepEqual(order(native), [13, 41]);
+  const mapped = await rankCandidates({ client: world(labelWorld(spec)), repoRef, config: labelConfig, adoption: used, now: NOW });
+  assert.deepEqual(mapped, native);
+});
+
+test('#414 AC2: an issue opened after adoption is offered although the baseline lists its number', async () => {
+  const late = { createdAt: minutesAgo(100) };
+  const spec = { epics: [{ ...accepted(10, [task(11, late), task(12)]), ...late }], tasks: [standalone(40, 'Feature', late)] };
+  const result = await rankAdopted(spec, adoption([10, 11, 12, 40]));
+  assert.deepEqual([order(result), 'baselined' in result], [[11, 40], false]);
 });
