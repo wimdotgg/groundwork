@@ -1,8 +1,8 @@
 import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.mjs';
 import { loadConfig, loadHotspots, repoRoot } from '../lib/config.mjs';
 import {
-  DEFAULT_BASE, IssueTypeError, STANDALONE_TYPES, deriveStatus, isHotfixLane, leaseState, loadIssueFacts, normalizeIssueBody,
-  resolveBase, resolveIssueType, validateTaskBody,
+  DEFAULT_BASE, IssueTypeError, STANDALONE_TYPES, deriveStatus, epicPlanOf, isHotfixLane, isLegacyEpic, leaseState, loadIssueFacts,
+  normalizeIssueBody, resolveBase, resolveIssueType, validateTaskBody,
 } from '../lib/issue-model.mjs';
 import { parseSections } from '../lib/markdown.mjs';
 import { isTrustedAuthor, normalizeLabel, validLabels } from '../lib/trust.mjs';
@@ -15,7 +15,8 @@ import './token.mjs'; // exits on an unsupported Node before the script runs
 /** @typedef {{ pick: Pick, key: number[], touches: string, base: string }} Ranked   touches: the `## Touches` text, for hotspot exclusion */
 /** @typedef {import('../lib/config.mjs').Hotspot} Hotspot */
 /** @typedef {{ hotspot: Hotspot, pr: number, landing?: string }} HeldHotspot */
-/** @typedef {{ number: number, epic: number|null, base: string, position: number, skipEntry?: Skip }} Candidate */
+/** @typedef {{ number: number, epic: number|null, base: string, position: number[], skipEntry?: Skip }} Candidate
+ *   position: place in the Epic's plan and in the walk, or the number of a standalone task */
 
 const REPO_PATH = '/repos/{owner}/{repo}';
 const USAGE = 'usage: next.mjs [--json]';
@@ -74,23 +75,25 @@ function candidateFrom(issue, { epic, position, base }, config) {
 
 // Depth-first, so the counter follows the order of sub-issues under the parent (6.2). An issue that has
 // sub-issues is a grouping issue: it is walked while the depth limit allows, never offered as a task.
-async function collectChildren({ client, repoRef, config }, { parent, depth }, state) {
+async function collectChildren({ client, repoRef, config }, { parent, depth, place: parentPlace }, state) {
   const children = await client.paginate(apiPath(`${REPO_PATH}/issues/{number}/sub_issues`, { ...repoRef, number: parent }));
   for (const child of children) {
     if (child.state === 'closed') continue;
+    const place = state.sequence.includes(child.number) ? state.sequence.indexOf(child.number) : parentPlace;
     const { type, typeSkip } = typeOf(child, config);
     const isGrouping = !typeSkip && child.sub_issues_summary?.total > 0 && type !== 'Epic';
     if (isGrouping && depth + 1 < config.limits.hierarchyDepthWithIntermediate) {
-      await collectChildren({ client, repoRef, config }, { parent: child.number, depth: depth + 1 }, state);
+      await collectChildren({ client, repoRef, config }, { parent: child.number, depth: depth + 1, place }, state);
       continue;
     }
-    state.position += 1;
+    state.walked += 1;
+    const position = [place, state.walked];
     if (isGrouping) {
       const skipEntry = { number: child.number, code: 'needs-format', reason: 'sub-issues below the depth limit' };
-      state.found.push({ number: child.number, epic: state.epic, base: state.base, position: state.position, skipEntry });
+      state.found.push({ number: child.number, epic: state.epic, base: state.base, position, skipEntry });
       continue;
     }
-    state.found.push(candidateFrom(child, { epic: state.epic, position: state.position, base: state.base }, config));
+    state.found.push(candidateFrom(child, { epic: state.epic, position, base: state.base }, config));
   }
 }
 
@@ -98,6 +101,26 @@ async function epicPriority({ client, repoRef, config }, epic) {
   const timeline = await client.paginate(apiPath(`${REPO_PATH}/issues/{number}/timeline`, { ...repoRef, number: epic.number }));
   const labels = (epic.labels ?? []).map(labelName).filter(Boolean);
   return priorityRank(validLabels({ labels, timeline }, config));
+}
+
+/** The Epic part of the rank key: priority label, then number, but Epics listed in one plan keep its sequence.
+ * An Epic before a more urgent one takes that rank, so standalone tasks still sort after Epics of equal rank. */
+function orderEpics(epics, config) {
+  const ranks = new Map(epics.map(({ number, rank }) => [number, rank]));
+  const pairs = epics.map(({ sequence }) => sequence.filter((number) => ranks.has(number) && !isLegacyEpic(number, config)))
+    .flatMap((listed) => listed.flatMap((before, index) => listed.slice(index + 1).map((after) => [before, after])));
+  // A chain is at most as long as the list, so this many passes carry a rank through it.
+  for (const [before, after] of epics.flatMap(() => pairs)) ranks.set(before, Math.min(ranks.get(before), ranks.get(after)));
+  const waiting = [...ranks.keys()].sort((a, b) => ranks.get(a) - ranks.get(b) || a - b);
+  const ordered = new Map();
+  while (waiting.length > 0) {
+    const free = waiting.findIndex((number) => !pairs.some(([before, after]) => after === number && waiting.includes(before)));
+    // The plans contradict each other: only labels and numbers count.
+    if (free === -1) return orderEpics(epics.map((epic) => ({ ...epic, sequence: [] })), config);
+    const [number] = waiting.splice(free, 1);
+    ordered.set(number, [ranks.get(number), ordered.size]);
+  }
+  return ordered;
 }
 
 function isOutsideEpicCandidate(issue, type) {
@@ -128,15 +151,16 @@ async function listEpics(context, open) {
 async function findCandidates(context) {
   const { client, repoRef, config } = context;
   const candidates = [];
-  const epicRanks = new Map();
+  const epics = [];
   const bases = [];
   const open = await listIssues(client, repoRef, {});
   for (const epic of await listEpics(context, open)) {
     const base = (await resolveBase(client, repoRef, epic.number)).name;
     bases.push({ epic: epic.number, base });
-    epicRanks.set(epic.number, await epicPriority(context, epic));
-    await collectChildren(context, { parent: epic.number, depth: 1 }, {
-      epic: epic.number, base, position: 0, found: candidates,
+    const sequence = (await epicPlanOf(client, repoRef, epic.number, context))?.sequence ?? [];
+    epics.push({ number: epic.number, rank: await epicPriority(context, epic), sequence });
+    await collectChildren(context, { parent: epic.number, depth: 1, place: sequence.length }, {
+      epic: epic.number, base, sequence, walked: 0, found: candidates,
     });
   }
   const seen = new Set(candidates.map((candidate) => candidate.number));
@@ -144,13 +168,13 @@ async function findCandidates(context) {
     if (seen.has(issue.number)) continue;
     const { type, typeSkip } = typeOf(issue, config);
     if (!typeSkip && !isOutsideEpicCandidate(issue, type)) continue;
-    const candidate = candidateFrom(issue, { epic: null, position: issue.number, base: DEFAULT_BASE }, config);
+    const candidate = candidateFrom(issue, { epic: null, position: [issue.number], base: DEFAULT_BASE }, config);
     if (issue.sub_issues_summary?.total > 0 && !candidate.skipEntry) {
       candidate.skipEntry = { number: issue.number, code: 'grouping', reason: GROUPING_REASON };
     }
     candidates.push(candidate);
   }
-  return { candidates, epicRanks, bases };
+  return { candidates, epicRanks: orderEpics(epics, config), bases };
 }
 
 function skipReasonForFresh(facts) {
@@ -203,13 +227,13 @@ export function unmetReadiness(facts, context) {
 
 function rankKey(candidate, hotfix, takeover) {
   const { facts, epic, position, epicRank } = candidate;
-  if (hotfix) return [takeover ? 0 : 1, 0, 0, epic ?? 0, position];
-  const rank = epic === null ? priorityRank(facts.validLabels) : epicRank;
-  return [takeover ? 0 : 1, 1, rank, epic ?? Number.MAX_SAFE_INTEGER, position];
+  if (hotfix) return [takeover ? 0 : 1, 0, 0, epic ?? 0, ...position];
+  const rank = epic === null ? [priorityRank(facts.validLabels), Number.MAX_SAFE_INTEGER] : epicRank;
+  return [takeover ? 0 : 1, 1, ...rank, ...position];
 }
 
 /**
- * @param {{ facts: IssueFacts, epic: number|null, position: number, epicRank: number }} candidate
+ * @param {{ facts: IssueFacts, epic: number|null, position: number[], epicRank: number[]|undefined }} candidate
  * @param {{ config: object, now: Date }} context
  * @returns {{ ranked: Ranked }|{ skipEntry: Skip }}
  */
@@ -292,11 +316,11 @@ export function chooseNext(ranked, skipped, held = []) {
 
 async function classifyCandidate(context, epicRanks, candidate) {
   if (candidate.skipEntry) return { skipEntry: candidate.skipEntry };
-  const { client, repoRef, config } = context;
-  const facts = await loadIssueFacts(client, { ...repoRef, number: candidate.number }, { config })
+  const { client, repoRef, config, plans } = context;
+  const facts = await loadIssueFacts(client, { ...repoRef, number: candidate.number }, { config, plans })
     .catch((error) => ({ typeSkip: typeSkipEntry(candidate.number, error) }));
   if (facts.typeSkip) return { skipEntry: facts.typeSkip };
-  const epicRank = candidate.epic === null ? NO_PRIORITY : epicRanks.get(candidate.epic);
+  const epicRank = epicRanks.get(candidate.epic);
   return classify({ facts, epic: candidate.epic, position: candidate.position, epicRank, base: candidate.base }, context);
 }
 
@@ -305,7 +329,8 @@ async function classifyCandidate(context, epicRanks, candidate) {
  *   config: object, now: Date }} context
  * @returns {Promise<{ ranked: Ranked[], skipped: Skip[], bases: { epic: number, base: string }[] }>}
  */
-export async function rankCandidates(context) {
+export async function rankCandidates(options) {
+  const context = { ...options, plans: new Map() };
   const { candidates, epicRanks, bases } = await findCandidates(context);
   const results = [];
   for (let start = 0; start < candidates.length; start += LOAD_CONCURRENCY) {

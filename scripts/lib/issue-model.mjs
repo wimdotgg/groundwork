@@ -1,4 +1,5 @@
 import { ISSUE_TYPES } from './config.mjs';
+import { loadEpicPlan } from './epic-plan.mjs';
 import { GitHubError, apiPath } from './github.mjs';
 import { criterionIds, findFooterBreak, hasMarker, hasMarkerLine, parseSections, stripCommentsAndFences, unclosedComment } from './markdown.mjs';
 import { normalizeLabel, sameLogin, validLabels } from './trust.mjs';
@@ -7,12 +8,14 @@ import { normalizeLabel, sameLogin, validLabels } from './trust.mjs';
 /** @typedef {'done'|'needs-decision'|'queued'|'in-review'|'claimed'|'orphaned'|'proposed'|'blocked'|'ready'} Status */
 /** @typedef {{ number: number, state: 'open'|'closed', merged: boolean, draft: boolean, inMergeQueue: boolean,
  *   released: boolean, headRepo: string, createdAt: string, lastAgentCommentAt: string|null, labels: string[] }} PullFacts */
+/** @typedef {import('./epic-plan.mjs').EpicPlan} EpicPlan */
 /** @typedef {{ number: number, title: string, type: string|null, state: 'open'|'closed', stateReason: string|null,
  *   author: string, body: string, labels: string[], validLabels: string[], subIssueCount: number|null,
- *   ancestors: Array<{ number: number, type: string|null, validLabels: string[], criterionIds?: string[] }>,
+ *   ancestors: Array<{ number: number, type: string|null, state: 'open'|'closed', validLabels: string[], criterionIds?: string[] }>,
+ *   epicPlan?: { epic: number } & EpicPlan,
  *   blockedBy: Array<{ number: number, state: 'open'|'closed' }>,
  *   branch: { exists: boolean, sha: string|null }, claimCommentAt: string|null, claimCommitAt: string|null, pr: PullFacts|null }} IssueFacts
- *   ancestors are nearest first.
+ *   ancestors are nearest first. epicPlan is there only when the nearest Epic is not in `legacyEpics`.
  *   claimCommentAt: server created_at of the newest issue comment by the agent account carrying marker `claim` (6.3)
  *   claimCommitAt: committer date of the ref head when `parseClaimCommit` accepts its message for this issue (claim or takeover commit), else null */
 
@@ -357,14 +360,24 @@ function standaloneRefusal(facts) {
   return 'no accepted ancestor';
 }
 
-function acceptance(facts, config) {
-  if (facts.type === 'Epic') {
-    return hasLabel(facts.validLabels, 'accepted')
-      ? { accepted: true, reason: 'accepted epic' }
-      : { accepted: false, reason: 'epic without accepted' };
+export const isLegacyEpic = (epic, config) => (config.legacyEpics ?? []).includes(epic);
+const nearestEpic = (issue) => [issue, ...issue.ancestors].find(({ type }) => type === 'Epic');
+
+function epicAcceptance(epic, { type, epicPlan }, config) {
+  if (epic.state === 'closed') return { accepted: false, reason: `Epic #${epic.number} is closed` };
+  if (isLegacyEpic(epic.number, config)) {
+    const accepted = hasLabel(epic.validLabels, 'accepted');
+    if (type === 'Epic') return { accepted, reason: accepted ? 'accepted epic' : 'epic without accepted' };
+    return { accepted, reason: accepted ? 'accepted ancestor' : 'no accepted ancestor' };
   }
-  const acceptedEpic = facts.ancestors.some((ancestor) => ancestor.type === 'Epic' && hasLabel(ancestor.validLabels, 'accepted'));
-  if (acceptedEpic) return { accepted: true, reason: 'accepted ancestor' };
+  const next = epicPlan?.epic === epic.number ? epicPlan.next : 'its plan was not read; rerun';
+  if (next === null) return { accepted: true, reason: 'approved plan' };
+  return { accepted: false, reason: `Epic #${epic.number} has no approved plan: ${next}` };
+}
+
+function acceptance(facts, config) {
+  const epic = nearestEpic(facts);
+  if (epic) return epicAcceptance(epic, facts, config);
   if (isHotfixLane(facts, config)) return { accepted: true, reason: 'hotfix lane' };
   if (isStandaloneTask(facts)) return { accepted: true, reason: 'standalone task' };
   const detail = facts.ancestors.length === 0 && STANDALONE_TYPES.includes(facts.type) ? `; ${standaloneRefusal(facts)}` : '';
@@ -514,7 +527,7 @@ async function loadAncestors(client, repoRef, issue, config) {
     seen.add(parent.number);
     const { valid } = await loadLabels(client, repoRef, parent, config);
     const type = resolveIssueType(parent, config);
-    const ancestor = { number: parent.number, type, validLabels: valid };
+    const ancestor = { number: parent.number, type, state: openOrClosed(parent.state), validLabels: valid };
     if (type === 'Epic') {
       const { byName } = parseSections(normalizeIssueBody(type, parent.body ?? ''));
       ancestor.criterionIds = criterionIds(sectionContent(byName, 'Success criteria'), 'E');
@@ -569,14 +582,21 @@ async function loadPullFacts(client, repoRef, number, config) {
   };
 }
 
+/** One read per Epic while callers share `plans`; null for an Epic in `legacyEpics`. */
+export async function epicPlanOf(client, repoRef, epic, { config, plans = new Map() }) {
+  if (isLegacyEpic(epic, config)) return null;
+  if (!plans.has(epic)) plans.set(epic, loadEpicPlan(client, repoRef, epic, { config }));
+  return plans.get(epic);
+}
+
 /**
  * @param {import('./github.mjs').GitHubClient} client
  * @param {{ owner: string, repo: string, number: number }} target
- * @param {{ config: { accounts: { agent: string } } }} context
+ * @param {{ config: { accounts: { owner: string, agent: string }, legacyEpics?: number[] }, plans?: Map<number, Promise<EpicPlan>> }} context
  * @returns {Promise<IssueFacts>}
  * @throws {GitHubError}
  */
-export async function loadIssueFacts(client, { owner, repo, number }, { config }) {
+export async function loadIssueFacts(client, { owner, repo, number }, { config, plans }) {
   const repoRef = { owner, repo };
   const issue = (await client.request('GET', apiPath(`${REPO_PATH}/issues/{number}`, { ...repoRef, number }))).data;
   const { labels, valid } = await loadLabels(client, repoRef, issue, config);
@@ -588,10 +608,13 @@ export async function loadIssueFacts(client, { owner, repo, number }, { config }
     issueComments,
     (comment) => sameLogin(comment.user?.login, config.accounts.agent) && hasMarker(comment.body ?? '', 'claim'),
   );
+  const type = resolveIssueType(issue, config);
+  const epic = nearestEpic({ number, type, ancestors });
+  const plan = epic ? await epicPlanOf(client, repoRef, epic.number, { config, plans }) : null;
   return {
     number: issue.number,
     title: issue.title ?? '',
-    type: resolveIssueType(issue, config),
+    type,
     state: openOrClosed(issue.state),
     stateReason: issue.state_reason ?? null,
     author: issue.user?.login ?? '',
@@ -605,5 +628,6 @@ export async function loadIssueFacts(client, { owner, repo, number }, { config }
     claimCommentAt,
     claimCommitAt: branch.exists ? await loadClaimCommitAt(client, repoRef, number, branch.sha) : null,
     pr: await loadPullFacts(client, repoRef, number, config),
+    ...(plan ? { epicPlan: { epic: epic.number, ...plan } } : {}),
   };
 }
