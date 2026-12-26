@@ -1,12 +1,9 @@
-import { GitHubError, apiPath } from '../lib/github.mjs';
+import { GitHubError } from '../lib/github.mjs';
 import { sameLogin } from '../lib/trust.mjs';
-import { WRAPPER, arrange, asksQuestion, claimStep, deadWorkRows, isStale, resumeStep, surveyWork } from './dead-work.mjs';
-import { collectInbox, itemFor, memoize, openIssueReader } from './inbox.mjs';
-import { hoursSince, loginOf, newestOf, readDetails, readOverview } from './work-facts.mjs';
+import { WRAPPER, arrange, asksQuestion, claimStep, deadWorkRows, resumeStep, surveyWork } from './dead-work.mjs';
+import { UNREACHABLE, collectInbox, createSource, formatNotices, itemFor, plainLine, sweepNotices, unreachableNotice } from './inbox.mjs';
+import { hoursSince, loginOf, newestOf, readDetails } from './work-facts.mjs';
 
-const SWEEP = 'gate-sweep.yml';
-const UNREACHABLE = 'github-unreachable';
-const MAX_ANSWER_LENGTH = 200;
 const NOTHING_WAITS = 'nothing waits: no answered question, dead work or owner wait';
 // In these sections the inbox detail already is the next step.
 const STEP_IN_DETAIL = ['proposed-epics', 'orphaned-claims'];
@@ -23,8 +20,7 @@ const OWNER_STEPS = {
 
 // The first line the owner wrote, not one the owner quoted.
 function answerText(body) {
-  const line = body.split(/\r?\n/).find((text) => text.trim() !== '' && !text.trimStart().startsWith('>')) ?? '';
-  return [...line.replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '').trim()].slice(0, MAX_ANSWER_LENGTH).join('');
+  return plainLine(body.split(/\r?\n/).find((text) => text.trim() !== '' && !text.trimStart().startsWith('>')) ?? '');
 }
 
 // The agent App may edit a comment of the owner, so only an answer that nobody edited is shown and acted on.
@@ -77,22 +73,6 @@ async function collectWork(source) {
   return { answered: answered.map((row) => toItem(row, source)), deadWork: deadWork.map((row) => toItem(row, source)), shown, createdAt };
 }
 
-function sweepProblem(run, source) {
-  if (!run) return 'no scheduled run exists';
-  if (run.status === 'completed' && run.conclusion !== 'success') return `the newest scheduled run ended in ${run.conclusion}: ${run.html_url}`;
-  return isStale(run.created_at, source) ? `the newest scheduled run is ${hoursSince(run.created_at, source.now)}h old: ${run.html_url}` : null;
-}
-
-async function sweepNotices(source) {
-  const { defaultBranch, hasSweep } = await source.overview();
-  if (!hasSweep) return [];
-  const query = { branch: defaultBranch, event: 'schedule', per_page: 1 };
-  const path = apiPath(`/repos/{owner}/{repo}/actions/workflows/${SWEEP}/runs`, source.repoRef);
-  const problem = sweepProblem((await source.client.request('GET', path, { query })).data.workflow_runs[0], source);
-  const next = `inspect .github/workflows/${SWEEP}: ${WRAPPER} gh run list --workflow ${SWEEP} --event schedule`;
-  return problem ? [{ kind: 'sweep-down', message: `${SWEEP}: ${problem}`, next, by: 'agent' }] : [];
-}
-
 function ownerWaitsOf(sections, { shown, createdAt }, now) {
   const toWait = (key) => ({ detail = null, ...item }) => {
     const step = STEP_IN_DETAIL.includes(key) ? detail : null;
@@ -109,16 +89,13 @@ function localWork(branches, now) {
 }
 
 export async function unreachableStatus({ reason, listLocalBranches, now }) {
-  const next = 'check the network and https://www.githubstatus.com, then rerun node scripts/gw.mjs status';
-  const notice = { kind: UNREACHABLE, message: reason, next, by: 'agent' };
-  return { notices: [notice], answered: [], deadWork: [], ownerWaits: [], local: localWork(await listLocalBranches(), now) };
+  return { notices: [unreachableNotice(reason)], answered: [], deadWork: [], ownerWaits: [], local: localWork(await listLocalBranches(), now) };
 }
 
 export const outageOf = ({ notices }) => notices.find(({ kind }) => kind === UNREACHABLE);
 
 export async function collectStatus({ client, repoRef, config, root, now, listLocalBranches }) {
-  const openIssues = openIssueReader({ client, repoRef });
-  const source = { client, repoRef, config, now, openIssues, overview: memoize(() => readOverview({ client, repoRef })) };
+  const source = createSource({ client, repoRef, config, now });
   const parts = await Promise.allSettled([collectWork(source), collectInbox({ ...source, root }), sweepNotices(source)]);
   const failures = parts.filter(({ status }) => status === 'rejected').map(({ reason }) => reason);
   const fault = failures.find((error) => !(error instanceof GitHubError));
@@ -135,7 +112,6 @@ function formatItem({ kind, title, url, ageHours, evidence, next, by }, toAge) {
 }
 const formatWork = (item) => formatItem(item, (hours) => `${hours}h old`);
 const formatWait = (item) => formatItem(item, (hours) => `opened ${hours}h ago`);
-const formatNotice = ({ kind, message, next, by }) => `  ${kind}: ${message}\n    next (${by}): ${next}`;
 const formatLocal = ({ branch, ageHours, next, by }) => `  ${branch}; last commit ${ageHours}h ago\n    next (${by}): ${next}`;
 const formatSection = ({ heading, items, unreadable }) => (
   unreadable ? [`  ${heading}: unreadable (${unreadable})`] : [`  ${heading} (${items.length})`, ...items.map(formatWait)]);
@@ -146,7 +122,7 @@ export function formatStatus(status, { json }) {
   const outage = outageOf(status);
   if (json) return JSON.stringify({ ok: !outage, ...(outage && { reason: outage.message }), notices, answered, deadWork, ownerWaits, local });
   const lines = [
-    ...group('Notices', notices.map(formatNotice)),
+    ...formatNotices(notices),
     ...group(`Answered (${answered.length})`, answered.map(formatWork)),
     ...group(`Dead work (${deadWork.length})`, deadWork.map(formatWork)),
     ...group(`Waiting on the owner (${ownerWaits.flatMap(({ items }) => items).length})`, ownerWaits.flatMap(formatSection)),
