@@ -59,12 +59,12 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
 
 - Planner: turns a goal into an epic with sub-issues, dependencies and a plan comment; runs `plan-lint`. Creates `epic/E`, the `plan/E` PR and the draft landing PR. Never implements, never applies `accepted`.
 - Worker: loops next, claim, build, checks, then enqueues to `main` or merges a child to `epic/E`. Children get no second-agent review; their review threads still must be resolved. Never merges release PRs.
-- Reviewer: reviews PRs from another session with comment reviews. Never approves or requests changes.
+- Reviewer: reviews PRs to `main` from another session with comment reviews, Dependabot and landing PRs included. Never approves or requests changes, and never reviews release PRs: the owner approves them personally.
 - Triage: the owner hands one untrusted report from `inbox` to `groundwork-triage`; it posts one recommendation and acts only on the owner's answer (6.8).
 - All roles act as the agent App (see Identity); the session id separates them. Skills live in `.claude/skills/groundwork-*`.
 - Worker resolves each review thread after fixing or answering, with `resolve-thread` (never a `gh api` write), and logs it in `## Review log`.
-- Reviewer starts each review with `Reviewer: <model>/<harness> · session <id>` as the first line (the last also counts). Without it, or after a later push, the PR stays in `review-queue`. Only reviews from the agent App count, so a separate reviewer App needs a `review-queue` change first.
-- Reviewer also enqueues Dependabot PRs with green checks (minor and patch only; majors need a Chore issue). `review-queue` lists them with the PRs awaiting review (10.2). It does not exclude your own session: drop your own entries.
+- Reviewer starts each review with `Reviewer: MODEL/HARNESS · session SESSION_ID` as the first line (the last also counts). `review-queue` applies Gate's review rule (`scripts/gate/review.mjs`): a review covers only the head it was made on; any later push, a base update included, or a base change returns the PR to the queue. Only reviews from the agent App count, so a separate reviewer App needs a `review-queue` change first.
+- Reviewer reviews Dependabot PRs first, then enqueues only the `enqueue #N` lines of `review-queue` (reviewed, green, minor or patch; 10.2). A major needs its Chore issue and the owner's decision. `review-queue` does not exclude your own session: drop your own entries.
 
 ## Planning for width (6.2)
 
