@@ -13,7 +13,11 @@ const TOP_LEVEL_KEYS = [
   'schemaVersion', 'org', 'controlRepo', 'accounts', 'apps', 'trustedAuthors', 'labelActors',
   'deploy', 'limits', 'sizeExcludeGlobs', 'generatedGlobs', 'testIntegrity',
 ];
-const OPTIONAL_KEYS = ['legacyEpics', 'checks', 'protected', 'dependency'];
+const OPTIONAL_KEYS = ['legacyEpics', 'checks', 'protected', 'dependency', 'staleHours', 'failureAttempts'];
+const BOUNDED_SETTINGS = {
+  staleHours: { min: 1, max: 168, fallback: 4, why: 'a wrong age lists live work as dead or hides dead work' },
+  failureAttempts: { min: 2, max: 5, fallback: 3, why: 'it sets when a worker stops retrying and asks the owner' },
+};
 const CHECKS_KEYS = ['required'];
 const DEPENDENCY_KEYS = ['majorApproval'];
 const MAJOR_APPROVALS = ['on', 'off'];
@@ -49,7 +53,8 @@ export const withoutGroundworkOnlyKeys = (config) => Object.fromEntries(
  *   trustedAuthors: TrustedAuthor[], labelActors: Record<string, ActorRef>,
  *   deploy: 'scripts'|'none', limits: Limits, sizeExcludeGlobs: string[], generatedGlobs: string[],
  *   testIntegrity: { testGlobs: string[], testDeclarationPatterns: string[], suppressionPatterns: string[], thresholdGlobs: string[] },
- *   legacyEpics: number[], checks: { required: string[] }, protected: string[], dependency: { majorApproval: 'on'|'off' } }} Config */
+ *   legacyEpics: number[], checks: { required: string[] }, protected: string[], dependency: { majorApproval: 'on'|'off' },
+ *   staleHours: number, failureAttempts: number }} Config */
 /** @typedef {{ name: string, paths: string[] }} Hotspot */
 
 export class ConfigError extends Error {
@@ -201,9 +206,13 @@ function checkTestIntegrity(file, raw) {
   }
 }
 
-function refuseSetting(file, key, problem) {
-  fail(file, `WHAT: ${problem}. WHY: Gate must not guess a setting that decides merges. `
+function refuseBecause(file, key, { problem, why }) {
+  fail(file, `WHAT: ${problem}. WHY: ${why}. `
     + `NEXT: fix ${key} in ${CONFIG_DIR}/${CONFIG_FILE} through a PR the owner reviews.`);
+}
+
+function refuseSetting(file, key, problem) {
+  refuseBecause(file, key, { problem, why: 'Gate must not guess a setting that decides merges' });
 }
 
 function checkSection(file, raw, { key, known }) {
@@ -247,6 +256,14 @@ function checkDependency(file, raw) {
   refuseSetting(file, 'dependency.majorApproval', `dependency.majorApproval must be one of ${MAJOR_APPROVALS.join(', ')}`);
 }
 
+function checkBoundedSettings(file, raw) {
+  for (const [key, { min, max, why }] of Object.entries(BOUNDED_SETTINGS)) {
+    if (!Object.hasOwn(raw, key)) continue;
+    if (Number.isInteger(raw[key]) && raw[key] >= min && raw[key] <= max) continue;
+    refuseBecause(file, key, { problem: `${key} must be an integer from ${min} to ${max}`, why });
+  }
+}
+
 function normalize(raw) {
   return {
     ...raw,
@@ -260,6 +277,8 @@ function normalize(raw) {
     checks: raw.checks ?? { required: [] },
     protected: raw.protected ?? [],
     dependency: { majorApproval: 'on', ...raw.dependency },
+    staleHours: raw.staleHours ?? BOUNDED_SETTINGS.staleHours.fallback,
+    failureAttempts: raw.failureAttempts ?? BOUNDED_SETTINGS.failureAttempts.fallback,
   };
 }
 
@@ -282,6 +301,7 @@ export async function loadConfig({ root }) {
   checkRequiredChecks(file, raw);
   checkProtectedPaths(file, raw);
   checkDependency(file, raw);
+  checkBoundedSettings(file, raw);
   return normalize(raw);
 }
 

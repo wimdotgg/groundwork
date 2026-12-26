@@ -59,6 +59,8 @@
     "journalLines": 10,
     "resumeLines": 300
   },
+  "staleHours": 4,
+  "failureAttempts": 3,
   "sizeExcludeGlobs": [
     "**/package-lock.json",
     "**/npm-shrinkwrap.json",
