@@ -28,6 +28,7 @@ export const KIT_PATHS = [
   'scripts/human/',
   'scripts/admin/',
   'scripts/ci/',
+  'scripts/gate/',
   'scripts/lib/',
   'scripts/gw.mjs',
   'scripts/gw.test.mjs',

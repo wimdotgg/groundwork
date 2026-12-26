@@ -167,6 +167,15 @@ test('lists runs waiting on a production or admin approval', async () => {
   ]);
 });
 
+test('#403: when several sections fail, the first one in order names the error, not the fastest', async () => {
+  const paginate = async (path) => {
+    const isSlow = path.endsWith('/pulls');
+    await new Promise((resolve) => { setTimeout(resolve, isSlow ? 20 : 0); });
+    throw new GitHubError(isSlow ? 'slow' : 'fast');
+  };
+  await assert.rejects(collectInbox({ client: { paginate }, repoRef, config, root, openIssues: async () => [] }), /^GitHubError: slow$/);
+});
+
 test('lists open issues authored by github-actions[bot] as alerts', async () => {
   const sections = await collect(inboxClient({
     [`GET ${BASE}/issues?per_page=100&state=open`]: { status: 200, data: [
