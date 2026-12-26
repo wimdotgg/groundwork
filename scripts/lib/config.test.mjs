@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { CONFIG_DIR, ConfigError, loadConfig, loadHotspots, repoRoot } from './config.mjs';
+import { CONFIG_DIR, ConfigError, loadConfig, loadHotspots, repoRoot, withoutGroundworkOnlyKeys } from './config.mjs';
 
 const realRoot = repoRoot(import.meta.url);
 
@@ -538,4 +538,53 @@ test('#402 AC6: every dead-work kind has a row with all five cells and a next st
   assert.match(nextSteps['`branch-without-pr`'], /gh pr create --draft .+--body-file <file>`, then `claim N`/);
   assert.match(nextSteps['`stalled-pr`'], /gh pr ready <PR> --undo/);
   assert.match(nextSteps['`approved-landing`'], /gh pr merge <PR> --auto --squash --subject "<title> \(#<PR>\)" --body/);
+});
+
+const TYPE_LABELS = { 'type:epic': 'Epic', 'type:feature': 'Feature', 'type:bug': 'Bug', 'type:chore': 'Chore', 'type:spike': 'Spike' };
+
+const withRawMapping = (mapping, extra = {}) => JSON.stringify({ ...fixtureConfig(), ...extra })
+  .replace(/}$/, `,"issueTypeLabels":${mapping}}`);
+
+test('#412 AC2: an old config stays without the key, and a valid or empty mapping is kept', async () => {
+  const old = await loadFixture({});
+  assert.equal(Object.hasOwn(old, 'issueTypeLabels'), false);
+  assert.equal(old.accounts.agent, 'acme-agent');
+  for (const issueTypeLabels of [TYPE_LABELS, {}]) {
+    assert.deepEqual(await loadFixture({ issueTypeLabels }), { ...fixtureConfig(), ...GATE_DEFAULTS, ...STATUS_DEFAULTS, issueTypeLabels });
+  }
+});
+
+test('#412 AC2: a non-object mapping, a wrong type and a blank or padded label are refused', async () => {
+  const problem = (text) => new RegExp(`WHAT: ${text}.+ NEXT: fix issueTypeLabels `);
+  await assertRejectsValues('issueTypeLabels', [null, [], 'Epic', 1, true], problem('issueTypeLabels must be an object'));
+  const types = ['epic', 'Task', null, 1, ['Epic']].map((type) => ({ 'type:x': type }));
+  await assertRejectsValues('issueTypeLabels', types, problem('.+"type:x" must map to one of Epic, Feature, Bug, Chore, Spike'));
+  const labels = ['', '  ', ' type:epic', 'type:epic '].map((label) => ({ [label]: 'Epic' }));
+  await assertRejectsValues('issueTypeLabels', labels, problem('.+non-blank, without spaces at an end'));
+});
+
+test('#412 AC2: two labels that differ only by case are refused', async () => {
+  await assertRejectsValues('issueTypeLabels', [{ 'type:epic': 'Epic', 'Type:Epic': 'Epic' }], /"Type:Epic" differs from another label only by case/);
+});
+
+test('#412 AC2: a label written twice in the file is refused, also with a JSON escape', async () => {
+  const mappings = ['{"type:epic":"Epic","type:epic":"Bug"}', '{"a}\\"{":"Bug", "type:epic" : "Epic",\n"type\\u003aepic":"Epic"}'];
+  for (const mapping of mappings) {
+    await withTempRoot({ 'config.json': withRawMapping(mapping) }, async (root) => {
+      await assert.rejects(loadConfig({ root }), /label "type:epic" is written twice.+NEXT: fix issueTypeLabels /);
+    });
+  }
+  const elsewhere = { labelActors: { 'type:epic': 'owner', issueTypeLabels: 'owner' } };
+  await withTempRoot({ 'config.json': withRawMapping('{"a}\\"{":"Bug","type:epic":"Epic"}', elsewhere) }, async (root) => {
+    assert.equal((await loadConfig({ root })).issueTypeLabels['type:epic'], 'Epic');
+  });
+});
+
+test('#412 AC3: the control repo config demonstrates the type:* mapping', async () => {
+  if (!isControlRepo) return;
+  assert.deepEqual((await loadConfig({ root: realRoot })).issueTypeLabels, TYPE_LABELS);
+});
+
+test('#412 AC2: a new project does not inherit the mapping', () => {
+  assert.deepEqual(withoutGroundworkOnlyKeys({ org: 'acme', issueTypeLabels: TYPE_LABELS }), { org: 'acme' });
 });

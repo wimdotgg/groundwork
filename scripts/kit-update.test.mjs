@@ -9,7 +9,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { createFixtureClient } from './lib/github.mjs';
-import { repoRoot, withoutGroundworkOnlyKeys } from './lib/config.mjs';
+import { GROUNDWORK_ONLY_KEYS, repoRoot, withoutGroundworkOnlyKeys } from './lib/config.mjs';
 import { KIT_PATHS, UNMODIFIED_ONLY_PATHS, isKitPath, main, mergeConfig, rewritePins, run } from './kit-update.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -786,6 +786,17 @@ test('a project never gains the control repo config keys and is told they were l
     const config = JSON.parse(await readProject(project, '.github/groundwork/config.json'));
     assert.deepEqual([config.legacyEpics, config.checks], [undefined, undefined]);
     assert.deepEqual(result.notices.map((notice) => notice.match(/: (\w+) was left out/)?.[1]), ['checks', 'legacyEpics']);
+  });
+});
+
+test('#412: a kit update leaves out every key the config loader lists as groundwork-only', async () => {
+  const newTree = { ...NEW_TREE, '.github/groundwork/config.json': withKeys(Object.fromEntries(GROUNDWORK_ONLY_KEYS.map((key) => [key, { own: true }]))) };
+  await withProject(PROJECT_FILES, {}, async (project) => {
+    const result = await execute(project, releasesClient(OLD_TREE, newTree));
+    const config = JSON.parse(await readProject(project, '.github/groundwork/config.json'));
+    assert.ok(GROUNDWORK_ONLY_KEYS.includes('issueTypeLabels'));
+    assert.deepEqual(GROUNDWORK_ONLY_KEYS.filter((key) => Object.hasOwn(config, key)), []);
+    assert.deepEqual(result.notices.map((notice) => notice.match(/: (\w+) was left out/)?.[1]).sort(), [...GROUNDWORK_ONLY_KEYS].sort());
   });
 });
 
