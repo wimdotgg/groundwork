@@ -328,7 +328,7 @@ Gate implementation starts after this entry ([#382](https://github.com/wimdotgg/
 
 **Owner steps:** none on #382; the landing review is [#426](https://github.com/wimdotgg/groundwork/issues/426).
 
-## 2026-12-26T13:55:21Z: stage 4A closing
+## 2026-12-26T14:01:31Z: stage 4A closing
 
 Gate is built on `epic/334` and off. This entry belongs to S4A-C [#390](https://github.com/wimdotgg/groundwork/issues/390), PR [#597](https://github.com/wimdotgg/groundwork/pull/597). [#340](https://github.com/wimdotgg/groundwork/issues/340) closes after it merges. The entry conditions are in the stage 4A build entry above.
 
@@ -370,13 +370,13 @@ Tests are named in the Evidence table of each PR.
 
 | Probe | Outcome | Rule on `epic/334` |
 |---|---|---|
-| A6 | Passed at the first try, fallback not used: [record](probes/stage-4-apps.md) | `gate-signal.yml` lists the three events without a filter or right; `gate.yml` judges on `workflow_run` from the default branch. A PR opened before the signal reached `main` can lack a judgement until it is updated: known limit of [#584](https://github.com/wimdotgg/groundwork/pull/584), sweep [#393](https://github.com/wimdotgg/groundwork/issues/393) |
+| A6 | Passed at the first try, fallback not used: [record](probes/stage-4-apps.md) | `gate-signal.yml` lists `pull_request` with seven activity types, `pull_request_review` and `merge_group`, and grants no permission; `gate.yml` judges on `workflow_run` from the default branch. A PR opened before the signal reached `main` can lack a judgement until it is updated: known limit of [#584](https://github.com/wimdotgg/groundwork/pull/584), sweep [#393](https://github.com/wimdotgg/groundwork/issues/393) |
 | A12 | Rests on the live release App: [record](probes/stage-4-apps.md) | Only the job `post` names the environment `main` and the keeper key. Whether the keeper App may write `Gate`, and whether a rule can be bound to it, go to [#401](https://github.com/wimdotgg/groundwork/issues/401); personal accounts to [#419](https://github.com/wimdotgg/groundwork/issues/419) |
 | A17 | By GitHub's documentation every writer can read repository secrets: [record](probes/stage-4-apps.md) | No Gate job reads a repository secret; the key stands in the environment |
 | A7 | An approval survives a clean update and GitHub moves its `commit_id`; a hidden edit dismisses it (seen once): [record](probes/stage-4-approvals.md) | [#569](https://github.com/wimdotgg/groundwork/issues/569) replaced the constant in `approvals.mjs`: the commits the owner can have had in view come from the branch activity, and Gate recomputes each clean update. `review.mjs` keeps a review after a recomputed clean update. [#571](https://github.com/wimdotgg/groundwork/issues/571) applies the same rule to plan approvals |
 | A9 | A base change to `main` dismisses the approval; old checks, `Gate` included, stay on the head: [record](probes/stage-4-approvals.md) | `BASE_CHANGE_KEEPS_EVIDENCE = false` in `approvals.mjs`, `checks.mjs` and `review.mjs`: agrees |
 
-A19, the ruleset import, moved to [#396](https://github.com/wimdotgg/groundwork/issues/396). The `commit_id` of an approval is not trusted anywhere in Gate.
+A19, the ruleset import, moved to [#396](https://github.com/wimdotgg/groundwork/issues/396). Gate never trusts the `commit_id` of an approval alone: the branch activity decides which commits the owner can have had in view.
 
 ### Leftovers of #480 (AC6)
 
