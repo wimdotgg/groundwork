@@ -1,3 +1,5 @@
+> Older than RESUME.md, which wins (2026-12-26).
+
 # #564 Gate rules only where Gate has passed a PR
 
 - State: written, not claimed. Waits for #395; the link to #399 is in question (`../RESUME.md`, decision 8). Handover: `../handover/s4b-6.md`. The second half is #578.

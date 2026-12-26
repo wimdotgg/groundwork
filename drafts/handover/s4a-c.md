@@ -1,3 +1,5 @@
+> Older than RESUME.md, which wins (2026-12-26).
+
 # Handover s4a-c: #570, #571, #575, then #390
 
 Claim only when the coordinating session (overseer) says so. Read this file, then the issue, then the folders named here. Rules: `../shared/how-to-work.md`.

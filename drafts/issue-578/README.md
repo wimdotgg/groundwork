@@ -1,3 +1,5 @@
+> Older than RESUME.md, which wins (2026-12-26).
+
 # #578 kit-update holds the Epic ruleset back, one setup order
 
 - State: written and reviewed (Claude, Kimi: fail, then pass), not claimed. Waits for #564; the link to #399 is in question (`../RESUME.md`, decision 8). Handover: `../handover/s4b-6.md`.

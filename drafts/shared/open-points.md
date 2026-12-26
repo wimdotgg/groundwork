@@ -19,7 +19,7 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 | `kit-update` does not register the edit guard where a project changed `.claude/settings.json`, and does not carry `docs/plans/README.md` | none; #399 only names missing CODEOWNERS lines |
 | An undeclared `GATE_MODE` is not reported as settings drift (limit 8) | #425 |
 | No script reads `activeWorkers`, `reviewRounds`, `sameFailureAttempts` or `ciReruns`; keep the Gate keys | #423 |
-| `findCleanUpdates` stops at a merge of `sync/E`, so the owner has to approve again | no task yet; before #426 (`../RESUME.md`, decision 2) |
+| Older than RESUME.md, which wins (2026-12-26). `findCleanUpdates` stops at a merge of `sync/E`, so the owner has to approve again | no task yet; before #426 (`../RESUME.md`, decision 2) |
 | Until #426 the repository check compares files with `main`, but rulesets and labels with its own checkout | #415 pins one version for both |
 
 ## Texts and steps that are still owed

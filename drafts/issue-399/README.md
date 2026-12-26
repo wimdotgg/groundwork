@@ -1,3 +1,5 @@
+> Older than RESUME.md, which wins (2026-12-26).
+
 # #399 Gate in the kit, and the cutover guard
 
 - State: draft complete, not claimed. Waits for #396 and #415. Handover: `../handover/s4b-11.md`.

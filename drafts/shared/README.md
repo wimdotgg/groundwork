@@ -1,3 +1,5 @@
+> Older than RESUME.md, which wins (2026-12-26).
+
 # Shared material
 
 Current:

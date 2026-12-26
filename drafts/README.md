@@ -1,3 +1,5 @@
+> Older than RESUME.md, which wins (2026-12-26).
+
 # Drafts and records of epic #334
 
 **Start with [RESUME.md](RESUME.md).** Work runs again since 2026-12-26, about 10:50Z, when the owner lifted the pause; one coordinating session grants the claims.

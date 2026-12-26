@@ -1,3 +1,5 @@
+> Older than RESUME.md, which wins (2026-12-26).
+
 # #404 the sweep finishes approved work
 
 - State: contract only. **No code.** It waits for four decisions, which stand on top of `contract.md` and in `../RESUME.md`. Handover: `../handover/s5-3.md`.
