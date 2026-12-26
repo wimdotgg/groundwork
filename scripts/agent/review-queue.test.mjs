@@ -303,6 +303,9 @@ test('a base change after the review voids it, whichever list names the event', 
   const kept = reviewsRoute(7, [review(COUNTED, { commit_id: OLD_HEAD })], { timeline: [change(ELEVEN)] });
   const { review: [entry] } = await run([agentPull(7, 's1')], kept, [], async () => ({ from: [OLD_HEAD], stop: null }));
   assert.match(entry.reason, /not newer than the last base change/);
+  const calls = [], earlier = reviewsRoute(7, [review(COUNTED, { commit_id: OLD_HEAD })], { timeline: [change('2026-12-25T09:00:00Z')] });
+  const { review: listed } = await run([agentPull(7, 's1')], earlier, [], async (input) => (calls.push(input), { from: [OLD_HEAD], stop: null }));
+  assert.deepEqual([listed, calls.length], [[], 1]);
 });
 
 test('AC3: a Dependabot PR is listed for review with its head and checks until a review counts', async () => {
