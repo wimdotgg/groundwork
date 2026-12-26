@@ -1,0 +1,717 @@
+diff --git a/.github/workflows/gate.yml b/.github/workflows/gate.yml
+index 8e8bb7b..4759b12 100644
+--- a/.github/workflows/gate.yml
++++ b/.github/workflows/gate.yml
+@@ -31,7 +31,7 @@ jobs:
+             '') echo "Gate is off." ;;
+             shadow | active) echo "mode=${GATE_MODE}" >> "${GITHUB_OUTPUT}" ;;
+             *)
+-              echo "::error::WHAT: GATE_MODE holds an unknown value. WHY: Gate runs only in a known mode. NEXT: the owner sets the repository variable GATE_MODE to shadow or active, or deletes it to turn Gate off, at ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/settings/variables/actions"
++              echo "::error::WHAT: GATE_MODE holds an unknown value. WHY: Gate runs only in a known mode. NEXT: Ask the owner to open ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/settings/variables/actions and set GATE_MODE to shadow or active, or delete it to turn Gate off. Then re-run this run."
+               exit 1 ;;
+           esac
+ 
+diff --git a/scripts/agent/checkpoint.mjs b/scripts/agent/checkpoint.mjs
+index 148e9d2..cf389b5 100644
+--- a/scripts/agent/checkpoint.mjs
++++ b/scripts/agent/checkpoint.mjs
+@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
+ import { readFile, rm } from 'node:fs/promises';
+ import path from 'node:path';
+ import { parseArgs } from 'node:util';
++import { MEANINGFUL_CHARACTER, PLACEHOLDER_TOKEN, stateFields } from '../ci/pr-metadata.mjs';
+ import { CONFIG_DIR, ConfigError, loadConfig, repoRoot } from '../lib/config.mjs';
+ import { apiPath, currentRepo, createClient, GitHubError, repoFromEnv } from '../lib/github.mjs';
+ import { DEFAULT_BASE, footerRefusal, isValidSessionId, parseFooter } from '../lib/issue-model.mjs';
+@@ -47,7 +48,7 @@ function parseInput(text) {
+   if (typeof input.journal !== 'string' || input.journal.trim() === '') {
+     throw new CheckpointError('input journal missing or empty');
+   }
+-  const splitters = STATE_FIELDS.filter((name) => fields[name].split(/\r?\n/).some((line) => line === FOOTER_BREAK || line.startsWith('## ')));
++  const splitters = STATE_FIELDS.filter((name) => fields[name].split(/\r\n?|\n/).some((line) => line === FOOTER_BREAK || line.startsWith('## ')));
+   if (splitters.length > 0) throw new CheckpointError(`input fields would split the State section: ${splitters.join(', ')}`);
+   const comments = STATE_FIELDS.filter((name) => hasUnclosedBlock(fields[name]));
+   if (comments.length > 0) {
+@@ -56,6 +57,15 @@ function parseInput(text) {
+   return { fields, journal: input.journal.trim() };
+ }
+ 
++// Reads a value as Gate does, so that a checkpoint never writes a State section that Gate refuses.
++function refuseUnusableFields(fields) {
++  const shown = (name) => parseSections(`## State\n${name}: ${fields[name]}`).byName.State;
++  const empty = STATE_FIELDS.filter((name) => !MEANINGFUL_CHARACTER.test(stateFields(shown(name)).get(name.toLowerCase()) ?? ''));
++  if (empty.length > 0) throw new CheckpointError(`input fields in which Gate finds no letter or digit: ${empty.join(', ')}`);
++  const bracketed = STATE_FIELDS.filter((name) => shown(name).match(PLACEHOLDER_TOKEN));
++  if (bracketed.length > 0) throw new CheckpointError(`input fields hold text between < and >: ${bracketed.join(', ')}; Gate reads it as a placeholder, also in backticks, so write it without them`);
++}
++
+ function currentCheckpointNumber(body) {
+   const state = parseSections(body).sections.find((section) => section.name === 'State');
+   const raw = state ? parseStateSection(state).header.checkpoint : null;
+@@ -76,8 +86,9 @@ function render({ input, header, templates, limits }) {
+   // Backticks of two fields can pair up, so the fields are checked together as well.
+   if ([state, ...STATE_FIELDS.map((name) => input.fields[name])].some((text) => hasMarkerLine(text, 'released'))) {
+     const released = STATE_FIELDS.filter((name) => hasMarker(input.fields[name], 'released'));
+-    throw new CheckpointError(`input fields hold the released marker alone on a line, which would release this claim: ${released.join(', ')}; put it in backticks inside a sentence or remove it`);
++    throw new CheckpointError(`input fields hold the released marker alone on a line, which would release this claim: ${released.join(', ')}; name it without its angle brackets or remove it`);
+   }
++  refuseUnusableFields(input.fields);
+   const comment = fillTemplate(templates.comment, { ...header, journal: input.journal });
+   if (comment.unfilled.length > 0) throw new CheckpointError(`journal comment has unfilled ${comment.unfilled.join(', ')}`);
+   if (templatePlaceholders(state).length > 0) throw new CheckpointError('State still has a <...> placeholder');
+diff --git a/scripts/agent/checkpoint.test.mjs b/scripts/agent/checkpoint.test.mjs
+index 849cdbb..5e7564f 100644
+--- a/scripts/agent/checkpoint.test.mjs
++++ b/scripts/agent/checkpoint.test.mjs
+@@ -142,7 +142,7 @@ test('AC6: an unclosed comment in a State field is refused before any write', as
+       assert.equal(existsSync(file), true);
+     });
+   }
+-  const fields = { ...FIELDS, Done: '`<!-- groundwork:x -->`\n```\nhidden\n```' };
++  const fields = { ...FIELDS, Done: 'x <!-- groundwork:x -->\n```\nhidden\n```' };
+   await withInput({ fields, journal: 'ok' }, async (file) => {
+     assert.equal((await run(setup(), options(file))).checkpoint, 3);
+   });
+@@ -169,6 +169,17 @@ test('AC2: placeholders and over-limit text are refused before any write', async
+   }
+ });
+ 
++test('#600 AC2: a field that Gate would refuse is refused and named, and one that would split State after a lone carriage return', async () => {
++  for (const [value, reason] of [['-', /finds no letter or digit: Open$/], ['<!-- x -->', /finds no letter or digit: Open$/], ['a < b > c', /between < and >: Open; /], ['fixed </div>', /between < and >: Open; /],
++    ['in `<!-- x -->`', /between < and >: Open; /], ['x\nsee: <y>', /between < and >: Open; /], ['x\u2028y', /finds no letter or digit: Open$/], ['a\r---\rb', /split the State section: Open$/], ['a\r## Review log', /split the State section: Open$/]]) {
++    const env = setup();
++    await withInput({ ...valid, fields: { ...FIELDS, Open: value } }, async (file) => {
++      await assert.rejects(run(env, options(file)), (error) => error instanceof CheckpointError && reason.test(error.message), value);
++    });
++    assert.deepEqual([env.gitCalls.length, env.bodies], [1, []], value);
++  }
++});
++
+ test('journal text with angle brackets is not a placeholder', async () => {
+   const env = setup();
+   await withInput({ fields: FIELDS, journal: 'Added Map<string, number> cache' }, async (file) => {
+@@ -397,16 +408,16 @@ test('a released marker alone on a line of a State field is refused before any p
+     const env = setup();
+     await withInput({ ...valid, fields: { ...FIELDS, ...fields } }, async (file) => {
+       await assert.rejects(run(env, options(file)), (error) => error.exitCode === 1
+-        && new RegExp(`released marker alone on a line.*: ${names}; put it in backticks inside a sentence or remove it$`).test(error.message), value);
++        && new RegExp(`released marker alone on a line.*: ${names}; name it without its angle brackets or remove it$`).test(error.message), value);
+       assert.equal(existsSync(file), true);
+     });
+     assert.deepEqual([env.gitCalls.length, env.bodies], [1, []], value);
+   }
+ });
+ 
+-test('a released marker in a sentence, in backticks or in a closed fence passes, also on a released PR', async () => {
++test('a released marker in a sentence or in a closed fence passes, also on a released PR', async () => {
+   const pr = { number: 5, draft: true, body: PR_BODY.replace(FOOTER, `${RELEASED}\n\n${FOOTER}`) };
+-  for (const value of [`see ${RELEASED} here`, `x\n\`${RELEASED}\``, `x\n\`\`\`\n${RELEASED}\n\`\`\``]) {
++  for (const value of [`see ${RELEASED} here`, `x\n\`\`\`\n${RELEASED}\n\`\`\``]) {
+     await withInput({ ...valid, fields: { ...FIELDS, Gotchas: value } }, async (file) => {
+       assert.equal((await run(setup({ pr }), options(file))).checkpoint, 3, value);
+     });
+diff --git a/scripts/ci/fixtures/pr-metadata.json b/scripts/ci/fixtures/pr-metadata.json
+index 8906ddd..1f901c8 100644
+--- a/scripts/ci/fixtures/pr-metadata.json
++++ b/scripts/ci/fixtures/pr-metadata.json
+@@ -501,7 +501,7 @@
+   {
+     "description": "pull_request without a pull request in the facts -> fail",
+     "facts": {"eventName":"pull_request","repo":"wimdotgg/groundwork","pr":null,"closingRefs":[{"keyword":"closes","owner":null,"repo":null,"number":5}],"issue":{"number":5,"title":"Add the thing","type":"Feature","state":"open","stateReason":null,"author":"wimdotgg-agent[bot]","body":"## Outcome\nA thing.\n\n## Serves\nE1\n\n## Scope\nIn.\n\n## Touches\nsrc\n\n## Acceptance criteria\n- [ ] AC1 does AC1\n- [ ] AC2 does AC2\n\n## Verification plan\nTests.\n\n## Risk\nLow.\n\n## Context\nNone.\n\n## Reproduction\nRun it.\n\n## Expected vs actual\nDiffers.\n","labels":[],"validLabels":[],"ancestors":[{"number":3,"type":"Epic","validLabels":["accepted"]}],"blockedBy":[],"branch":{"exists":true,"sha":"abc123"},"claimCommentAt":null,"claimCommitAt":null,"pr":null},"noIssueLabeledAt":null,"headArrivedAt":null,"files":[],"stateTemplate":"## State  (checkpoint <n> · <date time> · <model>/<harness> · session <id>)\nDone:        <ACs done, with test evidence>\nIn progress: <current work and files>\nNext:        <next steps>\nProven:      <ACs proven, with CI run>\nUnproven:    <ACs not yet proven>\nRejected:    <approaches tried and dropped, with why>\nGotchas:     <environment or repo traps>\nOpen:        <open questions, or none>\n","commitAuthors":[],"renamedBy":[]},
+-    "expected": {"conclusion":"fail","errorsInclude":["no pull request"],"actions":[]}
++    "expected": {"conclusion":"fail","errorsInclude":["no PR"],"actions":[]}
+   },
+   {
+     "description": "end-to-end: ready PR with a branch, PR, accepted epic and full evidence -> pass",
+@@ -1255,11 +1255,11 @@
+   {"description":"standalone: missing base -> fail","facts":{"eventName":"pull_request","repo":"wimdotgg/groundwork","pr":{"number":7,"title":"feat: add the thing","body":"Closes #5\n\n## Summary\n- Problem: p\n- Change: c\n\n## Evidence\n| Criterion | Evidence (test name, command output, run link, screenshot link) |\n|---|---|\n| AC1 | handler.test.ts > rejects empty input |\n| AC2 | CI run #482 |\n\n## State  (checkpoint 3 · 2026-11-16 14:20 · claude/claude-code · session a1b2)\nDone:        AC1, AC2\nIn progress: none\nNext:        review\nProven:      AC1, AC2 (CI run #482)\nUnproven:    none\nRejected:    none\nGotchas:     none\nOpen:        none\n\n## Review log\n- none\n","draft":false,"author":"wimdotgg-agent[bot]","headRef":"issue/5","headRepo":"wimdotgg/groundwork","headSha":"a1b2c3","labels":[],"validLabels":[],"baseRef":null},"closingRefs":[{"keyword":"closes","owner":null,"repo":null,"number":5}],"issue":{"number":5,"title":"Add the thing","type":"Feature","state":"open","stateReason":null,"author":"wimdotgg-agent[bot]","body":"## Outcome\nA thing.\n\n## Serves\n\n\n## Scope\nIn.\n\n## Touches\nsrc\n\n## Acceptance criteria\n- [ ] AC1 does AC1\n- [ ] AC2 does AC2\n\n## Verification plan\nTests.\n\n## Risk\nLow.\n\n## Context\nNone.\n\n## Reproduction\nRun it.\n\n## Expected vs actual\nDiffers.\n","labels":["size:S"],"validLabels":["size:S"],"ancestors":[],"blockedBy":[],"branch":{"exists":true,"sha":"abc123"},"claimCommentAt":null,"claimCommitAt":null,"pr":null,"subIssueCount":0},"noIssueLabeledAt":null,"headArrivedAt":null,"files":[],"stateTemplate":"## State  (checkpoint <n> · <date time> · <model>/<harness> · session <id>)\nDone:        <ACs done, with test evidence>\nIn progress: <current work and files>\nNext:        <next steps>\nProven:      <ACs proven, with CI run>\nUnproven:    <ACs not yet proven>\nRejected:    <approaches tried and dropped, with why>\nGotchas:     <environment or repo traps>\nOpen:        <open questions, or none>\n","commitAuthors":[],"renamedBy":[]},"expected":{"conclusion":"fail","errorsInclude":["base must be main"],"actions":[]}},
+   {"description":"standalone: child with empty Serves -> fail","facts":{"eventName":"pull_request","repo":"wimdotgg/groundwork","pr":{"number":7,"title":"feat: add the thing","body":"Closes #5\n\n## Summary\n- Problem: p\n- Change: c\n\n## Evidence\n| Criterion | Evidence (test name, command output, run link, screenshot link) |\n|---|---|\n| AC1 | handler.test.ts > rejects empty input |\n| AC2 | CI run #482 |\n\n## State  (checkpoint 3 · 2026-11-16 14:20 · claude/claude-code · session a1b2)\nDone:        AC1, AC2\nIn progress: none\nNext:        review\nProven:      AC1, AC2 (CI run #482)\nUnproven:    none\nRejected:    none\nGotchas:     none\nOpen:        none\n\n## Review log\n- none\n","draft":false,"author":"wimdotgg-agent[bot]","headRef":"issue/5","headRepo":"wimdotgg/groundwork","headSha":"a1b2c3","labels":[],"validLabels":[]},"closingRefs":[{"keyword":"closes","owner":null,"repo":null,"number":5}],"issue":{"number":5,"title":"Add the thing","type":"Feature","state":"open","stateReason":null,"author":"wimdotgg-agent[bot]","body":"## Outcome\nA thing.\n\n## Serves\n\n\n## Scope\nIn.\n\n## Touches\nsrc\n\n## Acceptance criteria\n- [ ] AC1 does AC1\n- [ ] AC2 does AC2\n\n## Verification plan\nTests.\n\n## Risk\nLow.\n\n## Context\nNone.\n\n## Reproduction\nRun it.\n\n## Expected vs actual\nDiffers.\n","labels":[],"validLabels":[],"ancestors":[{"number":3,"type":"Epic","validLabels":["accepted"]}],"blockedBy":[],"branch":{"exists":true,"sha":"abc123"},"claimCommentAt":null,"claimCommitAt":null,"pr":null},"noIssueLabeledAt":null,"headArrivedAt":null,"files":[],"stateTemplate":"## State  (checkpoint <n> · <date time> · <model>/<harness> · session <id>)\nDone:        <ACs done, with test evidence>\nIn progress: <current work and files>\nNext:        <next steps>\nProven:      <ACs proven, with CI run>\nUnproven:    <ACs not yet proven>\nRejected:    <approaches tried and dropped, with why>\nGotchas:     <environment or repo traps>\nOpen:        <open questions, or none>\n","commitAuthors":[],"renamedBy":[]},"expected":{"conclusion":"fail","errorsInclude":["body is invalid"],"actions":[]}},
+   {"description":"standalone: hotfix without size or base keeps its exemptions -> pass","facts":{"eventName":"pull_request","repo":"wimdotgg/groundwork","pr":{"number":7,"title":"fix: stop the crash","body":"Closes #5\n\n## Summary\n- Problem: p\n- Change: c\n\n## Evidence\n| Criterion | Evidence (test name, command output, run link, screenshot link) |\n|---|---|\n| AC1 | handler.test.ts > rejects empty input |\n| AC2 | CI run #482 |\n\n## State  (checkpoint 3 · 2026-11-16 14:20 · claude/claude-code · session a1b2)\nDone:        AC1, AC2\nIn progress: none\nNext:        review\nProven:      AC1, AC2 (CI run #482)\nUnproven:    none\nRejected:    none\nGotchas:     none\nOpen:        none\n\n## Review log\n- none\n","draft":false,"author":"wimdotgg-agent[bot]","headRef":"issue/5","headRepo":"wimdotgg/groundwork","headSha":"a1b2c3","labels":[],"validLabels":[]},"closingRefs":[{"keyword":"closes","owner":null,"repo":null,"number":5}],"issue":{"number":5,"title":"Add the thing","type":"Bug","state":"open","stateReason":null,"author":"wimdotgg-agent[bot]","body":"## Outcome\nA thing.\n\n## Serves\nE1\n\n## Scope\nIn.\n\n## Touches\nsrc\n\n## Acceptance criteria\n- [ ] AC1 does AC1\n- [ ] AC2 does AC2\n\n## Verification plan\nTests.\n\n## Risk\nLow.\n\n## Context\nNone.\n\n## Reproduction\nRun it.\n\n## Expected vs actual\nDiffers.\n","labels":[],"validLabels":["priority:p0"],"ancestors":[],"blockedBy":[],"branch":{"exists":true,"sha":"abc123"},"claimCommentAt":null,"claimCommitAt":null,"pr":null},"noIssueLabeledAt":null,"headArrivedAt":null,"files":[],"stateTemplate":"## State  (checkpoint <n> · <date time> · <model>/<harness> · session <id>)\nDone:        <ACs done, with test evidence>\nIn progress: <current work and files>\nNext:        <next steps>\nProven:      <ACs proven, with CI run>\nUnproven:    <ACs not yet proven>\nRejected:    <approaches tried and dropped, with why>\nGotchas:     <environment or repo traps>\nOpen:        <open questions, or none>\n","commitAuthors":[],"renamedBy":[]},"expected":{"conclusion":"pass","errorsInclude":[],"actions":[]}},
+-  {"description":"standalone: p0 hotfix with size:S and base dev -> fail","facts":{"eventName":"pull_request","repo":"wimdotgg/groundwork","pr":{"number":7,"title":"fix: stop the crash","body":"Closes #5\n\n## Summary\n- Problem: p\n- Change: c\n\n## Evidence\n| Criterion | Evidence (test name, command output, run link, screenshot link) |\n|---|---|\n| AC1 | handler.test.ts > rejects empty input |\n| AC2 | CI run #482 |\n\n## State  (checkpoint 3 · 2026-11-16 14:20 · claude/claude-code · session a1b2)\nDone:        AC1, AC2\nIn progress: none\nNext:        review\nProven:      AC1, AC2 (CI run #482)\nUnproven:    none\nRejected:    none\nGotchas:     none\nOpen:        none\n\n## Review log\n- none\n","draft":false,"author":"wimdotgg-agent[bot]","headRef":"issue/5","headRepo":"wimdotgg/groundwork","headSha":"a1b2c3","labels":[],"validLabels":[],"baseRef":"dev"},"closingRefs":[{"keyword":"closes","owner":null,"repo":null,"number":5}],"issue":{"number":5,"title":"Add the thing","type":"Bug","state":"open","stateReason":null,"author":"wimdotgg-agent[bot]","body":"## Outcome\nA thing.\n\n## Serves\nE1\n\n## Scope\nIn.\n\n## Touches\nsrc\n\n## Acceptance criteria\n- [ ] AC1 does AC1\n- [ ] AC2 does AC2\n\n## Verification plan\nTests.\n\n## Risk\nLow.\n\n## Context\nNone.\n\n## Reproduction\nRun it.\n\n## Expected vs actual\nDiffers.\n","labels":["size:S"],"validLabels":["priority:p0","size:S"],"ancestors":[],"blockedBy":[],"branch":{"exists":true,"sha":"abc123"},"claimCommentAt":null,"claimCommitAt":null,"pr":null,"subIssueCount":0},"noIssueLabeledAt":null,"headArrivedAt":null,"files":[],"stateTemplate":"## State  (checkpoint <n> · <date time> · <model>/<harness> · session <id>)\nDone:        <ACs done, with test evidence>\nIn progress: <current work and files>\nNext:        <next steps>\nProven:      <ACs proven, with CI run>\nUnproven:    <ACs not yet proven>\nRejected:    <approaches tried and dropped, with why>\nGotchas:     <environment or repo traps>\nOpen:        <open questions, or none>\n","commitAuthors":[],"renamedBy":[]},"expected":{"conclusion":"fail","errorsInclude":["base must be main","gh pr edit 7 --base main"],"actions":[]}},
++  {"description":"standalone: p0 hotfix with size:S and base dev -> fail","facts":{"eventName":"pull_request","repo":"wimdotgg/groundwork","pr":{"number":7,"title":"fix: stop the crash","body":"Closes #5\n\n## Summary\n- Problem: p\n- Change: c\n\n## Evidence\n| Criterion | Evidence (test name, command output, run link, screenshot link) |\n|---|---|\n| AC1 | handler.test.ts > rejects empty input |\n| AC2 | CI run #482 |\n\n## State  (checkpoint 3 · 2026-11-16 14:20 · claude/claude-code · session a1b2)\nDone:        AC1, AC2\nIn progress: none\nNext:        review\nProven:      AC1, AC2 (CI run #482)\nUnproven:    none\nRejected:    none\nGotchas:     none\nOpen:        none\n\n## Review log\n- none\n","draft":false,"author":"wimdotgg-agent[bot]","headRef":"issue/5","headRepo":"wimdotgg/groundwork","headSha":"a1b2c3","labels":[],"validLabels":[],"baseRef":"dev"},"closingRefs":[{"keyword":"closes","owner":null,"repo":null,"number":5}],"issue":{"number":5,"title":"Add the thing","type":"Bug","state":"open","stateReason":null,"author":"wimdotgg-agent[bot]","body":"## Outcome\nA thing.\n\n## Serves\nE1\n\n## Scope\nIn.\n\n## Touches\nsrc\n\n## Acceptance criteria\n- [ ] AC1 does AC1\n- [ ] AC2 does AC2\n\n## Verification plan\nTests.\n\n## Risk\nLow.\n\n## Context\nNone.\n\n## Reproduction\nRun it.\n\n## Expected vs actual\nDiffers.\n","labels":["size:S"],"validLabels":["priority:p0","size:S"],"ancestors":[],"blockedBy":[],"branch":{"exists":true,"sha":"abc123"},"claimCommentAt":null,"claimCommitAt":null,"pr":null,"subIssueCount":0},"noIssueLabeledAt":null,"headArrivedAt":null,"files":[],"stateTemplate":"## State  (checkpoint <n> · <date time> · <model>/<harness> · session <id>)\nDone:        <ACs done, with test evidence>\nIn progress: <current work and files>\nNext:        <next steps>\nProven:      <ACs proven, with CI run>\nUnproven:    <ACs not yet proven>\nRejected:    <approaches tried and dropped, with why>\nGotchas:     <environment or repo traps>\nOpen:        <open questions, or none>\n","commitAuthors":[],"renamedBy":[]},"expected":{"conclusion":"fail","errorsInclude":["base must be main","base must be main"],"actions":[]}},
+   {"description":"child direct to epic passes","base":"child"},
+   {"description":"child under grouping Feature to epic passes","base":"child","overrides":{"facts":{"issue":{"ancestors":[{"number":4,"type":"Feature","validLabels":[]},{"number":3,"type":"Epic","validLabels":["accepted"]}]}}}},
+   {"description":"child of unaccepted epic fails","base":"child","overrides":{"facts":{"issue":{"ancestors":[{"number":3,"type":"Epic","validLabels":[]}]}},"expected":{"conclusion":"fail","errorsInclude":["no ancestor epic"],"actions":[]}}},
+-  {"description":"child with wrong epic base fails","base":"child","overrides":{"facts":{"pr":{"baseRef":"epic/4"}},"expected":{"conclusion":"fail","errorsInclude":["gh pr edit 7 --base epic/3"],"actions":[]}}},
++  {"description":"child with wrong epic base fails","base":"child","overrides":{"facts":{"pr":{"baseRef":"epic/4"}},"expected":{"conclusion":"fail","errorsInclude":["base must be `epic/3`"],"actions":[]}}},
+   {"description":"child to main while epic exists fails","base":"child","overrides":{"facts":{"pr":{"baseRef":"main"}},"expected":{"conclusion":"fail","errorsInclude":["base must be `epic/3`"],"actions":[]}}},
+   {"description":"child of epic with wrong closing reference fails","base":"child","overrides":{"facts":{"closingRefs":[{"keyword":"closes","owner":null,"repo":null,"number":6}],"issue":null},"expected":{"conclusion":"fail","errorsInclude":["Issue #6 was not found"],"actions":[]}}},
+   {"description":"child of epic with open blocker fails","base":"child","overrides":{"facts":{"issue":{"blockedBy":[{"number":9,"state":"open"}]}},"expected":{"conclusion":"fail","errorsInclude":["blocked by open #9"],"actions":[]}}},
+@@ -1278,7 +1278,7 @@
+   {"description":"sync missing measurement fails","base":"sync","overrides":{"facts":{"pair":{"sync":null}},"expected":{"conclusion":"fail","errorsInclude":["not measured"],"actions":[]}}},
+   {"description":"plan closed Epic fails","base":"plan","overrides":{"facts":{"pair":{"issue":{"state":"closed"}}},"expected":{"conclusion":"fail","errorsInclude":["not open"],"actions":[]}}},
+   {"description":"plan untrusted Epic fails","base":"plan","overrides":{"facts":{"pair":{"issue":{"author":"stranger"}}},"expected":{"conclusion":"fail","errorsInclude":["not a trusted account"],"actions":[]}}},
+-  {"description":"plan wrong base fails","base":"plan","overrides":{"facts":{"pr":{"baseRef":"main"}},"expected":{"conclusion":"fail","errorsInclude":["--base epic/3"],"actions":[]}}},
++  {"description":"plan wrong base fails","base":"plan","overrides":{"facts":{"pr":{"baseRef":"main"}},"expected":{"conclusion":"fail","errorsInclude":["base must be `epic/3`"],"actions":[]}}},
+   {"description":"plan fork fails","base":"plan","overrides":{"facts":{"pr":{"headRepo":"fork/groundwork"}},"expected":{"conclusion":"fail","errorsInclude":["forks are not accepted"],"actions":[]}}},
+   {"description":"sync clean passes","base":"sync"},
+   {"description":"sync declared conflict passes","base":"sync","overrides":{"facts":{"pr":{"body":"## Conflicts\n- `a`"},"pair":{"sync":{"conflicted":["a"],"changed":[{"path":"a","lines":2}],"gitVersion":"git test"}}}}},
+@@ -1290,12 +1290,12 @@
+   {"description":"sync 401 lines fails","base":"sync","overrides":{"facts":{"pr":{"body":"## Conflicts\n- `a`"},"pair":{"sync":{"conflicted":["a"],"changed":[{"path":"a","lines":401}],"gitVersion":"git test"}}},"expected":{"conclusion":"fail","errorsInclude":["401 lines","limit 400","`a`"],"actions":[]}}},
+   {"description":"sync 21 files fails","base":"sync21","overrides":{"expected":{"conclusion":"fail","errorsInclude":["21 conflicted files","limit 20","`f20`"],"actions":[]}}},
+   {"description":"sync exactly 400 lines and 20 files passes","base":"sync20"},
+-  {"description":"sync wrong base fails","base":"sync","overrides":{"facts":{"pr":{"baseRef":"main"}},"expected":{"conclusion":"fail","errorsInclude":["--base epic/3"],"actions":[]}}},
++  {"description":"sync wrong base fails","base":"sync","overrides":{"facts":{"pr":{"baseRef":"main"}},"expected":{"conclusion":"fail","errorsInclude":["base must be `epic/3`"],"actions":[]}}},
+   {"description":"sync fork fails","base":"sync","overrides":{"facts":{"pr":{"headRepo":"fork/groundwork"}},"expected":{"conclusion":"fail","errorsInclude":["forks are not accepted"],"actions":[]}}},
+   {"description":"landing passes","base":"landing"},
+   {"description":"landing missing plan fails","base":"landing","overrides":{"facts":{"pair":{"planExists":false}},"expected":{"conclusion":"fail","errorsInclude":["docs/plans/3.md"],"actions":[]}}},
+   {"description":"landing own label missing while ancestor accepted fails","base":"landing","overrides":{"facts":{"pair":{"issue":{"validLabels":[],"ancestors":[{"number":2,"type":"Epic","validLabels":["accepted"]}]}}},"expected":{"conclusion":"fail","errorsInclude":["own valid accepted"],"actions":[]}}},
+   {"description":"landing wrong actor label fails","base":"landing","overrides":{"facts":{"pair":{"issue":{"labels":["accepted"],"validLabels":[]}}},"expected":{"conclusion":"fail","errorsInclude":["own valid accepted"],"actions":[]}}},
+   {"description":"landing closing keyword fails","base":"landing","overrides":{"facts":{"pr":{"body":"Epic: #3\nCloses #3"}},"expected":{"conclusion":"fail","errorsInclude":["closing keyword"],"actions":[]}}},
+-  {"description":"landing wrong base fails","base":"landing","overrides":{"facts":{"pr":{"baseRef":"epic/3"}},"expected":{"conclusion":"fail","errorsInclude":["--base main"],"actions":[]}}}
++  {"description":"landing wrong base fails","base":"landing","overrides":{"facts":{"pr":{"baseRef":"epic/3"}},"expected":{"conclusion":"fail","errorsInclude":["base must be `main`"],"actions":[]}}}
+ ]
+diff --git a/scripts/ci/pr-metadata.mjs b/scripts/ci/pr-metadata.mjs
+index f25fd00..6707b67 100644
+--- a/scripts/ci/pr-metadata.mjs
++++ b/scripts/ci/pr-metadata.mjs
+@@ -95,10 +95,10 @@ const TRAILER_UPDATE_TYPE = /^version-update:semver-(major|minor|patch)$/;
+ const EVIDENCE_HEADER = /^evidence/i;
+ const HTML_ENTITY = /&#?\w+;/g;
+ const HIDDEN_CHARACTERS = /[​-‍⁠﻿]/g;
+-const MEANINGFUL_CHARACTER = /[\p{L}\p{N}]/u;
++export const MEANINGFUL_CHARACTER = /[\p{L}\p{N}]/u;
+ // Cells that look filled but carry no evidence; compared case-insensitively after trimming punctuation.
+ const FILLER_EVIDENCE = ['tbd', 'todo', 'n/a', 'none', 'pending'];
+-const PLACEHOLDER_TOKEN = /<[^<>\n]+>/g;
++export const PLACEHOLDER_TOKEN = /<[^<>\n]+>/g;
+ const STATE_SECTION = 'State';
+ const STATE_FIELD_LINE = /^[\s>*_~`+-]*([A-Za-z][A-Za-z ]*?)[\s*_~`]*:[\s*_~`]*(.*)$/;
+ const RELEASE_TYPE_RANK = { feat: 2, fix: 1 };
+@@ -596,7 +596,7 @@ export const LEGACY_POLICY = {
+   epicBaseErrors(facts) {
+     const { issue, expectedBase, pr } = facts;
+     if (!expectedBase || pr.baseRef === expectedBase) return [];
+-    return [`Issue #${issue.number} belongs to an Epic; base must be ${inlineCode(expectedBase)}, not ${inlineCode(pr.baseRef)}. Retarget with gh pr edit ${pr.number} --base ${expectedBase}`];
++    return [`Issue #${issue.number} belongs to an Epic; base must be ${inlineCode(expectedBase)}, not ${inlineCode(pr.baseRef)}`];
+   },
+   openEpicPrErrors() {
+     return [];
+@@ -626,10 +626,7 @@ function taskBaseErrors(facts, config, policy) {
+   if (!issue) return [];
+   if (issue.ancestors.length === 0) {
+     if (pr.baseRef === 'main') return [];
+-    if (pr.baseRef?.startsWith('epic/')) {
+-      return [`Issue #${issue.number} has no Epic ancestor; retarget from ${inlineCode(pr.baseRef)} with gh pr edit ${pr.number} --base main`];
+-    }
+-    return [`Issue #${issue.number} has no Epic ancestor; the PR base must be main; retarget with gh pr edit ${pr.number} --base main`];
++    return [`Issue #${issue.number} has no Epic ancestor; the PR base must be main, not ${inlineCode(pr.baseRef)}`];
+   }
+   return policy.epicBaseErrors(facts, config);
+ }
+@@ -719,7 +716,7 @@ function evidenceErrors(facts, evidence) {
+ 
+ // `Key: value` lines of a State section, keyed by lower-cased name. List markers and emphasis around the key are
+ // ignored, and a line without a key continues the previous field. Repeated keys are joined so a second copy cannot hide the first.
+-function stateFields(sectionContent) {
++export function stateFields(sectionContent) {
+   const fields = new Map();
+   let current = null;
+   for (const line of sectionContent.split('\n')) {
+@@ -851,7 +848,7 @@ function pairErrors(facts, config, policy) {
+   const { pair, pr } = facts;
+   const epic = pair.issue;
+   const expectedBase = pair.kind === 'landing' ? 'main' : `epic/${pair.epic}`, errors = [...headRepoErrors(facts), ...titleErrors(pr.title, null)];
+-  if (pr.baseRef !== expectedBase) errors.push(`Pair base must be ${inlineCode(expectedBase)}; retarget with gh pr edit ${pr.number} --base ${expectedBase}`);
++  if (pr.baseRef !== expectedBase) errors.push(`Pair base must be ${inlineCode(expectedBase)}, not ${inlineCode(pr.baseRef)}`);
+   if (findClosingRefs(pr.body).length > 0) errors.push('Pair body contains a closing keyword; remove it and use `Epic: #E` where required');
+   if (!epic) return [...errors, `Epic #${pair.epic} was not found; create it or fix the head branch`];
+   if (epic.state !== 'open') errors.push(`Epic #${epic.number} is not open; reopen it before merging this pair`);
+@@ -907,7 +904,7 @@ function pairDetails(facts) {
+ export function evaluateWithPolicy(input, config, policy) {
+   if (!policy) throw new TypeError('evaluateWithPolicy requires a policy');
+   if (input.eventName === MERGE_GROUP_EVENT) return result('skip');
+-  if (!input.pr) return result('fail', { errors: ['The event carries no pull request'] });
++  if (!input.pr) return result('fail', { errors: ['The event carries no PR'] });
+   const validLabels = input.pr.validLabels.filter((label) => policy.honoursNoIssue || normalizeLabel(label) !== NO_ISSUE_LABEL);
+   const facts = { ...input, pr: { ...input.pr, validLabels } };
+   const classification = isDependabotAuthor(facts.pr.author, config)
+diff --git a/scripts/ci/pr-metadata.test.mjs b/scripts/ci/pr-metadata.test.mjs
+index 65484cf..34168bf 100644
+--- a/scripts/ci/pr-metadata.test.mjs
++++ b/scripts/ci/pr-metadata.test.mjs
+@@ -177,8 +177,8 @@ test('landing title combines rank and breaking corrections without duplicate adv
+ test('every parentless issue base refuses non-main once with retarget advice', () => {
+   for (const baseRef of ['dev', 'plan/50', 'sync/50', 'issue/9', 'epic/3']) {
+     const input = structuredClone(BASES.hotfix.facts); input.pr.baseRef = baseRef;
+-    const errors = evaluate(input, config).errors.filter((error) => error.includes('gh pr edit 7 --base main'));
+-    assert.equal(errors.length, 1, baseRef); assert.match(errors[0], /base must be main|has no Epic ancestor/);
++    const errors = evaluate(input, config).errors.filter((error) => error.includes('the PR base must be main'));
++    assert.equal(errors.length, 1, baseRef); assert.match(errors[0], /has no Epic ancestor/); assert.ok(errors[0].includes(`not \`${baseRef}\``));
+   }
+   const main = structuredClone(BASES.hotfix.facts); main.pr.baseRef = 'main';
+   assert.equal(evaluate(main, config).conclusion, 'pass');
+@@ -190,7 +190,7 @@ test('Dependabot base checks apply only to standalone issues', () => {
+   assert.equal(evaluate(base, config).conclusion, 'pass');
+   Object.assign(base.issue, { ancestors: [], labels: ['size:S'], validLabels: ['size:S'], subIssueCount: 0 });
+   base.expectedBase = null; base.pr.baseRef = 'dev';
+-  const errors = evaluate(base, config).errors.filter((error) => error.includes('gh pr edit 7 --base main'));
++  const errors = evaluate(base, config).errors.filter((error) => error.includes('the PR base must be main'));
+   assert.equal(errors.length, 1);
+ });
+ 
+@@ -613,7 +613,7 @@ test('#537 AC2, AC5: collect reads the baseline from its own checkout, refuses a
+     const facts = await collect({ eventName: 'pull_request', payload: { pull_request }, env: {}, repo: REPO, client: createFixtureClient(routes), config, root: at });
+     return evaluateMetadata({ ...facts, gate: { prUrl: 'https://github.com/wimdotgg/groundwork/pull/7' } }, config);
+   };
+-  assert.deepEqual((await judge(6)).failures.map((failure) => failure.what), ['Issue #6 is in the adoption baseline']);
++  assert.deepEqual((await judge(6)).failures.map((failure) => failure.what), ['Issue #6 is in the adoption baseline.']);
+   assert.equal((await judge(9)).conclusion, 'pass');
+   await writeFile(manifest, '{');
+   await assert.rejects(pairCollect('plan', 'same', {}, at), /adoption\.json is not valid JSON/);
+diff --git a/scripts/gate/assert-voice.mjs b/scripts/gate/assert-voice.mjs
+index 7a9b357..2d1f7d1 100644
+--- a/scripts/gate/assert-voice.mjs
++++ b/scripts/gate/assert-voice.mjs
+@@ -2,14 +2,20 @@
+ import assert from 'node:assert/strict';
+ import { NEW_HEAD_STEP } from './guidance.mjs';
+ 
++const COMMAND = /\bgh (?:pr|issue|run) |token\.mjs/;
+ const BARE_COMMAND = /(?<!exec -- )\bgh (?:pr|issue|run) /;
+ // "Owner: open", "the owner opens" and the like; a step for the owner starts with "Ask the owner to".
+ const OWNER_STEP = /\bowner(?::| (?:sets|opens|comments|approves|merges)\b)/i;
+ 
+ export function assertVoice(failure) {
+-  const { next } = failure;
++  const { kind, what, why, next } = failure;
+   const seen = JSON.stringify(failure);
++  for (const text of [what, why, next]) {
++    assert.match(text, /^(?:\d|[^\p{L}]*\p{Lu})[^]*[.!?]$/u, seen);
++    assert.doesNotMatch(text.replace(/`[^`]*`/g, ''), /pull request/i, seen);
++  }
++  assert.doesNotMatch(what, COMMAND, seen);
+   assert.doesNotMatch(next, BARE_COMMAND, seen);
+   assert.doesNotMatch(next, OWNER_STEP, seen);
+-  if (/\bpush\b/.test(next)) assert.ok(next.includes(NEW_HEAD_STEP), seen);
++  if (/\bpush\b/.test(next)) assert.ok(next.includes(NEW_HEAD_STEP), `${kind}: ${seen}`);
+ }
+diff --git a/scripts/gate/guidance.mjs b/scripts/gate/guidance.mjs
+index 51fc366..d08213f 100644
+--- a/scripts/gate/guidance.mjs
++++ b/scripts/gate/guidance.mjs
+@@ -5,6 +5,7 @@ const SINGLE_LINE_BREAK = /[\r\n\u2028\u2029]/;
+ const INVISIBLE_CONTROLS = /[\p{Cf}\p{Bidi_Control}]/gu;
+ const UNSAFE_WHITESPACE = /[\s\u0000-\u001f\u007f-\u009f]+/g;
+ const FAILURE_FIELDS = ['kind', 'what', 'why', 'next', 'item'];
++const SENTENCES = ['what', 'why', 'next'];
+ const MAIN_FAULT_NEXT = 'Report this Gate fault in an issue; the fix belongs in scripts/gate/main.mjs.';
+ // Nobody listens to the re-run button of a check that an App posts, so every module asks for this instead.
+ export const RERUN_STEP = 'Re-run Gate with the command it prints under its result, or re-run the gate-signal job from the Checks tab of this PR.';
+@@ -63,7 +64,7 @@ export function createFailure(fields) {
+     if (typeof value !== 'string' || value.trim() === '' || SINGLE_LINE_BREAK.test(value)) {
+       throw new TypeError(`Failure ${field} must be a non-empty single-line string`);
+     }
+-    failure[field] = value;
++    failure[field] = SENTENCES.includes(field) && !/[.!?]$/.test(value) ? `${value}.` : value;
+   }
+   return Object.freeze(failure);
+ }
+diff --git a/scripts/gate/guidance.test.mjs b/scripts/gate/guidance.test.mjs
+index 4ac0a45..45fa084 100644
+--- a/scripts/gate/guidance.test.mjs
++++ b/scripts/gate/guidance.test.mjs
+@@ -58,10 +58,10 @@ test('renderFailure and renderAnnotation preserve fields and escape workflow com
+   });
+   assert.equal(
+     renderFailure(failure),
+-    'WHAT: 100% bad%0A\nWHY: because\nNEXT: fix it\nITEM: https://github.com/o/r/pull/7',
++    'WHAT: 100% bad%0A.\nWHY: because.\nNEXT: fix it.\nITEM: https://github.com/o/r/pull/7',
+   );
+   assert.equal(
+     renderAnnotation(failure),
+-    '::error title=Gate malformed-result%3A1%2C2::WHAT: 100%25 bad%250A%0AWHY: because%0ANEXT: fix it%0AITEM: https://github.com/o/r/pull/7',
++    '::error title=Gate malformed-result%3A1%2C2::WHAT: 100%25 bad%250A.%0AWHY: because.%0ANEXT: fix it.%0AITEM: https://github.com/o/r/pull/7',
+   );
+ });
+diff --git a/scripts/gate/landing.mjs b/scripts/gate/landing.mjs
+index 6ece618..4bde8bf 100644
+--- a/scripts/gate/landing.mjs
++++ b/scripts/gate/landing.mjs
+@@ -28,19 +28,27 @@ function unreadable(subject, item, next = RERUN_STEP) {
+   return createFailure({
+     kind: 'landing-unreadable',
+     what: `Could not read ${subject}`,
+-    why: 'a landing rule cannot pass on a fact that was not read',
++    why: 'A landing rule cannot pass on a fact that was not read.',
+     next,
+     item,
+   });
+ }
+ 
+ const withoutTargets = (line) => line.replace(/\]\([^)]*\)/g, ']');
+-/** What a SEEN line shows, without marks; '' for one with an autolink or a number that marks split, which gives no reason. */
+-const plainText = (line) => (/<https?:|[#\d][[\]*_~`]+\d/i.test(withoutTargets(line)) ? '' : withoutTargets(line).replace(/[[\]*_~`]/g, ''));
++const AUTOLINK = /<(https?:\/\/[^\s<>]+)>/i;
++const MARKED_URL = new RegExp(AUTOLINK, 'gi');
++/** What a SEEN line shows, without marks; '' for one with a number that marks split, which gives no reason. A URL in <> has no marks. */
++function plainText(line) {
++  const parts = withoutTargets(line).split(AUTOLINK).map((text, index) => ({ text, isUrl: index % 2 === 1 }));
++  if (parts.some(({ text, isUrl }) => !isUrl && /<https?:|[#\d][[\]*_~`]+\d/i.test(text))) return '';
++  return parts.map(({ text, isUrl }) => (isUrl ? text : text.replace(/[[\]*_~`]/g, ''))).join('');
++}
+ 
+ /** The Decisions lines as plan-lint reads them, each with `seen`: the same line of the body when a reader surely sees it, else ''. */
+ function readDecisions(epicBody) {
+-  const views = viewLines(normalizeIssueBody('Epic', epicBody));
++  // The views take a mark in a URL for markup. They also decide which exception lines of the owner count, so the marks go here.
++  const body = normalizeIssueBody('Epic', epicBody).replace(MARKED_URL, (url) => url.replace(/[*()@!]/g, '_'));
++  const views = viewLines(body);
+   const headingUnseen = views.some(({ line, view }) => /^##[ \t]+Decisions\b/.test(line) && view !== SEEN && view !== CODE);
+   const isTagged = ({ line, view }) => !headingUnseen && view === SEEN && /#\d/.test(line) && !NEXT_HEADING.test(line);
+   const tagged = views.map((view, index) => view.line.replaceAll('\0', '') + (isTagged(view) ? `\0${index}` : ''));
+@@ -65,7 +73,7 @@ function unsettledTaskFailure(task, { epic, decisions }) {
+   return createFailure({
+     kind: 'landing-open-task',
+     what: `Task #${task.number} ${quote(task.title)} is ${status}`,
+-    why: `main must never hold half of Epic #${epic}`,
++    why: `The main branch must never hold half of Epic #${epic}`,
+     next: closed
+       ? thenRerun(`Add ${reasonLine}.`)
+       : thenRerun(thenPushed(`Finish #${task.number} and merge it into epic/${epic}, or close it as not planned and add ${reasonLine}.`)),
+@@ -85,7 +93,7 @@ function issueFailures(issue, { epic, decisions }) {
+ }
+ 
+ function planFailure({ epic, next, ...fields }) {
+-  const why = `the owner approved the plan, and the sub-issue links of #${epic} can change without the owner`;
++  const why = `The owner approved the plan, and the sub-issue links of #${epic} can change without the owner`;
+   return createFailure({ kind: 'landing-plan-tasks', why, next: thenRerun(thenPushed(`${next}.`)), ...fields });
+ }
+ 
+@@ -154,7 +162,7 @@ function sectionFailure({ index, line, view, inSection, isHeading }, prUrl) {
+   return createFailure({
+     kind: 'landing-hidden-text',
+     what: `Line ${index + 1} of the PR body ${problem}: ${quote(line)}`,
+-    why: 'the squash commit on main must hold exactly what a reader of the rendered PR sees',
++    why: 'The squash commit on main must hold exactly what a reader of the rendered PR sees',
+     next: `Edit line ${index + 1} of the PR body: ${fix}`,
+     item: prUrl,
+   });
+@@ -166,7 +174,7 @@ function releaseNotesFailures({ pr, prUrl, template }) {
+   const heading = views.findIndex(({ line }) => RAW_HEADING.test(line));
+   const live = parseSections(pr.body).byName[RELEASE_NOTES] !== undefined;
+   if (heading === -1 && !live) return [];
+-  if (typeof template !== 'string') return [unreadable('the pull request template', prUrl)];
++  if (typeof template !== 'string') return [unreadable('the PR template', prUrl)];
+   const { index, inSection } = findHiddenLine(views, new Set(template.split('\n').map((line) => line.trim()).filter(isCommentLine)));
+   if (index === -1 && live && inSection) return [];
+   const at = index === -1 ? heading : index;
+diff --git a/scripts/gate/landing.test.mjs b/scripts/gate/landing.test.mjs
+index d5d3619..0b0c416 100644
+--- a/scripts/gate/landing.test.mjs
++++ b/scripts/gate/landing.test.mjs
+@@ -2,6 +2,7 @@ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { readFileSync } from 'node:fs';
+ import { evaluateLanding } from './landing.mjs';
++import { lintClose } from '../agent/plan-lint.mjs';
+ import { assertVoice } from './assert-voice.mjs';
+ import { NEW_HEAD_STEP, RERUN_STEP } from './guidance.mjs';
+ 
+@@ -109,7 +110,7 @@ test('AC3: a not-planned task without a reason blocks, and NEXT names the accept
+   const result = evaluate({ descendants: [notPlanned(5)] });
+   assert.deepEqual(items(result), [url(5)]);
+   assert.match(result.failures[0].next, /^Add a line in ## Decisions of #10 that names #5/);
+-  assert.equal(result.failures[0].why, 'main must never hold half of Epic #10');
++  assert.equal(result.failures[0].why, 'The main branch must never hold half of Epic #10.');
+   assert.match(result.failures[0].next, /"not planned", "dropped", "won't", "superseded", "duplicate", "obsolete", "no longer" or "cancel"\. Re-run Gate /);
+ });
+ 
+@@ -121,7 +122,7 @@ test('AC3: a visible Decisions line with the task number and a reason settles it
+     ...words.map((word) => decisions(`- #5: ${word}`)),
+     // An unclosed comment below the reason, or one quoted as code, hides nothing.
+     ...['- 2026-12-25: #5 dropped, #7 covers it.', '- #5 dropped\n- <!-- x', '- `<!--` x\n- #5 dropped', '[//]: # (#5 dropped)\n- #5 dropped',
+-      '<?\nx\n?>\n- [#5](https://a.b/5) dropped', '[x]: y\n\n#5 dropped', '- **#5** dropped, see [x](https://a.b)', '- `#5` dropped', '- x\n    ```\n    y\n    ```\n- #5 dropped'].map(decisions),
++      '<?\nx\n?>\n- [#5](https://a.b/5) dropped', '[x]: y\n\n#5 dropped', '- **#5** dropped, see [x](https://a.b)', '- `#5` dropped', '- <https://a.b> #5 dropped', '- x\n    ```\n    y\n    ```\n- #5 dropped'].map(decisions),
+   ];
+   const blocking = [
+     '## Goal\n#5 dropped as obsolete\n',
+@@ -131,7 +132,7 @@ test('AC3: a visible Decisions line with the task number and a reason settles it
+     ...[
+       '- #50 dropped as obsolete', '- see #5', '- #5 claimed by another session', '- #5', '- [x] 2026-12-25: #5, #7', '- <!-- x\n- #5 dropped',
+       '<!-- #5 dropped as obsolete -->', '```\n#5 dropped as obsolete\n```', '[//]: # (#5 dropped as obsolete)', '- [//]: # (#5 dropped as obsolete)', '<? #5 dropped as obsolete ?>',
+-      '- <b title="> #5 dropped">x</b>', '- [x](foo\\)-#5) dropped', '- <b>#5</b> dropped', '- <https://a.b> #5 dropped',
++      '- <b title="> #5 dropped">x</b>', '- [x](foo\\)-#5) dropped', '- <b>#5</b> dropped',
+       '<b title="#5 dropped">x</b>', '[x](y "#5 dropped")', '[#5](y "z") dropped', '![#5 dropped](y)', '[x](y\n"#5 dropped")', '- #5 dropped <b>x</b>',
+       '[x](a-#5-dropped)', '- #*5 dropped [x](a-#5-dropped)', '- #*5 dropped\n- <b>#5 dropped</b>', '#5*0* dropped', '#*5 dropped, dropped #5**0**', '[#5](x)0 dropped', '#5**0** dropped', '`#5`0 dropped', '| a |\n|---|\n| b | #5 dropped |', '<details>\n\n- #5 dropped\n\n</details>', '- ~~~\n  #5 dropped\n  ~~~', '- ~~~\n  x\n  ~~~\n#5 dropped', '``` a ` b\n\n#5 dropped',
+     ].map(decisions),
+@@ -140,6 +141,15 @@ test('AC3: a visible Decisions line with the task number and a reason settles it
+   for (const epicBody of blocking) assert.equal(concludeDropped(epicBody), 'fail', epicBody);
+ });
+ 
++test('#600 AC3: Gate and plan-lint --close agree on a reason line with a link in angle brackets', () => {
++  const planLintAccepts = (line) => !lintClose({ epicCriteria: [], decisions: line, nodes: [{ number: 5, state: 'closed', stateReason: 'not_planned', type: 'Bug' }] }, null)
++    .some(({ code }) => code === 'not-planned-without-reason');
++  for (const [line, accepted] of [['- #5 not planned, see <https://example.com/a_5_6>', true], ['- **#5** <https://a.b/dropped>', true], ['- #5 dropped <https://a.b/1*2*(3)_4_!@c>', true],
++    ['- <https://a.b/#5> dropped', false], ['- #5 see <https://a.b/c>', false]]) {
++    assert.deepEqual([planLintAccepts(line), concludeDropped(decisions(line)) === 'pass'], [accepted, accepted], line);
++  }
++});
++
+ test('#575 AC1: a sub-issue of another repository has to go, because a re-run reads it again', () => {
+   const [failure] = evaluate({ readError: 'a sub-issue of #10 is malformed or belongs to another repository' }).failures;
+   assert.match(failure.next, /^Take .* another repository out .* Re-run Gate /);
+@@ -161,10 +171,10 @@ test('AC1, AC3: an unreadable or incomplete fact refuses and names it', () => {
+     [{ descendants: null }, /sub-issues of #10/],
+     [{ descendants: [] }, /sub-issues of #10: the list is missing, empty or incomplete/],
+     [{ landing: { epic: 10, task: 4 }, descendants: [task(1)] }, /sub-issues of #10: the list .*incomplete/],
+-    [{ descendants: [task(1, { subIssueCount: null })] }, /sub-issue count of #1$/],
++    [{ descendants: [task(1, { subIssueCount: null })] }, /sub-issue count of #1\.$/],
+     [{ epicBody: null }, /body of #10/],
+     [{ pr: { body: null } }, /the PR body/],
+-    [{ template: null }, /pull request template/],
++    [{ template: null }, /PR template/],
+   ];
+   for (const [facts, what] of cases) {
+     const result = evaluate(facts);
+diff --git a/scripts/gate/limits.test.mjs b/scripts/gate/limits.test.mjs
+index 940efe3..8886649 100644
+--- a/scripts/gate/limits.test.mjs
++++ b/scripts/gate/limits.test.mjs
+@@ -165,7 +165,7 @@ test('deleted lines of a guarded file whose patch GitHub omitted cannot be verif
+       const file = { ...lost, patch, ...change };
+       const { failures } = judge(file);
+       assert.equal(failures.length, 1, JSON.stringify(file));
+-      assert.equal(failures[0].what, `Test integrity: \`${file.filename}: patch omitted by GitHub, cannot verify (+${file.additions} -${file.deletions}).\``);
++      assert.equal(failures[0].what, `Test integrity: \`${file.filename}: patch omitted by GitHub, cannot verify (+${file.additions} -${file.deletions}).\`.`);
+       assert.match(failures[0].next, /^Split the change so that GitHub shows the patch/);
+     }
+     assert.equal(judge({ ...lost, patch }, { ...fixtures.exception, items: [lost.filename] }).conclusion, 'pass');
+diff --git a/scripts/gate/main.mjs b/scripts/gate/main.mjs
+index 5f7e60f..2e38bb5 100644
+--- a/scripts/gate/main.mjs
++++ b/scripts/gate/main.mjs
+@@ -22,8 +22,8 @@ const RUN_ID = /^\d+$/;
+ export function parseMode(value) {
+   if ((value ?? '') === '') return 'off';
+   if (MODES.includes(value)) return value;
+-  const refusal = { what: `GATE_MODE holds the unknown value ${quote(value)}`, why: 'Gate runs only in a known mode.',
+-    next: thenRerun(`Ask the owner to set the repository variable GATE_MODE to ${MODES.join(' or ')}, or to delete it to turn Gate off.`) };
++  const refusal = { what: `\`GATE_MODE\` holds the unknown value ${quote(value)}`, why: 'Gate runs only in a known mode.',
++    next: thenRerun(`Ask the owner to set the repository variable \`GATE_MODE\` to ${MODES.map(quote).join(' or ')}, or to delete it to turn Gate off.`) };
+   throw Object.assign(new Error(`WHAT: ${refusal.what}. WHY: ${refusal.why} NEXT: ${refusal.next}`), { refusal });
+ }
+ 
+diff --git a/scripts/gate/main.test.mjs b/scripts/gate/main.test.mjs
+index d9ff5df..a6169a4 100644
+--- a/scripts/gate/main.test.mjs
++++ b/scripts/gate/main.test.mjs
+@@ -43,7 +43,7 @@ const kinds = ({ verdict }) => verdict.failures.map((failure) => failure.kind);
+ 
+ test('the command exits before any read when Gate is off, and refuses an unknown mode by naming both', async () => {
+   assert.deepEqual([undefined, '', 'shadow', 'active'].map(parseMode), ['off', 'off', 'shadow', 'active']);
+-  for (const value of ['off', 'Active', 'on']) assert.throws(() => parseMode(value), /WHAT:.*WHY:.*NEXT:.*shadow or active/);
++  for (const value of ['off', 'Active', 'on']) assert.throws(() => parseMode(value), /WHAT:.*WHY:.*NEXT:.*`shadow` or `active`/);
+   const folder = await mkdtemp(path.join(os.tmpdir(), 'gate-main-'));
+   const [event, output] = [path.join(folder, 'event.json'), path.join(folder, 'output')];
+   await writeFile(event, JSON.stringify(signal({ event: 'push' })));
+@@ -51,7 +51,7 @@ test('the command exits before any read when Gate is off, and refuses an unknown
+     env: { PATH: process.env.PATH, ...env, GITHUB_ACTIONS: 'true', GITHUB_TOKEN: 'read', GITHUB_OUTPUT: output, ...extra } });
+   assert.equal(start({}).status, 0);
+   const unknown = start({ GATE_MODE: 'on' });
+-  assert.deepEqual([unknown.status, /shadow or active/.test(unknown.stderr)], [1, true]);
++  assert.deepEqual([unknown.status, /`shadow` or `active`/.test(unknown.stderr)], [1, true]);
+   for (const GATE_MODE of ['shadow', 'active']) assert.equal(start({ GATE_MODE, GITHUB_EVENT_PATH: event }).status, 0);
+   assert.equal(await readFile(output, 'utf8'), 'verdict=none\nverdict=none\n');
+   await rm(folder, { recursive: true });
+@@ -173,7 +173,7 @@ test('an error of the command itself is printed like a refusal, with the rerun c
+       GITHUB_EVENT_PATH: event, GATE_MODE: 'shadow', ...extra } });
+   const retry = /\nNEXT: Fix what WHAT names\. Re-run Gate /;
+   const cases = [
+-    [start({ GATE_MODE: 'on' }), /unknown value `on`/, /\nNEXT: Ask the owner to set the repository variable GATE_MODE to shadow or active/],
++    [start({ GATE_MODE: 'on' }), /unknown value `on`/, /\nNEXT: Ask the owner to set the repository variable `GATE_MODE` to `shadow` or `active`/],
+     [start({ GITHUB_EVENT_PATH: empty }), /payload is malformed/, retry],
+     [start({}, folder), /config\.json: file not found/, retry],
+     [start({ GITHUB_OUTPUT: folder }), /EISDIR|EPERM|EACCES/, retry],
+diff --git a/scripts/gate/metadata.mjs b/scripts/gate/metadata.mjs
+index 52a15a0..80395a3 100644
+--- a/scripts/gate/metadata.mjs
++++ b/scripts/gate/metadata.mjs
+@@ -75,8 +75,8 @@ function acceptanceNext(facts) {
+ /** Rows are [legacy error pattern, kind, why, concrete repair]. */
+ export const ERROR_ROWS = [
+   [/could not be read$/, 'unreadable-fact', 'A required repository fact could not be read, so Gate fails closed.', rerun],
+-  [/^The event carries no pull request/, 'missing-pr', 'Metadata checks require pull request facts.',
+-    () => 'Run Gate from a pull_request event that carries pull request facts.'],
++  [/^The event carries no PR/, 'missing-pr', 'Metadata checks require PR facts.',
++    () => 'Run Gate from a `pull_request` event that carries PR facts.'],
+   [/^no-issue does not apply/, 'no-issue', 'The no-issue exemption never covers a PR from another repository.',
+     () => FORK_NEXT],
+   [/^`no-issue` must be re-applied|^no-issue predates/, 'no-issue',
+@@ -289,7 +289,7 @@ const GATE_POLICY = {
+     }
+     const expected = facts.gate.epicBranchExists ? `epic/${epic.number}` : 'main';
+     if (pr.baseRef === expected) return [];
+-    return [`Issue #${issue.number} belongs to an Epic; base must be ${quote(expected)}, not ${quote(pr.baseRef)}. Retarget with gh pr edit ${pr.number} --base ${expected}`];
++    return [`Issue #${issue.number} belongs to an Epic; base must be ${quote(expected)}, not ${quote(pr.baseRef)}`];
+   },
+   openEpicPrErrors(facts, config) {
+     const match = EPIC_HEAD.exec(facts.pr.baseRef ?? '');
+diff --git a/scripts/gate/metadata.test.mjs b/scripts/gate/metadata.test.mjs
+index 85ab139..14e4292 100644
+--- a/scripts/gate/metadata.test.mjs
++++ b/scripts/gate/metadata.test.mjs
+@@ -15,6 +15,8 @@ import { recordedExceptions } from './requirements.mjs';
+ const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
+ const cases = JSON.parse(await readFile(new URL('../ci/fixtures/pr-metadata.json', import.meta.url), 'utf8'));
+ const config = await loadConfig({ root: configRoot });
++// Gate closes the texts of the old check with a full stop.
++const sentences = (errors) => errors.map((error) => (/[.!?]$/.test(error) ? error : `${error}.`));
+ 
+ function epicNumbers(facts) {
+   const numbers = new Set(facts.issue?.ancestors.filter((ancestor) => ancestor.type === 'Epic').map((ancestor) => ancestor.number));
+@@ -62,7 +64,7 @@ test('AC1, AC6: all fixtures and BASES pairs match legacy and every error has a
+     assert.equal(gate.conclusion, legacy.conclusion, entry.description);
+     const expectedErrors = entry.description === 'standalone: sub-issues -> fail'
+       ? [...legacy.errors, 'Issue #5 has 1 sub-issues; grouping issues cannot be closed by a PR'] : legacy.errors;
+-    assert.deepEqual(gate.failures.map((failure) => failure.what), expectedErrors, entry.description);
++    assert.deepEqual(gate.failures.map((failure) => failure.what), sentences(expectedErrors), entry.description);
+     assert.deepEqual(gate.warnings, legacy.warnings, entry.description);
+     assert.equal(gate.details, legacy.details, entry.description);
+     assert.deepEqual(gate.actions, legacy.actions, entry.description);
+@@ -74,7 +76,7 @@ test('AC1: errorToFailure fails closed without a PR URL and keeps unmatched erro
+   const facts = withGate(structuredClone(BASES.standalone.facts));
+   const failure = errorToFailure('Unmatched synthetic check failure', facts);
+   assert.equal(failure.kind, 'metadata-error');
+-  assert.equal(failure.what, 'Unmatched synthetic check failure');
++  assert.equal(failure.what, 'Unmatched synthetic check failure.');
+   const fork = { ...facts, pr: { ...facts.pr, headRepo: 'fork/groundwork' } };
+   assert.match(errorToFailure('`no-issue` must be re-applied after new commits or a reopen', fork).next, /that closes an issue with `Closes #N`/);
+   assert.equal(errorToFailure('Issue #5 is not open', facts).item, facts.gate.issueUrl);
+@@ -107,7 +109,7 @@ test('AC5: both evaluators judge every trailer case alike', () => {
+     const legacy = evaluate(facts, config);
+     const gate = evaluateMetadata(withGate(facts), config);
+     assert.deepEqual([legacy.conclusion, gate.conclusion], [conclusion, conclusion], description);
+-    assert.deepEqual(gate.failures.map((failure) => failure.what), legacy.errors, description);
++    assert.deepEqual(gate.failures.map((failure) => failure.what), sentences(legacy.errors), description);
+     assert.equal(gate.details, legacy.details, description);
+   }
+ });
+@@ -146,7 +148,7 @@ test('AC4: NEXT gives the acceptance repair for an Epic child and a parentless t
+ // [error, kind, distinctive part of NEXT]
+ const ERROR_CASES = [
+   ['Repository ref could not be read', 'unreadable-fact', RERUN_STEP],
+-  ['The event carries no pull request', 'missing-pr', 'pull_request event'],
++  ['The event carries no PR', 'missing-pr', '`pull_request` event'],
+   ['no-issue does not apply to PRs from another repository', 'no-issue', 'from a branch in this repository that closes an issue'],
+   ['`no-issue` must be re-applied after new commits or a reopen', 'no-issue', 'owner to re-apply'],
+   ['no-issue predates the head commit; the owner must re-apply it after the latest push', 'no-issue', 'owner to re-apply'],
+@@ -325,7 +327,7 @@ test('AC1: an open plan PR holds back children and the landing, never a sync', (
+ 
+ test('AC1: a child of a closed Epic is told about the Epic', () => {
+   const [failure] = evaluateMetadata(childFacts({ gate: { epicState: 'closed' } }), listed).failures;
+-  assert.equal(failure.what, 'Epic #3 is not open');
++  assert.equal(failure.what, 'Epic #3 is not open.');
+   assert.equal(failure.why, 'A closed Epic cannot accept work on its child issues.');
+   assert.equal(failure.next, `Ask the owner to reopen Epic #3. ${RERUN_STEP}`);
+   assert.equal(failure.item, 'https://github.com/wimdotgg/groundwork/issues/5');
+@@ -345,7 +347,7 @@ test('AC2: lands epic/E needs a listed Epic and both owner exceptions', () => {
+   for (const [granted, missing] of [['integrity', 'size'], ['size', 'integrity']]) {
+     const result = evaluateMetadata(landingChild({ ownerExceptions: [granted] }), listed);
+     assert.deepEqual(kinds(result), ['owner-exceptions'], missing);
+-    assert.ok(result.failures[0].what.endsWith(`: ${missing}`), result.failures[0].what);
++    assert.ok(result.failures[0].what.endsWith(`: ${missing}.`), result.failures[0].what);
+   }
+ });
+ 
+diff --git a/scripts/gate/post.test.mjs b/scripts/gate/post.test.mjs
+index 9481b1b..d4ccf17 100644
+--- a/scripts/gate/post.test.mjs
++++ b/scripts/gate/post.test.mjs
+@@ -11,7 +11,7 @@ const outsideBlocks = (markdown) => markdown.replace(/^(`{3,})[^\n]*\n[\s\S]*?\n
+ const trigger = { headSha: HEAD, event: 'pull_request', judgeRunId: '99', runUrl: 'https://github.com/o/r/actions/runs/99' };
+ const live = { number: 7, state: 'open', head: { sha: HEAD }, base: { ref: 'main' }, draft: false, title: 'T', body: 'B' };
+ const pull = { number: 7, url: URL_PR, headSha: HEAD, baseRef: 'main', draft: false, textHash: textHash(live) };
+-const failure = { kind: 'size', what: 'Too large', why: 'Limit.', next: 'Split it.', item: URL_PR };
++const failure = { kind: 'size', what: 'Too large.', why: 'Limit.', next: 'Split it.', item: URL_PR };
+ const make = (changes) => ({ version: 1, mode: 'active', headSha: HEAD, result: 'fail', pull, commentOn: [7],
+   failures: [failure], moreFailures: 0, warnings: [], details: '', ...changes });
+ const passing = (changes) => make({ result: 'pass', failures: [], ...changes });
+@@ -109,7 +109,7 @@ test('one keeper comment is created for a refusal and reused, and another accoun
+   assert.equal((await post(make({ result: 'pending' }))).comments.length, 0);
+   const [created, ...rest] = (await post(make())).comments;
+   assert.deepEqual([created.method, rest.length], ['POST', 0]);
+-  assert.match(created.body.body, /WHAT: Too large\nWHY: Limit\.\nNEXT: Split it\.\n```\nhttps:\/\/github\.com\/o\/r\/pull\/7\n\n<!-- groundwork:gate -->\n$/);
++  assert.match(created.body.body, /WHAT: Too large\.\nWHY: Limit\.\nNEXT: Split it\.\n```\nhttps:\/\/github\.com\/o\/r\/pull\/7\n\n<!-- groundwork:gate -->\n$/);
+   const own = (body) => ({ [COMMENTS]: ok([{ id: 1, user: { login: 'keeper[bot]' }, body }]) });
+   assert.equal((await post(make(), own(created.body.body.replaceAll('\n', '\r\n')))).comments.length, 0);
+   const updated = (await post(passing(), own(created.body.body))).comments;
+@@ -183,7 +183,7 @@ test('the command posts with the keeper token and logs each refusal as text and
+   const createClient = ({ token }) => (assert.equal(token, 'k'), createFixtureClient(routes({ 'POST /repos/o/r/issues/7/comments': { status: 403 } })));
+   const code = await run({ env, readFile, createClient, stdout: (text) => { log += text; } });
+   assert.equal(code, 1, 'a failed comment fails the job after the check is posted');
+-  assert.match(log, /^::stop-commands::(\S+)\n[\s\S]*WHAT: Too large[\s\S]*\n::\1::\n::error title=Gate size::WHAT: Too large%0A[\s\S]*posted: Gate [\s\S]*comment on #7: POST .*403/);
++  assert.match(log, /^::stop-commands::(\S+)\n[\s\S]*WHAT: Too large[\s\S]*\n::\1::\n::error title=Gate size::WHAT: Too large\.%0A[\s\S]*posted: Gate [\s\S]*comment on #7: POST .*403/);
+   const broken = { env, readFile, createClient: () => createFixtureClient(routes({ 'POST /repos/o/r/check-runs': { status: 422 } })), stdout: (text) => { failed += text; } };
+   await assert.rejects(run(broken), /422/);
+   assert.match(failed, /::error title=Gate size::WHAT: Too large/);
+diff --git a/scripts/gate/requirements.test.mjs b/scripts/gate/requirements.test.mjs
+index bcd9d02..1babb9d 100644
+--- a/scripts/gate/requirements.test.mjs
++++ b/scripts/gate/requirements.test.mjs
+@@ -178,6 +178,11 @@ test('an owner approval of the current head records each exception line', () =>
+     { size: { ...granted, items: ['512/21'] }, integrity, names: ['size', 'integrity'] });
+ });
+ 
++test('#600 AC3: a link that Gate may read otherwise than GitHub still ends the lines that count', () => {
++  const { integrity } = record(review('integrity-exception: a.js\n<https://a.b/1*2*>\nintegrity-exception: b.js'));
++  assert.deepEqual(integrity.items, ['a.js']);
++});
++
+ test('a hidden, quoted or misspelt line, another author or another commit records nothing', () => {
+   const line = 'size-exception: 512/21';
+   const none = { size: null, integrity: null, names: [] };
+diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
+index dd77921..824b96d 100644
+--- a/scripts/gate/sweep.test.mjs
++++ b/scripts/gate/sweep.test.mjs
+@@ -150,7 +150,7 @@ test('a head without a result gets one failing keeper check that names what is m
+   for (const [sha, number, GATE_MODE, ...expected] of [[MAIN, 7, 'shadow', ...shadow], [CHILD, 11, 'shadow', ...shadow], [MAIN, 7, 'active', 'Gate', 'failure'], [CHILD, 11, 'active', 'Gate (epic)', 'failure']]) {
+     const world = gitHub({ checks: [] });
+     const { result, failures: [failure, ...others] } = JSON.parse(await sweepHead(sha, world, { GATE_MODE }));
+-    assert.deepEqual([result, others, failure], ['fail', [], { kind: 'signal-lost', what: `Commit ${sha} has no Gate result and no run of the gate-signal workflow`,
++    assert.deepEqual([result, others, failure], ['fail', [], { kind: 'signal-lost', what: `Commit ${sha} has no Gate result and no run of the gate-signal workflow.`,
+       why: 'A missing result is not permission to merge.', next: LOST.replaceAll(' 7', ` ${number}`), item: `https://github.com/wimdotgg/groundwork/pull/${number}` }]);
+     const [posted, comment, ...rest] = world.writes();
+     assert.deepEqual([posted.token, posted.body.name, posted.body.conclusion, posted.body.head_sha, posted.body.output.title], ['keeper', ...expected, sha, 'refused']);
+@@ -261,7 +261,7 @@ test('an unset mode ends every command before any read, and an unknown mode or c
+   for (const name of ['plan', 'judge', 'post']) {
+     for (const GATE_MODE of [undefined, '']) assert.equal(await run(name, { ...input, env: { GATE_MODE } }), 0);
+     const { status, stderr } = spawnSync(process.execPath, [`${ROOT}scripts/gate/sweep.mjs`, name], { encoding: 'utf8', env: { ...env, GATE_MODE: 'on' } });
+-    assert.deepEqual([status, /WHAT: GATE_MODE holds the unknown value `on`\nWHY: .+\nNEXT: .*shadow or active/.test(stderr)], [1, true], stderr);
++    assert.deepEqual([status, /WHAT: `GATE_MODE` holds the unknown value `on`\.\nWHY: .+\nNEXT: .*`shadow` or `active`/.test(stderr)], [1, true], stderr);
+   }
+   await assert.rejects(run('merge', { env }), /one of plan, judge, post/);
+ });
+diff --git a/scripts/gate/workflows.test.mjs b/scripts/gate/workflows.test.mjs
+index 28d2500..d69154a 100644
+--- a/scripts/gate/workflows.test.mjs
++++ b/scripts/gate/workflows.test.mjs
+@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import test from 'node:test';
++import { assertVoice } from './assert-voice.mjs';
+ 
+ // No YAML parser here: comments and blank lines go, then a block is what is indented deeper than its key.
+ const read = (name) =>
+@@ -111,6 +112,11 @@ test('the jobs use only pinned actions, and every checkout takes the default bra
+   }
+ });
+ 
++test('#600 AC4: the refusal of an unknown mode has the voice of every other one', () => {
++  const [, what, why, next] = job('mode').match(/WHAT: (.*?\.) WHY: (.*?\.) NEXT: (.*)"$/m);
++  assertVoice({ kind: 'mode', what, why, next });
++});
++
+ test('judge and post run only when the mode is on and a signal event started the first run', () => {
+   const posting = `always() && ${MODE_IS_ON} && needs.judge.outputs.verdict != 'none' && ${SIGNAL_STARTED}`;
+   assert.match(job('judge'), /^ {4}needs: mode$/m);
+@@ -156,6 +162,6 @@ test('an unknown GATE_MODE fails and names both known values and what to do', (c
+   for (const mode of ['on', 'Active', 'shadow ', 'shadow|active', '*']) {
+     const { status, stdout, output } = runMode(context, mode);
+     assert.deepEqual([status, output], [1, ''], mode);
+-    assert.match(stdout, /^::error::WHAT: .+ WHY: .+ NEXT: .*shadow.*active.*\/settings\/variables\/actions\n$/);
++    assert.match(stdout, /^::error::WHAT: .+ WHY: .+ NEXT: .*\/settings\/variables\/actions .*shadow.*active.*\.\n$/);
+   }
+ });

@@ -2,16 +2,16 @@
 
 **The owner lifted the pause on 2026-12-26 at about 10:50Z ("The pause is lifted."). Work runs again**, in fast mode, with at most 4 claimed tasks. One coordinating session grants the claims; read the live claims from GitHub.
 
-State of 2026-12-26T16:07Z. Where texts differ: live GitHub and the code first, then the issue, then this file, then the handovers and the READMEs of the drafts. Those were saved at about 10:00Z, during the pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
+State of 2026-12-26T16:21Z. Where texts differ: live GitHub and the code first, then the issue, then this file, then the handovers and the READMEs of the drafts. Those were saved at about 10:00Z, during the pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
 
 Read this file, then one handover file per line of work. A thread reads its handover, then its issue, then the draft folders named there. Nothing else is needed to start.
 
-- `epic/334` is 2484b014, `main` is ea455381. 106 of 143 planned tasks are done; count again on GitHub.
-- Merged since the pause: #552, #388, #576, #392, #570, #591, #571, #423, #572, #415, #390, #588, #393, #559. Claimed: #575 (PR #607).
+- `epic/334` is 2484b014, `main` is ea455381. 106 of 144 planned tasks are done; count again on GitHub.
+- Merged since the pause: #552, #388, #576, #392, #570, #591, #571, #423, #572, #415, #390, #588, #393, #559. Claimed: #395 (PR #608) and #575 (PR #607).
 - Dependabot's PR #333 is open too. Nobody touches it before #570 is on `main` with #426 (D-98).
 - Gate, the new single merge check, is merged in parts and switched off. The old three checks decide.
 - Stages 0 to 4A are closed. Stages 4B, 5 and 6A to 6D are open.
-- Newer than the folders here, and only in the worktrees of the first computer: the rebuilt drafts of #395, #564 and #578 (s4b-6), and the drafts of #575 with #600 (p575-1) and of #594, #404, #598, #601 and #590 (s5-3).
+- Newer than the folders here, and only in the worktrees of the first computer: the rebuilt drafts of #395, #564 and #578 (s4b-6), and the drafts of #575 (p575-1), of #416, #604 and #605 (p416-1) and of #594, #404, #598, #601 and #590 (s5-3).
 
 Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archive FETCH_HEAD drafts | tar -x -C .artifacts`
 
@@ -19,13 +19,15 @@ Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archiv
 
 | Line | Tasks | State | Read | Waits for |
 |---|---|---|---|---|
-| s4b-6 | #395, #564, #578 | all rebuilt and reviewed | `handover/s4b-6.md` | #395: nothing, then in the order below |
+| s4b-6 | #395, #564, #578 | all rebuilt and reviewed | `handover/s4b-6.md` | #395: claimed, then in the order below |
 | p575-1 | #575, #600 | both written and reviewed | the issues | #575: claimed. #600: #575 |
 | s4b-11 | #399 | reviewed, needs a rebuild | `handover/s4b-11.md` | #396, #575, #578 |
 | s5-3 | #594, #404, #598, #601, #590 | #594 and #404 reviewed; #598 in repair; #601 and #590 written as one, being cut in two | `handover/s5-3.md` | #594: #399, #600. #404: #401, #594. Then one after the other |
 | none yet | #396 | record, runbook and owner list reviewed | `issue-396/README.md` | #395 |
 | none yet | #401, with the probes of the former #420 | reviewed runbooks and owner page | `issue-401/README.md` | #396 |
 | none yet | #406 | reviewed draft | `issue-406/README.md` | #405; the release lane also needs #401 |
+| p409-1 | #409 | written and reviewed | `issue-409/handover.md` | #408 |
+| p416-1 | #416, #604, #605, #609 | the first three written, in review | the issues | #416: #404, #598. Then one after the other; the second drill also needs #399 |
 
 ## Order
 
@@ -33,9 +35,9 @@ Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archiv
 2. After #395: #564, then #578. Beside them #396, the rehearsal in the practice repository, then #401.
 3. #399 after #396, #575 and #578, then #400, which closes stage 4B.
 4. #594 after #399 and #600. Then #404 (also after #401), #598, #601 and #590, in that order.
-5. #405, then #406.
+5. #405 (also after #400), #406, then #408 and #409. #416 after #598, then #604 and #605.
 
-The rest of #416: #604 (the subcommand `gw on`), then #605 (the first drill), then the second drill, also after #399, which gets the place that #435 frees (D-127, D-129, D-131). #434 deletes both first parts of the admin runner; #435 is folded into it (D-131).
+The rest of #416: #604 (the subcommand `gw on`), then #605 (the first drill), then #609 (the second drill, also after #399) (D-127, D-129, D-131). #434 deletes both first parts of the admin runner; #435 is folded into it (D-131).
 
 `next` does not offer every task: some sit under closed stages (#336, #338) or in a stage they do not belong to (#594, #600). Name the number in the order.
 No release may carry #395 without #564, #578 and #399 (D-112).
@@ -96,6 +98,8 @@ Conflicts known in that order, for the folders here:
 | `issue-396/` | drafts for #391 and #396, and the test changes for the practice repository |
 | `issue-401/` | drafts for #401; where they name #420, read #401 (D-127) |
 | `issue-406/` | the draft of #406: patches, contract, notes for its claim |
+| `issue-409/` | the draft of #409: patch, evidence, findings, text for its PR. Start with `handover.md` |
+| `issue-575/part-b.patch` | the draft of #600. It applies on #575 as merged into its branch (d50287f); its tests have not run there yet |
 
 ## Also worth knowing
 

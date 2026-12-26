@@ -17,8 +17,9 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `issue-399` | Gate in the kit | reviewed |
 | `issue-404` | sweep finishes work | contract only |
 | `issue-564`, `issue-578` | Gate rules in projects | reviewed; last change of #564 not read |
-| `issue-575` | next steps | no code, facts collected |
+| `issue-575` | next steps; wording of refusals | facts for #575; `part-b.patch` is the draft of #600 |
 | `issue-406` | release lane, first-push scan | reviewed |
+| `issue-409` | contract of Look, install and On | reviewed |
 
 In each: `README.md` first; `criteria.md` is a copy of the live issue's criteria from 2026-12-26 about 10:00Z.
 

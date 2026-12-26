@@ -1,0 +1,689 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 113e385..4765468 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -95,7 +95,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny
+ 
+ ## Adoption
+ 
+-- Look is read-only and rerunnable. On is the only adopted state. Install and On are not available yet: say so. Adoption never permits using the owner login.
++- Look is read-only and rerunnable. On is the only adopted state. On is not available yet: say so. Adoption never permits using the owner login.
+ - An adoption baseline records existing issues. Each stays unchanged until explicitly picked up; never convert in bulk. The native issue type wins; `issueTypeLabels` labels are only the fallback.
+ - A picked-up issue without an Epic ancestor is standalone, its parent link unchanged. Required headings wrap its original text, never replace it.
+ - Every colliding path and existing PR gets its own additive decision: keep, merge or add-beside. Existing CI and project files stay. Never bulk-delete or rename labels, rulesets or workflows. Link an open PR that Look lists on its existing branch, to trusted issues only.
+diff --git a/docs/adopt.md b/docs/adopt.md
+index e3920bd..ffb27bd 100644
+--- a/docs/adopt.md
++++ b/docs/adopt.md
+@@ -1,5 +1,94 @@
+ # Adopting an existing repository
+ 
++Three steps: **Look** reads and reports, **install** adds groundwork's files in one pull request, **On** makes the rules binding. What exists stays as it is unless you decide otherwise for that item. The contract is spec 14.5. Placeholders follow [setup.md](setup.md), whose Part 1 comes first; `<account>/<repo>` is the repository to adopt, in an organization or on a personal account. If `<account>` is not the organization of Part 1, only Look works for now: how the Apps get there is settled in #419 ([setup.md](setup.md#existing-repositories), step 1).
++
++**On is not available yet** (#416, #604, #605, #399). Until then the repository stays unadopted: the installed files are there, but no rule enforces them. The older in-place conversion, which replaces rulesets and labels, is described [at the end](#the-older-way-bootstrap-with-adopt); do not use it for a repository whose settings you want to keep.
++
++## Look
++
++- **Agent:** runs `node scripts/agent/token.mjs exec -- node scripts/look.mjs <account>/<repo>`. It only reads and can be repeated at any time. On a personal account, which has no issue types, it adds one `--type-label LABEL=Type` for each type that a label stands for, such as `--type-label type:maintenance=Chore`.
++- **Owner:** reads the first line. `BLOCKED` names what stops On, each with its next step. `NOT PROVEN` means no blocker, but fields that Look could not read; today that is the best result. Follow the `NEXT` of every line under `unreadable`: most name a page for you to check, some name work for the agent.
++- **Owner:** also checks what Look does not read: who may bypass the existing rulesets, classic branch protection, and the environments.
++- **Verify:** the report lists every open issue, open pull request, label, ruleset, workflow and tag. A second run prints the same text.
++
++Common blockers: the repository is private, the default branch is not `main`, a repository-level secret exists (Look names it, never its value), a push to `main` deploys, releases do not go through a pull request, or a ruleset has the name of one of ours. They do not stop the install.
++
++## Install
++
++- **Agent:** opens a setup issue in `<repo>`, clones `<repo>`, and in a groundwork checkout at a release tag runs `node scripts/gw.mjs install <account>/<repo> --clone <folder> --issue <N>`. The first run writes the decision file, `.artifacts/adoption/<account>-<repo>.json`, with `keep` for every collision, and lists the words that are possible for each. It refuses first when something of yours is in the way of `.github/groundwork/config.json` or `kit-version.txt`: move that, then run it again.
++- **Owner:** decides each row. The agent puts the words into the file:
++
++| Your file | `keep` | `merge` | `add-beside` |
++|---|---|---|---|
++| `.gitignore`, `.github/CODEOWNERS` | yes | our lines above yours, so yours win | yes |
++| `AGENTS.md`, `CLAUDE.md` | yes | our marked block below your text | yes |
++| `.github/workflows/ci.yml` and other workflows we ship | yes | no | yes |
++| Issue and pull request templates, `SECURITY.md`, `.github/dependabot.yml` | yes | no | yes |
++| `LICENSE`, your readme, your release files | yes, the only choice | no | no |
++
++`keep` leaves your file alone, now and in later kit updates. `add-beside` puts ours in `.groundwork/groundwork/`, where nothing uses it until you move it. For example:
++
++```json
++"files": { ".github/CODEOWNERS": "merge", ".github/workflows/ci.yml": "keep", "AGENTS.md": "merge" },
++"leaveOut": [],
++"typeLabels": { "type:bug": "Bug", "type:maintenance": "Chore" }
++```
++
++- **Agent:** runs the same command again for the preview, with `--label` for each label the project's own checks want, then once more with `--write`. That opens one pull request from `issue/<N>`.
++- **Owner:** reads the pull request: files with a decision, files added, workflows that start after the merge, what Look found and could not read. Merge it under the rules the repository has now; groundwork never merges it.
++- **Verify:** the project's rulesets, labels and settings are unchanged, and so is every issue but the setup issue, which the merge closes. Way back: revert this one pull request.
++
++If the default branch moves before the write, the command refuses: rename the decision file, run again and carry the words over.
++
++## Existing issues
++
++Every issue that existed, open or closed, is on a list, `.github/groundwork/adoption.json`, and stays as it is. `issue-format` does not check it and `next` does not offer it. The list never changes.
++
++To work on one, the agent picks it up: `node scripts/gw.mjs pick-up --issue 103 --type Chore --size S --sections <file>` shows the new text, and the command it prints at the end writes it. An issue #103 before:
++
++```markdown
++The contact page still shows the old phone number.
++```
++
++After, shortened:
++
++```markdown
++<!-- groundwork:picked-up -->
++## Outcome
++
++The contact page shows the current phone number.
++
++(the other required headings, filled in)
++
++## Original text
++
++The contact page still shows the old phone number.
++```
++
++- The original text is unchanged and stays last.
++- The parent stays. If #103 hangs under #90 and no Epic stands above it, #103 is a standalone task and still hangs under #90.
++- A native issue type wins. Without one, a label counts that `issueTypeLabels` names exactly, such as `type:maintenance` for `Chore`; two such labels are refused.
++
++## On (not available yet)
++
++This is what #416 (checks and rules), #604 (`gw on`) and #605 with a second task (drill) will build, so that you can plan for it. Only the first row of the table below works already.
++
++- **Owner:** the steps under "Existing repositories" in [setup.md](setup.md#existing-repositories): both Apps, the keeper key in an environment that only `main` can use, and `GATE_MODE`.
++- **Agent:** once Gate has passed one pull request, runs `node scripts/gw.mjs on <account>/<repo>`. It writes the rulesets as files, named `groundwork-main` and so on, and lists the labels of ours that are missing; `--create-labels` adds them.
++- **Owner:** imports the files under Settings, Rules, Rulesets. Your own rulesets stay.
++- **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
++- **Owner:** if the drill fails, Settings, Rules, Rulesets: set each groundwork ruleset to **Disabled**. The repository is not On; repair, then run Look again.
++- **Agent:** only after the drill has passed, handles each pull request that is older than the adoption (`adoptedAt` in `adoption.json`), one at a time:
++
++| Open pull request | What happens |
++|---|---|
++| Yours or a trusted author's | Keeps its branch, commits and author; it links an open trusted issue and needs evidence and reviews like any other |
++| Dependabot's | The same, with an issue of type Chore |
++| An outsider's | You adopt it through a new issue, or close it, first |
++| An unknown bot's | Treated as an outsider's |
++
++## The older way: bootstrap with `adopt`
++
+ Bootstrap can turn a repository that already holds code and history into a groundwork project in place, instead of creating a new one (owner decision Q4 C in the onboarding epic). It never does so by default: you opt in per run. The contract is spec 14.4; the pass 1 steps around it are spec 14.2. This guide assumes `<org>` is set up and has a release tag ([setup.md](setup.md) Part 1). Placeholders follow setup.md: `<org>`, `<owner>` (your login, `accounts.owner` in `config.json`), `<repo>` the repository to adopt.
+ 
+ Supported on any OS Claude Code runs on (owner decision Q7 A); nothing here has run live yet, so treat each step as expected and verify it.
+diff --git a/docs/setup.md b/docs/setup.md
+index 1f96868..026ce61 100644
+--- a/docs/setup.md
++++ b/docs/setup.md
+@@ -228,7 +228,7 @@ To switch off: delete `GATE_MODE`, or open Actions, `gate-sweep`, "Disable workf
+ 
+ ## Part 2: each project
+ 
+-Pass 1, the probe and pass 2 run through `request.mjs`; every `admin` run waits for your approval in the browser. The path is spec 14.2. To turn a repository you already have into a project in place, follow [adopt.md](adopt.md) for pass 1, then continue here at step 2.
++Pass 1, the probe and pass 2 run through `request.mjs`; every `admin` run waits for your approval in the browser. The path is spec 14.2. For a repository that already has work in it, see "Existing repositories" below; only the older conversion at the end of [adopt.md](adopt.md) continues here at step 2.
+ 
+ 1. Agent runs `node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs bootstrap --repo <name> --args '{"description":"..."}'`. On Windows, run this command in Git Bash. You open the run URL, read the plan, approve. Pass 1 creates the repo, creates the labels, pushes a single `chore: bootstrap from groundwork vX.Y.Z` commit (reusable workflows pinned to the tag's commit SHA), applies settings, team access, environments and security settings, applies rulesets last, sets `GROUNDWORK_READY`, opens the "Project setup" epic (unaccepted), runs a final labels pass and ends with `check`. GitHub's default labels are gone afterwards. It also creates the same `active` `protected-labels-events` policy under **Settings -> Actions -> Policies**: only `.github/workflows/protected-labels.yml`, only `issues` and `pull_request_target`, and no actor allowlist.
+ 2. Agent runs `node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs probe --repo <name>`. No approval. The push to `main` must be rejected (`"protected": true`, status 409 or 422).
+@@ -243,6 +243,16 @@ If `.github/groundwork/hotspots.json` holds a path with `*`, `?`, `{` or `}`, `n
+ 
+ A project's first update to a release that ships `rulesets/epic-branches.json` runs its old `kit-update.mjs`, which skips that file. Copy `scripts/kit-update.mjs` from the tag and commit it on the issue branch first; otherwise the ruleset arrives only with the next release.
+ 
++## Existing repositories
++
++A repository that already has work in it goes through Look, install and On: [adopt.md](adopt.md), contract in spec 14.5. Part 1 comes first. The numbered steps of Part 2 do not apply to it, kit updates do, and `apply-settings` must never run on it: it deletes every label and repository ruleset that the kit does not declare.
++
++What only you can do there, `<account>` being the organization or personal account that owns `<repo>`:
++
++1. Install both Apps on `<repo>`: https://github.com/apps/<app>/installations/new and https://github.com/apps/<release-app>/installations/new. The Apps of Part 1 are private to `<org>`, so this works only when `<account>` is `<org>`. For any other account, a personal one included, it is not settled yet whether the Apps become public or that account gets its own (#419). Until then only Look works there, not `install --write` and not On.
++2. Merge the install PR under the rules the repository has now.
++3. For On, not available yet (#416, #604, #605, #399): follow steps 2 to 4 of "Gate sweep: owner only" with `<account>/<repo>` in the place of `<org>/groundwork`. The environment `main` with its branch rule comes before the key, the key goes only there, and `GATE_MODE` comes last, here as `active`. Import the rulesets only after Gate has passed one PR there, and let the drill follow at once.
++
+ ## Upstream updates
+ 
+ `kit-update` moves projects to your own control repo's release. Moving `<org>/groundwork` itself to a newer upstream groundwork is a merge of an upstream tag:
+diff --git a/docs/spec.md b/docs/spec.md
+index ef401ff..47b62f1 100644
+--- a/docs/spec.md
++++ b/docs/spec.md
+@@ -583,7 +583,7 @@ Gate is one check that judges a PR against this contract. It is being built besi
+ | `plan/E`, `sync/E` | `epic/E` | A trace to E; the Epic or plan PR open |
+ | `epic/E` | `main` | The whole Epic (7.1) |
+ | Keeper release and configured bot branches | `main` | A trace to their issues |
+-| A PR open before On and listed by Look | `main`, on its existing branch | A link from a trusted issue |
++| A trusted author's PR from before the adoption (14.5) | As its issue asks, on its existing branch | A link from a trusted issue |
+ 
+ A listed Epic (`legacyEpics`) with a branch `epic/E` needs no open Epic or plan PR for its children, and its `issue/L` may target `main` when L is open, unblocked and its `## Touches` has the line `lands epic/E`; that landing needs the owner's size and integrity exceptions.
+ 
+@@ -1465,7 +1465,7 @@ App creation uses the manual form (Q5 A): the wizard opens `https://github.com/o
+ 
+ ### 14.4 Adopting an existing repository
+ 
+-Bootstrap adopts a `foreign` repository in place only when the owner opts in: `request.mjs bootstrap --repo <name> --args '{"description":"...","adopt":true}'`. `adopt: true` on `ours` resumes as usual; on `absent` or `fresh` it is refused, since there is nothing to adopt. The owner's guide is `docs/adopt.md`.
++Bootstrap adopts a `foreign` repository in place only when the owner opts in: `request.mjs bootstrap --repo <name> --args '{"description":"...","adopt":true}'`. `adopt: true` on `ours` resumes as usual; on `absent` or `fresh` it is refused, since there is nothing to adopt. The owner's guide is the last part of `docs/adopt.md`. This stays the way of `bootstrap` until Stage 6D (#334); the additive way, `gw install`, is 14.5.
+ 
+ - Preflight in `plan`: the `bootstrap` module's `plan` hook (12.1) inspects the target with the `plan` job's token and prints the report in the run summary, so the owner reads it before approving. Failing rows: a default branch other than `main`; an empty repository; an archived repository; `protected` set on `main` in `GET /repos/{o}/{r}/branches/main` (rulesets replace branch protection; removing it is a browser action), whose detail names the source: a classic branch protection rule when `protection.enabled` is true, otherwise the repository rulesets with enforcement `active` that target branches, or a ruleset outside the repository when there is none; a root or `docs/` CODEOWNERS without `.github/CODEOWNERS`, which the kit file would shadow (the project moves it to `.github/` by PR, keeping its rules, and reruns); and a collision: a path of the built kit tree (14.2 step 5 rules) that the target holds with other content, spelled in another letter case in any path segment, or as a symlink (mode `120000`, `.github/CODEOWNERS` included; the merge never turns a symlink into a regular file). Not collisions: a regular `.github/CODEOWNERS` (kit lines are appended); a root readme or license file in any case, or a symlink at `README.md` or `LICENSE` (the merge never writes them, so the project's are kept); the kit `README.md` whenever the merge drops it, that is when the root holds a readme in any case or extension, a directory included. Reported rows, which do not fail: every repository ruleset the rulesets sync deletes or replaces (`GET /repos/{o}/{r}/rulesets?includes_parents=false`, `source_type` Repository; one row per ruleset with its name, enforcement and target, never cut to `and N more`), project labels the label sync deletes, existing `v*` tags, environment names, the count of open issues that fail `issue-format`, and the root license files, or none (adopt never adds a `LICENSE`, beside a license file or in place of a missing one: owner decision, #258; the repository owner picks one). A row that lists names (collisions, labels, tags, environments, license files) shows the names that fit a 120-character budget, then `and N more`; a first name over the budget shows cut to the budget with `...`, then `and N more` when other names follow. Not read: merge settings (pass 1 sets squash-only regardless) and secret names (they need a Secrets grant bootstrap does not hold; the report says to check them in the browser). No grant is added to 12.1.
+ - `apply` repeats the failing rows before any write call and stops on any of them. Step 1.2 on an adopted `foreign` repository resolves `latestReleaseTag`.
+@@ -1474,6 +1474,61 @@ Bootstrap adopts a `foreign` repository in place only when the owner opts in: `r
+ 
+ ---
+ 
++### 14.5 Additive adoption: Look, install, On
++
++The way to adopt a repository that already has work in it, on an organization or a personal account. For an account other than the one that owns the Apps, how the Apps get there (public, or Apps of its own) is open until #419; until then only Look works there. It adds beside what is there; nothing that exists changes without a decision on that item. The guide is `docs/adopt.md`. On is the only adopted state: after Look or a merged install PR the repository is still unadopted. Look, the install, the baseline, the pick-up and the branch rule for older PRs are built. **On is a contract and is not built**: #416 brings the checks and rules, #604 `gw on`, #605 and a second task the drill, #399 Gate's workflows in projects.
++
++**Look** reads one repository and reports what stands in the way: `node scripts/agent/token.mjs exec -- node scripts/look.mjs OWNER/REPO [--type-label LABEL=Type]...`.
++
++- Read-only: every check gets a reader that can only send GET. Look writes no file and keeps no state, so two runs on an unchanged repository print the same bytes.
++- Complete: every list is read over all pages and printed whole, never cut to `and N more`. Exit 0 means a complete report, blockers included. A failed read (anything but a denial) or an incomplete list exits 1 with WHAT, WHY and NEXT and prints no report.
++- Read: visibility, account kind, default branch, latest release, merge settings, dependency graph, agent App installation, native issue types, rulesets (name, target, enforcement, source), labels, workflows and what a push starts in them, tags, names of repository-level Actions secrets, open issues with type, parent and author, open PRs with branch and author, the file tree against the kit, release configuration and the test command.
++- Not read: the rules and bypass lists inside a ruleset, classic branch protection, and environments. The report does not mention them; the owner checks them by hand.
++- Unreadable: a denied field (403 or 404), a truncated tree or an unknown value is listed as `unreadable` with who checks it where, never as `none` or as a match.
++- Secrets: only names, never values. Each repository-level secret blocks until the owner moves it to an environment restricted to `main`.
++- Verdict, on the first line: `BLOCKED`, `NOT PROVEN` (no blocker, something unreadable) or `READY`. `NOT PROVEN` is the best result today: only the release App's own key shows where that App is installed, and GitHub refuses secret names to the agent App.
++
++Blockers, each with WHAT, WHY, NEXT and who acts: a repository that is not public (private Free has none of the controls On needs; the owner makes it public or it stays unadopted), archived or empty; a default branch other than `main`; squash merge, auto-merge or the dependency graph off; no agent App; a fixed issue type that is neither native nor covered by `--type-label`; a kit ruleset with a merge queue on a personal account; a ruleset with the name of a kit ruleset; a repository-level secret; a deploy that a push to the default branch starts; a direct-push or tag-only release; no test command. They stop On, not the install.
++
++**Install** turns the owner's decisions into one PR: `node scripts/gw.mjs install OWNER/REPO --clone DIR --issue N [--label NAME]... [--write]`, from a clean groundwork checkout at a release tag, with a clean clone of the project.
++
++1. The first run writes `.artifacts/adoption/OWNER-REPO.json` in the groundwork checkout, once: the project's head, the kit tag, the time, every existing issue, and `keep` for every collision. A moved head or another tag refuses. Something of theirs in the way of `config.json` or `kit-version.txt`, such as a `config.yaml` beside it or a folder on the way in another letter case, refuses before the file is written, because groundwork needs those two paths; it has to move first. An installed project refuses too.
++2. The owner's decisions go into `files` (one word per colliding path), `leaveOut` (kit files not wanted) and `typeLabels` (label to issue type, one label per type).
++3. The next run prints the preview and writes nothing. `--write` repeats every check, makes one commit of the agent App on `issue/N` and opens one PR to the default branch. It changes no setting, ruleset, issue, existing label or deploy, forces nothing and never merges. The owner merges under the project's own rules.
++
++| Decision | Result | Possible for |
++|---|---|---|
++| `keep` | Theirs stays byte for byte. The path goes into `.github/groundwork/kept-files.json`, and later kit updates leave it alone | Every collision that gets a row |
++| `merge` | Both texts in one file, theirs unchanged: our lines above theirs in `.gitignore` and `.github/CODEOWNERS`, our marked block below theirs in `AGENTS.md` and `CLAUDE.md` | Only these four, as a regular file at exactly that path |
++| `add-beside` | Theirs stays; ours goes to `.groundwork/groundwork/<path>`, where nothing reads it | Every row of a file the install offers, while that place is free |
++
++- Never added: `LICENSE`, `.gitattributes` to a project without one, a second readme, retired files, and all release files when the project has one of them or a `v*` tag.
++- Labels, rulesets and workflows of the project are never deleted, renamed or overwritten, in bulk or singly. The PR lists same-named labels and rulesets as untouched; the decision file has no row for them.
++- A merged `.github/CODEOWNERS` that gives a protected path to anyone but the owner refuses with the deciding line. With `keep` or `add-beside` the PR warns.
++- The setup issue `N` is open, has no sub-issues and is not in the baseline; the PR closes it. Where the project has `type:*` or `area:*` labels, `--label` gives exactly one type and at least one area.
++- The install refuses when Look could not read collisions, issues, labels or workflow files. Every other unreadable field stands in the PR for the owner to verify.
++
++**Baseline.** The install adds `.github/groundwork/adoption.json`, which never changes afterwards:
++
++```json
++{ "schemaVersion": 1, "adoptedAt": "2026-02-01T00:00:00Z", "issues": [{ "number": 12, "bodySha256": "<64 hex digits>" }] }
++```
++
++It lists every issue that existed, open and closed, without PRs and the setup issue. A listed issue created no later than `adoptedAt` is left alone: `next` skips and counts it, `claim` refuses it, `issue-format` does not check it, and Gate refuses a PR that closes it. Agent scripts read the file from the default branch and CI from the trusted base, so no PR exempts itself. A broken file refuses every PR until the owner repairs it.
++
++**Pick-up** ends that for one issue: `node scripts/gw.mjs pick-up --issue N` previews, `--write --seen FINGERPRINT` edits. The body gets the first line `<!-- groundwork:picked-up -->` and the required headings above the original text, which stays unchanged under `## Original text`; a body that already passes the format check gets only the marker. The parent link never changes. Without an Epic above it the issue is standalone; a baselined Epic approves nothing until it is picked up itself. The native type wins. Without one, the type is that of the only label that `issueTypeLabels` names exactly (`type:bug` to `Bug`, say).
++
++**PRs from before the adoption.** A PR that GitHub created no later than `adoptedAt` keeps its branch name, when its author is trusted (6.7) and the branch is in this repository. Reopening it, another base or new commits change nothing about that. Every other rule holds: an open trusted issue linked, evidence, reviews, approvals. Without `adoption.json`, for a later PR, and for the PR of an outsider or an unknown bot, the branch has to be `issue/N`; the outsider's work is first adopted through a new issue, or the owner closes the PR.
++
++**On** (contract, not built: #416, #604, #605). It needs a public repository, both Apps installed, the owner's login kept from agents as in 2.1, a fresh Look whose only blockers are rulesets with the names of ours and whose unreadable fields the owner has checked, a real test command in `checks.required`, and releases through a checked PR.
++
++- Rules: they are the kit's own `.github/groundwork/rulesets/`; only `main` differs, without a bypass actor and without `code_scanning`. They allow changes to covered branches only through a PR with the keeper's Gate green on an up-to-date branch, only squash into `main`, no deletion or forced push, and `v*` tags only by the keeper. Gate also requires the project's own checks (`checks.required`), so no rule names them twice. So every merge traces to an issue, is checked, and has the independent review and owner approval that 7.2 asks for. The owner's way out is to disable the ruleset. No merge queue, paid feature, admin App or owner login is needed, on either account kind.
++- Import: `node scripts/gw.mjs on OWNER/REPO [--name KIT=NAME]... [--create-labels]` checks all of this and writes one file per ruleset, named `groundwork-<name>` unless `--name` says otherwise; the owner imports them on GitHub. A name that is live already gets no file and is listed as "live, not compared": only the drill proves its rules. `--create-labels` adds the kit's labels that are missing and changes no existing one. Existing rulesets stay, and all matching rulesets apply together: with two for `v*` tags, the App that tags needs a bypass in both.
++- Key: the keeper key sits in the environment `main`, which only the branch `main` can deploy to, never in a repository secret.
++- Order: merge the install PR; environment and key; `GATE_MODE` = `active`; one PR that Gate passes; import; at once the drill; then the open PRs. Rules that require Gate before it has passed a PR there would stop every merge (#564).
++- Drill: `node scripts/gw.mjs drill OWNER/REPO`, repeatable, with issues of its own (the install PR has closed the setup issue) and `chore:` PRs. All of these must hold: a forbidden merge and a forbidden `v*` tag are refused; a missing signal blocks with WHAT, WHY and NEXT; a `Gate` from another author counts for nothing; the agent App can create `epic/E` and `plan/E`; the squash has the PR title and an empty body, or the release notes. The last PR removes the drill file. After a failure the owner sets groundwork's rulesets to **Disabled**, the cause is repaired and Look runs again; the repository is not On.
++- Open PRs: Gate posts a result on them as soon as `GATE_MODE` is set, which holds none of them back. Only the imported rules do, so the drill follows the import at once, and no open PR is handled before it has passed. Then each is linked to an open trusted issue, one at a time.
++
+ ## 15. Harness integration
+ 
+ - `AGENTS.md` is canonical; `CLAUDE.md` is `@AGENTS.md`.
+diff --git a/scripts/ci/pr-metadata.mjs b/scripts/ci/pr-metadata.mjs
+index 6707b67..8a7f648 100644
+--- a/scripts/ci/pr-metadata.mjs
++++ b/scripts/ci/pr-metadata.mjs
+@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+ import os from 'node:os';
+ import path from 'node:path';
+ import { pathToFileURL } from 'node:url';
+-import { adoptionStateOf, readAdoption } from '../lib/adoption.mjs';
++import { adoptionStateOf, isFromBeforeAdoption, readAdoption } from '../lib/adoption.mjs';
+ import { readActivity } from '../lib/approval-view.mjs';
+ import { runValidator } from '../lib/ci.mjs';
+ import { CONFIG_DIR } from '../lib/config.mjs';
+@@ -24,7 +24,8 @@ import {
+ /** @typedef {import('../lib/issue-model.mjs').IssueFacts} IssueFacts */
+ /** @typedef {{ filename: string, previousFilename: string|null, status: string, additions: number, deletions: number, patch: string|null }} PrFile */
+ /** @typedef {{ number: number, title: string, body: string, draft: boolean, author: string, headRef: string,
+- *   headRepo: string, headSha: string, baseRef: string|null, labels: string[], validLabels: string[] }} PrFacts   headRepo is owner/name */
++ *   headRepo: string, headSha: string, baseRef: string|null, labels: string[], validLabels: string[], keepsBranch?: true }} PrFacts   headRepo is owner/name;
++ *   keepsBranch: from before the adoption, by a trusted author, so its branch needs no issue/N */
+ /** @typedef {{ eventName: string, action?: string|null, repo: string, pr: PrFacts|null, closingRefs: Array<{ keyword: string, owner: string|null, repo: string|null, number: number }>,
+  *   issue: IssueFacts|null, pair: object|null, expectedBase: string|null, noIssueLabeledAt: string|null, headArrivedAt: string|null, files: PrFile[], stateTemplate: string|null,
+  *   commitAuthors: string[], commitMessages: string[], renamedBy: string[] }} PrMetadataFacts
+@@ -297,6 +298,9 @@ export async function collect(ctx) {
+   const closingRefs = findClosingRefs(pr.body);
+   const pair = pairFor(pr.headRef);
+   const adopted = { ...ctx, adoption: await readAdoption({ root: ctx.root }) };
++  // The work of anybody else is first adopted on a branch of ours.
++  const isTrusted = isTrustedAuthor({ login: author, kind: 'pull-request' }, ctx.config);
++  if (isTrusted && isFromBeforeAdoption(adopted.adoption, livePull.created_at)) pr.keepsBranch = true;
+   const pairFacts = pair ? await loadPair(adopted, pair, pr, params) : null;
+   const issue = pair ? null : await loadClosedIssue(adopted, closingRefs);
+   const epicNumber = issue?.ancestors.some((ancestor) => ancestor.type === 'Epic')
+@@ -637,7 +641,8 @@ function dependabotIssueErrors(issue) {
+ }
+ 
+ function branchErrors(facts) {
+-  const { headRef } = facts.pr;
++  const { headRef, keepsBranch } = facts.pr;
++  if (keepsBranch) return [];
+   const expected = facts.issue ? `issue/${facts.issue.number}` : null;
+   if (expected !== null && headRef !== expected) return [`Branch ${inlineCode(headRef)} must be ${inlineCode(expected)}`];
+   if (expected === null && !BRANCH_PATTERN.test(headRef)) return [`Branch ${inlineCode(headRef)} must be ${inlineCode('issue/N')}`];
+diff --git a/scripts/ci/pr-metadata.test.mjs b/scripts/ci/pr-metadata.test.mjs
+index 34168bf..31a40ad 100644
+--- a/scripts/ci/pr-metadata.test.mjs
++++ b/scripts/ci/pr-metadata.test.mjs
+@@ -618,3 +618,56 @@ test('#537 AC2, AC5: collect reads the baseline from its own checkout, refuses a
+   await writeFile(manifest, '{');
+   await assert.rejects(pairCollect('plan', 'same', {}, at), /adoption\.json is not valid JSON/);
+ });
++
++test('#409: a trusted PR from before the adoption keeps its branch name, and every other rule stays', async (t) => {
++  const at = await mkdtemp(path.join(os.tmpdir(), 'old-pr-'));
++  t.after(() => rm(at, { recursive: true, force: true }));
++  await cp(path.join(root, '.github', 'groundwork'), path.join(at, '.github', 'groundwork'), { recursive: true });
++  const manifest = path.join(at, '.github', 'groundwork', 'adoption.json');
++  const adopt = (adoptedAt) => writeFile(manifest, JSON.stringify({ schemaVersion: 1, adoptedAt, issues: [] }));
++  const ready = cases.find((entry) => entry.description.startsWith('end-to-end: ready PR'));
++  const calls = [];
++  const judge = async ({ created = '2026-01-10T00:00:00Z', author = 'wianvdm', head = {}, base = 'main', action = 'opened', body = (text) => text, subIssues = 0 } = {}) => {
++    const { routes, payload } = structuredClone(ready);
++    const pull = payload.pull_request;
++    Object.assign(pull, { user: { login: author }, head: { ...pull.head, ref: 'old-work', ...head } });
++    const route = (name) => routes[`GET /repos/wimdotgg/groundwork/${name}`].data;
++    Object.assign(route('pulls/7'), { head: { sha: pull.head.sha }, base: { ref: base }, created_at: created });
++    route('issues/7').body = body(route('issues/7').body);
++    route('issues/5').sub_issues_summary = { total: subIssues };
++    route('issues/5/parent').body = epicBody;
++    Object.assign(routes, { 'GET /repos/wimdotgg/groundwork/git/ref/heads/epic/3': { status: 404, data: {}, headers: {} }, 'GET /repos/wimdotgg/groundwork/git/ref/heads/main': ok({ object: { sha: 'main' } }) });
++    const client = createFixtureClient(routes, { onCall: (call) => calls.push(call.path) });
++    const facts = await collect({ eventName: 'pull_request', payload: { ...payload, action }, env: {}, repo: REPO, client, config, root: at });
++    const gate = { prUrl: 'https://github.com/wimdotgg/groundwork/pull/7', epicState: 'open', epicPlan: null, openEpicPrs: [99], epicBranchExists: false, ownerExceptions: [] };
++    const kinds = evaluateMetadata({ ...facts, gate }, config).failures.map((failure) => failure.kind);
++    assert.equal(evaluate(facts, config).errors.some((error) => error.startsWith('Branch ')), kinds.includes('branch-name'), 'the old check and Gate agree');
++    return kinds;
++  };
++  const ADOPTED = '2026-02-01T00:00:00Z', LATER = '2026-02-01T00:00:01Z', fork = { repo: { full_name: 'stranger/groundwork' } };
++  await adopt(ADOPTED);
++  for (const [name, options, expected] of [
++    ['opened before', {}, []],
++    ['opened in the second of the adoption', { created: ADOPTED }, []],
++    ['opened a second later', { created: LATER }, ['branch-name']],
++    ['reopened after the adoption', { action: 'reopened' }, []],
++    ['with new commits', { action: 'synchronize', head: { sha: 'd4e5f6' } }, []],
++    ['retargeted', { action: 'edited', base: 'epic/3' }, ['base-branch']],
++    ['without a linked issue', { body: (text) => text.replace('Closes #5', 'No issue') }, ['closing-ref']],
++    ['without evidence', { body: (text) => text.replace(/## Evidence[\s\S]*?(?=## State)/, '') }, ['evidence', 'state-section']],
++    ['closing an issue with sub-issues', { subIssues: 2 }, ['grouping-issue']],
++    ['of an outsider with a branch here', { author: 'stranger' }, ['branch-name']],
++    ['of an outsider from a fork', { author: 'stranger', head: fork }, ['branch-name', 'fork-head']],
++    ['of a trusted author from a fork', { head: fork }, ['fork-head']],
++    ['of an unknown bot', { author: 'renovate[bot]' }, ['branch-name']],
++    ['with an unreadable creation time', { created: 'soon' }, ['branch-name']],
++    ['with a null creation time', { created: null }, ['branch-name']],
++  ]) assert.deepEqual(await judge(options), expected, name);
++  // The PR's own copy of the file, whatever it says, is never read: the checkout is the base.
++  assert.deepEqual(await judge({ created: LATER }), ['branch-name']);
++  assert.deepEqual(calls.filter((call) => call.includes('adoption')), []);
++  await writeFile(manifest, '{');
++  await assert.rejects(judge(), /adoption\.json is not valid JSON/);
++  await rm(manifest);
++  assert.deepEqual(await judge(), ['branch-name'], 'a project without the file');
++});
+diff --git a/scripts/gate/metadata.mjs b/scripts/gate/metadata.mjs
+index 80395a3..d00cc7a 100644
+--- a/scripts/gate/metadata.mjs
++++ b/scripts/gate/metadata.mjs
+@@ -303,7 +303,7 @@ const GATE_POLICY = {
+     return [];
+   },
+   groupingIssueErrors(facts) {
+-    if (!facts.issue || !/^issue\/\d+$/.test(facts.pr.headRef ?? '')) return [];
++    if (!facts.issue || !(facts.pr.keepsBranch || /^issue\/\d+$/.test(facts.pr.headRef ?? ''))) return [];
+     const count = facts.issue.subIssueCount;
+     if (!Number.isInteger(count) || count < 0) return [`Issue #${facts.issue.number} sub-issue count could not be read`];
+     return count > 0 ? [`Issue #${facts.issue.number} has ${count} sub-issues; grouping issues cannot be closed by a PR`] : [];
+diff --git a/scripts/lib/adoption.mjs b/scripts/lib/adoption.mjs
+index 2b06243..056c5e0 100644
+--- a/scripts/lib/adoption.mjs
++++ b/scripts/lib/adoption.mjs
+@@ -92,6 +92,9 @@ export async function loadAdoption(client, repoRef) {
+   return parseAdoption(Buffer.from(data.content, 'base64').toString('utf8'));
+ }
+ 
++/** For a pull request: GitHub stamps its creation once, so reopening, retargeting or a push never changes the answer. */
++export const isFromBeforeAdoption = ({ adopted, adoptedAt }, createdAt) => adopted && Date.parse(createdAt) <= adoptedAt;
++
+ /** Only the whole first line counts: nothing stands before it that could turn it into quoted or hidden text. */
+ export const hasPickUpMarker = (body) => String(body ?? '').split('\n', 1)[0].replace(/[ \r]+$/, '') === PICKED_UP_MARKER;
+ 
+diff --git a/scripts/lib/adoption.test.mjs b/scripts/lib/adoption.test.mjs
+index 231c9c8..eec0660 100644
+--- a/scripts/lib/adoption.test.mjs
++++ b/scripts/lib/adoption.test.mjs
+@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
+ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+ import os from 'node:os';
+ import path from 'node:path';
+-import { ADOPTION_FILE, AdoptionError, PICKED_UP_MARKER, UNADOPTED, adoptionStateOf, hasPickUpMarker, loadAdoption, parseAdoption, readAdoption } from './adoption.mjs';
++import { ADOPTION_FILE, AdoptionError, PICKED_UP_MARKER, UNADOPTED, adoptionStateOf, hasPickUpMarker, isFromBeforeAdoption, loadAdoption, parseAdoption, readAdoption } from './adoption.mjs';
+ import { createFixtureClient } from './github.mjs';
+ import { isProtectedPath, parseProtectedPatterns } from '../human/inbox.mjs';
+ 
+@@ -79,6 +79,8 @@ test('#537 AC2: the manifest is a protected path, and CI reads it from the base,
+   const base = 'ref: ${{ github.event.pull_request.base.sha || github.sha }}';
+   assert.deepEqual(await refs('pr-metadata.yml'), [base, base]);
+   assert.deepEqual([await refs('issue-format.yml'), await refs('plan-lint.yml')], [[], []]);
++  const branch = 'ref: ${{ github.event.repository.default_branch }}';
++  assert.deepEqual(await refs('gate.yml'), [branch, branch]);
+ });
+ 
+ test('#573 AC1: the marker counts only as the whole first line', () => {
+@@ -90,3 +92,10 @@ test('#573 AC1: the marker counts only as the whole first line', () => {
+   ];
+   for (const body of elsewhere) assert.equal(hasPickUpMarker(body), false, JSON.stringify(body));
+ });
++
++test('#409: only a readable time no later than adoptedAt is from before the adoption, and never without a manifest', () => {
++  const adopted = parseAdoption(manifest());
++  assert.deepEqual([BEFORE, ADOPTED_AT, '2026-02-01T00:00:01Z', AFTER, 'soon', '', null, undefined].map((time) => isFromBeforeAdoption(adopted, time)),
++    [true, true, false, false, false, false, false, false]);
++  assert.deepEqual([BEFORE, '1960-01-01T00:00:00Z', null].map((time) => isFromBeforeAdoption(UNADOPTED, time)), [false, false, false]);
++});
+diff --git a/scripts/look-files.mjs b/scripts/look-files.mjs
+index ce19cfa..1c54d67 100644
+--- a/scripts/look-files.mjs
++++ b/scripts/look-files.mjs
+@@ -24,6 +24,17 @@ const PERMISSIONS = /^["']?permissions["']?\s*:/m;
+ const DEPLOYMENT_OFF = /(^[ \t]*|[{,][ \t]*)(["']?)deployment\2[ \t]*:[ \t]*(["']?)false\3(?=[ \t]*(?:$|[,}]))/gm;
+ // An alias, a merge key or an escape can spell anything, so none of them proves that there is no push.
+ const OPAQUE = /(?:^|[:[{,-])\s*\*[\w-]|<<|\\/;
++// Every line that a job of Gate has. Its environment holds the keeper key, no deployment. A job with any other line is judged.
++const GATE_RUN = /^\s*(?:- )?run: node scripts\/gate\/(?:main|post|sweep)\.mjs(?: (?:plan|judge|post))?$/;
++const GATE_LINE = new RegExp(`^\\s*(?:- )?(?:${[
++  'uses: actions/(?:checkout|setup-node|create-github-app-token)@[\\da-f]{40}', 'ref: \\$\\{\\{ github\\.event\\.repository\\.default_branch \\}\\}',
++  'runs-on: ubuntu-latest', '(?:steps|with|env|permissions|outputs):', '(?:actions|checks|contents|issues|pull-requests): read',
++  '(?:name|id|needs|if|timeout-minutes|environment|verdict|persist-credentials|node-version|package-manager-cache|client-id|private-key): .*',
++  '(?:permission-checks|permission-pull-requests|GITHUB_TOKEN|GATE_MODE|HEAD_SHA|KEEPER_TOKEN|VERDICT): .*', '(?:always|contains)\\(.*',
++].join('|')})$`);
++// Any other key at the top, such as env or defaults, changes what a job does.
++const GATE_TOP = /^(?:\s|$|(?:name|on|permissions|concurrency|jobs):)/;
++const INSTALLED = '.github/groundwork/config.json';
+ const TAG_ONLY_LINE = /^\s*(?:-\s|(?:tags|tags-ignore|paths|paths-ignore)\s*:)/;
+ // Only these end the `on:` block: any other unindented line may continue a quoted or flow value.
+ const NEXT_TOP_LEVEL_KEY = /^(?:name|run-name|permissions|env|defaults|concurrency|jobs)\s*:/;
+@@ -96,9 +107,27 @@ function triggersFor(lines, branch) {
+   return { push, afterPush, dispatchable: /\b(?:workflow|repository)_dispatch\b/.test(text), hasTags: word && /\btags\s*:/.test(text) };
+ }
+ 
+-function analyze(text, { path, branch }) {
++const isGateJob = ([header, ...job]) => /^\s*[\w-]+:$/.test(header) && job.some((line) => GATE_RUN.test(line))
++  && job.every((line) => !line || GATE_RUN.test(line) || GATE_LINE.test(line));
++
++/** The lines without the jobs that only run Gate; a job is told by its lines, not by the name of the file. */
++function withoutGateJobs(raw) {
++  const lines = raw.map((line) => line.trimEnd());
++  const start = lines.indexOf('jobs:') + 1;
++  const depth = indent(lines.slice(start).find((line) => line.trim()) ?? '');
++  if (start === 0 || depth === 0 || !lines.every((line) => GATE_TOP.test(line))) return raw;
++  const jobs = [];
++  for (const line of lines.slice(start)) {
++    if (jobs.length === 0 || (line.trim() && indent(line) <= depth)) jobs.push([]);
++    jobs.at(-1).push(line);
++  }
++  return [...lines.slice(0, start), ...jobs.filter((job) => !isGateJob(job)).flat()];
++}
++
++function analyze(text, { path, branch, isInstalled }) {
+   const lines = text.split(/\r\n?|\n/).map(withoutComment);
+-  const body = lines.join('\n');
++  const judged = isInstalled ? withoutGateJobs(lines) : lines;
++  const body = judged.join('\n');
+   const jobs = body.slice(Math.max(body.search(/^["']?jobs["']?\s*:/m), 0));
+   const releasePlease = /uses["']?\s*:[^\n]*release-please/i.test(jobs);
+   const writesContents = /\bcontents["']?\s*:\s*["']?write\b/i.test(body);
+@@ -113,6 +142,7 @@ function analyze(text, { path, branch }) {
+   const unproven = word && !environment && !access && !writesContents && PERMISSIONS.test(body);
+   return {
+     ...triggersFor(lines, branch),
++    runsGate: judged.length < lines.length,
+     deploy: (environment && !releasePlease) || (word && !unproven),
+     unproven,
+     access,
+@@ -127,12 +157,14 @@ function analyze(text, { path, branch }) {
+ 
+ async function readWorkflows({ read, target, branch }, entries, out) {
+   const records = new Map();
++  // Elsewhere scripts/gate/ would be the project's own code.
++  const isInstalled = entries.some((entry) => entry.path === INSTALLED && entry.type === 'blob');
+   for (const { path } of entries.filter((entry) => WORKFLOW_PATH.test(entry.path))) {
+     const field = `workflow content ${quote(path)}`;
+     const content = await readField(field, readText(read, { target, path, branch }));
+     const next = `open https://github.com/${target}/actions and verify ${quote(path)}, then rerun Look`;
+     if (content.denied) out.unreadable.push(notRead(field, content, next));
+-    else records.set(path, { path, ...analyze(content.data, { path, branch }) });
++    else records.set(path, { path, ...analyze(content.data, { path, branch, isInstalled }) });
+   }
+   return records;
+ }
+@@ -182,6 +214,8 @@ function judgeWorkflows(context, records, out) {
+     const { path, deploy, directRelease } = record;
+     if (reached.has(path)) out.findings.push(...startedFindings(record, context.branch));
+     if (tagged.has(path) && (deploy || directRelease)) out.findings.push(releaseFinding(`tag-only release workflow ${quote(path)}`));
++    if (record.runsGate && (reached.has(path) || tagged.has(path))) out.unreadable.push(hidden(`code that workflow ${quote(path)} runs`,
++      'it runs scripts/gate/, and Look reads no scripts', 'check once that scripts/gate/ is the folder that groundwork installed; Look keeps this line'));
+     if (deploy || !(record.access || record.unproven) || !(reached.has(path) || tagged.has(path))) continue;
+     const doubt = record.unproven ? 'a word in it names a deploy, but the file shows no access to make one'
+       : 'it has secrets, write access or its own runner';
+diff --git a/scripts/look-files.test.mjs b/scripts/look-files.test.mjs
+index 8b6d688..fba8c59 100644
+--- a/scripts/look-files.test.mjs
++++ b/scripts/look-files.test.mjs
+@@ -249,3 +249,57 @@ test('a deploy word stays a blocker with access, an environment or no top-level
+     assert.deepEqual([lines(result), fields(result)], [[deploy()], []], text);
+   }
+ });
++
++test("#409: Gate's own jobs are no deploy, and any other job keeps its verdict, whatever the file is called", async () => {
++  const GATE = '.github/workflows/gate.yml', INSTALLED = '.github/groundwork/config.json';
++  const text = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
++  const paths = ['gate', 'gate-signal', 'gate-sweep', 'gate-sweep-pr'].map((name) => `.github/workflows/${name}.yml`);
++  const kit = Object.fromEntries(paths.map((path) => [path, text(path)]));
++  const gateCode = (path) => `code that workflow "${path}" runs`;
++  const usual = await inspect({ ...kit, [INSTALLED]: '{}' });
++  assert.deepEqual([lines(usual), fields(usual)], [[plain(paths[1]), plain(GATE)], [gateCode(GATE)]]);
++  // Look never reads scripts/gate/, which a project may have filled with its own code.
++  assert.deepEqual([usual.unreadable[0].reason, usual.unreadable[0].next], ['it runs scripts/gate/, and Look reads no scripts',
++    'check once that scripts/gate/ is the folder that groundwork installed; Look keeps this line']);
++  // An unnamed dispatch can start every workflow that accepts one, so the sweeps are judged as well; one hands the key on.
++  const starter = workflow('on: push\npermissions: {}', job('run: gh api repos/octo/demo/actions/workflows/1/dispatches'));
++  const all = await inspect({ ...kit, [OTHER]: starter, [INSTALLED]: '{}' });
++  assert.deepEqual([lines(all), fields(all)], [[GATE, paths[2], paths[3], paths[1], OTHER].map((path) => plain(path)).sort(), [gateCode(paths[3]), gateCode(GATE), `deployment by workflow "${paths[2]}"`]]);
++  const gate = kit[GATE];
++  const judged = async (changed, files = { [INSTALLED]: '{}' }) => lines(await inspect({ [GATE]: changed, ...files }));
++  const swap = (from, to) => {
++    assert.ok(gate.includes(from), from);
++    return gate.replaceAll(from, () => to);
++  };
++  const RUN = 'run: node scripts/gate/post.mjs';
++  for (const [name, changed, files] of [
++    ['a project without groundwork', gate, {}],
++    ['a deploy workflow of the project', workflow('on: push', 'jobs:\n  ship:\n    environment: main\n    steps:\n      - run: ./ship.sh')],
++    ['one more step', swap(RUN, `${RUN}\n      - run: ./ship.sh`)],
++    ['a longer command', swap(RUN, `${RUN} && ./ship.sh`)],
++    ['a script block', swap(RUN, 'run: |\n          node scripts/gate/post.mjs\n          ./ship.sh')],
++    ['another script beside ours', swap(RUN, 'run: node scripts/gate/ship.mjs')],
++    ['another action', swap('uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1', 'uses: octo/ship@949feb2413d6458794dcd2491c4babbbce0c15c1')],
++    ['an action by tag', swap('uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510', 'uses: actions/create-github-app-token@v3')],
++    ['a shell of its own', swap(RUN, `${RUN}\n        shell: ./ship.sh {0}`)],
++    ['a container', swap('environment: main', 'environment: main\n    container: octo/ship')],
++    ['a step in flow style', swap(RUN, `${RUN}\n      - { run: ./ship.sh }`)],
++    ['a quoted key', swap(RUN, `${RUN}\n      - "run": ./ship.sh`)],
++    ['an alias', swap(RUN, `${RUN}\n      - *ship`)],
++    ['a tagged key', swap(RUN, `${RUN}\n      - !!str run: ./ship.sh`)],
++    ['a command that goes on in the next line', swap(RUN, `${RUN}\n          && ./ship.sh`)],
++    ['a variable that changes node', swap('  VERDICT:', '  NODE_OPTIONS: --require ./ship.cjs\n          VERDICT:')],
++    ['a variable for every job', `env:\n  NODE_OPTIONS: --require ./ship.cjs\n${gate}`],
++    ['a shell for every job', `${gate}\ndefaults:\n  run:\n    shell: ./ship.sh {0}\n`],
++    ['the code of another branch', swap('ref: ${{ github.event.repository.default_branch }}', 'ref: ship')],
++    ['the code of another repository', swap('persist-credentials: false', 'persist-credentials: false\n          repository: octo/ship')],
++    ['a runner of its own', swap('runs-on: ubuntu-latest', 'runs-on: self-hosted')],
++    ['a second job', `${gate}\n  ship:\n    environment: main\n    steps:\n      - run: ./ship.sh\n`],
++  ]) assert.ok((await judged(changed, files)).includes(deploy(GATE)), name);
++  const folder = tree([GATE]);
++  folder.data.tree.push({ path: INSTALLED, type: 'tree' });
++  assert.ok(lines(await inspect({ [GATE]: gate }, { tree: folder })).includes(deploy(GATE)), 'a folder in the place of the config');
++  const start = performance.now();
++  await judged(swap(RUN, `${RUN}\n        x: ${'${{ '.repeat(40_000)}`));
++  assert.ok(performance.now() - start < 5000, 'an open expression is read in time');
++});
+diff --git a/scripts/look-lists.mjs b/scripts/look-lists.mjs
+index 240abd7..d316529 100644
+--- a/scripts/look-lists.mjs
++++ b/scripts/look-lists.mjs
+@@ -13,6 +13,7 @@ const NUMBER = String.raw`(0|[1-9]\d*)`;
+ const PRERELEASE = String.raw`(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)`;
+ const BUILD = String.raw`[\dA-Za-z-]+`;
+ const VERSION = new RegExp(String.raw`^v${NUMBER}\.${NUMBER}\.${NUMBER}(?:-(${PRERELEASE}(?:\.${PRERELEASE})*))?(?:\+${BUILD}(?:\.${BUILD})*)?$`);
++const STAYS = { ruleset: 'none, it stays; gw on imports ours under another name', label: 'none, it stays as it is' };
+ // The lists this part reads. The core reads issues and pull requests and reports a denied one, so it is not counted twice.
+ const PAGES = { labels: 'labels', rulesets: 'rules', workflows: 'actions', tags: 'tags' };
+ 
+@@ -100,7 +101,7 @@ function checkPulls(pulls, context) {
+   const { web, findings } = context;
+   namePulls(pulls.filter((pull) => normalizeLogin(pull.user?.login) === DEPENDABOT), { what: 'open Dependabot pull requests',
+     why: 'they stay on their own branches during adoption', by: 'agent',
+-    next: `open ${web}/pulls and link each to a trusted issue before adoption` }, findings);
++    next: `leave ${web}/pulls alone until the drill of On has passed, then link each to a trusted issue` }, findings);
+   namePulls(pulls.filter((pull) => isOutsider(pull, context)), { what: 'pull requests that need outsider handling',
+     why: 'the author or head repository is not trusted', by: 'owner',
+     next: `open ${web}/pulls and decide for each: close it or adopt it as an issue` }, findings);
+@@ -114,9 +115,9 @@ function collisionRows(kind, result, { desired, web, findings }) {
+     const held = `${kind} ${quote(name)}${source ? ` from ${quote(source)}` : ''}`;
+     // A label collision blocks nothing, so its decision row says all there is.
+     if (kind === 'ruleset') findings.push({ blocks: true, what: `${held} collides with kit ${kind} ${quote(kit.name)}`,
+-      why: 'the existing name needs an adoption decision', by: 'owner',
+-      next: `open ${web}/${PAGES.rulesets} and decide its row under decisions: keep, merge or add-beside` });
+-    return [decisionRow(held, `same name as kit ${kind} ${quote(kit.name)}`)];
++      why: 'ours cannot have the same name', by: 'owner',
++      next: `open ${web}/${PAGES.rulesets} and read its rules and who may bypass it; it stays, and gw on imports ours under another name` });
++    return [decisionRow(held, `same name as kit ${kind} ${quote(kit.name)}`, STAYS[kind])];
+   });
+ }
+ 
+diff --git a/scripts/look-lists.test.mjs b/scripts/look-lists.test.mjs
+index 485fbb8..0ba96c8 100644
+--- a/scripts/look-lists.test.mjs
++++ b/scripts/look-lists.test.mjs
+@@ -123,7 +123,7 @@ test('AC1: PR rows say who needs outsider handling; one finding names each group
+   assert.deepEqual(rows['pull requests'].map((row) => row.split('handling: ')[1]), ['no', 'yes', 'yes', 'no', 'yes', 'no']);
+   assert.deepEqual(findings, [
+     { blocks: false, what: 'open Dependabot pull requests: #4, #6', why: 'they stay on their own branches during adoption', by: 'agent',
+-      next: `open ${WEB}/pulls and link each to a trusted issue before adoption` },
++      next: `leave ${WEB}/pulls alone until the drill of On has passed, then link each to a trusted issue` },
+     { blocks: false, what: 'pull requests that need outsider handling: #2, #3, #5', why: 'the author or head repository is not trusted', by: 'owner',
+       next: `open ${WEB}/pulls and decide for each: close it or adopt it as an issue` },
+   ]);
+@@ -132,25 +132,26 @@ test('AC1: PR rows say who needs outsider handling; one finding names each group
+ const MAIN = { name: 'MAIN', target: 'branch', enforcement: 'active', source: TARGET };
+ const RULESET_ROW = 'ruleset "MAIN" from "octo/demo" | same name as kit ruleset "main"';
+ const LABEL_ROW = 'label "Accepted" | same name as kit label "accepted"';
+-const OPEN = ' | decision: open (keep, merge or add-beside)';
++const STAYS = ' | decision: none, it stays; gw on imports ours under another name';
++const UNTOUCHED = ' | decision: none, it stays as it is';
+ const hidden = denied(403, 'Resource not accessible by integration');
+ const HIDDEN = '403 Resource not accessible by integration';
+ 
+-test('AC2: name collisions ignore case; only the ruleset one blocks; each gets an open decision', async () => {
++test('AC2: name collisions ignore case; only the ruleset one blocks; each row says that theirs stays', async () => {
+   const { rows, findings, decisions } = await inspect({ rulesets: [MAIN], labels: [{ name: 'Accepted' }, { name: 'mine' }] });
+   assert.deepEqual(rows.rulesets, ['"MAIN" | target: "branch" | enforcement: "active" | source: "octo/demo"']);
+-  assert.deepEqual(decisions, { rows: [RULESET_ROW + OPEN, LABEL_ROW + OPEN], complete: true });
++  assert.deepEqual(decisions, { rows: [RULESET_ROW + STAYS, LABEL_ROW + UNTOUCHED], complete: true });
+   // The label collision has its row only, so the report does not say it twice.
+   assert.deepEqual(findings.map(({ blocks, what, by, next }) => [blocks, what, by, next]), [
+     [true, 'ruleset "MAIN" from "octo/demo" collides with kit ruleset "main"', 'owner',
+-      `open ${WEB}/rules and decide its row under decisions: keep, merge or add-beside`]]);
++      `open ${WEB}/rules and read its rules and who may bypass it; it stays, and gw on imports ours under another name`]]);
+ });
+ 
+ test('AC4: names that could not be compared leave the decisions incomplete', async () => {
+   const labels = await inspect({ rulesets: [MAIN] }, { '/labels?per_page=100': hidden });
+-  assert.deepEqual(labels.decisions, { rows: [RULESET_ROW + OPEN], complete: false });
++  assert.deepEqual(labels.decisions, { rows: [RULESET_ROW + STAYS], complete: false });
+   const rulesets = await inspect({ labels: [{ name: 'Accepted' }] }, { '/rulesets?includes_parents=true&per_page=100': hidden });
+-  assert.deepEqual(rulesets.decisions, { rows: [LABEL_ROW + OPEN], complete: false });
++  assert.deepEqual(rulesets.decisions, { rows: [LABEL_ROW + UNTOUCHED], complete: false });
+ });
+ 
+ const DENIED_LISTS = [
+diff --git a/scripts/look-report.mjs b/scripts/look-report.mjs
+index f1d52fc..b6565ee 100644
+--- a/scripts/look-report.mjs
++++ b/scripts/look-report.mjs
+@@ -8,7 +8,7 @@ const escapeCode = (character) => `\\u${character.charCodeAt(0).toString(16).pad
+ export const quote = (value) => JSON.stringify(value ?? null).replace(UNESCAPED, escapeCode);
+ export const inline = (value) => String(value).replace(CONTROLS, ' ');
+ export const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+-export const decisionRow = (name, state) => `${name} | ${state} | decision: open (keep, merge or add-beside)`;
++export const decisionRow = (name, state, decision) => `${name} | ${state} | decision: ${decision}`;
+ export const notRead = (field, { status, message }, next) => ({ field, reason: `${status} ${message}`.trim(), by: 'owner', next });
+ 
+ function verdict(findings, unreadable) {
+diff --git a/scripts/look-report.test.mjs b/scripts/look-report.test.mjs
+index e71b02f..f624e58 100644
+--- a/scripts/look-report.test.mjs
++++ b/scripts/look-report.test.mjs
+@@ -10,7 +10,7 @@ test('the report puts blockers first, sorts by text, keeps row order and gathers
+   const findings = [finding('a', false), finding('c', true), finding('b', true)];
+   const unreadable = [{ field: 'z', reason: 'r', by: 'agent', next: 'n' }, { field: 'y', reason: 'r', by: 'owner', next: 'n' }];
+   const sections = [{ title: 'one', rows: ['z', 'a'] }, { title: 'two', rows: null }, { title: 'three', rows: [] }];
+-  const decisions = [{ rows: [decisionRow('"b"', 'differs')], complete: true }, { rows: [decisionRow('"a"', 'identical')], complete: false }];
++  const decisions = [{ rows: [decisionRow('"b"', 'differs', 'open')], complete: true }, { rows: [decisionRow('"a"', 'identical', 'none')], complete: false }];
+   const text = renderReport({ target, facts: [['kind', 'v']], findings, unreadable, sections, decisions });
+   assert.equal(text, `Look octo/demo: BLOCKED (2 blockers, 2 unreadable)
+ facts:
+@@ -28,8 +28,8 @@ one:
+ two: unreadable
+ three: none
+ decisions:
+-  "a" | identical | decision: open (keep, merge or add-beside)
+-  "b" | differs | decision: open (keep, merge or add-beside)
++  "a" | identical | decision: none
++  "b" | differs | decision: open
+   incomplete: see unreadable
+ `);
+ });
+@@ -84,7 +84,7 @@ test('text from outside is quoted and kept on one line, and rows say what to dec
+   assert.equal(quote('\u061c\u200e\u200f'), '"\\u061c\\u200e\\u200f"');
+   assert.equal(inline('a\u061cb\u200ec\u200fd'), 'a b c d');
+   assert.deepEqual(['b', 'B', 'a'].sort(compare), ['B', 'a', 'b']);
+-  assert.equal(decisionRow('"x"', 'differs'), '"x" | differs | decision: open (keep, merge or add-beside)');
++  assert.equal(decisionRow('"x"', 'differs', 'open'), '"x" | differs | decision: open');
+   const denied = { denied: '403 Forbidden', status: 403, message: 'Forbidden' };
+   assert.deepEqual(notRead('f', denied, 'n'), { field: 'f', reason: '403 Forbidden', by: 'owner', next: 'n' });
+ });
+diff --git a/scripts/look-tree.mjs b/scripts/look-tree.mjs
+index 2284ce8..8f325fd 100644
+--- a/scripts/look-tree.mjs
++++ b/scripts/look-tree.mjs
+@@ -128,7 +128,7 @@ export function collisionsOf(written, entries) {
+ }
+ 
+ const collisionRows = (written, entries) =>
+-  collisionsOf([...written.values()], entries).map(({ path, state }) => decisionRow(quote(path), state)).sort(compare);
++  collisionsOf([...written.values()], entries).map(({ path, state }) => decisionRow(quote(path), state, 'open (gw install lists the possible words)')).sort(compare);
+ 
+ /** Colliding files, release configuration and the test command, from the default branch tree. */
+ export async function inspectTree(context) {
+diff --git a/scripts/look-tree.test.mjs b/scripts/look-tree.test.mjs
+index 15c57fc..d6f8c0b 100644
+--- a/scripts/look-tree.test.mjs
++++ b/scripts/look-tree.test.mjs
+@@ -22,7 +22,7 @@ const encoded = (text) => answer(200, { encoding: 'base64', content: Buffer.from
+ const blob = (path, sha = 'a', mode = '100644') => ({ path, sha, mode, type: 'blob' });
+ const folder = (path) => ({ path, sha: 'd', mode: '040000', type: 'tree' });
+ const listing = (tree) => answer(200, { truncated: false, tree });
+-const row = (path, state) => `"${path}" | ${state} | decision: open (keep, merge or add-beside)`;
++const row = (path, state) => `"${path}" | ${state} | decision: open (gw install lists the possible words)`;
+ const verdicts = ({ findings }) => findings.map(({ blocks, what }) => [blocks, what]);
+ const fields = ({ unreadable }) => unreadable.map(({ field }) => field);
+ const script = (test, verify) => ({ 'package.json': JSON.stringify({ scripts: { test, verify } }) });
