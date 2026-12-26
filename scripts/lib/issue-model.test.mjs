@@ -490,13 +490,13 @@ test('findNearestEpic rejects a missing parent type and walks through a null typ
   const missingType = createFixtureClient({
     [`GET ${REPO}/issues/5/parent`]: found(issueData({ number: 3, type: undefined })),
   });
-  await assert.rejects(model.findNearestEpic(missingType, baseRepo, issue), (error) => error instanceof GitHubError
+  await assert.rejects(model.findNearestEpic(missingType, baseRepo, issue, loadConfig), (error) => error instanceof GitHubError
     && /parent #3.*issue type could not be read.*no base was chosen.*rerun/.test(error.message));
   const nullType = createFixtureClient({
     [`GET ${REPO}/issues/5/parent`]: found(issueData({ number: 3, type: null })),
     [`GET ${REPO}/issues/3/parent`]: found(issueData({ number: 1, type: { name: 'Epic' } })),
   });
-  assert.equal(await model.findNearestEpic(nullType, baseRepo, issue), 1);
+  assert.equal(await model.findNearestEpic(nullType, baseRepo, issue, loadConfig), 1);
 });
 
 test('resolveBase rejects 200 responses without a string object.sha', async () => {
@@ -937,4 +937,61 @@ test('footerRefusal explains a missing footer in one line', () => {
   assert.match(refusal, /no Agent footer at its end outside comments and fences.*newest claim or takeover comment.*gh pr edit 7 --body-file <file>/);
   assert.match(refusal, /gh pr edit 7 --body-file <file>`; then rerun the command$/);
   assert.equal(refusal.includes('\n'), false);
+});
+
+const TYPE_LABELS = Object.fromEntries(ISSUE_TYPES.map((type) => [`type:${type.toLowerCase()}`, type]));
+const labelConfig = { ...loadConfig, issueTypeLabels: TYPE_LABELS };
+const typed = (name, labels = []) => ({ number: 5, type: name === null ? null : { name }, labels });
+const resolve = (issue, used = labelConfig) => model.resolveIssueType(issue, used);
+const refusal = (pattern) => (error) => error instanceof model.IssueTypeError && error instanceof GitHubError
+  && pattern.test(error.message) && !error.message.includes('\n');
+
+test('#412 AC1: a native type wins for all five, and a mapped label gives all five without one', () => {
+  for (const [label, type] of Object.entries(TYPE_LABELS)) {
+    assert.equal(resolve(typed(type, ['type:epic', 'type:bug'])), type);
+    for (const labels of [[label], [{ name: label }, { name: 'size:S' }]]) assert.equal(resolve(typed(null, labels)), type);
+  }
+});
+
+test('#412 AC6: no fuzzy, prefix or inherited-name match, and no fallback without a mapping', () => {
+  const misses = [[], ['Type:Epic'], ['type:epic '], ['epic'], ['type:epics'], ['constructor']];
+  for (const labels of misses) assert.equal(resolve(typed(null, labels)), null);
+  assert.equal(resolve({ number: 5, title: 'type:epic: a title' }), null);
+  for (const used of [loadConfig, { ...loadConfig, issueTypeLabels: {} }]) {
+    assert.equal(resolve(typed(null, ['type:epic']), used), null);
+    assert.equal(resolve(typed('Initiative', ['type:epic']), used), 'Initiative');
+  }
+});
+
+test('#412 AC1: an unknown native type or two configured labels fail closed, naming the facts', () => {
+  assert.throws(() => resolve(typed('Initiative', ['type:epic'])), refusal(/#5 .*"Initiative".*type:epic, .*type:spike.*then rerun/));
+  const aliased = { ...labelConfig, issueTypeLabels: { ...TYPE_LABELS, 'kind:bug': 'Bug' } };
+  for (const labels of [['type:epic', 'type:bug'], ['type:bug', 'kind:bug']]) {
+    assert.throws(() => resolve(typed(null, labels), aliased), refusal(new RegExp(`#5 .*${labels.join(', ')};.*kind:bug.*then rerun`)));
+  }
+});
+
+test('#412 AC4: loadIssueFacts gives the native facts for label-mapped issue and ancestors, and only reads', async () => {
+  const labels = (...names) => names.map((name) => ({ name }));
+  const factsFor = async (typeOf, calls) => {
+    const client = createFixtureClient(issueRoutes({
+      [`GET ${REPO}/issues/5`]: found(issueData({ type: typeOf('Feature'), labels: labels('type:feature', 'size:s') })),
+      [`GET ${REPO}/issues/5/parent`]: found(issueData({ number: 3, type: typeOf('Chore'), labels: labels('type:chore') })),
+      [`GET ${REPO}/issues/3/timeline?per_page=100`]: found([]),
+      [`GET ${REPO}/issues/3/parent`]: found(issueData({ number: 1, type: typeOf('Epic'), body: bodyFor('Epic'), labels: labels('type:epic', 'accepted') })),
+      [`GET ${REPO}/issues/1/timeline?per_page=100`]: found([labeledBy('accepted', 'owner1')]),
+      [`GET ${REPO}/issues/1/parent`]: missing,
+      [PULLS_KEY]: found([pullData()]),
+      [`GET ${REPO}/issues/7/comments?per_page=100`]: found([]),
+      'POST /graphql': mergeQueueReply(false),
+    }), { onCall: (call) => calls.push(call) });
+    return loadIssueFacts(client, { ...baseRepo, number: 5 }, { config: labelConfig });
+  };
+  const calls = [];
+  const labelled = await factsFor(() => null, calls);
+  assert.deepEqual(labelled, await factsFor((name) => ({ name }), []));
+  assert.equal(labelled.type, 'Feature');
+  assert.deepEqual(labelled.ancestors.map(({ number, type }) => [number, type]), [[3, 'Chore'], [1, 'Epic']]);
+  assert.ok(labelled.ancestors[1].criterionIds.length > 0);
+  assert.ok(calls.every(({ method, path }) => method === 'GET' || path === '/graphql'));
 });

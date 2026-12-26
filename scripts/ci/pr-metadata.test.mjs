@@ -39,12 +39,12 @@ const sync21 = structuredClone(sync20);
 sync21.facts.pair.sync.conflicted.push('f20');
 sync21.facts.pair.sync.changed.push({ path: 'f20', lines: 0 });
 sync21.facts.pr.body += '\n- `f20`';
-const BASES = { child: { facts: child, expected: structuredClone(PASS) }, branchless: { facts: branchless, expected: structuredClone(PASS) },
+export const BASES = { child: { facts: child, expected: structuredClone(PASS) }, branchless: { facts: branchless, expected: structuredClone(PASS) },
   hotfix: { facts: cases.find((entry) => entry.description === 'standalone: p0 hotfix with size:S and base dev -> fail').facts, expected: structuredClone(PASS) },
   standalone: { facts: cases.find((entry) => entry.description === 'standalone: valid size:S task targeting main -> pass').facts, expected: structuredClone(PASS) },
   plan: pair('plan'), sync: pair('sync'), landing: pair('landing'), sync20, sync21 };
 
-function merge(base, overrides) {
+export function merge(base, overrides) {
   for (const [key, value] of Object.entries(overrides ?? {})) {
     base[key] = value && typeof value === 'object' && !Array.isArray(value) ? merge(base[key] ?? {}, value) : value;
   }
@@ -57,7 +57,7 @@ function fixtureCommitMessage(type) {
   return trailerMessage([entry]);
 }
 
-function withDefaults(facts, commitTypes) {
+export function withDefaults(facts, commitTypes) {
   if (facts.pr && facts.pr.baseRef === undefined) facts.pr.baseRef = 'main';
   facts.commitMessages = commitTypes?.map(fixtureCommitMessage) ?? facts.commitMessages ?? [];
   if (!facts.issue) return facts;
@@ -68,7 +68,7 @@ function withDefaults(facts, commitTypes) {
   return { ...facts, expectedBase, issue: { ...facts.issue, ancestors } };
 }
 
-async function factsFor(testCase, calls) {
+export async function factsFor(testCase, calls, used = config) {
   if (testCase.facts) return withDefaults(testCase.facts, testCase.commitTypes);
   const routes = structuredClone(testCase.routes);
   for (const response of Object.values(routes ?? {})) {
@@ -92,7 +92,7 @@ async function factsFor(testCase, calls) {
   }
   const client = routes ? createFixtureClient(routes, { onCall: (call) => calls?.push(call.path) }) : undefined;
   const { eventName, payload, env } = testCase;
-  return collect({ eventName, payload, env, repo: REPO, client, config, root });
+  return collect({ eventName, payload, env, repo: REPO, client, config: used, root });
 }
 
 for (const entry of cases) {
@@ -251,12 +251,12 @@ for (const [description, title, body, expected] of UPDATE_TYPE_CASES) {
   });
 }
 
-function trailerMessage(entries) {
+export function trailerMessage(entries) {
   const lines = entries.flatMap((entry) => Object.entries(entry).map(([key, value], index) => `${index === 0 ? '- ' : '  '}${key}: ${value}`));
   return ['---', 'updated-dependencies:', ...lines, '...', '', 'Signed-off-by: dependabot[bot] <support@github.com>'].join('\n');
 }
 
-test('#333-shaped quoted majors do not override minor trailers', () => {
+export function quotedMajorCase() {
   const title = 'build: bump the minor-and-patch group across 1 directory with 5 updates';
   const body = [
     '| Package | From | To |', '| --- | --- | --- |',
@@ -271,18 +271,22 @@ test('#333-shaped quoted majors do not override minor trailers', () => {
     { 'dependency-name': 'example/minor', 'dependency-version': '0.9.2', 'dependency-type': 'direct:production', 'update-type': 'version-update:semver-minor', 'dependency-group': 'minor-and-patch' },
     { 'dependency-name': 'example/other-patch', 'dependency-version': '5.0.1', 'dependency-type': 'direct:production', 'update-type': 'version-update:semver-patch', 'dependency-group': 'minor-and-patch' },
   ];
-  assert.equal(dependabotUpdateType(title, body, [`${title}\n\n${body}\n\n${trailerMessage(entries)}`]), 'minor');
-});
+  return ['#333 quoted majors', title, body, [`${title}\n\n${body}\n\n${trailerMessage(entries)}`], 'minor'];
+}
+const checkCase = ([, title, body, messages, expected]) => assert.equal(dependabotUpdateType(title, body, messages), expected);
+test('#333-shaped quoted majors do not override minor trailers', () => checkCase(quotedMajorCase()));
 
-test('SHA-only update without update-type fails closed', () => {
+export function shaOnlyCase() {
   const title = 'build: bump actions/checkout from 3d3c42e to a1b0c9d', body = '<details><summary>Release notes</summary><p>bump actions/checkout from 1.2.0 to 1.3.0</p></details>';
-  const entries = [{ 'dependency-name': 'actions/checkout', 'dependency-version': 'a1b0c9d', 'dependency-type': 'direct:production' }]; assert.equal(dependabotUpdateType(title, body, [trailerMessage(entries)]), 'major');
-});
+  const entries = [{ 'dependency-name': 'actions/checkout', 'dependency-version': 'a1b0c9d', 'dependency-type': 'direct:production' }];
+  return ['SHA-only update', title, body, [trailerMessage(entries)], 'major'];
+}
+test('SHA-only update without update-type fails closed', () => checkCase(shaOnlyCase()));
 
 const execute = promisify(execFile);
 
 const validTrailer = (type = 'minor', name = 'x') => trailerMessage([{ 'dependency-name': name, 'update-type': `version-update:semver-${type}` }]);
-const trailerCases = [
+export const trailerCases = [
   ['#322 group without a table', 'bump the minor-and-patch group', '', [validTrailer()], 'minor'],
   ['mixed entry without update-type', 'bump x', '', [trailerMessage([{ 'dependency-name': 'x', 'update-type': 'version-update:semver-minor' }, { 'dependency-name': 'y' }])], 'major'],
   ['absent trailer', 'bump x', '', ['no trailer'], 'major'],
@@ -534,4 +538,13 @@ test('sync real Git: missing ref throws', async (t) => {
 });
 test('sync real Git: multiple merge-bases throw', async (t) => {
   const { dir, headSha } = await syncRepository(t, 'multiple'); await assert.rejects(measureSyncMerge({ remoteUrl: dir, epic: 3, headSha }), /merge-base epic returned 2/);
+});
+
+test('#413 AC1: a child of a label-marked Epic is expected on the Epic branch', async () => {
+  const testCase = structuredClone(cases.find((entry) => entry.description.startsWith('end-to-end: ready PR')));
+  for (const { data } of Object.values(testCase.routes)) {
+    if (data?.type) Object.assign(data, { type: null, labels: [...data.labels, { name: `type:${data.type.name.toLowerCase()}` }] });
+  }
+  testCase.routes['GET /repos/wimdotgg/groundwork/git/ref/heads/epic/3'] = ok({ object: { sha: 'epic-sha' } });
+  assert.equal((await factsFor(testCase, undefined, { ...config, issueTypeLabels: { 'type:epic': 'Epic', 'type:feature': 'Feature' } })).expectedBase, 'epic/3');
 });

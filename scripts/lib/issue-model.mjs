@@ -1,3 +1,4 @@
+import { ISSUE_TYPES } from './config.mjs';
 import { GitHubError, apiPath } from './github.mjs';
 import { criterionIds, findFooterBreak, hasMarker, hasMarkerLine, parseSections, stripCommentsAndFences, unclosedComment } from './markdown.mjs';
 import { normalizeLabel, sameLogin, validLabels } from './trust.mjs';
@@ -15,7 +16,7 @@ import { normalizeLabel, sameLogin, validLabels } from './trust.mjs';
  *   claimCommentAt: server created_at of the newest issue comment by the agent account carrying marker `claim` (6.3)
  *   claimCommitAt: committer date of the ref head when `parseClaimCommit` accepts its message for this issue (claim or takeover commit), else null */
 
-export const ISSUE_TYPES = ['Epic', 'Feature', 'Bug', 'Chore', 'Spike'];
+export { ISSUE_TYPES };
 export const DEFAULT_BASE = 'main';
 
 const TASK_HEADINGS = [
@@ -432,9 +433,27 @@ async function readParent(client, repoRef, child) {
   return null;
 }
 
+export class IssueTypeError extends GitHubError { name = 'IssueTypeError'; }
+
+/** The native type, else the type of the one label that `issueTypeLabels` maps; labels match exactly. */
+export function resolveIssueType(issue, config) {
+  const mapping = config.issueTypeLabels ?? {};
+  const configured = Object.keys(mapping).join(', ');
+  const native = issue.type?.name ?? null;
+  if (ISSUE_TYPES.includes(native) || configured === '') return native;
+  if (native !== null) {
+    throw new IssueTypeError(`issue #${issue.number} has native type "${native}"; configured labels: ${configured}; set one of ${ISSUE_TYPES.join(', ')}, then rerun`);
+  }
+  const matched = (issue.labels ?? []).map(labelName).filter((label) => Object.hasOwn(mapping, label));
+  if (matched.length > 1) {
+    throw new IssueTypeError(`issue #${issue.number} has type labels ${matched.join(', ')}; configured labels: ${configured}; keep exactly one, then rerun`);
+  }
+  return matched.length === 1 ? mapping[matched[0]] : null;
+}
+
 /** @returns {Promise<number|null>} the nearest Epic in the raw issue's parent chain
  * An unreadable parent must never count as absent: that would put a child on main. */
-export async function findNearestEpic(client, repoRef, issue) {
+export async function findNearestEpic(client, repoRef, issue, config) {
   const seen = new Set([issue.number]);
   let child = issue;
   for (;;) {
@@ -443,7 +462,7 @@ export async function findNearestEpic(client, repoRef, issue) {
     if (parent.type === undefined) {
       throw new GitHubError(`parent #${parent.number} issue type could not be read; no base was chosen; rerun`);
     }
-    if (parent.type?.name === 'Epic') return parent.number;
+    if (resolveIssueType(parent, config) === 'Epic') return parent.number;
     if (seen.has(parent.number)) throw new GitHubError(`issue #${issue.number} has a parent cycle at #${parent.number}`);
     seen.add(parent.number);
     child = parent;
@@ -494,7 +513,7 @@ async function loadAncestors(client, repoRef, issue, config) {
     if (seen.has(parent.number)) throw new GitHubError(`issue #${issue.number} has a parent cycle at #${parent.number}`);
     seen.add(parent.number);
     const { valid } = await loadLabels(client, repoRef, parent, config);
-    const type = parent.type?.name ?? null;
+    const type = resolveIssueType(parent, config);
     const ancestor = { number: parent.number, type, validLabels: valid };
     if (type === 'Epic') {
       const { byName } = parseSections(normalizeIssueBody(type, parent.body ?? ''));
@@ -572,7 +591,7 @@ export async function loadIssueFacts(client, { owner, repo, number }, { config }
   return {
     number: issue.number,
     title: issue.title ?? '',
-    type: issue.type?.name ?? null,
+    type: resolveIssueType(issue, config),
     state: openOrClosed(issue.state),
     stateReason: issue.state_reason ?? null,
     author: issue.user?.login ?? '',
