@@ -196,7 +196,7 @@ test('a release PR still needs the owner approval, and child PRs stay checks-onl
   for (const reviews of [[], [review()], [review({ state: 'APPROVED' })]]) {
     assert.equal(evaluateApprovals({ ...release, reviews }).conclusion, 'fail');
   }
-  assertPasses(evaluateApprovals({ ...release, reviews: [review({ author: 'owner', state: 'APPROVED' })] }));
+  assertPasses(evaluateApprovals({ ...release, reviews: [review({ author: 'owner', state: 'APPROVED', givenFor: [HEAD] })] }));
   for (const base of ['epic/90', 'epic/334']) {
     assertPasses(evaluateApprovals({ ...approval, pr: { author: AGENT, base: { ref: base } }, needed: [], reviews: [] }), base);
     assert.equal(evaluateReview(facts({ prKind: 'child', reviews: [] })).conclusion, 'skip', base);

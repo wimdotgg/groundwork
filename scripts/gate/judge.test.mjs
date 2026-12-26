@@ -197,3 +197,34 @@ test('waiting project checks give pending only when nothing else is refused', as
   assert.equal((await judged(waiting)).result, 'pending');
   assert.equal((await judged({ ...waiting, [REVIEWS]: ok([]) })).result, 'fail');
 });
+
+
+// The approval was given on OTHER; GitHub has since moved its commit_id to HEAD.
+function movedApproval(routes) {
+  const [pushed, submitted] = ['2026-01-04T00:00:00Z', '2026-01-03T12:00:00Z'];
+  const approval = { ...review('wianvdm', 'APPROVED', 'size-exception: 500/1'), submitted_at: submitted };
+  const { ref } = routes[PULL].data.head;
+  return { ...routes, [FILES]: ok([file({ filename: 'AGENTS.md', additions: 500 })]), [REVIEWS]: ok([reviewed, approval]),
+    [list('activity', `ref=refs/heads/${ref}&`)]: ok([{ activity_type: 'push', after: HEAD, timestamp: pushed },
+      { activity_type: 'push', after: OTHER, timestamp: OPENED }]) };
+}
+
+test('an approval that GitHub moved counts, with its exception line, only over clean updates, also on a child', async () => {
+  for (const [routes, refusals] of [[mainRoutes(), ['approval-protected', 'size']], [childRoutes(), ['size']]]) {
+    let searches = 0;
+    const found = (from) => async () => {
+      searches += 1;
+      return { from, stop: { commit: HEAD, reason: 'an ordinary commit' } };
+    };
+    const kept = await judged(movedApproval(routes), { evaluators: { findCleanUpdates: found([OTHER]) } });
+    assert.deepEqual(kinds(kept).filter((kind) => refusals.includes(kind)), []);
+    const lost = await judged(movedApproval(routes), { evaluators: { findCleanUpdates: found([]) } });
+    assert.deepEqual(kinds(lost).filter((kind) => refusals.includes(kind)), refusals);
+    assert.equal(searches, 2);
+  }
+});
+
+test('a child without an approval is judged without a search for clean updates', async () => {
+  const evaluators = { findCleanUpdates: async () => { throw new Error('searched'); } };
+  assert.deepEqual(kinds(await judged(childRoutes(), { evaluators })), []);
+});
