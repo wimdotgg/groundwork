@@ -1,4 +1,4 @@
-import { UNADOPTED, adoptionStateOf } from './adoption.mjs';
+import { PICK_UP_STEP, UNADOPTED, adoptionStateOf } from './adoption.mjs';
 import { ISSUE_TYPES } from './config.mjs';
 import { loadEpicPlan } from './epic-plan.mjs';
 import { GitHubError, apiPath } from './github.mjs';
@@ -75,6 +75,24 @@ export function normalizeIssueBody(type, body) {
   const hasLevelTwo = required.some((heading) => new RegExp(`^##[ \\t]+${heading}[ \\t]*$`, 'm').test(text));
   if (hasLevelTwo) return text;
   return text.replace(/^###([ \t]+)(.+?)[ \t]*$/gm, (line, space, name) => (required.includes(name) ? `##${space}${name}` : line));
+}
+
+const ORIGINAL_HEADING = 'Original text';
+const sectionNames = (body) => new Set(parseSections(body).sections.map((section) => section.name));
+
+/** The first pick-up: required headings go above the original, which stays the end of the body byte for byte,
+ * so an unclosed comment, fence or HTML block in it can hide none of them. */
+export function wrapOriginalBody({ type, original, sections = {} }) {
+  const required = REQUIRED_HEADINGS[type];
+  const complete = sectionNames(normalizeIssueBody(type, original));
+  if (required.every((heading) => complete.has(heading))) return original;
+  // One added `##` heading stops the `###` promotion, so only `##` headings count from here.
+  const shown = sectionNames(original);
+  // The last heading keeps the original out of every required section.
+  const added = [...required.filter((heading) => !shown.has(heading)), ORIGINAL_HEADING];
+  const block = (heading) => [`## ${heading}`, '', ...(sections[heading] ? [sections[heading], ''] : [])].join('\n');
+  const eol = original.includes('\r\n') ? '\r\n' : '\n';
+  return `${added.map(block).join('\n')}\n`.replace(/\r?\n/g, eol) + original;
 }
 
 function sectionContent(byName, name) {
@@ -370,6 +388,7 @@ const isBaselinedEpic = (epic) => epic.baselined === true || epic.adoption === '
 
 function epicAcceptance(epic, { type, epicPlan }, config) {
   if (epic.state === 'closed') return { accepted: false, reason: `Epic #${epic.number} is closed` };
+  if (isBaselinedEpic(epic)) return { accepted: false, reason: `Epic #${epic.number} is in the adoption baseline and must be picked up. ${PICK_UP_STEP}` };
   if (isLegacyEpic(epic.number, config)) {
     const accepted = hasLabel(epic.validLabels, 'accepted');
     if (type === 'Epic') return { accepted, reason: accepted ? 'accepted epic' : 'epic without accepted' };
@@ -397,6 +416,7 @@ function acceptance(facts, config) {
  */
 export function deriveStatus(facts, { config, now }) {
   if (facts.state === 'closed') return { status: 'done', reason: 'issue is closed' };
+  if (facts.adoption === 'baselined') return { status: 'proposed', reason: `in the adoption baseline. ${PICK_UP_STEP}` };
   if (hasLabel(facts.validLabels, 'needs-decision')) return { status: 'needs-decision', reason: 'needs-decision label' };
   if (facts.pr?.inMergeQueue) return { status: 'queued', reason: `PR #${facts.pr.number} is in the merge queue` };
   if (facts.pr && facts.pr.state === 'open' && !facts.pr.draft) {

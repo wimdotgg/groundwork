@@ -856,3 +856,16 @@ test('#413 AC1: typeless, label-marked Epic, closed and PR issues keep the exact
     assert.deepEqual(mutationKeys(calls), []);
   }
 });
+
+test('#414 AC7: a baselined issue is refused before its type is resolved and before any write, its stale draft PR included', async () => {
+  const task = ok({ number: 7, title: 'Build the thing', type: { name: 'Task' } });
+  const { client, calls } = recordingClient({ ...takeoverRoutes, 'GET /repos/o/r/issues/7': task });
+  const adoption = { adopted: true, adoptedAt: Date.parse('2026-02-01T00:00:00Z'), baselined: new Set([7]), pickedUp: new Set() };
+  const config = { ...CONFIG, issueTypeLabels: { 'type:feature': 'Feature' } };
+  const outcome = await runClaim({
+    client, repo: REPO, config, number: 7, session: SESSION, agent: AGENT, templates, now: NOW, findUnmetReadiness: READY, adoption,
+  });
+  assert.equal(outcome.exitCode, EXIT_HELD);
+  assert.match(outcome.reason, /^#7 is in the adoption baseline.*"pickedUp"/);
+  assert.deepEqual(calls.filter((call) => !call.key.startsWith('GET ')), []);
+});

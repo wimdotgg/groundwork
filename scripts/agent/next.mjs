@@ -1,3 +1,4 @@
+import { PICK_UP_STEP, UNADOPTED, adoptionStateOf, loadAdoption } from '../lib/adoption.mjs';
 import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.mjs';
 import { loadConfig, loadHotspots, repoRoot } from '../lib/config.mjs';
 import {
@@ -27,6 +28,7 @@ const LOAD_CONCURRENCY = 4;
 const VALIDATION_FAILED = 422;
 const GROUPING_REASON = 'grouping issue; claim one of its sub-issues';
 
+const isBaselined = (issue, adoption) => adoptionStateOf(adoption, issue) === 'baselined';
 const hasLabel = (labels, name) => labels.some((label) => normalizeLabel(label) === name);
 const labelName = (label) => (typeof label === 'string' ? label : label?.name);
 
@@ -75,7 +77,8 @@ function candidateFrom(issue, { epic, position, base }, config) {
 
 // Depth-first, so the counter follows the order of sub-issues under the parent (6.2). An issue that has
 // sub-issues is a grouping issue: it is walked while the depth limit allows, never offered as a task.
-async function collectChildren({ client, repoRef, config }, { parent, depth, place: parentPlace }, state) {
+async function collectChildren(context, { parent, depth, place: parentPlace }, state) {
+  const { client, repoRef, config, adoption } = context;
   const children = await client.paginate(apiPath(`${REPO_PATH}/issues/{number}/sub_issues`, { ...repoRef, number: parent }));
   for (const child of children) {
     if (child.state === 'closed') continue;
@@ -83,10 +86,11 @@ async function collectChildren({ client, repoRef, config }, { parent, depth, pla
     const { type, typeSkip } = typeOf(child, config);
     const isGrouping = !typeSkip && child.sub_issues_summary?.total > 0 && type !== 'Epic';
     if (isGrouping && depth + 1 < config.limits.hierarchyDepthWithIntermediate) {
-      await collectChildren({ client, repoRef, config }, { parent: child.number, depth: depth + 1, place }, state);
+      await collectChildren(context, { parent: child.number, depth: depth + 1, place }, state);
       continue;
     }
     state.walked += 1;
+    if (isBaselined(child, adoption)) continue;
     const position = [place, state.walked];
     if (isGrouping) {
       const skipEntry = { number: child.number, code: 'needs-format', reason: 'sub-issues below the depth limit' };
@@ -123,8 +127,9 @@ function orderEpics(epics, config) {
   return ordered;
 }
 
-function isOutsideEpicCandidate(issue, type) {
-  const standalone = issue.parent_issue_url == null && STANDALONE_TYPES.includes(type);
+function isOutsideEpicCandidate(issue, type, adoption) {
+  const parentless = issue.parent_issue_url == null || adoptionStateOf(adoption, issue) === 'picked-up';
+  const standalone = parentless && STANDALONE_TYPES.includes(type);
   const hotfix = type === 'Bug' && hasLabel((issue.labels ?? []).map(labelName).filter(Boolean), 'priority:p0');
   return standalone || hotfix;
 }
@@ -147,14 +152,16 @@ async function listEpics(context, open) {
   return [...native, ...labelled];
 }
 
-/** Open sub-issues of every open Epic, then eligible standalone tasks and hotfixes not reached by a walk. */
+/** Open sub-issues of every open Epic, then eligible standalone tasks and hotfixes not reached by a walk.
+ * The adoption baseline is left out: no Epic of it is walked and no issue of it is offered or listed. */
 async function findCandidates(context) {
-  const { client, repoRef, config } = context;
+  const { client, repoRef, config, adoption } = context;
   const candidates = [];
   const epics = [];
   const bases = [];
   const open = await listIssues(client, repoRef, {});
-  for (const epic of await listEpics(context, open)) {
+  const epicsToWalk = (await listEpics(context, open)).filter((epic) => !isBaselined(epic, adoption));
+  for (const epic of epicsToWalk) {
     const base = (await resolveBase(client, repoRef, epic.number)).name;
     bases.push({ epic: epic.number, base });
     const sequence = (await epicPlanOf(client, repoRef, epic.number, context))?.sequence ?? [];
@@ -165,16 +172,16 @@ async function findCandidates(context) {
   }
   const seen = new Set(candidates.map((candidate) => candidate.number));
   for (const issue of open) {
-    if (seen.has(issue.number)) continue;
+    if (seen.has(issue.number) || isBaselined(issue, adoption)) continue;
     const { type, typeSkip } = typeOf(issue, config);
-    if (!typeSkip && !isOutsideEpicCandidate(issue, type)) continue;
+    if (!typeSkip && !isOutsideEpicCandidate(issue, type, adoption)) continue;
     const candidate = candidateFrom(issue, { epic: null, position: [issue.number], base: DEFAULT_BASE }, config);
     if (issue.sub_issues_summary?.total > 0 && !candidate.skipEntry) {
       candidate.skipEntry = { number: issue.number, code: 'grouping', reason: GROUPING_REASON };
     }
     candidates.push(candidate);
   }
-  return { candidates, epicRanks: orderEpics(epics, config), bases };
+  return { candidates, epicRanks: orderEpics(epics, config), bases, baselined: open.filter((issue) => isBaselined(issue, adoption)).length };
 }
 
 function skipReasonForFresh(facts) {
@@ -232,6 +239,16 @@ function rankKey(candidate, hotfix, takeover) {
   return [takeover ? 0 : 1, 1, ...rank, ...position];
 }
 
+/** Why an issue with a parent, which no walk reached, is not offered. */
+function unreachedReason({ adoption, ancestors }) {
+  if (adoption !== 'picked-up') return 'p0 Bug with a parent outside an open epic';
+  // Picked up and still with ancestors: one of them is an Epic.
+  const epic = ancestors.find((ancestor) => ancestor.type === 'Epic');
+  if (epic.state === 'closed') return `Epic #${epic.number} is closed`;
+  if (epic.baselined) return `Epic #${epic.number} is in the adoption baseline. ${PICK_UP_STEP}`;
+  return `the sub-issue walk of Epic #${epic.number} does not reach it`;
+}
+
 /**
  * @param {{ facts: IssueFacts, epic: number|null, position: number[], epicRank: number[]|undefined }} candidate
  * @param {{ config: object, now: Date }} context
@@ -242,7 +259,7 @@ export function classify({ facts, epic, position, epicRank, base }, context) {
   const ineligible = ineligibleReason({ type: facts.type, author: facts.author }, context.config);
   if (ineligible) return skip(ineligible.code, ineligible.reason);
   const hotfix = isHotfixLane(facts, context.config);
-  if (epic === null && !hotfix && facts.ancestors.length > 0) return skip('proposed', 'p0 Bug with a parent outside an open epic');
+  if (epic === null && !hotfix && facts.ancestors.length > 0) return skip('proposed', unreachedReason(facts));
   const { status, reason } = deriveStatus(facts, context);
   if (status === 'claimed' && hasLabel(facts.pr?.labels ?? [], 'needs-decision')) {
     return skip('needs-decision', `PR #${facts.pr.number} carries needs-decision`);
@@ -316,8 +333,8 @@ export function chooseNext(ranked, skipped, held = []) {
 
 async function classifyCandidate(context, epicRanks, candidate) {
   if (candidate.skipEntry) return { skipEntry: candidate.skipEntry };
-  const { client, repoRef, config, plans } = context;
-  const facts = await loadIssueFacts(client, { ...repoRef, number: candidate.number }, { config, plans })
+  const { client, repoRef, config, plans, adoption } = context;
+  const facts = await loadIssueFacts(client, { ...repoRef, number: candidate.number }, { config, plans, adoption })
     .catch((error) => ({ typeSkip: typeSkipEntry(candidate.number, error) }));
   if (facts.typeSkip) return { skipEntry: facts.typeSkip };
   const epicRank = epicRanks.get(candidate.epic);
@@ -326,12 +343,13 @@ async function classifyCandidate(context, epicRanks, candidate) {
 
 /**
  * @param {{ client: import('../lib/github.mjs').GitHubClient, repoRef: { owner: string, repo: string },
- *   config: object, now: Date }} context
- * @returns {Promise<{ ranked: Ranked[], skipped: Skip[], bases: { epic: number, base: string }[] }>}
+ *   config: object, now: Date, adoption?: import('../lib/adoption.mjs').Adoption }} context
+ * @returns {Promise<{ ranked: Ranked[], skipped: Skip[], bases: { epic: number, base: string }[], baselined?: number }>}
+ *   baselined: open issues left out as baselined, absent when none
  */
 export async function rankCandidates(options) {
-  const context = { ...options, plans: new Map() };
-  const { candidates, epicRanks, bases } = await findCandidates(context);
+  const context = { adoption: UNADOPTED, ...options, plans: new Map() };
+  const { candidates, epicRanks, bases, baselined } = await findCandidates(context);
   const results = [];
   for (let start = 0; start < candidates.length; start += LOAD_CONCURRENCY) {
     const chunk = candidates.slice(start, start + LOAD_CONCURRENCY);
@@ -341,21 +359,24 @@ export async function rankCandidates(options) {
     ranked: results.filter((result) => result.ranked).map((result) => result.ranked).sort(compareKeys),
     skipped: results.filter((result) => result.skipEntry).map((result) => result.skipEntry),
     bases,
+    ...(baselined > 0 ? { baselined } : {}),
   };
 }
 
 /**
- * @param {{ next: Pick|null, skipped: Skip[], bases: { epic: number, base: string }[] }} result
+ * @param {{ next: Pick|null, skipped: Skip[], bases: { epic: number, base: string }[], baselined?: number }} result
  * @param {{ json: boolean }} options
  * @returns {string}
  */
-export function formatOutput({ next, skipped, bases = [] }, { json }) {
-  if (json) return JSON.stringify({ ok: true, next, skipped, bases });
+export function formatOutput({ next, skipped, bases = [], baselined }, { json }) {
+  if (json) return JSON.stringify({ ok: true, next, skipped, bases, baselined });
   const lines = next
     ? [`${next.kind} #${next.number}${next.pr ? ` (PR #${next.pr})` : ''}: ${next.title} [${next.reason}]`
       + `${next.base ? `, base ${next.base}` : ''}`]
     : ['nothing ready'];
-  return [...lines, ...skipped.map((entry) => `skipped #${entry.number} ${entry.code}: ${entry.reason}`)].join('\n');
+  const left = baselined ? [`left out ${baselined} open baselined issue${baselined === 1 ? '' : 's'}. `
+    + `Children of baselined Epics are left out too. ${PICK_UP_STEP}`] : [];
+  return [...lines, ...skipped.map((entry) => `skipped #${entry.number} ${entry.code}: ${entry.reason}`), ...left].join('\n');
 }
 
 export function parseArgs(argv) {
@@ -368,9 +389,10 @@ async function main(argv) {
   const config = await loadConfig({ root: repoRoot(import.meta.url) });
   const client = createClient({ env: process.env });
   const repoRef = await currentRepo();
-  const { ranked, skipped, bases } = await rankCandidates({ client, repoRef, config, now: new Date() });
+  const adoption = await loadAdoption(client, repoRef);
+  const { ranked, skipped, bases, baselined } = await rankCandidates({ client, repoRef, config, adoption, now: new Date() });
   const held = await findHeldHotspots({ client, repoRef }, await loadHotspots({ root: repoRoot(import.meta.url) }));
-  console.log(formatOutput({ ...chooseNext(ranked, skipped, held), bases }, { json }));
+  console.log(formatOutput({ ...chooseNext(ranked, skipped, held), bases, baselined }, { json }));
 }
 
 if (import.meta.main) {

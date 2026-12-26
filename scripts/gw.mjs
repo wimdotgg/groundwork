@@ -4,6 +4,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { IssueTypeError, REQUIRED_HEADINGS, STANDALONE_TYPES, TITLE_TYPES, loadIssueFacts, normalizeIssueBody,
   parseConventionalTitle, resolveIssueType, validateIssueSyntax } from './lib/issue-model.mjs';
+import { adoptionStateOf, baselineRefusal, loadAdoption } from './lib/adoption.mjs';
 import { parseSections, templatePlaceholders } from './lib/markdown.mjs';
 import { GitHubError, apiPath, createClient, currentRepo, repoFromEnv } from './lib/github.mjs';
 import { loadConfig, repoRoot } from './lib/config.mjs';
@@ -116,11 +117,14 @@ async function refusalReason({ client, repo, config, number, type, now = new Dat
   if (issue.pull_request) return `#${number} is a pull request; choose an issue instead`;
   const suffix = `/repos/${repo.owner}/${repo.repo}`.toLowerCase();
   if (!String(issue.repository_url ?? '').toLowerCase().endsWith(suffix)) return `#${number} is in another repository; choose an issue in ${repo.owner}/${repo.repo}`;
+  const adoption = await loadAdoption(client, repo);
+  // Ahead of the type, whose repair would edit an issue that has to stay untouched.
+  if (adoptionStateOf(adoption, issue) === 'baselined') return baselineRefusal(number);
   const actual = resolveIssueType(issue, config);
   if (type && actual !== type) return `#${number} is ${actual ?? 'untyped'}, not ${type}; omit --type or choose another issue`;
-  const facts = await loadIssueFacts(client, target, { config });
+  const facts = await loadIssueFacts(client, target, { config, adoption });
   const unmet = unmetReadiness(facts, { config, now });
-  return unmet ? `#${number} is not ready (${unmet.code}): ${unmet.reason}; resolve it or choose another issue` : null;
+  return unmet ? `#${number} is not ready (${unmet.code}): ${unmet.reason.replace(/\.$/, '')}; resolve it or choose another issue` : null;
 }
 
 async function checkMain(values, context) {

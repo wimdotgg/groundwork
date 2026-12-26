@@ -17,6 +17,7 @@ const config = await loadConfig({ root: path.join(ROOT, 'scripts/lib/fixtures/co
 const repo = { owner: 'o', repo: 'r' };
 const BASE = '/repos/o/r';
 const CLAIM_5 = 'node scripts/agent/token.mjs exec -- node scripts/agent/claim.mjs 5 --session SESSION_ID --agent MODEL/HARNESS';
+const BASELINE_5 = '{"schemaVersion":1,"adoptedAt":"2026-02-01T00:00:00Z","issues":[{"number":5}],"pickedUp":[]}';
 let sequence = 0;
 after(() => rm(TEMP, { recursive: true, force: true }));
 
@@ -153,6 +154,9 @@ function issueRoutes(spec = {}) {
     [`GET ${BASE}/git/ref/heads/issue/${number}`]: { status: ref ? 200 : 404, data: ref ?? {} },
     [`GET ${own}/comments?per_page=100`]: { status: 200, data: [] },
     [`GET ${BASE}/pulls?head=o%3Aissue%2F5&per_page=100&state=all`]: { status: 200, data: [] },
+    [`GET ${BASE}/contents/.github%2Fgroundwork%2Fadoption.json`]: spec.baselined
+      ? { status: 200, data: { encoding: 'base64', content: Buffer.from(BASELINE_5).toString('base64') } }
+      : { status: 404, data: {} },
     ...(ref ? { [`GET ${BASE}/git/commits/claim-sha`]: { status: 200, data: { message: 'chore(claim): #5 [session s]', committer: { date: NOW } } } } : {}),
   };
 }
@@ -217,4 +221,10 @@ test('#403: status runs itself once through the wrapper and reports an outage wh
   assert.match(outage.out, /^Notices\n  github-unreachable: token: no key \[redacted\]; see docs\/setup\.md\n[\s\S]*issue\/7; last commit 2h ago/);
   const refused = await invoke(['status', '--yaml'], undefined, context);
   assert.deepEqual([outage.code, refused.code, refused.calls.length, refused.err], [1, 1, 0, 'usage: gw.mjs status [--json]\n']);
+});
+
+test('#414 AC7: check-issue names the pick-up step for a baselined issue, before it resolves its type', async () => {
+  const used = { ...config, issueTypeLabels: { 'type:feature': 'Feature' } };
+  const client = createFixtureClient(issueRoutes({ baselined: true, type: 'Task' }));
+  assert.match(await checkIssue({ client, repo, config: used, number: 5, type: 'Feature', now: NOW }), /^#5 is in the adoption baseline.*"pickedUp"/);
 });
