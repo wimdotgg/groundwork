@@ -29,7 +29,31 @@ node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs bootstrap --
 
 Part 2 of `docs/setup.md` has the full per-project path, including pass 2 and updating a project with `node scripts/agent/token.mjs exec -- node scripts/kit-update.mjs <vX.Y.Z>`.
 
-For chat intake, `node scripts/gw.mjs start --type Feature --size S --title "Add example" --body-file draft.md` validates a draft from `.github/groundwork/templates/`, then creates it through the agent App wrapper. Reuse an issue explicitly with `node scripts/gw.mjs start --issue N`; `--type Feature` also checks its type. Both paths print the claim command; run it before editing. A standalone parentless Feature, Bug, Chore or Spike may leave `## Serves` empty and needs exactly one of `size:S` or `size:M`; a child names `E` criteria of its nearest Epic. In Claude Code only, the `PreToolUse` edit guard refuses tracked-file edits and new non-ignored files outside `issue/N`, `epic/N`, `plan/N` and `sync/N`; other harnesses follow the written intake rule without that hook. This is only the intake helper, never a general-purpose CLI.
+For chat intake, `node scripts/gw.mjs start --type Feature --size S --title "Add example" --body-file draft.md` validates a draft from `.github/groundwork/templates/`, then creates it through the agent App wrapper. Reuse an issue explicitly with `node scripts/gw.mjs start --issue N`; `--type Feature` also checks its type. Both paths print the claim command; run it before editing. A standalone parentless Feature, Bug, Chore or Spike may leave `## Serves` empty and needs exactly one of `size:S` or `size:M`; a child names `E` criteria of its nearest Epic. In Claude Code only, the `PreToolUse` edit guard refuses tracked-file edits and new non-ignored files outside `issue/N`, `epic/N`, `plan/N` and `sync/N`; other harnesses follow the written intake rule without that hook. `gw.mjs` holds this intake helper and `status`, never a general-purpose CLI.
+
+To see what waits, run `node scripts/agent/token.mjs exec -- node scripts/gw.mjs status` (`--json` for scripts). It only reads: notices first, then answered questions, dead work and owner waits. Exit 1 with `github-unreachable` means the report is incomplete.
+
+```text
+Notices
+  sweep-down: gate-sweep.yml: the newest scheduled run is 9h old: https://github.com/OWNER/REPO/actions/runs/1
+    next (agent): inspect .github/workflows/gate-sweep.yml: node scripts/agent/token.mjs exec -- gh run list --workflow gate-sweep.yml --event schedule
+Answered (1)
+  #41 feat: add export
+    https://github.com/OWNER/REPO/issues/41
+    6h old; answer: "Option B, CSV only"
+    next (agent): node scripts/agent/token.mjs exec -- gh issue edit 41 --remove-label needs-decision && node scripts/agent/token.mjs exec -- node scripts/agent/claim.mjs 41 --session SESSION_ID --agent MODEL/HARNESS
+Dead work (1)
+  #52 fix: round totals
+    https://github.com/OWNER/REPO/pull/52
+    stale-draft; 11h old; session 3f2a
+    next (agent): node scripts/agent/token.mjs exec -- node scripts/agent/claim.mjs 47 --session SESSION_ID --agent MODEL/HARNESS && node scripts/agent/token.mjs exec -- node scripts/agent/resume.mjs 47 --session SESSION_ID
+Waiting on the owner (1)
+  Protected-path PRs awaiting you (1)
+  #55 ci: pin actions
+    https://github.com/OWNER/REPO/pull/55
+    opened 20h ago
+    next (owner): review the changed files, then approve the current head
+```
 
 To turn a repository you already have into a project in place, see [docs/adopt.md](docs/adopt.md).
 

@@ -892,3 +892,13 @@ test('an untracked kit file changed during the commit is left in place, and a va
 });
 
 test('KIT_PATHS ships the updater with its test', () => assert.ok(isKitPath('scripts/kit-update.test.mjs')));
+test('#403: KIT_PATHS ships every file that gw and its test load', async () => {
+  const reached = new Set(['scripts/gw.test.mjs']);
+  for (const file of reached) {
+    assert.ok(isKitPath(file), file);
+    const source = await readFile(path.join(repoRoot(import.meta.url), file), 'utf8');
+    const imports = source.matchAll(/^(?:import|export)\b[^;]*?'(\.{1,2}\/[^']+)';/gm);
+    for (const [, target] of imports) reached.add(path.posix.join(path.posix.dirname(file), target));
+  }
+  assert.ok(['scripts/gw.mjs', 'scripts/human/status.mjs', 'scripts/human/fixtures/status-world.mjs'].every((file) => reached.has(file)));
+});
