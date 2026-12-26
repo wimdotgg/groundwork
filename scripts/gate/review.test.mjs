@@ -133,17 +133,37 @@ test('an unreadable footer asks to keep one, and an unread footer state or a ses
   ]);
 });
 
-test('an earlier head is stale unless A7 keeps it, and an unread base-update list fails when needed', () => {
+test('AC11 an earlier head counts only after clean updates, and a malformed base-update list fails when needed', () => {
   check([
     ['stale', STALE], ['stale', STALE, true],
-    ['stale', UPDATED], ['stale', UPDATED, false], ['pass', UPDATED, true], ['stale', UPDATED, 'false'], ['stale', UPDATED, 1],
-    ['pass', { cleanBaseUpdateFrom: null }, true], ['unread', { ...STALE, cleanBaseUpdateFrom: null }, true],
+    ['pass', UPDATED], ['stale', UPDATED, false], ['pass', UPDATED, true], ['stale', UPDATED, 'false'], ['stale', UPDATED, 1],
+    ...[[], [true]].flatMap((keeps) => [['pass', { cleanBaseUpdateFrom: null }, ...keeps], ['stale', { ...STALE, cleanBaseUpdateFrom: null }, ...keeps]]),
     ['unread', { ...oneReview({ commitId: undefined }), cleanBaseUpdateFrom: [undefined] }, true],
     ['unread', { ...STALE, cleanBaseUpdateFrom: [OLD_HEAD, ' '] }, true],
-    ...[OLD_HEAD, [, OLD_HEAD], [OLD_HEAD, 'garbage']].map((cleanBaseUpdateFrom) => ['unread', { ...STALE, cleanBaseUpdateFrom }, true]),
+    ...[OLD_HEAD, [, OLD_HEAD], [OLD_HEAD, ,], [OLD_HEAD, 'garbage']].map((cleanBaseUpdateFrom) => ['unread', { ...STALE, cleanBaseUpdateFrom }, true]),
     ['unread', { ...oneReview({ commitId: undefined }), cleanBaseUpdateFrom: [OLD_HEAD] }, true],
-    ['stale', oneReview({ commitId: 'garbage' })], ...[['garbage'], [OLD_HEAD]].map((cleanBaseUpdateFrom) => ['unread', { ...oneReview({ commitId: 'garbage' }), cleanBaseUpdateFrom }, true]),
+    ['unread', oneReview({ commitId: 'garbage' })], ['stale', oneReview({ commitId: 'garbage' }), false], ...[['garbage'], [OLD_HEAD]].map((cleanBaseUpdateFrom) => ['unread', { ...oneReview({ commitId: 'garbage' }), cleanBaseUpdateFrom }, true]),
   ]);
+});
+
+test('AC11 a review before the break or without a result names the commit, the reason and the next step', () => {
+  assert.equal(evaluateReview(facts(UPDATED)).details, 'a second-agent review counts for the current head');
+  const stop = { commit: 'c'.repeat(40), reason: 'its files `differ`\n@owner' };
+  const noResult = /Gate could not compute the update\.$/;
+  const cases = [
+    [{ cleanBaseUpdateFrom: [HEAD], cleanUpdateStop: stop }, /chain of clean updates ends at `c{40}`: `its files 'differ' @owner`\.$/],
+    [{ cleanBaseUpdateFrom: null, cleanUpdateStop: stop }, /could not compute them; it stopped at `c{40}`: `its files 'differ' @owner`\.$/],
+    [{ cleanBaseUpdateFrom: null, cleanUpdateStop: null }, noResult],
+    [{ cleanBaseUpdateFrom: undefined }, noResult],
+    [{ cleanBaseUpdateFrom: null, cleanUpdateStop: { commit: HEAD } }, noResult],
+    [{ cleanBaseUpdateFrom: null, cleanUpdateStop: { commit: 'HEAD', reason: 'x' } }, noResult],
+  ];
+  for (const [overrides, why] of cases) {
+    const result = evaluateReview(facts({ ...STALE, ...overrides }));
+    assertFails(result, 'review-stale');
+    assert.match(result.failures[0].why, why);
+    assert.match(result.failures[0].next, /To review the current head,.*gh pr review/);
+  }
 });
 
 test('an unread or malformed fact fails as unread, and an unknown or non-string PR kind fails', () => {

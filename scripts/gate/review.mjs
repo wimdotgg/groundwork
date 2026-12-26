@@ -4,8 +4,9 @@ import { gateResult } from './evaluate.mjs';
 import { isList, isNullOr, isSha, isText, isTime, requirePrUrl } from './facts.mjs';
 import { RERUN_STEP, createFailure, quote } from './guidance.mjs';
 
-// Probe-dependent (A7, A9): not observed yet, so every base update or base change needs a fresh review (B13).
-const CLEAN_BASE_UPDATE_KEEPS_EVIDENCE = false;
+// Safe because Gate recomputes each update itself (scripts/gate/clean-update.mjs).
+const CLEAN_BASE_UPDATE_KEEPS_EVIDENCE = true;
+// Probe-dependent (A9): not observed yet, so every base change needs a fresh review (B13).
 const BASE_CHANGE_KEEPS_EVIDENCE = false;
 
 const REVIEWER_FORMAT = 'Reviewer: MODEL/HARNESS · session SESSION_ID';
@@ -25,6 +26,14 @@ function postReview(prUrl) {
 
 // Most problems are repaired the same way: post a new comment review.
 const posting = (what, why, lead) => ({ prUrl }) => ({ what, why, next: `${lead} ${postReview(prUrl)}.` });
+
+function staleReason({ cleanBaseUpdateFrom, cleanUpdateStop }) {
+  const rule = 'A review covers its own commit and the clean updates from the base that Gate can recompute.';
+  const { commit, reason } = cleanUpdateStop ?? {};
+  if (!isSha(commit) || !isText(reason)) return `${rule} Gate could not compute the update.`;
+  const outcome = Array.isArray(cleanBaseUpdateFrom) ? 'The chain of clean updates ends at' : 'Gate could not compute them; it stopped at';
+  return `${rule} ${outcome} ${quote(commit)}: ${quote(reason)}.`;
+}
 
 const PROBLEMS = {
   unread: () => ({
@@ -66,7 +75,7 @@ const PROBLEMS = {
   'wrong-session': (facts) => posting(`The newest agent review comes from the author session ${quote(facts.session)}`,
     'A self-review never counts.', 'For an independent review,')(facts),
   stale: (facts) => posting(`The newest agent review is not of the current head ${quote(facts.headSha)}`,
-    'A review covers only the commit it was posted on.', 'To review the current head,')(facts),
+    staleReason(facts), 'To review the current head,')(facts),
   'base-changed': (facts) => ({ kind: 'review-stale', ...posting('The newest agent review is not newer than the last base change',
     'A base change alters what the PR merges into, so earlier evidence is void.', 'For a fresh review against the new base,')(facts) }),
 };
@@ -127,7 +136,7 @@ function problemAmong(reviews, { agent, ...context }) {
 }
 
 function keptCommitsOf(cleanBaseUpdateFrom, keepsEvidence) {
-  if (!keepsEvidence) return [];
+  if (!keepsEvidence || (cleanBaseUpdateFrom ?? null) === null) return [];
   return isList(cleanBaseUpdateFrom, isSha) ? cleanBaseUpdateFrom : null;
 }
 
@@ -163,7 +172,7 @@ export function evaluateReview(facts, keepsAfterUpdate = CLEAN_BASE_UPDATE_KEEPS
     return { name: 'review', conclusion: 'skip', failures: [], warnings: [], details: EXEMPT_KINDS[prKind] };
   }
   const problem = problemWith(facts, { cleanUpdate: keepsAfterUpdate === true, baseChange: keepsAfterBaseChange === true });
-  if (problem === null) return gateResult('review', { details: 'a second-agent review of the current head counts' });
+  if (problem === null) return gateResult('review', { details: 'a second-agent review counts for the current head' });
   const failure = createFailure({ kind: `review-${problem}`, ...PROBLEMS[problem](facts), item: prUrl });
   return gateResult('review', { failures: [failure] });
 }
