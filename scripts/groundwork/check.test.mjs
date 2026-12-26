@@ -477,6 +477,31 @@ test('runCheck: control repo reads only control and all environments and resolve
   });
 });
 
+test('#564 AC4: check wants what a plain apply would write, and says when the old checks are in force', async () => {
+  const main = (contexts, id) => ({ ...MATCH_FILES['rulesets/main.json'],
+    rules: [{ type: 'required_status_checks', parameters: { required_status_checks: contexts.map((context) => ({ context, integration_id: id })) } }] });
+  const gate = main(['Gate'], 9911);
+  const old = main(['Check', 'PR metadata', 'pr-size'], GITHUB_ACTIONS_APP_ID);
+  const pulls = `GET ${R}/pulls?direction=desc&per_page=30&sort=updated&state=all`;
+  const pass = { id: 1, name: 'Gate', app: { slug: CONFIG.apps.release }, output: { title: 'passed', summary: 'Gate' } };
+  const passed = { [pulls]: ok([{ head: { sha: 'a1' }, base: { ref: 'main' } }]), [`GET ${R}/commits/a1/check-runs?filter=all&per_page=100`]: ok({ check_runs: [pass] }) };
+  const [waiting, wentBack, none] = [/Gate sweep: owner only/, /Gate works here.*old checks are in force/, /^(?![^]*Required checks:)/];
+  const cases = [
+    ['old checks, no pass', old, {}, true, waiting], ['an old check gone, no pass', main(['Check'], GITHUB_ACTIONS_APP_ID), {}, false, waiting],
+    ['old checks after a pass', old, passed, false, wentBack], ['Gate live', gate, {}, true, none],
+    ['old checks asked for, Gate still live', gate, {}, false, none, '{"requiredChecks":"old"}'],
+  ];
+  await withTempRoot({ ...MATCH_FILES, 'rulesets/main.json': gate }, async (root) => {
+    for (const [name, liveMain, routes, green, notice, INPUT_ARGS] of cases) {
+      const reads = { 'GET /apps/wimdotgg-release': ok({ id: 9911 }), [pulls]: ok([]), [`GET ${R}/rulesets/1`]: ok({ id: 1, ...liveMain }), ...routes };
+      const client = createFixtureClient(liveRoutes(reads));
+      const result = await run({ ...opContext(client, root), env: { INPUT_ARGS } });
+      assert.equal(result.ok, green, name);
+      assert.match(result.summary, notice, name);
+    }
+  });
+});
+
 test('runCheck: a null repo throws SettingsError before any reading', async () => {
   await withTempRoot(MATCH_FILES, async (root) => {
     await assert.rejects(
