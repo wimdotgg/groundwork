@@ -1,0 +1,43 @@
+diff --git a/.github/groundwork/rulesets/main.json b/.github/groundwork/rulesets/main.json
+index 0e61ffa..e47920f 100644
+--- a/.github/groundwork/rulesets/main.json
++++ b/.github/groundwork/rulesets/main.json
+@@ -20,21 +20,12 @@
+         "allowed_merge_methods": ["squash"]
+     } },
+     { "type": "required_status_checks", "parameters": {
+-        "strict_required_status_checks_policy": false,
++        "strict_required_status_checks_policy": true,
+         "do_not_enforce_on_create": false,
+         "required_status_checks": [
+           { "context": "Gate", "integration_id": 5796650 }
+         ]
+     } },
+-    { "type": "merge_queue", "parameters": {
+-        "merge_method": "SQUASH",
+-        "grouping_strategy": "ALLGREEN",
+-        "max_entries_to_build": 3,
+-        "min_entries_to_merge": 1,
+-        "max_entries_to_merge": 3,
+-        "min_entries_to_merge_wait_minutes": 1,
+-        "check_response_timeout_minutes": 30
+-    } },
+     { "type": "code_scanning", "parameters": {
+         "code_scanning_tools": [
+           { "tool": "CodeQL", "security_alerts_threshold": "high_or_higher", "alerts_threshold": "errors" }
+diff --git a/scripts/groundwork/check.test.mjs b/scripts/groundwork/check.test.mjs
+index 1a0330d..c9d8ab3 100644
+--- a/scripts/groundwork/check.test.mjs
++++ b/scripts/groundwork/check.test.mjs
+@@ -159,9 +159,9 @@ test('#395 AC3-AC4: each branch class requires only the check that Gate posts fo
+     const posted = checkNames({ mode: 'active', pull: { baseRef } }).map((context) => ({ context, integration_id: keeper }));
+     assert.deepEqual([posted.length, parametersOf(name, 'required_status_checks').required_status_checks], [1, posted]);
+   }
+-  assert.deepEqual(policy, { strict_required_status_checks_policy: false, do_not_enforce_on_create: false });
++  assert.deepEqual(policy, { strict_required_status_checks_policy: true, do_not_enforce_on_create: false });
+   assert.deepEqual(rulesOf('main').map((rule) => rule.type),
+-    ['deletion', 'non_fast_forward', 'required_linear_history', 'pull_request', 'required_status_checks', 'merge_queue', 'code_scanning']);
++    ['deletion', 'non_fast_forward', 'required_linear_history', 'pull_request', 'required_status_checks', 'code_scanning']);
+   const review = { required_approving_review_count: 0, dismiss_stale_reviews_on_push: true, require_last_push_approval: false,
+     required_review_thread_resolution: true, require_extra_approval_for_unattributed_changes: true };
+   assert.deepEqual(parametersOf('main', 'pull_request'), { ...review, require_code_owner_review: true, allowed_merge_methods: ['squash'] });

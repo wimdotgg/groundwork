@@ -22,6 +22,7 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `issue-408` | lane drills, closes stage 5 | first draft; one repair not read yet |
 | `issue-409` | contract of Look, install and On | reviewed |
 | `issue-416`, `issue-604`, `issue-605` | rules and command of On, first drill | reviewed |
+| `issue-609` | second and third part of the drill of On: #609 and #615 | reviewed |
 | `issue-419` | evidence of On, closes stage 6A | reviewed, with marked gaps |
 | `issue-425` | settings drift report | reviewed |
 

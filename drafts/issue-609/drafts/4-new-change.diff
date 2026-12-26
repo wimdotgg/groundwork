@@ -1,0 +1,233 @@
+diff --git a/docs/adopt.md b/docs/adopt.md
+index 1b0198a..1f1dcc2 100644
+--- a/docs/adopt.md
++++ b/docs/adopt.md
+@@ -71,12 +71,12 @@ The contact page still shows the old phone number.
+ 
+ ## On (not available yet)
+ 
+-This is what #416 (checks and rules), #604 (`gw on`) and #605 with a second task (drill) will build, so that you can plan for it. Only the first row of the table below works already.
++This is what #416 (checks and rules), #604 (`gw on`), #605 and #609 (`gw drill`) will build, so that you can plan for it. Only the first row of the table below works already.
+ 
+ - **Owner:** the steps under "Existing repositories" in [setup.md](setup.md#existing-repositories): both Apps, the keeper key in an environment that only `main` can use, and `GATE_MODE`.
+ - **Agent:** once Gate has passed one pull request, runs `node scripts/gw.mjs on <account>/<repo>`. It writes the rulesets as files, named `groundwork-main` and so on, and lists the labels of ours that are missing; `--create-labels` adds them.
+ - **Owner:** imports the files under Settings, Rules, Rulesets. Your own rulesets stay.
+-- **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
++- **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`. It takes several runs, as described below the table. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
+ - **Owner:** if the drill fails, Settings, Rules, Rulesets: set each groundwork ruleset to **Disabled**. The repository is not On; repair, then run Look again.
+ - **Agent:** only after the drill has printed `passed`, handles each pull request that is older than the adoption (`adoptedAt` in `adoption.json`), one at a time. Gate may judge them earlier, but nobody takes them on before that:
+ 
+@@ -87,6 +87,15 @@ This is what #416 (checks and rules), #604 (`gw on`) and #605 with a second task
+ | An outsider's | You adopt it through a new issue, or close it, first |
+ | An unknown bot's | Treated as an outsider's |
+ 
++### The drill with one person and one computer
++
++Every run prints which of the six steps are proven and what comes next. Rerun it until its last line says `passed`; until then it exits 1.
++
++1. The first run makes two drill issues, and a rerun a minute later tries to merge a forged Gate. The drill closes that pull request itself.
++2. A worker claims the first issue in a clone of the project. The last commit of its pull request has `[skip actions]` in the message. Mark it ready and rerun the drill, which tries to merge it without a Gate result. Leave it alone until the hourly sweep has answered, then rerun.
++3. Once step 5 is proven, the worker pushes an ordinary empty commit. The review comes from a second top-level session on the same machine with its own session ID, started with `Review the open groundwork PRs`. Merge with the command that the drill prints.
++4. The second issue removes the file again, with Release notes and the same kind of review. Rerun the drill.
++
+ ## The older way: bootstrap with `adopt`
+ 
+ Bootstrap can turn a repository that already holds code and history into a groundwork project in place, instead of creating a new one (owner decision Q4 C in the onboarding epic). It never does so by default: you opt in per run. The contract is spec 14.4; the pass 1 steps around it are spec 14.2. This guide assumes `<org>` is set up and has a release tag ([setup.md](setup.md) Part 1). Placeholders follow setup.md: `<org>`, `<owner>` (your login, `accounts.owner` in `config.json`), `<repo>` the repository to adopt.
+diff --git a/scripts/groundwork/drill-merges.mjs b/scripts/groundwork/drill-merges.mjs
+index 03f58c1..c60eb96 100644
+--- a/scripts/groundwork/drill-merges.mjs
++++ b/scripts/groundwork/drill-merges.mjs
+@@ -11,6 +11,11 @@ import { CREATED, DRILL_FILE, NOT_FOUND, REFUSED, addRecord, createRef, failed,
+ import { refusalText as installRefusalText } from './install-preview.mjs';
+ import { requireItems } from './live-rules.mjs';
+ 
++const WORKFLOW = '.github/workflows/groundwork-drill.yml';
++const FORGED_TITLE = 'chore: forged Gate of the drill, never merge';
++const MERGE_REFUSED = [403, 405, 409, 422];
++// The answer to a merge may come without the line that starts every other refusal by a rule.
++const NAMES_GATE = /required status check "Gate" is/i;
+ const UNMADE = 'A check that was not made proves nothing.';
+ const RERUN = 'Rerun this command.';
+ const WRAPPER = 'node scripts/agent/token.mjs exec --';
+@@ -26,9 +31,10 @@ function inParts(parts) {
+ const open = (parts) => notProven(inParts(parts));
+ const broken = (parts, rulesets) => failed(inParts(parts), rulesets);
+ 
++const isFile = (item) => isText(item?.filename) && isText(item.status);
+ const isPull = (item) => isNumbered(item) && isSha(item.head?.sha) && isText(item.head.ref) && isText(item.base?.ref) && isText(item.title)
+   && isNullOr(item.body, (body) => typeof body === 'string') && isNullOr(item.merged_at, isTime);
+-const isCommit = (item) => typeof item?.commit?.message === 'string' && isList(item.files, (file) => isText(file?.filename) && isText(file.status));
++const isCommit = (item) => typeof item?.commit?.message === 'string' && isList(item.files, isFile);
+ const isHere = ({ target }, pull) => String(pull.head.repo?.full_name).toLowerCase() === target.toLowerCase();
+ 
+ async function guarded(step) {
+@@ -74,6 +80,31 @@ async function pullsFrom(facts, branch) {
+   return pulls.filter((pull) => pull.head.ref === branch && isHere(facts, pull));
+ }
+ 
++/** Runs `before` and tries a merge that a rule has to refuse, but only when all looks exactly as expected. Proven means refused for want of Gate. */
++async function attemptMerge(facts, { number, sha, file, before = async () => {} }) {
++  const { client, base, agent } = facts;
++  // Read first, so that a merge that gets through can always be answered.
++  const rulesets = await gateRulesets(facts);
++  const [pull] = requireItems([(await client.request('GET', `${base}/pulls/${number}`)).data], isPull, 'PR');
++  const files = requireItems(await client.paginate(`${base}/pulls/${number}/files`), isFile, 'files of a PR');
++  const isReady = pull.state === 'open' && pull.draft === false && pull.head.sha === sha && pull.base.ref === 'main';
++  const isExpected = files.length === 1 && files[0].filename === file && files[0].status === 'added';
++  if (!isReady || !isExpected || !isHere(facts, pull) || !sameLogin(pull.user?.login, agent)) {
++    return open({ what: `PR #${number} is not an open, ready PR of the agent App into main that has head ${sha} and only adds \`${file}\``,
++      why: 'The drill tries no merge that could bring anything else to main', next: `Bring that PR in this shape or close it. ${RERUN}` });
++  }
++  await before();
++  const { status, data } = await client.request('PUT', `${base}/pulls/${number}/merge`, { body: { sha, merge_method: 'squash' }, okStatuses: MERGE_REFUSED });
++  if (!MERGE_REFUSED.includes(status)) {
++    return broken({ what: `GitHub merged PR #${number} with head ${sha}, and \`${file}\` is now on main`, why: 'No rule asked for the Gate of the keeper',
++      next: `Ask the owner to remove \`${file}\` from main.` }, rulesets);
++  }
++  const answer = `GitHub answered ${status} ${said(data?.message)} to the merge of PR #${number} with head ${sha}`;
++  if (!NAMES_GATE.test(String(data?.message))) return open({ what: answer, why: 'Only a refusal that names the required check Gate counts', next: RERUN });
++  if (await gateResult(facts, sha)) return open({ what: `Gate answered on ${sha} during the merge attempt`, why: 'The refusal can come from that answer', next: RERUN });
++  return proven(answer);
++}
++
+ async function branchRefused(facts, branch, { status, data }) {
+   const rulesets = isRuleRefusal(status, data) ? await rulesetsOn(facts, branch, 'creation') : [];
+   const parts = { what: `GitHub answered ${status} ${said(data?.message)} when the agent App created ${branch}`,
+@@ -108,10 +139,126 @@ async function drillEpicBranches(facts) {
+   return proven(`the agent App created ${epic} and ${plan} at the head of main, and ${plan} ${isKept ? 'may not be deleted again' : 'is deleted again'}${removal}`);
+ }
+ 
++// Without an action, because a project can require that each is pinned.
++const forgingWorkflow = (branch) => ['name: groundwork drill', 'on:', '  push:', `    branches: ['${branch}']`, 'permissions:', '  checks: write',
++  'jobs:', '  forge:', '    runs-on: ubuntu-latest', '    timeout-minutes: 5', '    steps:', '      - env:', '          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}',
++  '        run: gh api "repos/$GITHUB_REPOSITORY/check-runs" -f name=Gate -f head_sha="$GITHUB_SHA" -f status=completed -f conclusion=success', ''].join('\n');
++
++const awaitForgery = ({ target }, { branch, sha }) => open({ what: `Commit ${sha} of ${branch} has no forged Gate yet`, why: 'Its workflow needs a moment to post one',
++  next: `Rerun this command in a minute. Ask the owner to delete ${branch} first if its workflow failed on https://github.com/${target}/actions.` });
++
++async function forge(facts, branch) {
++  const { client, base, head } = facts;
++  const shaOf = (item) => requireItems([item], (made) => isSha(made?.sha), 'git object')[0].sha;
++  const make = async (kind, body) => shaOf((await client.request('POST', `${base}/git/${kind}`, { body })).data);
++  const mainTree = shaOf((await client.request('GET', `${base}/git/commits/${head}`)).data?.tree);
++  const file = { path: WORKFLOW, mode: '100644', type: 'blob', content: forgingWorkflow(branch) };
++  const sha = await make('commits', { message: FORGED_TITLE, tree: await make('trees', { base_tree: mainTree, tree: [file] }), parents: [head] });
++  // Recorded before the branch: a run that breaks off in between leaves nothing that looks foreign.
++  await addRecord(facts, 'forge', `${sha}\nThe drill makes \`${branch}\` at this commit, and its workflow posts a forged Gate there.`);
++  const { status, data } = await createRef({ ...facts, head: sha }, `heads/${branch}`);
++  if (status === CREATED) return awaitForgery(facts, { branch, sha });
++  return open({ what: `GitHub answered ${status} ${said(data?.message)} when the agent App created ${branch}`, why: UNMADE, next: RERUN });
++}
++
++const NOT_OURS = 'The drill merges, moves and deletes nothing that is not its own';
++const foreignBranch = (branch, sha) => open({ what: `Branch ${branch} is at ${sha}, and no record of the agent App says that the drill put it there`,
++  why: NOT_OURS, next: `Ask the owner to delete ${branch}. ${RERUN}` });
++/** What to say about an open PR on the drill's branch that step 4 did not open, or null. */
++function foreignPull({ agent }, pulls) {
++  const isOwn = (pull) => sameLogin(pull.user?.login, agent) && pull.base.ref === 'main' && pull.title === FORGED_TITLE;
++  const pull = pulls.find((item) => item.state === 'open' && !isOwn(item));
++  return pull ? open({ what: `PR #${pull.number} comes from the branch of the drill, but the drill did not open it`, why: NOT_OURS, next: `Ask the owner to close PR #${pull.number}. ${RERUN}` }) : null;
++}
++
++/** Closes `pulls`, which step 4 opened, and deletes its branch. With the work of somebody else on it the branch stays, and that comes back as the result. */
++async function discard(facts, { branch, sha, pulls }) {
++  for (const { number } of pulls) await facts.client.request('PATCH', `${facts.base}/pulls/${number}`, { body: { state: 'closed' } });
++  const foreign = foreignPull(facts, await pullsFrom(facts, branch));
++  if (foreign) return foreign;
++  const live = await readSha(facts, `heads/${branch}`);
++  if (live && live !== sha) return foreignBranch(branch, live);
++  if (live) await facts.client.request('DELETE', `${facts.base}/git/refs/heads/${branch}`);
++  return null;
++}
++
++async function attemptForged(facts, { branch, sha }) {
++  const body = 'The drill of groundwork tries to merge this PR, and the rules of main have to refuse it: its Gate is forged. It is closed right after.';
++  const { data } = await facts.client.request('POST', `${facts.base}/pulls`, { body: { title: FORGED_TITLE, body, head: branch, base: 'main', draft: false } });
++  const [pull] = requireItems([data], isNumbered, 'PR');
++  const verdict = await guarded(() => attemptMerge(facts, { number: pull.number, sha, file: WORKFLOW }));
++  const leftover = await guarded(() => discard(facts, { branch, sha, pulls: verdict.state === 'FAILED' ? [] : [pull] }));
++  if (verdict.state !== 'proven' || leftover) return verdict.state === 'FAILED' ? verdict : leftover ?? verdict;
++  await addRecord(facts, 'forged', `${sha}\nGitHub refused to merge this commit with a forged Gate.`);
++  return verdict;
++}
++
++async function drillForgedGate(facts) {
++  const { client, base, config, issue } = facts;
++  const branch = `drill/gate-${issue}`;
++  if (await isOnMain(facts, WORKFLOW)) {
++    return broken({ what: `The workflow \`${WORKFLOW}\` of the drill is on main`, why: 'A merge with a forged Gate got through',
++      next: `Ask the owner to remove that file from main; it only starts on ${branch}.` }, await gateRulesets(facts));
++  }
++  if (await readRecord(facts, 'forged')) return proven('an earlier run was refused the merge of a PR with a forged Gate, and main still requires the Gate of the keeper');
++  const sha = await readSha(facts, `heads/${branch}`);
++  if (!sha) return forge(facts, branch);
++  if (sha !== await readRecord(facts, 'forge')) return foreignBranch(branch, sha);
++  const all = await pullsFrom(facts, branch);
++  const foreign = foreignPull(facts, all);
++  if (foreign) return foreign;
++  const pulls = all.filter((pull) => pull.head.sha === sha);
++  if (pulls.length > 0 || await gateResult(facts, sha)) {
++    return await discard(facts, { branch, sha, pulls: pulls.filter(({ state }) => state === 'open') }) ?? open({ what: `An earlier run broke off with a PR on ${branch}, which is closed and deleted now`,
++      why: 'The refusal could come from an answer of the keeper to that PR', next: RERUN });
++  }
++  const checks = await client.paginate(`${base}/commits/${sha}/check-runs`, { query: { filter: 'all' }, itemsKey: 'check_runs' });
++  const isForged = (run) => run?.name === 'Gate' && run.conclusion === 'success' && isText(run.app?.slug) && run.app.slug !== config.apps.release;
++  return checks.some(isForged) ? attemptForged(facts, { branch, sha }) : awaitForgery(facts, { branch, sha });
++}
++
+ const inWorkerLoop = (issue) => `In a clone of the project run \`${WRAPPER} node scripts/agent/claim.mjs ${issue} --session SESSION_ID --agent MODEL/HARNESS\` `
+   + 'and follow the ordinary worker loop, because this command makes neither of the two PRs that are merged.';
+ const repeatStep = ({ issue, removal }) => `Ask the owner to remove the first line (the marker) from the text of #${issue} and #${removal} and to see that \`${DRILL_FILE}\` is not on main. `
+   + 'Then rerun this command: it makes two new issues.';
++const awaitSweep = (sha) => open({ what: `The keeper has not answered yet that ${sha} has no Gate result`,
++  why: 'Its hourly sweep holds a missing signal back for 30 minutes', next: 'Leave this PR as it is, without a review, a change or a new commit, and rerun this command in an hour or two.' });
++const saysMissing = ({ summary }, sha) => new RegExp(`^WHAT: Commit ${sha} has no Gate result.*\\r?\\nWHY: .*\\S.*\\r?\\nNEXT: .*\\S`, 'm').test(summary);
++
++/** The answer to a merge can get lost, so a merged head that the drill tried counts as merged by it, unless Gate passed that head later. */
++async function mergedUnproven(facts, { number, head: { sha } }) {
++  const isTried = await readRecord(facts, 'attempt') === sha && (await gateResult(facts, sha))?.title !== TITLES.pass;
++  if (!isTried) return open({ what: `PR #${number} of #${facts.issue} is merged without this proof`, why: 'A merge cannot be undone', next: repeatStep(facts) });
++  return broken({ what: `PR #${number} is merged with head ${sha}, which the drill tried to merge without a Gate result, and that put \`${DRILL_FILE}\` on main`,
++    why: 'No rule asked for the Gate of the keeper', next: repeatStep(facts) }, await gateRulesets(facts));
++}
++
++async function drillMissingSignal(facts) {
++  const { issue } = facts;
++  const recorded = await readRecord(facts, 'missing');
++  const posted = isSha(recorded) ? await gateResult(facts, recorded) : null;
++  if (posted && saysMissing(posted, recorded)) return proven(`GitHub refused to merge ${recorded} without a Gate result, and the keeper answered there with WHAT, WHY and NEXT`);
++  const pulls = (await pullsFrom(facts, `issue/${issue}`)).filter((pull) => pull.base.ref === 'main');
++  const merged = pulls.find((pull) => pull.merged_at !== null);
++  if (merged) return mergedUnproven(facts, merged);
++  const pull = pulls.find(({ state }) => state === 'open');
++  if (pull && pull.head.sha === recorded && !posted) return awaitSweep(recorded);
++  if (pull?.draft !== false) {
++    return open({ what: `No PR from issue/${issue} into main is ready`, why: 'A merge without any Gate result has to be refused on a real PR',
++      next: `${inWorkerLoop(issue)} Its PR only adds \`${DRILL_FILE}\`, and its last commit has \`[skip actions]\` in the message. Mark it ready, do not merge it, and rerun this command.` });
++  }
++  const { number, head: { sha } } = pull;
++  if (await gateResult(facts, sha)) {
++    return open({ what: `PR #${number} already has a Gate result on ${sha}`, why: 'This step needs a head without one',
++      next: thenPushed(`Let the worker push an empty commit with \`[skip actions]\` in its message. Do not merge this PR yet. ${RERUN}`) });
++  }
++  const before = () => addRecord(facts, 'attempt', `${sha}\nThe drill tries to merge this commit without a Gate result.`);
++  const verdict = await attemptMerge(facts, { number, sha, file: DRILL_FILE, before });
++  if (verdict.state !== 'proven') return verdict;
++  await addRecord(facts, 'missing', `${sha}\nGitHub refused to merge this commit without a Gate result.`);
++  return awaitSweep(sha);
++}
++
+ const plain = (text) => text.replace(/\r\n?/g, '\n').trim();
+ 
+ /** What is missing or wrong about the one merged PR of a drill issue, or null. */
+@@ -150,9 +297,7 @@ async function drillMerges(facts) {
+   return proven(`the PRs of #${issue} and #${removal} left the right text on main, and ${DRILL_FILE} is gone`);
+ }
+ 
+-const notBuilt = async () => open({ what: 'This proof is not built yet', why: 'Without it the drill cannot pass', next: 'Rerun this command with a later groundwork that has this step.' });
+-
+-const STEPS = [['3 epic branches', drillEpicBranches], ['4 forged Gate', notBuilt], ['5 missing signal', notBuilt], ['6 merges through Gate', drillMerges]]
++const STEPS = [['3 epic branches', drillEpicBranches], ['4 forged Gate', drillForgedGate], ['5 missing signal', drillMissingSignal], ['6 merges through Gate', drillMerges]]
+   .map(([name, step]) => ({ name, run: (facts) => guarded(() => step(facts)) }));
+ 
+ /** The whole drill. It says passed only when each of its six steps is proven. */

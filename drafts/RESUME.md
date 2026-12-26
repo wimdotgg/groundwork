@@ -2,7 +2,7 @@
 
 **Work runs again since 2026-12-26, about 19:58Z**, when the owner lifted the stop on new work of 18:05Z that day (D-138): in fast mode, with at most 4 claimed tasks. One coordinating session grants the claims; read the live claims from GitHub. Where another file here still speaks of a pause, this line wins.
 
-State of 2026-12-26T21:13Z. Where texts differ: live GitHub and the code first, then the issue, then this file, then the handovers and the READMEs of the drafts. Many of those were saved at about 10:00Z, during the first pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
+State of 2026-12-26T21:42Z. Where texts differ: live GitHub and the code first, then the issue, then this file, then the handovers and the READMEs of the drafts. Many of those were saved at about 10:00Z, during the first pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
 
 Read this file, then one handover file per line of work. A thread reads its handover, then its issue, then the draft folders named there. Nothing else is needed to start.
 
@@ -11,7 +11,7 @@ Read this file, then one handover file per line of work. A thread reads its hand
 - Dependabot's PR #333 is open too. Nobody touches it before #570 is on `main` with #426 (D-98).
 - Gate, the new single merge check, is merged in parts and switched off. The old three checks decide.
 - Stages 0 to 4A are closed. Stages 4B, 5 and 6A to 6D are open.
-- Being written, not on this branch yet: the two parts of #609 (p416-1, D-143), the papers for #426, #389 and #427 (p426-1), and the first drafts of stage 6D (p434-1).
+- Being written, not on this branch yet: the papers for #426, #389 and #427 (p426-1), and the first drafts of stage 6D (p434-1).
 
 Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archive FETCH_HEAD drafts | tar -x -C .artifacts`
 
@@ -27,9 +27,9 @@ Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archiv
 | p405-1 | #405, #613 | both written and reviewed | `issue-405/handover.md` | #405: #400, #590. #613: #426 |
 | none yet | #406 | reviewed draft | `issue-406/README.md` | #405; the release lane also needs #401 |
 | p408-1 | #408 | first draft with marked gaps; one repair in the runbook waits for a fourth review at the claim | `handover/p408-1.md` | #406 |
-| p409-1 | #409 | written and reviewed; take its documents from `issue-419/0-base-409-docs.diff`, where the conflict with PR #614 is solved | `issue-409/handover.md` | #408 |
-| p416-1 | #416, #604, #605, #609 | the first three written and reviewed; #609 is written and tested, but too large and is cut in two (D-143) | `issue-416/handover.md` | #416: #404, #598. Then one after the other; #609 also needs #399 and #409 |
-| p419-1 | #419 | written and reviewed, with marked gaps | `handover/p419-1.md` | #409, #416, #609 and the new task cut from it |
+| p409-1 | #409 | written and reviewed; at the claim take `issue-609/patches/3-409.diff`, where the conflicts with PR #614 and #399 are solved | `issue-409/handover.md` | #408 |
+| p416-1 | #416, #604, #605, #609, #615 | all written, reviewed and tested | `issue-416/handover.md`; for #609 and #615 `issue-609/handover.md` | #416: #404, #598. Then one after the other; #609 also needs #399 and #409 |
+| p419-1 | #419 | written and reviewed, with marked gaps | `handover/p419-1.md` | #409, #416, #615 |
 | p425-1 | #425 | written and reviewed | `issue-425/handover.md` | #401, #404; and #405, because it was tested on top of it |
 
 ## Order
@@ -37,10 +37,10 @@ Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archiv
 1. #396, the rehearsal in the practice repository. After it #399 and #401 side by side.
 2. #400 after #399; it closes stage 4B.
 3. #594 after #399. Then #404 (also after #401), #598, #601 and #590, in that order.
-4. #405 (also after #400), #406, then #408 and #409. #416 after #598, then #604 and #605; #609 after #605, #399 and #409.
+4. #405 (also after #400), #406, then #408 and #409. #416 after #598, then #604 and #605; #609 after #605, #399 and #409, then #615.
 5. #425 after #405.
 
-The rest of #416: #604 (the subcommand `gw on`), then #605 (the first drill), then #609 (the second drill, also after #399) (D-127, D-129, D-131). #434 deletes both first parts of the admin runner; #435 is folded into it (D-131).
+The rest of #416: #604 (the subcommand `gw on`), then #605 (the first drill), then #609 (`gw drill`, also after #399) and #615 (the forbidden merges, the first possible "passed") (D-127, D-129, D-131, D-143). #434 deletes both first parts of the admin runner; #435 is folded into it (D-131).
 
 After #426 and before #389 comes #613, a standalone Chore on `main` outside the stages: it closes the issue of a closed or replaced dependency update (D-136).
 
@@ -100,6 +100,8 @@ Finished drafts, base and what the claim still needs:
 | #416 | `issue-416/1-416.diff` | `epic/334` 190eedc with `issue-416/0-base.diff` | rebuild after #598, reading of what changed, full suite; `issue-416/pr-notes.md` for the PR |
 | #604 | `issue-604/2-604.diff` | #416 | the same; 394 lines, 6 free |
 | #605 | `issue-605/3-605.diff` | #604 | the same |
+| #609 | `issue-609/drafts/`: 1, then 2 | the six patches in `issue-609/patches/` on db512a5 | rebuild, reading of what changed, full suite; 398 lines, no room left |
+| #615 | `issue-609/drafts/`: 3, then 4 | #609 | read again whether the sweep can merge or update the drill's first PR before the missing signal is proven; then the same; 397 lines, no room left |
 | #425 | `issue-425/`: 8a, then 8b | db512a5 with the five sweep drafts, 5c and #405 | the wider Touches in `issue-425/pr-notes.md`, rebuild, reading of what changed, full suite; 398 lines, 2 free |
 | #408 | `issue-408/408.patch` | `epic/334` db512a5 | the steps in `issue-408/claim-notes.md`: rebuild on the merged lanes, three notices in `inbox.mjs`, fourth review, drills; about 300 lines |
 | #419 | `issue-419/419.patch` | `epic/334` db512a5 with `issue-419/0-base-409-docs.diff` | the steps in `issue-419/claim-notes.md`: the spec sentences from #408, the sitting, the gaps; 131 lines |
@@ -131,6 +133,7 @@ Conflicts known in that order, for the folders here:
 | `issue-405/` | the drafts of #405 and #613, the fixture of #590, contract and notes. Start with `handover.md` |
 | `issue-416/`, `issue-604/`, `issue-605/` | the drafts of On: rules, command, first drill. Start with `issue-416/handover.md` |
 | `issue-419/` | the draft of #419: patch, owner page, runbook, and the documents of #409 with their conflict solved |
+| `issue-609/` | the drafts of #609 and #615 with the six patches before them. Start with `handover.md` |
 | `issue-425/` | the draft of #425: tests, change, contract, notes for the PR. Start with `handover.md` |
 | `issue-575/part-b.patch` | an older draft of #600, merged with PR #610 |
 | `issue-594/`, `issue-598/`, `issue-601/`, `issue-590/` | the drafts of the sweep, with `issue-404/`; base and order in the table above |

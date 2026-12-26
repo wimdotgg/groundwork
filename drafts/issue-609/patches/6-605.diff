@@ -1,0 +1,382 @@
+diff --git a/scripts/groundwork/drill.mjs b/scripts/groundwork/drill.mjs
+new file mode 100644
+index 0000000..80b73c3
+--- /dev/null
++++ b/scripts/groundwork/drill.mjs
+@@ -0,0 +1,188 @@
++// Proves in a live project that the imported rulesets hold. Every run starts from what GitHub answers, never from a local file.
++import { isSha, isText } from '../gate/facts.mjs';
++import { CONFIG_DIR, loadConfig } from '../lib/config.mjs';
++import { GitHubError, apiPath } from '../lib/github.mjs';
++import { resolveIssueType, validateIssueSyntax } from '../lib/issue-model.mjs';
++import { lookupAppId } from '../lib/settings.mjs';
++import { normalizeLabel, sameLogin } from '../lib/trust.mjs';
++import { quote } from '../look-report.mjs';
++import { refuse, requireTarget } from './install-preview.mjs';
++import { requireAgent } from './install-write.mjs';
++import { requireItems, requireOnRules } from './live-rules.mjs';
++
++const CHORE = 'Chore';
++const SIZE_LABEL = 'size:S';
++const DRILL_FILE = 'groundwork-drill.txt';
++const TAG = 'v0.0.0-groundwork-drill';
++const NOT_FOUND = 404;
++const CREATED = 201;
++const REFUSED = [403, 409, 422];
++const RULE_REFUSAL = 'Repository rule violations found';
++const LATER_STEPS = ['3 epic branches', '4 forged Gate', '5 missing signal', '6 merges through Gate'];
++const RERUN = 'then rerun';
++// The reasons for a close that say the work was not done.
++const DROPPED = ['not_planned', 'duplicate'];
++
++const lineOf = (text, index) => String(text ?? '').split(/\r?\n/, index + 1)[index] ?? null;
++const marker = (name) => `<!-- groundwork:drill ${name} -->`;
++const names = (rulesets) => rulesets.map(quote).join(', ');
++const isRuleRefusal = (status, data) => REFUSED.includes(status) && String(data?.message ?? '').startsWith(RULE_REFUSAL);
++const isNumbered = (item) => Number.isSafeInteger(item?.number) && item.number > 0;
++const isIssueType = (item) => isText(item?.name) && typeof item.is_enabled === 'boolean';
++
++const proven = (detail) => ({ state: 'proven', detail });
++const notProven = (detail) => ({ state: 'not proven', detail });
++const failed = (detail, rulesets) => ({ state: 'FAILED', detail, rulesets });
++
++async function readTypeLabels({ client, base }) {
++  const { data } = await client.request('GET', `${base}/contents/${CONFIG_DIR}/config.json`);
++  try {
++    return JSON.parse(Buffer.from(data.content, 'base64').toString('utf8')).issueTypeLabels ?? {};
++  } catch (error) {
++    throw new GitHubError(`${CONFIG_DIR}/config.json of the project cannot be read: ${error.message}`);
++  }
++}
++
++async function requireLabel({ client, base, target }, name, next) {
++  const { data } = await client.request('GET', apiPath(`${base}/labels/{name}`, { name }), { okStatuses: [NOT_FOUND] });
++  if (normalizeLabel(data?.name) !== normalizeLabel(name)) refuse(`${target} has no label ${quote(name)}`, next);
++}
++
++/** What makes a new issue a small Chore here, and the mapping by which it reads as one. */
++async function chooseType(context) {
++  const { client, base, target } = context;
++  await requireLabel(context, SIZE_LABEL, `run \`node scripts/gw.mjs on ${target} --create-labels\`, ${RERUN}`);
++  const { data } = await client.request('GET', `${base}/issue-types`);
++  const types = requireItems(data, isIssueType, 'issue types');
++  if (types.some((type) => type.is_enabled && type.name === CHORE)) return { fields: { type: CHORE, labels: [SIZE_LABEL] }, issueTypeLabels: {} };
++  const issueTypeLabels = await readTypeLabels(context);
++  const labels = Object.keys(issueTypeLabels).filter((label) => issueTypeLabels[label] === CHORE);
++  if (labels.length !== 1) refuse(`${target} has no issue type ${CHORE}, and issueTypeLabels of its config maps ${labels.length} labels to it`,
++    `map exactly one, ${RERUN}`);
++  await requireLabel(context, labels[0], `create it, ${RERUN}`);
++  return { fields: { labels: [SIZE_LABEL, labels[0]] }, issueTypeLabels };
++}
++
++/** The drill issues of one kind, oldest first. One that was closed undone counts only when there is no other. */
++async function readIssues({ client, base, agent }) {
++  const all = requireItems(await client.paginate(`${base}/issues`, { query: { state: 'all', sort: 'created', direction: 'asc' } }), isNumbered, 'issues');
++  return (kind) => {
++    const own = all.filter((issue) => !issue.pull_request && sameLogin(issue.user?.login, agent) && lineOf(issue.body, 0) === marker(kind));
++    const kept = own.filter((issue) => !DROPPED.includes(issue.state_reason));
++    return kept.length > 0 ? kept : own.slice(0, 1);
++  };
++}
++
++async function readSha({ client, base }, ref) {
++  const { status, data } = await client.request('GET', `${base}/git/ref/${ref}`, { okStatuses: [NOT_FOUND] });
++  if (status === NOT_FOUND) return null;
++  if (!isSha(data?.object?.sha)) throw new GitHubError(`GitHub returned no commit for ${ref}`);
++  return data.object.sha;
++}
++
++/** Every read that decides whether the drill may write at all. */
++async function preflight(context, config) {
++  const { client, base } = context;
++  await requireAgent(context);
++  const tagRules = await requireOnRules({ client, base, keeperId: await lookupAppId('release', { client, config }) });
++  const type = await chooseType(context);
++  const findIssues = await readIssues(context);
++  const head = await readSha(context, 'heads/main') ?? refuse('the project has no branch main', 'groundwork needs one');
++  return { ...context, tagRules, type, findIssues, head };
++}
++
++function newIssue(kind, fields) {
++  const outcome = `\`${DRILL_FILE}\` is ${kind === 'add' ? 'on main, added' : 'gone from main, removed'} by a pull request that Gate passed.`;
++  const sections = { Outcome: outcome, Serves: '', Scope: `Only \`${DRILL_FILE}\`. \`gw drill\` made this issue.`, Touches: `- \`${DRILL_FILE}\``,
++    'Acceptance criteria': `- [ ] AC1 ${outcome}`, 'Verification plan': '`gw drill` prints the merge as proven.', Risk: 'low',
++    Context: 'The drill shows that the imported rulesets refuse what they should refuse.' };
++  const body = [marker(kind), ...Object.entries(sections).map(([heading, text]) => `## ${heading}\n${text}\n`)].join('\n');
++  return { title: `chore: ${kind} ${DRILL_FILE}`, body, ...fields };
++}
++
++function issueProblem([issue, ...extra], type) {
++  const numbers = [issue, ...extra].map(({ number }) => `#${number}`).join(', ');
++  if (extra.length > 0) return `${numbers} have the same marker: the owner closes the extra ones as not planned`;
++  if (DROPPED.includes(issue.state_reason)) return `${numbers} was closed as not planned: reopen it`;
++  // GitHub drops the type and the labels without an error when the App may not set them.
++  if (resolveIssueType(issue, type) !== CHORE) return `${numbers} does not have the type ${CHORE}: set it`;
++  const isSmall = ({ name }) => normalizeLabel(name) === normalizeLabel(SIZE_LABEL);
++  if (!issue.labels?.some(isSmall)) return `${numbers} lacks the label ${SIZE_LABEL}: add it`;
++  const [error] = validateIssueSyntax({ type: CHORE, body: issue.body }).errors;
++  return error ? `${numbers} is no longer a valid ${CHORE} (${quote(error)}): restore its text` : null;
++}
++
++async function drillIssues({ client, base, type, findIssues }) {
++  const issues = [];
++  for (const kind of ['add', 'remove']) {
++    const found = findIssues(kind);
++    // Two runs at the same moment can both get here and make two; the next run names them.
++    issues.push(found.length > 0 ? found : [(await client.request('POST', `${base}/issues`, { body: newIssue(kind, type.fields) })).data]);
++  }
++  const [{ number: issue }, second] = requireItems(issues.map(([oldest]) => oldest), isNumbered, 'issues');
++  const problems = issues.map((found) => issueProblem(found, type)).filter(Boolean);
++  if (problems.length > 0) return { ...notProven(`${problems.join('; ')}; ${RERUN}`), issue };
++  return { ...proven(`#${issue} adds ${DRILL_FILE}, #${second.number} removes it`), issue };
++}
++
++const commentsOf = ({ base, issue }) => `${base}/issues/${issue}/comments`;
++const addRecord = (facts, step, text) => facts.client.request('POST', commentsOf(facts), { body: { body: `${marker(step)}\n${text}` } });
++
++/** What only the run that did it could see: the line under the marker in the agent App's own comment, or null. */
++async function readRecord(facts, step) {
++  const comments = await facts.client.paginate(commentsOf(facts));
++  const own = comments.find((comment) => sameLogin(comment?.user?.login, facts.agent) && lineOf(comment.body, 0) === marker(step));
++  return own ? lineOf(own.body, 1) : null;
++}
++
++const createRef = ({ client, base, head }, ref) => client.request('POST', `${base}/git/refs`, { body: { ref: `refs/${ref}`, sha: head }, okStatuses: REFUSED });
++
++function tagExists({ tagRules: { creation, deletion } }, how) {
++  const locked = deletion.length > 0 ? `, for which ${names(deletion)} has to be Disabled for that moment` : '';
++  return failed(`the tag ${TAG} ${how}; a tag workflow of the project may have started, so look at its runs; the owner deletes the tag${locked}`, creation);
++}
++
++async function drillTag(facts) {
++  if (await readSha(facts, `tags/${TAG}`)) return tagExists(facts, 'exists');
++  if (await readRecord(facts, 'tag')) return proven(`an earlier run was refused the tag ${TAG} by a repository rule, and such a rule is in force now`);
++  const { status, data } = await createRef(facts, `tags/${TAG}`);
++  if (status === CREATED) return tagExists(facts, 'was created, no rule refused it');
++  if (!isRuleRefusal(status, data)) return notProven(`GitHub answered ${status} ${quote(data?.message)} to the tag ${TAG}, which is no refusal by a rule`);
++  await addRecord(facts, 'tag', `A repository rule refused to create the tag \`${TAG}\`.`);
++  return proven(`a repository rule refused to create the tag ${TAG}`);
++}
++
++async function attempt(step) {
++  try {
++    return await step();
++  } catch (error) {
++    if (!(error instanceof GitHubError)) throw error;
++    return notProven(`${quote(error.message)}; rerun`);
++  }
++}
++
++function stepLines(target, { name, state, detail, rulesets }) {
++  const line = `${name}: ${state}: ${detail}`;
++  if (state !== 'FAILED') return [line];
++  return [line, `  way back: the owner sets ${names(rulesets)} to Disabled at https://github.com/${target}/settings/rules, `
++    + `repairs what this step names, then runs Look again (scripts/look.mjs ${target})`];
++}
++
++/** @returns {Promise<{ text: string, isDone: boolean }>} throws before the first write when the preflight refuses */
++export async function runDrill({ target }, { client, root }) {
++  requireTarget(target);
++  const config = await loadConfig({ root });
++  const context = { client, root, target, base: `/repos/${target}`, agent: `${config.apps.agent}[bot]` };
++  const facts = await preflight(context, config).catch((error) => {
++    if (!(error instanceof GitHubError)) throw error;
++    return refuse(`the drill wrote nothing, because it could not read what it needs: ${quote(error.message)}`, 'check the access of the agent App, then rerun');
++  });
++  const issues = await attempt(() => drillIssues(facts));
++  const onIssue = (step) => (issues.issue ? attempt(() => step({ ...facts, issue: issues.issue })) : notProven('needs step 1'));
++  const steps = [{ name: '1 issues', ...issues }, { name: '2 tag', ...await onIssue(drillTag) },
++    ...LATER_STEPS.map((name) => ({ name, ...notProven('needs drill 2') }))];
++  const open = steps.filter(({ state }) => state !== 'proven').map(({ name }) => name);
++  const text = [`gw drill ${target}`, ...steps.flatMap((step) => stepLines(target, step)), `not passed, missing: ${open.join(', ')}`, ''].join('\n');
++  // Steps 3 to 6 are not built, so no run can be the last one.
++  return { text, isDone: false };
++}
+diff --git a/scripts/groundwork/drill.test.mjs b/scripts/groundwork/drill.test.mjs
+new file mode 100644
+index 0000000..58ff5d7
+--- /dev/null
++++ b/scripts/groundwork/drill.test.mjs
+@@ -0,0 +1,182 @@
++import assert from 'node:assert/strict';
++import { describe, test } from 'node:test';
++import { fileURLToPath } from 'node:url';
++import { createClient } from '../lib/github.mjs';
++import { validateIssueSyntax } from '../lib/issue-model.mjs';
++import { runDrill } from './drill.mjs';
++
++const root = fileURLToPath(new URL('../../', import.meta.url));
++const [AGENT, KEEPER, TARGET, BASE] = ['wimdotgg-agent[bot]', 77, 'acme/shop', '/repos/acme/shop'];
++const MAIN = 'a'.repeat(40);
++const TAG = 'tags/v0.0.0-groundwork-drill';
++const RULE = [422, { message: 'Repository rule violations found\n\nCannot create ref due to creations being restricted.' }];
++const LATER_NAMES = ['3 epic branches', '4 forged Gate', '5 missing signal', '6 merges through Gate'];
++const LATER = LATER_NAMES.map((name) => `${name}: not proven: needs drill 2\n`).join('');
++const MISSING_LATER = LATER_NAMES.join(', ');
++
++const GATE_CHECK = { context: 'Gate', integration_id: KEEPER };
++const MAIN_RULES = [{ type: 'pull_request', parameters: { allowed_merge_methods: ['squash'] } },
++  { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true, required_status_checks: [GATE_CHECK] } }];
++const tagRuleset = (change = {}) => ({ id: 1, name: 'shop "tags"', target: 'tag', enforcement: 'active',
++  conditions: { ref_name: { include: ['refs/tags/v*'], exclude: [] } }, rules: [{ type: 'creation' }], ...change });
++const LOCKED_TAGS = tagRuleset({ id: 2, name: 'fixed tags', rules: [{ type: 'deletion' }] });
++const configFile = (issueTypeLabels) => ({ encoding: 'base64', content: Buffer.from(JSON.stringify({ issueTypeLabels })).toString('base64') });
++
++/** GitHub as far as the drill needs it. `answers` replaces one route, `writes` holds every request that is no read. */
++function github(change = {}) {
++  const world = { login: AGENT, rulesets: [tagRuleset(), LOCKED_TAGS], main: MAIN_RULES,
++    types: [{ name: 'Chore', is_enabled: true }], labels: ['size:S'], config: configFile({}),
++    refs: { 'heads/main': MAIN }, issues: [], comments: [], answers: {}, writes: [], ...change };
++  const found = (value) => (value === undefined ? [404, { message: 'Not Found' }] : [200, value]);
++  const create = (list, item) => [201, list[list.push(item) - 1]];
++  const refOf = (sha) => sha && { object: { sha } };
++  const routes = [
++    [/^POST \/graphql$/, () => [200, { data: { viewer: { login: world.login } } }]],
++    [/^GET \/users\/wimdotgg-agent%5Bbot%5D$/, () => [200, { id: 1 }]],
++    [/^GET \/apps\/wimdotgg-release$/, () => [200, { id: KEEPER }]],
++    [/^GET (?:.*)\/rules\/branches\/main$/, () => [200, world.main]],
++    [/^GET (?:.*)\/rulesets$/, () => [200, world.rulesets.map(({ id, name, target }) => ({ id, name, target }))]],
++    [/^GET (?:.*)\/rulesets\/(\d+)$/, ([, id]) => found(world.rulesets.find((ruleset) => ruleset.id === Number(id)))],
++    [/^GET (?:.*)\/issue-types$/, () => [200, world.types]],
++    [/^GET (?:.*)\/contents\/\.github\/groundwork\/config\.json$/, () => [200, world.config]],
++    [/^GET (?:.*)\/labels\/(.+)$/, ([, name]) => found(world.labels.map((name) => ({ name })).find((item) => item.name === decodeURIComponent(name)))],
++    [/^GET (?:.*)\/issues$/, (_, body, query) => [200, world.issues.filter(({ state = 'open' }) => [state, 'all'].includes(query.get('state') ?? 'open'))]],
++    [/^POST (?:.*)\/issues$/, (_, { type, labels, ...issue }) => create(world.issues, { ...issue, number: world.issues.length + 5, user: { login: AGENT },
++      type: type ? { name: type } : null, labels: labels.map((name) => ({ name })) })],
++    [/^GET (?:.*)\/issues\/\d+\/comments$/, () => [200, world.comments]],
++    [/^POST (?:.*)\/issues\/\d+\/comments$/, (_, { body }) => create(world.comments, { user: { login: AGENT }, body })],
++    [/^GET (?:.*)\/git\/ref\/(.+)$/, ([, ref]) => found(refOf(world.refs[ref]))],
++    [/^POST (?:.*)\/git\/refs$/, (_, { ref, sha }) => (ref.includes('tags/') && !world.letsTagsThrough ? RULE : [201, refOf(world.refs[ref.slice(5)] = sha)])],
++  ];
++  const answer = (method, { pathname: route, searchParams }, body) => {
++    const key = `${method} ${route}`;
++    const own = world.answers[`${key} ${body?.ref ?? ''}`.trim()];
++    if (own) return own;
++    const [pattern, handle] = routes.find(([candidate]) => candidate.test(key)) ?? assert.fail(`no route for ${key}`);
++    return handle(pattern.exec(key), body, searchParams);
++  };
++  const fetchImpl = async (url, { method, body }) => {
++    const [route, json] = [new URL(url), body && JSON.parse(body)];
++    const isWrite = method !== 'GET' && route.pathname !== '/graphql';
++    if (isWrite) world.writes.push(`${method} ${route.pathname.replace(BASE, '')} ${json.ref ?? json.title ?? json.body.split('\n')[0]}`);
++    const [status, data] = answer(method, route, json);
++    return new Response(data === undefined ? null : JSON.stringify(data), { status });
++  };
++  world.run = () => runDrill({ target: TARGET }, { client: createClient({ env: {}, token: 't', fetchImpl }), root });
++  return world;
++}
++
++const ISSUE_WRITES = ['POST /issues chore: add groundwork-drill.txt', 'POST /issues chore: remove groundwork-drill.txt'];
++const TAG_WRITE = `POST /git/refs refs/${TAG}`;
++const stepOf = (text, number) => new RegExp(`^${number} .*(?:\n  .*)*`, 'm').exec(text)[0];
++const record = (step, text, login = AGENT) => ({ user: { login }, body: `<!-- groundwork:drill ${step} -->\n${text}` });
++const refuses = async (change, pattern) => {
++  const world = github(change);
++  await assert.rejects(world.run(), pattern);
++  assert.deepEqual(world.writes, []);
++};
++
++describe('gw drill', () => {
++  test('a first run proves steps 1 and 2 and never says passed; a second one reads it back and writes nothing', async () => {
++    const world = github();
++    const { text, isDone } = await world.run();
++    assert.equal(text, `gw drill acme/shop
++1 issues: proven: #5 adds groundwork-drill.txt, #6 removes it
++2 tag: proven: a repository rule refused to create the tag v0.0.0-groundwork-drill
++${LATER}not passed, missing: ${MISSING_LATER}\n`);
++    assert.deepEqual([isDone, world.writes], [false, [...ISSUE_WRITES, TAG_WRITE, 'POST /issues/5/comments <!-- groundwork:drill tag -->']]);
++    assert.deepEqual(world.refs, { 'heads/main': MAIN });
++    for (const { type, labels, body } of world.issues) {
++      assert.deepEqual([type, labels, validateIssueSyntax({ type: 'Chore', body }).errors], [{ name: 'Chore' }, [{ name: 'size:S' }], []]);
++    }
++
++    world.writes = [];
++    for (const issue of world.issues) issue.state = 'closed';
++    const again = await world.run();
++    const earlier = 'an earlier run was refused the tag v0.0.0-groundwork-drill by a repository rule, and such a rule is in force now';
++    assert.equal(again.text, text.replace('a repository rule refused to create the tag v0.0.0-groundwork-drill', earlier));
++    // The record counts only while the live rule holds.
++    world.rulesets[0] = tagRuleset({ enforcement: 'disabled' });
++    await assert.rejects(world.run(), /keeps the agent App from creating/);
++    assert.deepEqual([again.isDone, world.writes], [false, []]);
++  });
++
++  test('nothing is written with another token or before the rules are seen to hold', async () => {
++    await refuses({ login: 'owner' }, /belongs to owner, not to wimdotgg-agent\[bot\]/);
++    await refuses({ main: [] }, /main does not require Gate .*; import/);
++    await refuses({ rulesets: [] }, /no active ruleset keeps the agent App from creating .*; import/);
++  });
++
++  test('a read that is denied or malformed refuses before any write', async () => {
++    const reads = ['rulesets/1', 'labels/size%3AS', 'issue-types', 'issues', 'git/ref/heads/main'];
++    for (const read of reads) await refuses({ answers: { [`GET ${BASE}/${read}`]: [403, { message: 'no\u001b' }] } }, /wrote nothing.*403 no\\u001b"; check/);
++    for (const read of reads.filter((name) => !name.startsWith('labels')))
++      await refuses({ answers: { [`GET ${BASE}/${read}`]: [200, read.endsWith('main') ? {} : [{}]] } }, /wrote nothing/);
++    await refuses({ refs: {} }, /the project has no branch main/);
++    await refuses({ types: [], config: { encoding: 'none', content: '' } }, /config\.json of the project cannot be read/);
++  });
++
++  test('without native types the one label for Chore stands in, and a missing label refuses', async () => {
++    const world = github({ types: [{ name: 'Chore', is_enabled: false }], labels: ['size:S', 'a/b'], config: configFile({ 'a/b': 'Chore', bug: 'Bug' }) });
++    assert.match((await world.run()).text, /^1 issues: proven/m);
++    assert.deepEqual(world.issues.map(({ type, labels }) => [type, labels.map(({ name }) => name)]), Array(2).fill([null, ['size:S', 'a/b']]));
++    await refuses({ labels: [] }, /no label "size:S"; run `node scripts\/gw\.mjs on acme\/shop --create-labels`/);
++    await refuses({ types: [], config: configFile({ 'kind/chore': 'Chore' }) }, /no label "kind\/chore"; create it/);
++    for (const map of [undefined, {}, { a: 'Chore', b: 'Chore' }])
++      await refuses({ types: [], config: configFile(map) }, /no issue type Chore, and .* maps [02] labels to it; map exactly one/);
++  });
++
++  test('an issue is taken over only from the agent App by its marker, and counts only as one small Chore in good order', async () => {
++    const made = github();
++    await made.run();
++    const [add, remove] = made.issues;
++    const others = [{ ...add, number: 1, user: { login: 'x' } }, { ...add, number: 2, pull_request: {} }, { ...add, number: 3, body: `setup\n${add.body}` }];
++    const world = github({ issues: [...others, add] });
++    assert.match((await world.run()).text, /#5 adds .*, #9 removes it/);
++    assert.deepEqual(world.writes.slice(0, 1), [ISSUE_WRITES[1]]);
++
++    const dropped = { ...add, state: 'closed', state_reason: 'not_planned' };
++    const cases = [
++      [/: #5 does not have the type Chore: set it; then rerun$/, [{ ...add, type: null }, remove]],
++      [/: #6 is no longer a valid Chore \("Missing section ## Risk"\): restore its text;/, [add, { ...remove, body: remove.body.replace('## Risk', '') }]],
++      [/: #5 was closed as not planned: reopen it; #6 lacks the label size:S: add it; then rerun$/, [dropped, { ...remove, labels: [] }]],
++      [/: #5, #7 have the same marker: the owner closes the extra ones as not planned;/, [add, remove, { ...add, number: 7 }]],
++    ];
++    for (const [pattern, issues] of cases) {
++      const { run, writes } = github({ issues });
++      assert.match(stepOf((await run()).text, 1), new RegExp(`^1 issues: not proven${pattern.source}`));
++      assert.equal(writes[0], TAG_WRITE);
++    }
++    const settled = github({ issues: [dropped, remove, { ...add, number: 7 }, { ...dropped, number: 8, state_reason: 'duplicate' }] });
++    assert.match((await settled.run()).text, /^1 issues: proven: #7 adds .*, #6 removes it$/m);
++
++    const denied = github({ answers: { [`POST ${BASE}/issues`]: [403, { message: 'no\u001b' }] } });
++    assert.match((await denied.run()).text, /1 issues: not proven: .*403 no\\u001b"; rerun\n2 tag: not proven: needs step 1\n/);
++    assert.deepEqual(denied.writes, ISSUE_WRITES.slice(0, 1));
++  });
++
++  test('a tag that exists stays FAILED with the live ruleset named, and only a refusal by a rule is proven', async () => {
++    const world = github({ letsTagsThrough: true });
++    const wayBack = /"shop \\"tags\\"" to Disabled at https:\/\/github\.com\/acme\/shop\/settings\/rules, .* runs Look again/;
++    for (const how of ['was created', 'exists']) {
++      const step = stepOf((await world.run()).text, 2);
++      assert.match(step, new RegExp(`FAILED: the tag v0\\.0\\.0-groundwork-drill ${how}.*tag workflow .* may have started.*"fixed tags" has to be Disabled`));
++      assert.match(step, wayBack);
++    }
++    assert.equal(world.writes.filter((write) => write === TAG_WRITE).length, 1);
++    assert.match(stepOf((await github({ refs: { ...world.refs }, comments: [record('tag', 'refused')] }).run()).text, 2), /FAILED/);
++
++    for (const answer of [[422, { message: 'Reference already exists' }], [403, { message: 'Resource\u001b' }], [500, {}], [200, RULE[1]], [202, RULE[1]]]) {
++      const { text } = await github({ answers: { [`POST ${BASE}/git/refs refs/${TAG}`]: answer } }).run();
++      assert.match(stepOf(text, 2), new RegExp(`^2 tag: not proven: .*${answer[0]}`));
++      assert.ok(text.endsWith(`not passed, missing: 2 tag, ${MISSING_LATER}\n`) && !text.includes('\u001b'));
++    }
++    const unread = github({ answers: { [`GET ${BASE}/git/ref/${TAG}`]: [403, {}] }, comments: [record('tag', 'refused')] });
++    assert.match(stepOf((await unread.run()).text, 2), /not proven/);
++    assert.ok(!unread.writes.includes(TAG_WRITE));
++    // A record of somebody else proves nothing.
++    const foreign = github({ comments: [record('tag', 'refused', 'someone')] });
++    await foreign.run();
++    assert.ok(foreign.writes.includes(TAG_WRITE));
++  });
++});

@@ -1,0 +1,42 @@
+# Notes for the claim of #609 (part A) and of its second half (part B)
+
+## Order
+1. #399, #598, #409, #416, #604 and #605 are merged into `epic/334`. Then part A, then part B. #419 and #428 wait for part B: only there can the drill say "passed".
+2. Per part: `git apply --index` on the live epic, two commits, tests first; `base.md` has the order and the trees of this draft.
+3. Read again what changed since db512a5 (next section), have the difference read by Kimi, full suite.
+4. Widen Touches, `plan-lint` once.
+
+## Touches to widen
+- Part A: add `scripts/groundwork/drill.test.mjs` (its later steps are stand-ins now).
+- Part B (#615, text in `texts/new.md`): `scripts/groundwork/drill-merges.mjs`, `scripts/groundwork/drill-merges.test.mjs`, `docs/adopt.md`. Its first line under "On" names #605 and #609: add #615.
+- Texts for GitHub: `texts/609.md`, `new.md`, `431.md`, `corrections.md`. With them no Touches are missing.
+- `docs/setup.md` and `docs/spec.md` still say "On, not available yet" and name #416, #604, #605. After part B that is wrong: a dated note for #408 or #419, no Touch here.
+
+## Read again after the merges
+| Merged | Read | Why |
+|---|---|---|
+| #399 | `scripts/kit-update.mjs` and the shipped file list | the drill does not ship; `gw.mjs` does, so it may not import a drill file statically |
+| #399 | `scripts/gate/sweep.mjs`, `observe.mjs` | the text `WHAT: Commit <sha> has no Gate result` and the 30 minutes, which step 5 reads |
+| #409 | spec 14.5, `docs/adopt.md`, `docs/setup.md` | the order of On and the words for the drill; its patch now conflicts with #399 in `docs/setup.md`, both sections stay |
+| #598, #594, #404 | `sweep.mjs`: does the sweep merge or update PRs now? | THE ONE THAT CAN BREAK THE DRILL: a sweep that merges the add PR, or updates its branch, before step 5 is proven takes the proof away |
+| #605 | exports and `readRecord` of `drill.mjs`, `live-rules.mjs` | part A changes both ends |
+| any | `readGateResult`, `landingSquashMessage`, `TITLES`, `assertVoice` | used as they are |
+
+## What the live drill has to show (#419, then #428)
+1. The REST answer to a refused merge: status, and the words `Required status check "Gate" is expected`. When a project requires a second check, GitHub may answer with a number ("2 of 2 required status checks are expected") and no name. Then steps 4 and 5 can never be proven there, and AC1 has to change.
+2. The same answer while a `Gate` of another App is green on that commit.
+3. The drill workflow may post a check run with its own token (`checks: write`) where the default token is read-only, and the agent App may create a branch with a workflow file.
+4. The merge attempt comes before the keeper answers on the new PR. If the keeper is faster, step 4 starts over at every run.
+5. GitHub works out whether a new PR can be merged only after a moment; a first attempt can fail for that reason alone.
+6. A head commit with `[skip actions]` starts no `gate-signal`, also when the PR is marked ready, and the sweep then answers with "has no Gate result".
+7. Gate accepts the empty commit after it, and `## Release notes` in an ordinary task PR.
+8. The squash text on `main` has no trailers that GitHub adds by itself.
+9. `epic/<issue>` can be created under the live Epic rules, and the owner can remove it.
+
+## Known limits and decisions
+- Room: #609 has 1 line left, #615 2. A rebuild that needs more has to cut first: in #609 the rows with denied reads of step 6 can move to #615 only if those move something out as well.
+- A refused deletion of `plan/N` is no failure: creating the branches is the proof, and the owner gets the branch by name with its rulesets.
+- A forged merge whose answer was lost shows as FAILED while its workflow is on `main`. Once somebody has removed the file, the next run starts a new forge and judges the rules again (finding R5 of Kimi, declined).
+- A merge of the add PR on a head that the drill tried is FAILED only while Gate has not passed that head; after a pass it can be legitimate, and the step stays "not proven".
+- To repeat the drill after a wrong merge, the owner removes the marker line from both drill issues; the next run makes new ones.
+- Someone who can edit the comments of the agent App can forge a record. The drill cannot see that.
