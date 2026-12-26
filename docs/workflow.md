@@ -92,6 +92,8 @@ Sections: planning [6.2](spec.md), worker loop [6.3](spec.md), PR contract [7](s
 
 Other PRs to `main` merge on green checks through the queue. Children into `epic/E` merge on green checks alone, with review threads resolved.
 
+Gate, one check that will replace `Check`, `PR metadata` and `pr-size`, is being built and is inert unless `GATE_MODE` is `shadow` or `active`: [spec 7.2](spec.md#72-gate).
+
 ## Your inbox
 
 `node scripts/agent/token.mjs exec -- node scripts/human/inbox.mjs` lists what waits for you: epics to accept, `needs-decision` issues, PRs on protected paths awaiting your approval, the release PR, pending `production` and `admin` approvals, alert issues, orphaned claims. `--json` prints the sections. A section the App cannot read prints `unreadable` (403 or 404). It prints links; you act in the browser.

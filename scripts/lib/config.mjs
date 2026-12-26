@@ -13,6 +13,12 @@ const TOP_LEVEL_KEYS = [
   'schemaVersion', 'org', 'controlRepo', 'accounts', 'apps', 'trustedAuthors', 'labelActors',
   'deploy', 'limits', 'sizeExcludeGlobs', 'generatedGlobs', 'testIntegrity',
 ];
+const OPTIONAL_KEYS = ['legacyEpics', 'checks', 'protected', 'dependency'];
+const CHECKS_KEYS = ['required'];
+const DEPENDENCY_KEYS = ['majorApproval'];
+const MAJOR_APPROVALS = ['on', 'off'];
+// Gate replaces these, so requiring one as a project check would block what Gate accepts.
+const REPLACED_CHECKS = ['Check', 'test-integrity', 'PR metadata', 'pr-size'];
 const LIMIT_KEYS = [
   'hierarchyDepth', 'hierarchyDepthWithIntermediate', 'subIssuesPerParent', 'prChangedLines',
   'prFiles', 'tasksPerWorker', 'activeWorkers', 'draftLeaseMinutes', 'claimWithoutPrMinutes',
@@ -26,6 +32,12 @@ const SCOPES = ['any', 'issues', 'pull-requests'];
 const DEPLOY_MODES = ['scripts', 'none'];
 const HOTSPOT_PATTERN = /[*?{}]/;
 
+// groundwork's own settings: another project starts without them, on the loader's defaults.
+export const GROUNDWORK_ONLY_KEYS = ['legacyEpics', 'checks'];
+export const withoutGroundworkOnlyKeys = (config) => Object.fromEntries(
+  Object.entries(config).filter(([key]) => !GROUNDWORK_ONLY_KEYS.includes(key)),
+);
+
 /** @typedef {'owner'|'agent'|string} ActorRef   'owner', 'agent', 'app:<apps key>', or a literal login */
 /** @typedef {{ actor: ActorRef, scope: 'any'|'issues'|'pull-requests' }} TrustedAuthor */
 /** @typedef {{ hierarchyDepth: number, hierarchyDepthWithIntermediate: number, subIssuesPerParent: number,
@@ -36,7 +48,8 @@ const HOTSPOT_PATTERN = /[*?{}]/;
  *   accounts: { owner: string, agent: string }, apps: Record<string, string>,
  *   trustedAuthors: TrustedAuthor[], labelActors: Record<string, ActorRef>,
  *   deploy: 'scripts'|'none', limits: Limits, sizeExcludeGlobs: string[], generatedGlobs: string[],
- *   testIntegrity: { testGlobs: string[], testDeclarationPatterns: string[], suppressionPatterns: string[], thresholdGlobs: string[] } }} Config */
+ *   testIntegrity: { testGlobs: string[], testDeclarationPatterns: string[], suppressionPatterns: string[], thresholdGlobs: string[] },
+ *   legacyEpics: number[], checks: { required: string[] }, protected: string[], dependency: { majorApproval: 'on'|'off' } }} Config */
 /** @typedef {{ name: string, paths: string[] }} Hotspot */
 
 export class ConfigError extends Error {
@@ -54,6 +67,9 @@ export class ConfigError extends Error {
 const isPlainObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim() !== '';
 const isStringArray = (value) => Array.isArray(value) && value.every((item) => typeof item === 'string');
+const isNonBlankList = (value) => Array.isArray(value) && value.every(isNonEmptyString);
+const isUnique = (list) => new Set(list).size === list.length;
+const isIssueNumber = (value) => Number.isSafeInteger(value) && value > 0;
 
 function fail(file, message) {
   throw new ConfigError(`${path.basename(file)}: ${message}`, file);
@@ -97,7 +113,7 @@ function checkActorRef(file, ref, where, apps) {
 
 function checkTopLevel(file, raw) {
   if (!isPlainObject(raw)) fail(file, 'top level must be an object');
-  const unknown = Object.keys(raw).filter((key) => !TOP_LEVEL_KEYS.includes(key));
+  const unknown = Object.keys(raw).filter((key) => ![...TOP_LEVEL_KEYS, ...OPTIONAL_KEYS].includes(key));
   if (unknown.length > 0) fail(file, `unknown top-level key "${unknown[0]}"`);
   const missing = TOP_LEVEL_KEYS.filter((key) => !Object.hasOwn(raw, key));
   if (missing.length > 0) fail(file, `missing top-level key "${missing[0]}"`);
@@ -185,6 +201,52 @@ function checkTestIntegrity(file, raw) {
   }
 }
 
+function refuseSetting(file, key, problem) {
+  fail(file, `WHAT: ${problem}. WHY: Gate must not guess a setting that decides merges. `
+    + `NEXT: fix ${key} in ${CONFIG_DIR}/${CONFIG_FILE} through a PR the owner reviews.`);
+}
+
+function checkSection(file, raw, { key, known }) {
+  if (!isPlainObject(raw[key])) refuseSetting(file, key, `${key} must be an object`);
+  const unknown = Object.keys(raw[key]).filter((name) => !known.includes(name));
+  if (unknown.length > 0) refuseSetting(file, key, `unknown ${key} key "${unknown[0]}"`);
+}
+
+function checkLegacyEpics(file, raw) {
+  if (!Object.hasOwn(raw, 'legacyEpics')) return;
+  const epics = raw.legacyEpics;
+  if (Array.isArray(epics) && epics.every(isIssueNumber) && isUnique(epics)) return;
+  refuseSetting(file, 'legacyEpics', 'legacyEpics must be an array of unique positive integers');
+}
+
+function checkRequiredName(file, name) {
+  if (name !== name.trim()) refuseSetting(file, 'checks.required', `checks.required name "${name}" has spaces at an end`);
+  if (REPLACED_CHECKS.includes(name)) refuseSetting(file, 'checks.required', `checks.required names "${name}", which Gate replaces`);
+}
+
+function checkRequiredChecks(file, raw) {
+  if (!Object.hasOwn(raw, 'checks')) return;
+  checkSection(file, raw, { key: 'checks', known: CHECKS_KEYS });
+  const { required } = raw.checks;
+  if (!isNonBlankList(required) || required.length === 0 || !isUnique(required)) {
+    refuseSetting(file, 'checks.required', 'checks.required must be a non-empty array of unique, non-blank names');
+  }
+  for (const name of required) checkRequiredName(file, name);
+}
+
+function checkProtectedPaths(file, raw) {
+  if (!Object.hasOwn(raw, 'protected') || isNonBlankList(raw.protected)) return;
+  refuseSetting(file, 'protected', 'protected must be an array of non-blank paths');
+}
+
+function checkDependency(file, raw) {
+  if (!Object.hasOwn(raw, 'dependency')) return;
+  checkSection(file, raw, { key: 'dependency', known: DEPENDENCY_KEYS });
+  const { majorApproval = 'on' } = raw.dependency;
+  if (MAJOR_APPROVALS.includes(majorApproval)) return;
+  refuseSetting(file, 'dependency.majorApproval', `dependency.majorApproval must be one of ${MAJOR_APPROVALS.join(', ')}`);
+}
+
 function normalize(raw) {
   return {
     ...raw,
@@ -194,6 +256,10 @@ function normalize(raw) {
     labelActors: Object.fromEntries(
       Object.entries(raw.labelActors).map(([label, actor]) => [label, canonicalActorRef(actor)]),
     ),
+    legacyEpics: raw.legacyEpics ?? [],
+    checks: raw.checks ?? { required: [] },
+    protected: raw.protected ?? [],
+    dependency: { majorApproval: 'on', ...raw.dependency },
   };
 }
 
@@ -212,6 +278,10 @@ export async function loadConfig({ root }) {
   checkLabelActors(file, raw);
   checkLimits(file, raw);
   checkTestIntegrity(file, raw);
+  checkLegacyEpics(file, raw);
+  checkRequiredChecks(file, raw);
+  checkProtectedPaths(file, raw);
+  checkDependency(file, raw);
   return normalize(raw);
 }
 
