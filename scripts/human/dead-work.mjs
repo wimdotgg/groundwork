@@ -24,6 +24,7 @@ const resumeStep = (number) => `${WRAPPER} node scripts/agent/resume.mjs ${numbe
 const asksQuestion = (labels) => labels.some(({ name }) => normalizeLabel(name) === 'needs-decision');
 const isAgent = (author, config) => sameLogin(loginOf(author), config.accounts.agent);
 const isStale = (time, { now, config }) => hoursSince(time, now) >= config.staleHours;
+export { WRAPPER, asksQuestion, claimStep, isStale, resumeStep };
 
 // Gate decides whether an approval still counts. When it does, the newest owner decision is an approval, so that one gives the age.
 function approvedAt({ url, author, headRefOid, reviews }, { accounts: { owner, agent } }) {
