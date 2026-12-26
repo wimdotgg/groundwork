@@ -178,6 +178,11 @@ test('an owner approval of the current head records each exception line', () => 
     { size: { ...granted, items: ['512/21'] }, integrity, names: ['size', 'integrity'] });
 });
 
+test('#600 AC3: a link that Gate may read otherwise than GitHub still ends the lines that count', () => {
+  const { integrity } = record(review('integrity-exception: a.js\n<https://a.b/1*2*>\nintegrity-exception: b.js'));
+  assert.deepEqual(integrity.items, ['a.js']);
+});
+
 test('a hidden, quoted or misspelt line, another author or another commit records nothing', () => {
   const line = 'size-exception: 512/21';
   const none = { size: null, integrity: null, names: [] };

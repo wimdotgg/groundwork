@@ -75,8 +75,8 @@ function acceptanceNext(facts) {
 /** Rows are [legacy error pattern, kind, why, concrete repair]. */
 export const ERROR_ROWS = [
   [/could not be read$/, 'unreadable-fact', 'A required repository fact could not be read, so Gate fails closed.', rerun],
-  [/^The event carries no pull request/, 'missing-pr', 'Metadata checks require pull request facts.',
-    () => 'Run Gate from a pull_request event that carries pull request facts.'],
+  [/^The event carries no PR/, 'missing-pr', 'Metadata checks require PR facts.',
+    () => 'Run Gate from a `pull_request` event that carries PR facts.'],
   [/^no-issue does not apply/, 'no-issue', 'The no-issue exemption never covers a PR from another repository.',
     () => FORK_NEXT],
   [/^`no-issue` must be re-applied|^no-issue predates/, 'no-issue',
@@ -289,7 +289,7 @@ const GATE_POLICY = {
     }
     const expected = facts.gate.epicBranchExists ? `epic/${epic.number}` : 'main';
     if (pr.baseRef === expected) return [];
-    return [`Issue #${issue.number} belongs to an Epic; base must be ${quote(expected)}, not ${quote(pr.baseRef)}. Retarget with gh pr edit ${pr.number} --base ${expected}`];
+    return [`Issue #${issue.number} belongs to an Epic; base must be ${quote(expected)}, not ${quote(pr.baseRef)}`];
   },
   openEpicPrErrors(facts, config) {
     const match = EPIC_HEAD.exec(facts.pr.baseRef ?? '');

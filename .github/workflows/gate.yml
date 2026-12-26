@@ -31,7 +31,7 @@ jobs:
             '') echo "Gate is off." ;;
             shadow | active) echo "mode=${GATE_MODE}" >> "${GITHUB_OUTPUT}" ;;
             *)
-              echo "::error::WHAT: GATE_MODE holds an unknown value. WHY: Gate runs only in a known mode. NEXT: the owner sets the repository variable GATE_MODE to shadow or active, or deletes it to turn Gate off, at ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/settings/variables/actions"
+              echo "::error::WHAT: GATE_MODE holds an unknown value. WHY: Gate runs only in a known mode. NEXT: Ask the owner to open ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/settings/variables/actions and set GATE_MODE to shadow or active, or delete it to turn Gate off. Then re-run this run."
               exit 1 ;;
           esac
 

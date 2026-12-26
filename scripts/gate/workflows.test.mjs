@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { assertVoice } from './assert-voice.mjs';
 
 // No YAML parser here: comments and blank lines go, then a block is what is indented deeper than its key.
 const read = (name) =>
@@ -111,6 +112,11 @@ test('the jobs use only pinned actions, and every checkout takes the default bra
   }
 });
 
+test('#600 AC4: the refusal of an unknown mode has the voice of every other one', () => {
+  const [, what, why, next] = job('mode').match(/WHAT: (.*?\.) WHY: (.*?\.) NEXT: (.*)"$/m);
+  assertVoice({ kind: 'mode', what, why, next });
+});
+
 test('judge and post run only when the mode is on and a signal event started the first run', () => {
   const posting = `always() && ${MODE_IS_ON} && needs.judge.outputs.verdict != 'none' && ${SIGNAL_STARTED}`;
   assert.match(job('judge'), /^ {4}needs: mode$/m);
@@ -156,6 +162,6 @@ test('an unknown GATE_MODE fails and names both known values and what to do', (c
   for (const mode of ['on', 'Active', 'shadow ', 'shadow|active', '*']) {
     const { status, stdout, output } = runMode(context, mode);
     assert.deepEqual([status, output], [1, ''], mode);
-    assert.match(stdout, /^::error::WHAT: .+ WHY: .+ NEXT: .*shadow.*active.*\/settings\/variables\/actions\n$/);
+    assert.match(stdout, /^::error::WHAT: .+ WHY: .+ NEXT: .*\/settings\/variables\/actions .*shadow.*active.*\.\n$/);
   }
 });

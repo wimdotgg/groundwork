@@ -43,7 +43,7 @@ const kinds = ({ verdict }) => verdict.failures.map((failure) => failure.kind);
 
 test('the command exits before any read when Gate is off, and refuses an unknown mode by naming both', async () => {
   assert.deepEqual([undefined, '', 'shadow', 'active'].map(parseMode), ['off', 'off', 'shadow', 'active']);
-  for (const value of ['off', 'Active', 'on']) assert.throws(() => parseMode(value), /WHAT:.*WHY:.*NEXT:.*shadow or active/);
+  for (const value of ['off', 'Active', 'on']) assert.throws(() => parseMode(value), /WHAT:.*WHY:.*NEXT:.*`shadow` or `active`/);
   const folder = await mkdtemp(path.join(os.tmpdir(), 'gate-main-'));
   const [event, output] = [path.join(folder, 'event.json'), path.join(folder, 'output')];
   await writeFile(event, JSON.stringify(signal({ event: 'push' })));
@@ -51,7 +51,7 @@ test('the command exits before any read when Gate is off, and refuses an unknown
     env: { PATH: process.env.PATH, ...env, GITHUB_ACTIONS: 'true', GITHUB_TOKEN: 'read', GITHUB_OUTPUT: output, ...extra } });
   assert.equal(start({}).status, 0);
   const unknown = start({ GATE_MODE: 'on' });
-  assert.deepEqual([unknown.status, /shadow or active/.test(unknown.stderr)], [1, true]);
+  assert.deepEqual([unknown.status, /`shadow` or `active`/.test(unknown.stderr)], [1, true]);
   for (const GATE_MODE of ['shadow', 'active']) assert.equal(start({ GATE_MODE, GITHUB_EVENT_PATH: event }).status, 0);
   assert.equal(await readFile(output, 'utf8'), 'verdict=none\nverdict=none\n');
   await rm(folder, { recursive: true });
@@ -173,7 +173,7 @@ test('an error of the command itself is printed like a refusal, with the rerun c
       GITHUB_EVENT_PATH: event, GATE_MODE: 'shadow', ...extra } });
   const retry = /\nNEXT: Fix what WHAT names\. Re-run Gate /;
   const cases = [
-    [start({ GATE_MODE: 'on' }), /unknown value `on`/, /\nNEXT: Ask the owner to set the repository variable GATE_MODE to shadow or active/],
+    [start({ GATE_MODE: 'on' }), /unknown value `on`/, /\nNEXT: Ask the owner to set the repository variable `GATE_MODE` to `shadow` or `active`/],
     [start({ GITHUB_EVENT_PATH: empty }), /payload is malformed/, retry],
     [start({}, folder), /config\.json: file not found/, retry],
     [start({ GITHUB_OUTPUT: folder }), /EISDIR|EPERM|EACCES/, retry],
