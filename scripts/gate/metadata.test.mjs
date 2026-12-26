@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../lib/config.mjs';
+import { createFixtureClient } from '../lib/github.mjs';
+import { loadIssueFacts } from '../lib/issue-model.mjs';
 import { LEGACY_POLICY, evaluate, evaluateWithPolicy } from '../ci/pr-metadata.mjs';
 import { BASES, factsFor, merge, quotedMajorCase, shaOnlyCase, trailerCases, withDefaults } from '../ci/pr-metadata.test.mjs';
 import { ERROR_ROWS, errorToFailure, evaluateMetadata, matchErrorRow } from './metadata.mjs';
@@ -196,6 +198,8 @@ const ERROR_CASES = [
   ['Base epic/3 has no open epic/3 or plan/3 PR', 'open-epic-prs', 'draft landing or plan PR'],
   ['Landing PR #7 is missing recorded owner exceptions: size', 'owner-exceptions', 'the line `size-exception: LINES/FILES` and a line `integrity-exception: PATH` for every refused file; the size and integrity refusals of the same Gate result give the exact values'],
   ['Issue #5 has 2 sub-issues; grouping issues cannot be closed by a PR', 'grouping-issue', 'one leaf sub-issue'],
+  ['Issue #5 is in the adoption baseline', 'issue-baselined', '"pickedUp"'],
+  ['Epic #3 is in the adoption baseline', 'epic-baselined', '"pickedUp"'],
 ];
 
 test('AC4: every error form reaches its own kind and repair', () => {
@@ -351,4 +355,63 @@ test('AC5: the old check keeps its policy, and no caller gets it by default', ()
     assert.throws(() => evaluateWithPolicy(input, config), TypeError);
   }
   assert.deepEqual(evaluateWithPolicy(facts, config, LEGACY_POLICY), evaluate(facts, config));
+});
+
+test('#537 AC5: a baselined issue or Epic approves nothing, exempt or not, and only repairs on the PR stay beside it', async () => {
+  const facts = childFacts({ baseRef: 'main' });
+  Object.assign(facts.issue, { adoption: 'baselined', type: null, body: 'old text' });
+  const found = kinds(evaluateMetadata(facts, listed));
+  assert.deepEqual(['issue-baselined', 'base-branch'].filter((kind) => !found.includes(kind)), []);
+  assert.deepEqual(['issue-type', 'issue-body', 'issue-acceptance'].filter((kind) => found.includes(kind)), []);
+  const ancestors = [{ number: 3, type: 'Epic', validLabels: ['accepted'], criterionIds: ['E1'], baselined: true }];
+  for (const used of [listed, unlisted]) {
+    const child = childFacts({ ancestors, gate: { epicPlan: plan(), openEpicPrs: [10] } });
+    assert.deepEqual(kinds(evaluateMetadata(child, used)), ['epic-baselined']);
+    child.issue.body = 'old text';
+    assert.deepEqual([...new Set(kinds(evaluateMetadata(child, used)))].sort(), ['epic-baselined', 'issue-body']);
+  }
+  for (const kind of ['plan', 'sync', 'landing']) {
+    const pair = pairWithPlan(kind);
+    Object.assign(pair.pair.issue, { adoption: 'baselined', type: null, body: 'old text' });
+    const refused = kinds(evaluateMetadata(pair, listed));
+    assert.equal(refused.filter((entry) => entry === 'epic-baselined').length, 1, kind);
+    assert.deepEqual(refused.filter((entry) => entry.startsWith('epic-') && entry !== 'epic-baselined'), [], kind);
+  }
+  const forms = ['dependabot exemption: minor update -> pass without an issue', 'automated exemption: valid automated by the release bot -> pass',
+    'no-issue exemption: bypasses issue, branch, title and State rules -> pass'];
+  for (const description of forms) {
+    const exempt = await factsFor(structuredClone(cases.find((entry) => entry.description === description)));
+    const { issue } = childFacts();
+    assert.equal(evaluateMetadata(withGate({ ...exempt, issue }), config).conclusion, 'pass', description);
+    const refused = evaluateMetadata(withGate({ ...exempt, issue: { ...issue, adoption: 'baselined' } }), config);
+    assert.deepEqual([kinds(refused), refused.details, refused.landing], [['issue-baselined'], '', null], description);
+  }
+});
+
+const ok = (data) => ({ status: 200, data });
+function taskRoutes(parent) {
+  const base = '/repos/wimdotgg/groundwork', own = `${base}/issues/5`, absent = { status: 404, data: {} };
+  const task = { number: 5, created_at: '2026-01-01T00:00:00Z', type: { name: 'Feature' }, state: 'open', user: { login: 'wianvdm' }, body: BASES.standalone.facts.issue.body,
+    labels: [{ name: 'size:L' }], sub_issues_summary: { total: 0 } };
+  return {
+    [`GET ${own}`]: ok(task), [`GET ${own}/timeline?per_page=100`]: ok([]), [`GET ${own}/dependencies/blocked_by?per_page=100`]: ok([]),
+    [`GET ${own}/parent`]: parent ? ok({ ...parent, repository_url: `https://api.github.com${base}` }) : absent,
+    [`GET ${base}/issues/4/timeline?per_page=100`]: ok([]), [`GET ${base}/issues/4/parent`]: absent,
+    [`GET ${base}/git/ref/heads/issue/5`]: absent, [`GET ${own}/comments?per_page=100`]: ok([]),
+    [`GET ${base}/pulls?head=wimdotgg%3Aissue%2F5&per_page=100&state=all`]: ok([]),
+  };
+}
+
+test('#537 AC4: a picked-up task with a parent fails exactly as the same parentless task does', async () => {
+  const judge = async (parent, adoption) => {
+    const target = { owner: 'wimdotgg', repo: 'groundwork', number: 5 };
+    const issue = await loadIssueFacts(createFixtureClient(taskRoutes(parent)), target, { config, adoption });
+    const facts = withGate(structuredClone(BASES.standalone.facts));
+    facts.pr.body = facts.pr.body.replace('## Evidence', '## Removed');
+    return evaluateMetadata({ ...facts, issue }, config).failures;
+  };
+  const adoption = { adopted: true, adoptedAt: Date.parse('2026-02-01T00:00:00Z'), baselined: new Set([4]), pickedUp: new Set([5]) };
+  const picked = await judge({ number: 4, type: { name: 'Feature' } }, adoption);
+  assert.deepEqual(picked, await judge(null));
+  assert.deepEqual(['evidence', 'issue-acceptance'].filter((kind) => !picked.some((failure) => failure.kind === kind)), []);
 });

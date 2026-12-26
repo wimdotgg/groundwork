@@ -1,4 +1,5 @@
 import { evaluateWithPolicy, hasLabel, noAcceptedAncestorError } from '../ci/pr-metadata.mjs';
+import { PICK_UP_STEP } from '../lib/adoption.mjs';
 import { ISSUE_TYPES, isHotfixLane, isStandaloneTask, normalizeIssueBody } from '../lib/issue-model.mjs';
 import { parseSections } from '../lib/markdown.mjs';
 import { gateResult } from './evaluate.mjs';
@@ -14,6 +15,7 @@ const ISSUE_KINDS = new Set([
   'issue-closed', 'issue-type', 'issue-format', 'issue-body', 'issue-author',
   'issue-acceptance', 'issue-blocked', 'epic-missing', 'epic-closed',
   'epic-type', 'epic-author', 'epic-acceptance', 'epic-body', 'epic-plan', 'grouping-issue',
+  'issue-baselined', 'epic-baselined',
 ]);
 
 const numberOr = (value, fallback) => (Number.isInteger(value) ? value : fallback);
@@ -78,6 +80,8 @@ export const ERROR_ROWS = [
   [/^No closing reference:|^\d+ closing references found:|^Closing reference #\d+ points to|^Issue #\d+ was not found/, 'closing-ref',
     'An ordinary PR must close exactly one open issue in this repository.',
     () => 'Edit the PR body to contain exactly one `Closes #N` for an open issue in this repository.'],
+  [/^Issue #\d+ is in the adoption baseline$/, 'issue-baselined', 'A baselined issue stays untouched until it is picked up.', () => thenRerun(PICK_UP_STEP)],
+  [/^Epic #\d+ is in the adoption baseline$/, 'epic-baselined', 'A baselined Epic approves no work until it is picked up.', () => thenRerun(PICK_UP_STEP)],
   [/^Issue #\d+ is not open$/, 'issue-closed', 'A PR cannot close an issue that is already closed.',
     (facts) => thenRerun(`Reopen issue #${issueNumber(facts)}, or change the PR to close an open issue.`)],
   [/^Issue #\d+ (?:has no issue type|has unsupported type)/, 'issue-type',
@@ -293,6 +297,22 @@ const GATE_POLICY = {
   },
 };
 
+// Read outside the policy: an exempt PR never asks it, and its merge can still close a baselined issue.
+function baselineErrors({ issue, pair, baselinedRefs = [] }) {
+  const linked = issue?.adoption === 'baselined' ? [issue.number] : [];
+  const errors = [...new Set([...linked, ...baselinedRefs])].map((number) => `Issue #${number} is in the adoption baseline`);
+  const epic = [nearestEpic(issue), pair?.issue].find((found) => found?.baselined || found?.adoption === 'baselined');
+  return epic ? [...errors, `Epic #${epic.number} is in the adoption baseline`] : errors;
+}
+
+// Drops every repair that would edit or relabel what is baselined.
+function withoutBaselinedRepairs(failures) {
+  const has = (kind) => failures.some((failure) => failure.kind === kind);
+  if (has('issue-baselined')) return failures.filter(({ kind }) => kind === 'issue-baselined' || !ISSUE_KINDS.has(kind));
+  if (!has('epic-baselined')) return failures;
+  return failures.filter(({ kind }) => kind === 'epic-baselined' || (kind !== 'issue-acceptance' && !kind.startsWith('epic-')));
+}
+
 function resolveLanding(facts, config, details) {
   const match = EPIC_HEAD.exec(facts.pr?.headRef ?? '');
   if (match) return { epic: Number(match[1]), task: null };
@@ -308,7 +328,10 @@ export function evaluateMetadata(facts, config) {
   }
   requiredPrUrl(facts);
   const legacy = evaluateWithPolicy(facts, config, GATE_POLICY);
-  const failures = legacy.errors.map((error) => errorToFailure(error, facts));
-  const result = gateResult('metadata', { failures, warnings: legacy.warnings, details: legacy.details });
+  const baseline = baselineErrors(facts);
+  const failures = withoutBaselinedRepairs([...baseline, ...legacy.errors].map((error) => errorToFailure(error, facts)));
+  // A refused PR must not read as exempt.
+  const details = baseline.length > 0 && legacy.details.startsWith('Exempt:') ? '' : legacy.details;
+  const result = gateResult('metadata', { failures, warnings: legacy.warnings, details });
   return { ...result, actions: legacy.actions, landing: resolveLanding(facts, config, legacy.details) };
 }
