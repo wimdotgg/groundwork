@@ -351,20 +351,20 @@ test('arguments: epic number, --post and --json; anything else is refused with t
   assert.deepEqual(parseArguments(['75', '--close', '--json']), { epic: 75, post: false, close: true, json: true });
   assert.deepEqual(parseArguments(['75', '--post', '--json']), { epic: 75, post: true, close: false, json: true });
   for (const argv of [[], ['x'], ['0'], ['1', '2'], ['75', '--post', '--close'], ['75', '--bogus']]) {
-    const refused = (error) => error instanceof PlanLintError && error.message === 'usage: plan-lint.mjs <epic> [--post | --close] [--json]';
+    const refused = (error) => error instanceof PlanLintError && error.message === 'usage: plan-lint.mjs <epic> [--post | --close] [--skip-non-epic] [--json]';
     assert.throws(() => parseArguments(argv), refused, argv.join(' '));
   }
 });
 
 /** Runs `main` against fixtures and returns the exit code with everything it printed. */
-async function runMain(argv, routes) {
+async function runMain(argv, routes, used = config) {
   const out = [];
   const err = [];
   const { log, error } = console;
   console.log = (line) => out.push(line);
   console.error = (line) => err.push(line);
   try {
-    const exitCode = await main(argv, {}, async () => ({ client: createFixtureClient(routes), repo: REPO, config, hotspots: [], template }));
+    const exitCode = await main(argv, {}, async () => ({ client: createFixtureClient(routes), repo: REPO, config: used, hotspots: [], template }));
     return { exitCode, out, err };
   } finally {
     Object.assign(console, { log, error });
@@ -407,7 +407,7 @@ test('main: a plain Error prints its first line, and a usage error prints the us
   } finally {
     console.error = error;
   }
-  assert.deepEqual(stderr, ['config broke', 'usage: plan-lint.mjs <epic> [--post | --close] [--json]']);
+  assert.deepEqual(stderr, ['config broke', 'usage: plan-lint.mjs <epic> [--post | --close] [--skip-non-epic] [--json]']);
 });
 
 const acceptanceTemplate = await readFile(new URL('../../.github/groundwork/templates/acceptance-comment.md', import.meta.url), 'utf8');
@@ -564,4 +564,47 @@ test('#413 AC2: conflicting labels fail a task or refuse the root; a foreign nat
   const root = (...names) => runWith(planLint, { [issueRoute(EPIC)]: ok({ number: EPIC, labels: names.map((name) => ({ name })) }) }, labelConfig);
   await assert.rejects(root('type:epic', 'type:bug'), /^Error: #500 is not an epic: issue #500 has type labels type:epic, type:bug; /);
   await assert.rejects(root('type:feature'), /^Error: #500 is not an epic$/);
+});
+
+const SKIP_ARGV = [String(EPIC), '--post', '--json', '--skip-non-epic'];
+// Only the root is served: reading sub-issues or comments, or posting, would end the run with exit 1.
+const rootOnly = (type, ...names) => ({ [issueRoute(EPIC)]: ok({ number: EPIC, type, labels: names.map((name) => ({ name })) }) });
+const postable = (routes) => ({ ...routes, [COMMENTS]: ok([]), [POST_COMMENT]: created });
+
+test('#504 AC1: with --skip-non-epic a label-marked Epic and a native Epic post the report as without it', async () => {
+  for (const routes of [labelled(planRoutes(healthyPlan())), planRoutes(healthyPlan())]) {
+    const flagged = await runMain(SKIP_ARGV, postable(routes), labelConfig);
+    assert.deepEqual([flagged.exitCode, JSON.parse(flagged.out[0]).posted], [0, 'created']);
+    assert.deepEqual(await runMain(SKIP_ARGV.slice(0, -1), postable(routes), labelConfig), flagged);
+  }
+});
+
+test('#504 AC1: --skip-non-epic passes a non-Epic with one line and posts nothing', async () => {
+  const roots = [rootOnly(null), rootOnly(null, 'area:ci'), rootOnly(null, 'type:feature'), rootOnly({ name: 'Bug' })];
+  for (const routes of roots) {
+    const { exitCode, out, err } = await runMain(SKIP_ARGV, routes, labelConfig);
+    assert.deepEqual([exitCode, out.map((line) => JSON.parse(line)), err], [0, [{ ok: true, skipped: '#500 is not an epic' }], []]);
+  }
+  const conflict = await runMain([String(EPIC), '--post', '--skip-non-epic'], rootOnly(null, 'type:epic', 'type:bug'), labelConfig);
+  assert.deepEqual([conflict.exitCode, conflict.out.length, conflict.err], [0, 1, []]);
+  assert.match(conflict.out[0], /^#500 is not an epic: issue #500 has type labels type:epic, type:bug; /);
+});
+
+test('#504 AC1: --skip-non-epic hides no other error, a run without it still refuses, and --close refuses it', async () => {
+  for (const [routes, unread] of [[{}, issueRoute(EPIC)], [rootOnly(null, 'type:epic'), subIssuesRoute(EPIC)]]) {
+    const broken = await runMain(SKIP_ARGV, routes, labelConfig);
+    assert.deepEqual([broken.exitCode, JSON.parse(broken.out[0]).ok], [1, false]);
+    assert.ok(broken.err[0].includes(unread), broken.err[0]);
+  }
+  assert.equal((await runMain([String(EPIC), '--post'], rootOnly(null), labelConfig)).exitCode, 1);
+  assert.throws(() => parseArguments(['75', '--close', '--skip-non-epic']), PlanLintError);
+});
+
+test('#504 AC1: plan-lint.yml also runs for a labelled issue without a native type, and skips only on issue events', async () => {
+  const workflow = await readFile(new URL('../../.github/workflows/plan-lint.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /types: \[opened, edited, labeled, typed\]/);
+  assert.match(workflow, /if: >-\s+github\.event_name == 'workflow_dispatch' \|\| github\.event\.issue\.type\.name == 'Epic'\s+\|\| \(!github\.event\.issue\.type && github\.event\.issue\.labels\[0\]\)\r?\n/);
+  assert.match(workflow, /SKIP_NON_EPIC: \$\{\{ github\.event_name == 'issues' && '--skip-non-epic' \|\| '' \}\}/);
+  assert.match(workflow, /plan-lint\.mjs "\$EPIC" --post --json \$\{SKIP_NON_EPIC:\+"\$SKIP_NON_EPIC"\} >/);
+  assert.equal(workflow.split('--skip-non-epic').length, 2);
 });

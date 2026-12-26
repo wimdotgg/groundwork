@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createFixtureClient } from './lib/github.mjs';
 import { loadConfig, repoRoot } from './lib/config.mjs';
 import { loadDesiredState } from './lib/settings.mjs';
+import { resolveIssueType } from './lib/issue-model.mjs';
 import { inspectLists } from './look-lists.mjs';
 import { readOnly } from './look-read.mjs';
 
@@ -17,6 +18,13 @@ const issue = (number, extra) => ({ number, labels: [], user: { login: OWNER }, 
 const orphan = (number, extra) => issue(number, { parent_issue_url: null, ...extra });
 const pull = (number, extra) => ({ number, user: { login: OWNER }, head: { ref: `b${number}`, repo: { full_name: TARGET } }, ...extra });
 const many = (make) => Array.from({ length: 101 }, (_, index) => make(index + 1));
+const carry = (...names) => names.map((name) => ({ name }));
+const resolvedTypes = (rows) => rows.issues.map((row) => row.split(' | ')[2].replace('resolved type: ', ''));
+const twoLabels = (number, names) => ({ blocks: false, what: `issue #${number} has type labels ${names}`, why: 'the scripts want exactly one type label',
+  by: 'owner', next: `open ${WEB}/issues/${number} and keep one type label` });
+const looseLabel = (name, configured, numbers) => ({ blocks: false, what: `label "${name}" differs from "${configured}" only in case, on ${numbers}`,
+  why: 'label names must match exactly, so these issues get no type from it', by: 'owner',
+  next: `rename it at ${WEB}/labels to "${configured}", or use "${name}" in --type-label and issueTypeLabels` });
 
 function pages(path, items, { query = {}, key } = {}) {
   const at = (extra) => `GET ${path}?${new URLSearchParams({ ...query, ...extra })}`;
@@ -66,7 +74,7 @@ test('AC1: issue rows keep type, fallback, labels, parent, trust and baseline', 
   const row = (number, fields, author = `"${OWNER}" | trusted: yes`) => `#${number} | ${fields} | author: ${author} | baseline eligible: yes`;
   assert.deepEqual(rows.issues, [
     row(1, 'native type: "Bug" | resolved type: "Bug" | labels: ["a", "z"] | parent: #900'),
-    row(2, 'native type: none | resolved type: "Feature" | labels: ["Type:Feature"] | parent: none', '"dependabot[bot]" | trusted: no'),
+    row(2, 'native type: none | resolved type: none | labels: ["Type:Feature"] | parent: none', '"dependabot[bot]" | trusted: no'),
     row(3, 'native type: "none" | resolved type: "none" | labels: [] | parent: "other/repo#5"'),
     row(4, 'native type: none | resolved type: none | labels: [] | parent: #7'),
     row(5, 'native type: none | resolved type: none | labels: [] | parent: "other/repo#7"'),
@@ -75,15 +83,35 @@ test('AC1: issue rows keep type, fallback, labels, parent, trust and baseline', 
   assert.deepEqual(unreadable, []);
 });
 
-test('AC4: labels that map to two types make the issue ambiguous', async () => {
-  const carry = (...names) => names.map((name) => ({ name }));
+test('#504 AC5: two mapped labels make the issue ambiguous, of two types or of one', async () => {
   const typeLabels = { one: 'Chore', two: 'Bug', also: 'Chore' };
-  const both = carry('one', 'two');
+  const both = carry('two', 'one');
   const issues = [issue(1, { labels: both }), issue(2, { labels: carry('one', 'also') }), issue(3, { labels: both, type: { name: 'Spike' } })];
   const { rows, findings } = await inspect({ issues, labels: carry('one', 'two', 'also'), typeLabels });
-  assert.deepEqual(rows.issues.map((row) => row.split(' | ')[2]), ['resolved type: ambiguous', 'resolved type: "Chore"', 'resolved type: "Spike"']);
-  assert.deepEqual(findings, [{ blocks: false, what: 'issue #1 has labels for the types "Bug" and "Chore"', why: 'Look cannot choose between them',
-    by: 'owner', next: `open ${WEB}/issues/1 and keep the labels of one type only` }]);
+  assert.deepEqual(resolvedTypes(rows), ['ambiguous', 'ambiguous', '"Spike"']);
+  assert.deepEqual(findings, [twoLabels(1, '"one", "two"'), twoLabels(2, '"also", "one"')]);
+});
+
+test('#504 AC5: only an exact label gives the type; one that differs in case is reported once with all its issues', async () => {
+  const typeLabels = { 'type:bug': 'Bug', 'type:chore': 'Chore' };
+  const issues = [issue(3, { labels: carry('Type:Bug') }), issue(1, { labels: carry('Type:Bug', 'type:chore') }), issue(2, { labels: carry('type:bug') }),
+    issue(4, { labels: carry('TYPE:CHORE') }), issue(5, { labels: carry('Type:Bug'), type: { name: 'Spike' } })];
+  const { rows, findings } = await inspect({ issues, typeLabels });
+  assert.deepEqual(resolvedTypes(rows), ['"Chore"', '"Bug"', 'none', 'none', '"Spike"']);
+  assert.deepEqual(findings, [looseLabel('TYPE:CHORE', 'type:chore', '#4'), looseLabel('Type:Bug', 'type:bug', '#1, #3')]);
+});
+
+test('#504 AC5: every resolved type is the one resolveIssueType gives', async () => {
+  const issueTypeLabels = { a: 'Bug', b: 'Chore', c: 'Chore' };
+  const sets = [[], ['a'], ['b'], ['A'], ['x'], ['a', 'x'], ['a', 'A'], ['a', 'b'], ['b', 'c']];
+  const issues = sets.map((names, index) => issue(index + 1, { labels: carry(...names) }));
+  const expected = issues.map((one) => {
+    try {
+      const type = resolveIssueType(one, { issueTypeLabels });
+      return type === null ? 'none' : JSON.stringify(type);
+    } catch { return 'ambiguous'; }
+  });
+  assert.deepEqual(resolvedTypes((await inspect({ issues, typeLabels: issueTypeLabels })).rows), expected);
 });
 
 test('AC1: PR rows say who needs outsider handling; one finding names each group', async () => {
