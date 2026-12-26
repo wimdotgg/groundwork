@@ -1,0 +1,289 @@
+@@ 397 [touches]
+- `scripts/gate/metadata.test.mjs`
+- `docs/overhaul/gates/stage-6d.md`
+====
+- `scripts/gate/metadata.test.mjs`
+- `scripts/gate/metadata.mjs`
+- `scripts/ci/pr-size.mjs`
+- `scripts/ci/pr-size.test.mjs`
+- `scripts/ci/test-integrity.mjs`
+- `scripts/ci/fixtures/pr-metadata.json`
+- `scripts/ci/check-results.mjs`
+- `scripts/ci/check-results.test.mjs`
+- `scripts/ci/fixtures/check-results.json`
+- `scripts/groundwork/check.test.mjs`
+- `scripts/groundwork/stubs/setup.test.mjs`
+- `scripts/groundwork/repository-files.test.mjs`
+- `scripts/groundwork/install-tree.mjs`
+- `scripts/groundwork/install-tree.test.mjs`
+- `scripts/lib/adoption.test.mjs`
+- `scripts/look-files.test.mjs`
+- `.github/groundwork/labels.json`
+- `.github/groundwork/config.json`
+- `.claude/skills/groundwork-planner/SKILL.md`
+- `.claude/skills/groundwork-worker/SKILL.md`
+- `docs/plans/README.md`
+- `AGENTS.md`
+- `docs/overhaul/gates/stage-6d.md`
+@@end
+
+@@ 397 [size]
+Size: about 1,350 changed lines in 9 files, dominated by the fixture deletion.
+====
+Size: about 2,200 changed lines in 28 files of code and tests, about 200 more in the guides, `plan-lint` and the gate record. About 1,850 of them are deletions, half of that two fixtures. Both limits (400 lines, 20 files) need the owner's exception.
+@@end
+
+@@ 397 [depends]
+Depends on / unlocks: depends on #432 and #564; unlocks #434.
+====
+Depends on / unlocks: depends on #431 (it closes stage 6C) and #564; unlocks #434.
+@@end
+
+@@ 397 [ac8]
+verifies `#345` closed as completed after `#432`
+====
+verifies `#345` closed as completed by `#431`
+@@end
+
+@@ 397 [ac6]
+The PR body lists the protected-label workflow, `scripts/ci/protected-labels.mjs`, its test, and its fixture under **Deleted files**, apart from changed-line counts. The owner records size and integrity exceptions naming those deletions only, never an owner label.
+====
+The PR body lists every deleted file under **Deleted files** (the workflows `protected-labels.yml` and `pr-metadata.yml`, and `protected-labels` and `check-results` with their tests and fixtures) and every file with fewer tests under **Fewer tests**, apart from changed-line counts. The owner records one size exception and an integrity exception for each file that Gate refuses, never an owner label.
+@@end
+
+@@ 397 [note]
+See Context parts 01, 06 and 07.
+- Old text here: "depends on #433; unlocks #434."
+====
+See Context parts 01, 06 and 07.
+- Old text here: "depends on #433; unlocks #434."
+
+**Amended 2026-12-26, what the clean-up meets** (coordinating session, under the owner's delegation, D-147)
+- **The PR has these commits:** the gate record; the jobs and files of the old checks; the old policy, the command lines and `no-issue`; `plan-lint --close` (D-59); the guides. The second and third are written as scripts: `drafts/stage-6d/tools/397-a.mjs` and `397-b.mjs` on `drafts/334`. They name every place that no longer fits.
+- `scripts/groundwork/check.test.mjs` and `stubs/setup.test.mjs` go with #436. The tests in them of files that stay (rulesets, merge settings, `ci.yml`, `gate-sweep.yml`, the stubs) move here to `scripts/groundwork/repository-files.test.mjs`, unchanged. Otherwise #436 would delete the only proof of them.
+- `scripts/look-files.test.mjs` opens `admin-run.yml` of this repository, so #434 would leave a red suite. That one word goes here; the file never reached a project.
+- `check-results.mjs` with its test and fixture goes with the job `Check`; nothing else runs it.
+- `pr-size.mjs` judges Epic pairs with the old policy and asks for the label `accepted`. It asks for the pair contract only; Gate adds the plan.
+- `KIT_PATHS` in `scripts/kit-update.mjs` keeps `pr-metadata.yml` and `protected-labels.yml`: these rows are what deletes the files in a project.
+- **AC10 also counts** every project that still has to do "Gate in a project" in `docs/setup.md`: it needs `apply-settings`, which leaves `main` with #440. Each one has finished it, or has a decision of its own.
+- **The start of a new project (D-92):** after #436 the only way in is Look, install and On. Until On, a project keeps its own rules; `gw on` refuses to write ours until Gate has passed a PR there. So no rule of ours ever names a removed job, and `on.test.mjs` ("Gate has passed none") proves it. Between this task and #440 nobody starts a project from `epic/334`.
+- The live Actions policy `protected-labels-events` stays on GitHub after the file is gone. The owner deletes it by hand under Settings, Actions, Policies after #440.
+- Old texts: "about 1,350 changed lines in 9 files, dominated by the fixture deletion"; "depends on #432 and #564"; "after `#432`"; AC6 named only the four files of the protected labels.
+@@end
+
+@@ 434 [note]
+Read AC4 so: the PR test summary names these three among the seven deleted paths, apart from the result of the suite that stays. The criterion itself is unchanged.
+====
+Read AC4 so: the PR test summary names these three among the seven deleted paths, apart from the result of the suite that stays. The criterion itself is unchanged.
+
+**Amended 2026-12-26, sizes and names that stay** (coordinating session, under the owner's delegation, D-147)
+- **Base and target are `epic/334`,** as in every task of this stage. Where this issue says `origin/main` or "current `main`", read `origin/epic/334`; only #440 goes to `main`.
+- **Before the claim:** #397 has taken `admin-run.yml` out of `scripts/look-files.test.mjs`. The script refuses otherwise.
+- Run `drafts/stage-6d/tools/434.mjs CHECKOUT 1`, commit, then `2`. On `epic/334` db512a5: 2,888 and 3,693 deleted lines, 19 files. Every import is free; the suite is green after each commit.
+- AC3 and AC9 allow these names in files that stay; their own tasks remove them: `.claude/settings.json` (two deny rules), `scripts/look-tree.mjs` with its test, `CONTROL_PATHS` and CODEOWNERS (#437), two comments in `gate-rules.mjs` (#437), and the files that #436 deletes. In `scripts/kit-update.mjs` the row `scripts/admin/` stays for good: it deletes the folder in the projects. In tests the names are data.
+- Old text in AC9: "no hits may remain in an executable file" (order in the PR, D-131) means: none but these.
+- Old text: "Lands on: `main`. All Stage 6D tasks use ordinary reviewed `main` PRs because these large deletions need individual owner exceptions."
+@@end
+
+@@ 436 [note]
+"blocked by #435; unlocks #437 together with #434" and "This is the third sequential deletion PR".
+====
+"blocked by #435; unlocks #437 together with #434" and "This is the third sequential deletion PR".
+
+**Amended 2026-12-26, sizes and what has to be gone before** (coordinating session, under the owner's delegation, D-147)
+- **Base and target are `epic/334`,** as in every task of this stage. Where this issue says `origin/main` or "current `main`", read `origin/epic/334`; only #440 goes to `main`.
+- It stays a pure deletion: `drafts/stage-6d/tools/436.mjs`. On `epic/334` db512a5 with #397 before it: 6,196 lines in 22 files.
+- **Before the claim:** `check.test.mjs` holds no test of a file that stays, and `stubs/setup.test.mjs` none of the other stubs. #397 moves them. The script refuses otherwise.
+- AC4 finds the names `apply-settings` and `bootstrap` in `gate-rules.mjs`, `gate/drift.test.mjs` and `lib/settings.test.mjs`: comments and one test that forbids the word. No import.
+- After this PR some functions have no caller. #437 and #440 remove them; do not add them here.
+- For the note about Look: `look-tree.mjs` leaves out the whole folder `scripts/groundwork/` and takes from the stubs only `verify`, `README.md`, `docs/` and `deploy/`. The setup stubs were never in its list, so the project files stay the same.
+- Old text: "Lands on: `main`. This is the second sequential deletion PR, after #434, and receives its own current-head second-agent review and owner approval."
+@@end
+
+@@ 437 [scope]
+- Remove only obsolete admin/wizard paths from `CONTROL_PATHS` and CODEOWNERS, updating their tests and comments.
+====
+- Remove only obsolete admin/wizard paths from `CONTROL_PATHS` and CODEOWNERS, updating their tests and comments, and the copy of that list in Look.
+- Take out what else still names the removed parts: two deny rules, the inbox section, one sentence in the project README, one comment in `release-please.yml`.
+- Remove the code that only the removed runners called, in `gate-rules.mjs` and `bootstrap-tree.mjs`.
+@@end
+
+@@ 437 [touches]
+- `.github/CODEOWNERS`
+- `.github/groundwork/config.json`
+- `.github/groundwork/settings.json`
+====
+- `.github/CODEOWNERS`
+- `.github/groundwork/config.json`
+- `.github/groundwork/settings.json`
+- `.github/workflows/release-please.yml`
+- `.claude/settings.json`
+- `scripts/groundwork/gate-rules.mjs`
+- `scripts/groundwork/gate-rules.test.mjs`
+- `scripts/groundwork/stubs/README.md`
+- `scripts/lib/settings.test.mjs`
+- `scripts/look-tree.mjs`
+- `scripts/look-tree.test.mjs`
+- `scripts/human/inbox.mjs`
+- `scripts/human/inbox.test.mjs`
+@@end
+
+@@ 437 [ac3]
+the agent and keeper App entries, and every unrelated trust rule
+====
+the agent and keeper App entries (the keeper is `apps.release`), and every unrelated trust rule
+@@end
+
+@@ 437 [ac7]
+cover all five Touches files
+====
+cover all Touches files, and the owner's integrity exception names the two test files with fewer tests
+@@end
+
+@@ 437 [size]
+Size: about 300 changed lines in 5 files.
+====
+Size: about 390 changed lines in 15 files, within both limits.
+@@end
+
+@@ 437 [note]
+See Context part 06, Stage 6D.
+====
+See Context part 06, Stage 6D.
+
+**Amended 2026-12-26, more files name the removed parts** (coordinating session, under the owner's delegation, D-147)
+- **Base and target are `epic/334`,** as in every task of this stage. Where this issue says `origin/main` or "current `main`", read `origin/epic/334`; only #440 goes to `main`.
+- `drafts/stage-6d/tools/437.mjs` and `437-b.mjs` make the change; the suite is green after each.
+- `lib/settings.test.mjs` took the environment `admin` from the shipped settings, so it fails without a change; it gets its own data.
+- Look keeps its own copy of `CONTROL_PATHS` (note of 2026-12-26 in #436): both lists change together.
+- The tests of `gate-rules.mjs` asked through a function that goes, so they ask `countUnpassed` and `assertKeeper` directly. #416 exports both, so it has to be merged before.
+- Old texts: "about 300 changed lines in 5 files"; Touches had the first five files; AC7 "cover all five Touches files", its verification "with the five Touches paths"; Risk "restore the five previous file versions"; "Lands on: `main`. The five-file PR gets separate-session current-head review and owner CODEOWNERS approval."
+@@end
+
+@@ 438 [touches]
+- `docs/spec.md`
+- `README.md`
+- `AGENTS.md`
+====
+- `docs/spec.md`
+- `docs/workflow.md`
+- `README.md`
+- `AGENTS.md`
+@@end
+
+@@ 438 [size]
+Size: about 300 changed lines in 5 files.
+====
+Size: about 900 changed lines in 6 files, most of them deletions, so it needs the owner's size exception.
+@@end
+
+@@ 438 [note]
+See Context parts 02, 05, and 06.
+====
+See Context parts 02, 05, and 06.
+
+**Amended 2026-12-26, how much text it is** (coordinating session, under the owner's delegation, D-147)
+- The list of the sentences, per file and with the task that makes each wrong: `drafts/stage-6d/texts.md`; make it new with `tools/texts.mjs`.
+- Whole parts go or are written new: `docs/setup.md` Part 1, Part 2 and "Gate in a project"; `docs/adopt.md` from "The older way: bootstrap with `adopt`" to the end; spec 12, 14.1 to 14.4 and the admin modules in 13 and 13.1.
+- **The new way names what the removed runners did:** the owner sets the repository, security and Actions settings, the environments `release` and `production`, and the variables `GROUNDWORK_READY` and `DEPLOY_ENABLED`; the drift report shows what is missing. Without `GROUNDWORK_READY` a new project never gets a release PR, and no guide of the new way says so today.
+- The guide of #419 may point to `scripts/groundwork/stubs/setup/epic.md` for the first Epic of a project. That file is gone since #436; name `.github/groundwork/templates/epic.md`.
+- The sentences about the old checks and the protected labels are corrected in #397, the ones about `accepted` and `legacyEpics` in #440.
+- Old text: "about 300 changed lines in 5 files".
+@@end
+
+@@ 440 [touches]
+- `scripts/gate/metadata.test.mjs`
+- `docs/overhaul/README.md`
+====
+- `scripts/gate/metadata.test.mjs`
+- `scripts/gate/judge.mjs`
+- `scripts/gate/judge.test.mjs`
+- `scripts/gate/landing.mjs`
+- `scripts/gate/landing.test.mjs`
+- `scripts/gate/read-epic.mjs`
+- `scripts/gate/read-epic.test.mjs`
+- `scripts/gate/sync-lane.test.mjs`
+- `scripts/ci/pr-metadata.mjs`
+- `scripts/ci/pr-metadata.test.mjs`
+- `scripts/ci/pr-size.test.mjs`
+- `scripts/ci/fixtures/pr-metadata.json`
+- `scripts/agent/next.mjs`
+- `scripts/agent/next.test.mjs`
+- `scripts/agent/release.test.mjs`
+- `scripts/agent/resume.test.mjs`
+- `scripts/human/inbox.mjs`
+- `scripts/human/inbox.test.mjs`
+- `scripts/human/status.mjs`
+- `scripts/kit-update.mjs`
+- `scripts/kit-update.test.mjs`
+- `scripts/groundwork/bootstrap-tree.test.mjs`
+- `scripts/groundwork/install-tree.test.mjs`
+- `scripts/lib/settings.mjs`
+- `scripts/lib/settings.test.mjs`
+- `scripts/lib/templates.test.mjs`
+- `scripts/look-lists.test.mjs`
+- `.claude/skills/groundwork-planner/SKILL.md`
+- `.claude/skills/groundwork-triage/SKILL.md`
+- `docs/spec.md`
+- `docs/adopt.md`
+- `docs/plans/README.md`
+- `AGENTS.md`
+- `docs/overhaul/README.md`
+@@end
+
+@@ 440 [size]
+- Size: about 250 changed lines of its own in up to 10 files, plus the aggregate landing.
+====
+- Size: about 680 changed lines of its own in 34 files of code and tests, and about 60 in the guides, plus the aggregate landing.
+@@end
+
+@@ 440 [note]
+- Add these five files to Touches at the claim: `01-goal-and-decisions.md`, `06-stages-and-changeover.md`, `07-live-probes.md`, `08-defects-and-dispositions.md` and `09-platform-facts-and-rejected-ideas.md`.
+====
+- Add these five files to Touches at the claim: `01-goal-and-decisions.md`, `06-stages-and-changeover.md`, `07-live-probes.md`, `08-defects-and-dispositions.md` and `09-platform-facts-and-rejected-ideas.md`.
+
+**Amended 2026-12-26, what still builds on the label** (coordinating session, under the owner's delegation, D-147)
+- `drafts/stage-6d/tools/440.mjs` changes the code, `440-tests.mjs` the tests. Before the second, about 240 tests fail: their helpers made an Epic ready with `accepted` and `legacyEpics`. They get an approved plan there.
+- The triage skill rules an Epic out when it carries the label or has a plan (lines 31 and 70). Only the plan decides after this task.
+- No cut: the landing needs the owner's size and integrity exceptions anyway, and they cover this too.
+- With the list, the landing from `issue/L` goes, so `landing.task`, `ownerExceptions` in the facts of the metadata rule and the row `owner-exceptions` go as well. This PR itself is judged by the Gate of `main`, which still has them.
+- After this merge `inbox` and `gw status` list #334 as an Epic without an approved plan until the owner closes it. That is expected.
+- The guides: `drafts/stage-6d/texts.md`, group #440.
+- Old texts: "about 250 changed lines of its own in up to 10 files"; Touches had ten files.
+@@end
+
+@@ 434 [lands]
+- Lands on: `main`. All Stage 6D tasks use ordinary reviewed `main` PRs because these large deletions need individual owner exceptions.
+====
+- Lands on: `epic/334`. All Stage 6D tasks up to #438 collect there, and the owner gives the exceptions on this PR.
+@@end
+
+@@ 436 [lands]
+- Lands on: `main`. This is the second sequential deletion PR, after #434, and receives its own current-head second-agent review and owner approval.
+====
+- Lands on: `epic/334`. This is the second sequential deletion PR, after #434. The owner gives the exceptions on this PR.
+@@end
+
+@@ 437 [lands]
+- Lands on: `main`. The five-file PR gets separate-session current-head review and owner CODEOWNERS approval.
+====
+- Lands on: `epic/334`. The PR gets the owner's integrity exception on its current head; the owner approves the protected paths again at #440.
+@@end
+
+@@ 437 [verify-ac7]
+with the five Touches paths, and confirm
+====
+with the paths in Touches, and confirm
+@@end
+
+@@ 437 [risk]
+to restore the five previous file versions
+====
+to restore every changed file
+@@end
+
+@@ 438 [verify-ac6]
+over the five changed files
+====
+over the changed files
+@@end

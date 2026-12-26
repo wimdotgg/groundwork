@@ -26,6 +26,7 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `issue-419` | evidence of On, closes stage 6A | reviewed, with marked gaps |
 | `issue-425` | settings drift report | reviewed |
 | `issue-426` | landing, switch and release: #426, #613, #389, #427 | papers ready |
+| `stage-6d` | clean-up: #397, #434, #436, #437, #438, #440 | rehearsed; scripts are drafts, texts only listed |
 
 In each: `README.md` first; `criteria.md` is a copy of the live issue's criteria from 2026-12-26 about 10:00Z.
 

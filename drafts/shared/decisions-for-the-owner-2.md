@@ -1,10 +1,10 @@
-# Decisions made for you on epic #334 (D-43 to D-146)
+# Decisions made for you on epic #334 (D-43 to D-147)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
 - Nothing here was switched on, no setting was changed, and your login was not used.
-- State on 2026-12-26T22:23Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
+- State on 2026-12-26T22:51Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
 
 ## Worth a second look
 
@@ -154,6 +154,11 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
   - The hourly release step is switched on last, after the new version is out (#427). If its test in the practice repository failed, it stays off and you go on merging releases by hand.
   - If the landing is ever taken back, that step back must never be copied into the epic's branch, because it would delete the work there. The texts say so.
 - D-117: the draft of the hourly release step (#406) is accepted. It runs at minute 47 and merges a release only when the release notes are complete. If GitHub refuses the merge, you see a red run but get no alert. Existing projects do not get this step automatically.
+- D-147: how the last stage takes the old parts out, after every deletion was tried in a copy. The order stays #397, #434, #436, #437, #438, #440.
+  - Taking out the old checks (#397) stays one pull request, and you are asked once for both labels: the stage has no place for a second task, and a cut would cost you another visit. Before anything goes, eight tests of files that stay move to a new place, so that no proof is lost. One test that would have become weaker is made strict again.
+  - Rewriting the guides (#438) is one pull request too, about 900 lines, most of them deleted, with a size exception. The guides then also say who switches on releases in a new project (the variable `GROUNDWORK_READY`): you do, because the program that did it goes away.
+  - The repository check has to learn the new lines of our own hourly run (#409). Otherwise it takes that run for one that deploys, and no project could switch groundwork on.
+  - What you will be asked for, always with a list of what goes and where it is proven afterwards: in #397, #434 and #436 an exception for the size and one for deleted tests; in #437 one for two test files; in #438 one for the size; in the last landing #440 both, and your approval.
 - D-118: the tidying of old settings (#423) waited for two tasks it did not need. It went first, and three others followed it.
 - D-121: the drill of #392 worked. Gate judged a Dependabot pull request there as an ordinary one, and rightly: a label is missing in the practice repository, and an agent adds it. Before the landing (#426) the finished work goes through GitHub's security scan once in the practice repository, so that nothing new shows up at your approval.
 - D-110: the hourly sweep does not merge the parts of an epic, because closing a part needs a step the App cannot do. The visit for #401 answers three more questions: whether the App needs the right to change workflow files, what GitHub writes when a merge has no text, and whether your approval survives an update by the App. A fourth is answered by GitHub's documentation: the setting that asks for an extra approval does nothing while a rule requires no approval, as ours do. If the App needs that right, giving it is your choice at the switch-on (#389).
@@ -180,4 +185,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-147.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-148.

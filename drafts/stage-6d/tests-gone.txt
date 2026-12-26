@@ -1,0 +1,557 @@
+
+## 397 scripts/ci/protected-labels.test.mjs: 0 declarations
+  uses survivor scripts/lib/github.mjs: createFixtureClient
+  uses survivor scripts/lib/config.mjs: loadConfig, repoRoot
+  reads: repoRoot(import.meta.url) | new URL('../lib/fixtures/config-root/' | new URL('./fixtures/protected-labels.json'
+
+## 436 scripts/groundwork/bootstrap.test.mjs: 61 declarations
+  uses survivor scripts/lib/github.mjs: GitHubError, createFixtureClient
+  uses survivor scripts/lib/settings.mjs: SettingsError
+  uses survivor scripts/groundwork/bootstrap-tree.mjs: adoptTreeEntries, buildBootstrapTree, contentPaths, settingsFiles
+  - L13 bootstrap identity
+  - L18 validateArgs accepts a printable description up to the limit
+  - L45 validateArgs rejects ${name}
+  - L49 CONTROL_READ_PERMISSIONS is a contents read grant
+  - L225 AC1 a fresh run reads the control repo under the read grant, creates under the create grant, then writes in 14.2 order
+  - L256 AC1 each token grant is minted once and ctx carries no client of its own
+  - L263 AC2 a foreign target fails with zero writes and no grant beyond the control read
+  - L270 AC2 a fresh target skips creation and still commits
+  - L279 AC2 an ours target takes the tag from kit-version.txt and makes no commit
+  - L291 AC2 a run that fails at the settings step and reruns creates no second repository, commit or epic
+  - L306 AC2 the control repository is refused inside run before any token is minted
+  - L315 AC4 settings are read from the built tree written through writeSettings, and no label is written but the size labels
+  - L327 AC4 the bootstrap commit holds the same settings files the run applies
+  - L336 AC5 the summary lists every pass 1 step with its result and the tag
+  - L346 #564 AC1 a new project gets the old required checks, and the summary says why
+  - L358 AC8 the last step lists labels again and deletes the defaults GitHub seeded meanwhile
+  - L377 issue and blob creations are paced through the injected sleep
+  - L383 a bad description in INPUT_ARGS fails before any token is minted
+  - L394 a missing release value fails before any token is minted
+  - L404 a broken setup template fails before the repository or any other write
+  - L429 AC1 an ours run refuses on an accepted setup epic before any write and names apply-settings
+  - L436 AC2 an ours run refuses on a closed setup epic before any write and names apply-settings
+  - L443 AC3 an ours run resumes on an open unaccepted setup epic and on none
+  - L450 a fresh run is not refused by an accepted setup epic
+  - L455 an ours run whose setup-epic marker was planted by another login fails the author check before any write
+  - L535 AC2 plan without the opt-in makes no call and adds nothing
+  - L541 AC2 plan lists every failing and reported row of a foreign target from GET calls only
+  - L556 AC2 plan marks a ${name} as a failing row and still lists the reported rows
+  - L563 AC3 apply with a ${name} names the row and stops before any write call or target grant
+  - L584 #306 AC2 AC3 AC4 ${name} is no collision, in plan and in apply
+  - L629 #274 AC1 AC2 AC4 apply merges the kit over the target tree at the pinned head, keeping project files
+  - L648 #274 adopt creates the missing kit labels before the commit and updates or deletes project labels only after the ref update
+  - L661 #274 adopt creates only the kit labels the target lacks and changes a held one only after the ref update
+  - L679 #274 adopt with a release tree whose settings fail validation refuses before any write
+  - L686 #274 a main that moves after the label create refuses the commit and leaves every project label unchanged
+  - L695 #274 AC4 apply refuses before any write, label sync included, when main moved after the preflight read
+  - L702 #274 a main that moves during the blob posts refuses the ref update with the same rerun advice
+  - L708 #274 the plan reports a license-like file as kept and a missing one as left to the repository owner
+  - L716 #274 AC3 a colliding workflow path makes apply refuse before any write, naming the path
+  - L724 adopt on an absent or fresh target is refused in plan and in apply before any write
+  - L735 adopt on an ours target resumes as usual
+  - L742 AC2 a long row keeps its count within the rendered fact length
+  - L750 plan turns a missing or malformed labels.json into a problem instead of a crash
+  - L759 AC2 every plan fact fits the 200-character render limit for a 100-character repository name
+  - L770 #274 a long default branch name is capped so its fact keeps ", must be main"
+  - L792 #300 AC1 plan lists every repository ruleset with enforcement and target, uncut, from GET calls only
+  - L805 #300 AC2 the protected main row names a classic branch protection rule
+  - L810 #300 AC2 the protected main row names the branch rulesets when no classic rule is set
+  - L823 #300 AC3 apply with replaceRulesets equal to the live names proceeds and deletes those rulesets
+  - L837 #300 AC3 apply with ${name} refuses before any write call, naming the difference
+  - L843 #300 AC3 apply without replaceRulesets proceeds on a target with no repository ruleset
+  - L874 #301 an ours rerun refuses before any ruleset write when an undeclared ruleset is not named
+  - L880 #301 an ours rerun without adopt refuses the same way
+  - L886 #301 an ours rerun deletes an undeclared ruleset the owner named
+  - L895 #301 a ruleset added after the adopt check in the same run stops the rulesets step and is not deleted
+  - L904 #301 plan on an ours target with adopt lists the repository rulesets again
+  - L913 #301 replaceRulesets [] proceeds on a target with none and refuses against live rulesets
+  - L922 #301 long and non-ASCII ruleset names render uncut and copyable within the fact limit
+  - L931 #301 the protected main row names a lone long ruleset and skips disabled ones
+  - L955 #301 refusals with a 200-character name keep the reason and advice within the first 200 characters
+  - L975 #301 the apply summary prints ruleset names as escaped literals in one code span
+
+## 436 scripts/groundwork/bootstrap-repo.test.mjs: 31 declarations
+  uses survivor scripts/lib/github.mjs: GitHubError, createFixtureClient
+  uses survivor scripts/lib/settings.mjs: SettingsError, rulesetNameLiteral
+  - L57 AC1 latestReleaseTag throws without a v* tag and makes no write call
+  - L63 AC1 latestReleaseTag compares tags numerically and ignores other refs
+  - L75 AC10 resolveTagCommit returns the commit of a lightweight tag
+  - L80 AC10 resolveTagCommit dereferences an annotated tag to its commit
+  - L89 AC10 resolveTagCommit throws when the tag points at something other than a commit
+  - L94 AC10 readReleaseTree reads the tree by commit SHA, keeps blobs and throws on a truncated tree
+  - L109 readBlobTexts decodes UTF-8 blobs and rejects a path outside the tree
+  - L137 AC2 inspectRepo returns absent on 404
+  - L141 AC2 inspectRepo returns fresh for the one-commit auto_init state by the admin bot
+  - L145 AC2 inspectRepo compares the commit author through sameLogin
+  - L150 AC2 inspectRepo returns ours when kit-version.txt exists, even off main
+  - L167 AC2 inspectRepo returns foreign for ${name}
+  - L171 AC2 readKitVersion returns the pinned tag and rejects other content
+  - L209 AC3 createRepo makes one call with the restricted token when it succeeds
+  - L226 AC5 createRepo throws a 403 after one mint, with no installation-wide retry
+  - L230 AC5 createRepo throws a 404 after one mint, with no installation-wide retry
+  - L234 AC5 createRepo throws a 422 after one mint
+  - L238 AC5 createRepo throws a non-GitHub error after one mint
+  - L264 readBlobContents reads control blobs for sha entries only, as base64 without line breaks
+  - L274 AC4 commitBootstrapTree creates each kept blob in the target, paced by sleep
+  - L300 AC4 commitBootstrapTree writes nothing when kit-version.txt is already on main
+  - L308 commitBootstrapTree throws SettingsError when a created blob sha differs from the control sha, before any tree write
+  - L315 commitBootstrapTree throws SettingsError, not TypeError, when blobs is missing
+  - L320 readBlobContents throws SettingsError for a control blob response without content
+  - L326 commitBootstrapTree throws SettingsError for a sha entry without base64 and creates no tree
+  - L352 #309 AC1 a first name over the list budget shows cut, then the count of the rest
+  - L376 #309 AC2 the protected main row names only active rulesets
+  - L390 #421 AC1 the library literal equals the legacy apply-settings literal
+  - L394 #421 AC1 ruleset rows print exact literals and split a long one into parts that parse back
+  - L406 #421 AC1 replaceRulesets refusals and the protected main row print exact literals
+  - L423 #421 open issues are counted with issue-format syntax validation
+
+## 436 scripts/groundwork/bootstrap-pass2.test.mjs: 24 declarations
+  uses survivor scripts/lib/github.mjs: GitHubError, createFixtureClient
+  uses survivor scripts/lib/settings.mjs: SettingsError
+  reads: REAL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..') | REAL_ROOT, '.github', 'groundwork'), directory, { recursive: true })
+  - L94 identity and validateArgs
+  - L102 AC1: the stub and a missing scripts/verify fail before any write
+  - L115 readVerifyState tells stub, real and missing apart
+  - L122 AC2: default setup, then the run wait, then one ruleset PUT that keeps every rule
+  - L142 R6: a response without content (directory or over 1 MB) is unreadable and refuses
+  - L154 R1: a live rule with reordered and extra keys is present and writes nothing
+  - L162 R2: only the default-setup CodeQL run counts
+  - L171 R5: enableDefaultSetup writes once, reads back, and throws when it never configures
+  - L181 R5: DEPLOY_ENABLED with another value is patched
+  - L189 R7: no secrets means no checklist lines
+  - L193 AC2: withCodeScanningRule replaces an existing rule and throws without a desired one
+  - L200 AC2: a project main.json without code_scanning stops before any write
+  - L207 AC3: deploy none writes no variable
+  - L216 AC3: deploy scripts sets DEPLOY_ENABLED and lists the production secrets
+  - L225 AC3: deployChecklist names the page and each secret
+  - L231 AC4: no completed CodeQL run within the bound fails with no ruleset write
+  - L238 AC4: a CodeQL conclusion other than success fails with no ruleset write
+  - L247 waitForFirstCodeqlRun sleeps between polls until the run appears
+  - L261 AC5: a rerun after success writes nothing
+  - L273 addCodeScanningRule reports added, then present
+  - L281 waitForFirstCodeqlRun matches the default-setup run by path, whatever its name
+  - L289 AC1, AC3: waitForFirstCodeqlRun finds the setup run on page 2 behind 100 other dynamic runs in two calls
+  - L300 AC3: waitForFirstCodeqlRun reads at most a bounded number of pages per poll
+  - L310 waitForFirstCodeqlRun asks for dynamic runs only, a full page, so issue-event runs cannot push it out
+
+## 436 scripts/groundwork/setup-epic.test.mjs: 24 declarations
+  uses survivor scripts/lib/github.mjs: GitHubError, createFixtureClient
+  uses survivor scripts/lib/settings.mjs: SettingsError
+  - L45 parseSetupTemplates fills placeholders and returns epic and tasks (AC1)
+  - L64 parseSetupTemplates leaves no placeholder from the templates behind (AC1)
+  - L70 parseSetupTemplates rejects a missing epic title (AC1)
+  - L74 parseSetupTemplates rejects a missing title on a task (AC1)
+  - L78 parseSetupTemplates rejects an unknown type (AC1)
+  - L82 parseSetupTemplates rejects a missing size (AC1)
+  - L86 parseSetupTemplates rejects an invalid size (AC1)
+  - L90 parseSetupTemplates rejects a blocker that names no task (AC1)
+  - L94 parseSetupTemplates rejects a missing epic file
+  - L100 parseSetupTemplates accepts CRLF text
+  - L105 parseSetupTemplates rejects two files with the same task number
+  - L109 parseSetupTemplates rejects a task that blocks itself
+  - L161 openSetupEpic creates the epic, typed tasks, links and blockers on a fresh repo (AC2, AC4)
+  - L190 openSetupEpic pauses 12 seconds between creations (R3)
+  - L197 openSetupEpic on a rerun creates only the missing task and the links it lacks (AC3)
+  - L215 openSetupEpic links issues that exist without links, as after a failed first link (R1)
+  - L225 openSetupEpic resumes after the first link request failed (R1)
+  - L238 openSetupEpic adds a blocker link to an existing task when the blocker is new (R1)
+  - L255 openSetupEpic writes nothing when every issue and link exists (AC3)
+  - L263 openSetupEpic refuses an epic marker written by another author (R2)
+  - L274 openSetupEpic refuses a task marker written by another author (R2)
+  - L283 openSetupEpic checks every marker before creating anything (R5)
+  - L292 openSetupEpic compares the admin bot login case-insensitively (R2)
+  - L299 openSetupEpic applies no label other than size:S or size:M (AC4)
+
+## 436 scripts/groundwork/app-token.test.mjs: 24 declarations
+  uses survivor scripts/lib/github.mjs: GitHubError, createFixtureClient
+  - L57 createAppJwt: RS256 JWT with skewed iat, exp and client-id iss verifies against the public key
+  - L70 createAppJwt: defaults now to the current time
+  - L78 createAppJwt: accepts a PKCS#1 RSA private key
+  - L88 createAppJwt: empty clientId throws GitHubError status 0 without key material
+  - L98 createAppJwt: an unusable private key throws GitHubError status 0 without key material
+  - L107 createAppJwt: accepts a KeyObject private key
+  - L112 createAppJwt: a non-RSA private key throws GitHubError status 0
+  - L125 createAppJwt: an invalid now throws GitHubError status 0
+  - L136 mint: 'all' requests an installation-wide token without a repositories key
+  - L152 mint: restricts the token to the requested repository names
+  - L171 mint: installation 404 throws with the API status
+  - L186 mint: granted permissions narrower than requested revoke the token and throw
+  - L208 mint: granted repositories differing from requested revoke the token and throw
+  - L223 mint: response missing token or expires_at revokes and throws
+  - L235 mint: invalid expires_at revokes the token it did receive and throws
+  - L249 mint: metadata read added by GitHub to a repository-scoped token is accepted
+  - L263 mint: any other extra permission or a different metadata level revokes and throws
+  - L284 mint: a requested metadata permission must be granted as requested
+  - L299 mint: a broader permission grant revokes the token and throws
+  - L321 mint: a broader repository grant revokes the token and throws
+  - L336 mint: a failed revocation is named in the single error and keeps the mismatch
+  - L358 mint: the default revoker builds its client from env and the minted token
+  - L385 mint: invalid inputs throw before any call is made
+  - L409 revoke: DELETE /installation/token resolves on 204
+
+## 436 scripts/groundwork/apply-settings.test.mjs: 42 declarations
+  uses survivor scripts/lib/github.mjs: GitHubError, createFixtureClient
+  uses survivor scripts/lib/settings.mjs: SettingsError, loadDesiredState, resolvePlaceholders
+  reads: REAL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..') | REAL_ROOT, directory, 'settings.json'), path.join(root, directory, 'settings.json')) | REAL_ROOT, directory, 'rulesets'), path.join(root, directory, 'rulesets'), { recursive: true }) | REAL_ROOT })
+  - L134 applies only the protected-labels event policy
+  - L167 denied or ambiguous event policy reads stop before every write
+  - L196 an empty event policy list sends no policy request and reports endpoints only
+  - L205 exports the admin op contract
+  - L214 validateArgs accepts an empty object and rejects unknown keys and non-objects
+  - L224 control repo: full apply in spec order with rulesets last and controlRepository sent
+  - L260 control repo: every step is logged once, in order, before its calls
+  - L269 project repo: no controlRepository fields and project environments only
+  - L310 variables: asserted only while the signal holds, otherwise left alone
+  - L338 variables: deploy none keeps deployReady variables alone even when CodeQL is configured
+  - L346 labels: missing created, differing updated, matching kept, defaults deleted
+  - L379 rulesets: updated by id when present, created otherwise, placeholders resolved
+  - L391 rulesets: code_scanning is stripped before pass 2 and kept after it
+  - L413 a second run against matching live state creates and deletes nothing
+  - L437 deployment refs: missing refs are added, then extras deleted by id
+  - L461 the first failed call stops the run and the error names the step
+  - L474 a missing release value throws before any step runs
+  - L488 gh gets argument arrays, the value on stdin and the installation token only
+  - L510 a failing gh call throws a GitHubError with its first stderr line
+  - L526 recordCall gets one row per gh write, with the exit status and no value
+  - L542 recordCall gets a null-status row when the gh spawn itself fails, then rethrows
+  - L556 no log line or summary holds a secret value
+  - L576 unknown security and actions keys fail before a call is made for that step
+  - L583 a missing target repository is rejected before any call
+  - L590 security: a false switch sends DELETE and a true switch sends PUT
+  - L599 rulesets: undeclared repository rulesets are deleted, organization rulesets and a second run are left alone
+  - L619 rulesets: an unreadable pass-2 signal with code_scanning desired throws before any ruleset write
+  - L632 rulesets: after pass 2 a desired main without code_scanning throws before any ruleset write
+  - L643 rulesets: the pass-2 gate runs after reading signals and before step 1, with no write of any kind
+  - L652 rulesets: no desired main ruleset throws whatever the signals say
+  - L666 rulesets: an unreadable main ruleset with a desired main lacking code_scanning throws before any write
+  - L679 rulesets: a live name differing from a desired name only by case throws before any ruleset write
+  - L688 rulesets: a live summary without source_type is kept, not deleted   <<< reads the real repository
+  - L708 #564 AC1-AC2: a control apply writes the old checks until Gate has passed a pull request, then the files, after a way back too
+  - L729 #564: the way back creates missing branch rulesets without a deferred rule, and refuses when no file requires Gate
+  - L743 #564 AC3: a keeper with another App ID stops the run before any ruleset write
+  - L785 applySections: the ${group} group makes only its own calls
+  - L791 applySections: groups run in the step order of run, whatever order they are named in
+  - L797 applySections: every group together makes the calls of run
+  - L808 applySections: unknown or empty groups throw before any call
+  - L817 applySections: the pass 2 gate guards only a rulesets run
+  - L828 applySections: a settings run needs the release values, a labels run does not
+
+## 436 scripts/groundwork/check.test.mjs: 30 declarations
+  uses survivor scripts/gate/lanes.mjs: run as runLanes
+  uses survivor scripts/gate/post.mjs: checkNames
+  uses survivor scripts/lib/github.mjs: createFixtureClient
+  uses survivor scripts/lib/settings.mjs: PROTECTED_LABELS_EVENT_POLICY as EVENT_POLICY, compareStates, loadDesiredState,
+  reads: REAL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..') | new URL('../../.github/groundwork/settings.json' | REAL_ROOT }) | REAL_ROOT, '.github', 'workflows', 'gate-sweep.yml'), 'utf8').replaceAll('\r\n', '\n') | REAL_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8').replaceAll('\r\n', '\n') | new URL('../lib/fixtures/config-root/.github/groundwork/config.json'
+  - L103 module contract: op name, target scope and permissions, administration write for the fields GitHub hides from read
+  - L112 validateArgs accepts no keys and rejects unknown ones
+  - L119 #366 AC3: the real settings enable squash and merge commits   <<< reads the real repository
+  - L125 #464: the real settings declare the protected-labels event policy   <<< reads the real repository
+  - L131 #366 AC1-AC3: the real branch rulesets declare their contracts   <<< reads the real repository
+  - L151 #395 AC3-AC4: each branch class requires only the check that Gate posts for it, from one App, and main keeps its other rules   <<< reads the real repository
+  - L171 #404: the sweep that replaces the merge queue writes only from act, with the keeper token, and one run at a time   <<< reads the real repository
+  - L196 #425 AC1: the drift job mints a keeper token that only reads, and only its built-in token may write issues   <<< reads the real repository
+  - L211 #366 AC4: ci triggers and base checkouts enforce the required Check contract   <<< reads the real repository
+  - L228 runCheck: a control repo matching its desired state passes with only match rows
+  - L237 runCheck: declared event policy reports match, differ, missing and denied reads
+  - L264 runCheck: no declared event policy means no policy request or row
+  - L274 runCheck: one differing setting fails and the row lands in the summary table
+  - L290 #366 AC5: run summary preserves the whole undeclared-parameter owner decision
+  - L334 #370 AC1: real branch rulesets match the read-back except unreadable bypass actors   <<< reads the real repository
+  - L363 runCheck: code scanning rows are deferred before pass 2 and the check passes
+  - L384 runCheck: an unreadable section fails the check with unreadable rows
+  - L395 run: a hostile extra label cannot break the summary table
+  - L411 run: live values are JSON-encoded, backtick-stripped, truncated and code-spanned
+  - L426 runCheck: empty desired state against an empty repo fails instead of passing vacuously
+  - L446 runCheck: an unreadable section with nothing desired still fails the check
+  - L458 runCheck: control repo reads only control and all environments and resolves the app-id placeholder
+  - L514 #564 AC4: check wants what a plain apply would write, and says when the old checks are in force
+  - L539 runCheck: a null repo throws SettingsError before any reading
+  - L566 #268 AC2/AC3: CODEOWNERS naming accounts.owner passes (${name})
+  - L573 #268 AC2/AC3: CODEOWNERS naming another login fails and names the file and the expected owner (${name})
+  - L587 #268 AC2: one differing owner among matching ones fails; the logins compare case-insensitively
+  - L597 #268 AC2: a CODEOWNERS with no owner at all, or a team or email owner, fails
+  - L605 #268 AC2: a missing CODEOWNERS is a missing row and an unreadable one an unreadable row, both failing
+  - L616 #268 AC2: an owner that is not a login in accounts.owner fails the row instead of crashing
+
+## 436 scripts/groundwork/stubs/setup.test.mjs: 7 declarations
+  uses survivor scripts/agent/plan-lint.mjs: analyzePlan, lintPlan
+  uses survivor scripts/lib/issue-model.mjs: REQUIRED_HEADINGS, validateIssueBody
+  uses survivor scripts/lib/markdown.mjs: criterionIds, parseSections
+  reads: new URL('./'
+  - L49 setup holds an epic and task files named NN-slug.md only
+  - L55 every template starts with a "# title" line (AC1)
+  - L59 every task has a size of S or M and a Feature or Chore type (AC1)
+  - L66 every template has its required 4.3 headings and passes validateIssueBody (AC1)
+  - L75 lintPlan reports no failure on the templates as a plan (AC2)
+  - L95 stubs and templates carry no org or owner value, only the three placeholders (AC3)
+  - L104 task 04 names the deploy stub location and the three script arguments (AC3)
+
+## 434a scripts/admin/request.test.mjs: 22 declarations
+  uses survivor scripts/lib/github.mjs: createFixtureClient
+  - L38 parseArgs reads op, repo, ref, args and --json
+  - L43 parseArgs accepts --flag=value and defaults args to {}
+  - L48 parseArgs accepts create-issue-types without a repo
+  - L52 parseArgs rejects bad input before any call
+  - L97 apply-settings with --ref dispatches the exact body on main
+  - L115 apply-settings without --ref resolves the target main head first
+  - L125 apply-settings fails when the main head response has no SHA
+  - L130 check sends empty ref and "{}" args
+  - L136 create-issue-types sends empty target_repo and ref
+  - L142 bootstrap dispatches the description with empty ref
+  - L150 bootstrap-pass2 dispatches with empty ref and "{}" args
+  - L156 script defaults --ref to the groundwork main head and dispatches script_path
+  - L166 script keeps an explicit --ref and makes no lookup
+  - L173 selftest dispatches with empty target_repo, ref and script_path
+  - L179 dispatch without run details prints the workflow page URL
+  - L186 dispatch --json prints a result object
+  - L196 probe ${status} means main is protected, exit 0
+  - L205 probe sends the exact commit and ref bodies, no author or committer
+  - L219 probe 200 means main is NOT protected, exit 1 with the reason on stderr
+  - L227 probe --json prints the verdict as an object
+  - L238 probe treats ${status} as an error, not as a verdict
+  - L243 probe 422 with main moved since the first read is inconclusive, never a verdict
+
+## 434a scripts/owner/setup.test.mjs: 22 declarations
+  uses survivor scripts/lib/settings.mjs: PROTECTED_LABELS_EVENT_POLICY
+  - L66 AC1a refuses without a TTY, with GH_TOKEN, agent GH_CONFIG_DIR or CLAUDECODE, before any call
+  - L77 Windows lookup skips the working directory for bare command names
+  - L83 AC1b prints HEAD and the full baseline ref, refuses local changes, a diff or a failing git
+  - L117 AC6 a .git/config that sets filter.x.clean and diff.external refuses before any other git command
+  - L130 AC1c validates setup-state.json, strips control characters, refuses org steps while org is null
+  - L145 AC1c refuses consent A wizard steps and an ended setup
+  - L151 AC1d removes a leftover admin:org at start without adding it, and reports the scope gone
+  - L158 AC1d scope reads fail closed and match the exact scope
+  - L171 AC1d coloured scope lists still match, and gh runs with colour forced off
+  - L186 AC1d a failed removal exits non-zero even when the read says the scope is gone
+  - L199 AC1d AC6 drops admin:org once at the end, never logs out, fails when it stays
+  - L208 AC1d a failing write or scope grant refuses and still drops admin:org
+  - L218 Ctrl+C during a gh call runs the removal once, re-reads the scope and exits non-zero
+  - L233 closed input at a prompt rejects, drops admin:org and exits non-zero
+  - L247 AC2 AC5 a declined write stays pending and ends the walk; y runs the exact command
+  - L259 AC2 a step turns skipped only on y plus a note; an empty note keeps it pending
+  - L270 AC3 AC5 resumes at the first unfinished step; --step runs one step and refuses app or unknown IDs
+  - L286 #358 apply-settings stop prints the declared policy and docs repeat it for both repository kinds
+  - L314 #358 apply-settings stop prints no Actions policy without an eventPolicies setting
+  - L328 AC4 hidden entry never writes the value to any output; Ctrl+D rejects
+  - L344 #307 AC1 refuses a state org that starts with a hyphen and builds no gh repo argv
+  - L351 #307 AC2 refuses a typed organization login that starts with a hyphen, asks once and records nothing
+
+## 434a scripts/owner/steps.test.mjs: 47 declarations
+  - L140 AC1 repo-copy renames, writes, resets, stages by name, shows diff, note and author, commits, creates, then pushes last
+  - L169 AC1 repo-copy refuses a missing consent note, another branch or a dirty tree, naming the cause
+  - L183 repo-copy refuses the bot identity and an existing upstream remote beside origin
+  - L196 repo-copy without a Git identity passes the Git reason through and names user.name and user.email
+  - L207 repo-copy refuses a push target that is not the org repository, or no upstream remote
+  - L221 AC6 after a decline at the commit y/N a rerun passes the prechecks and completes
+  - L233 AC6 after a failed push a rerun accepts the gh default it wrote, prints the commit, checks origin and pushes it
+  - L260 AC1 a rerun after the setup push landed finishes with no remote change, commit or push
+  - L272 AC2 origin elsewhere beside upstream refuses before any write and never advises removing the groundwork remote
+  - L292 AC2 a pushed origin/main that is not the one setup commit over upstream refuses before any write
+  - L304 a landed setup commit that renames README.md onto the consent note is not treated as landed
+  - L320 AC2 an unpushed origin beside upstream that is not the org repository refuses with set-url advice and keeps upstream
+  - L342 F1 a landed setup commit with a modified copy file refuses on the tree and prints the recovery commands
+  - L349 F1 a non-org origin with an existing origin/main beside upstream gets the set-url advice, not the landed-mismatch text
+  - L357 F2 a landed rerun still finishes after the kit moved and was fetched
+  - L370 F3 an origin that already pushes to the org repository with no upstream refuses, and adding the kit back with a fetch lets the rerun finish
+  - L383 G1 an upstream remote added without a fetch refuses with the fetch advice, and the rerun after the fetch finishes
+  - L394 G2 a kit clone with upstream beside a foreign origin refuses with set-url advice, and the rerun after it continues to the org push
+  - L415 G2 an origin/main the kit lacks beside an org origin still refuses before any write
+  - L425 AC3 the landed-push finish refuses an origin with more than one push URL or a push URL outside the org repository
+  - L442 AC3 the landed-push finish asks before gh repo set-default when the gh default is not the org repository
+  - L457 AC6 a modified path repo-copy does not write refuses and prints the recovery commands
+  - L466 AC6 a commit outside repo-copy, or a second commit, refuses and prints the recovery commands
+  - L480 a commit ahead that renames README.md onto the consent note refuses naming README.md
+  - L489 consent A refuses repo-copy after the skip prompt, before any write
+  - L496 every child gets the hook-free git config in its environment, so the git gh runs skips hooks too
+  - L508 repo-copy refuses a clone whose .git/config sets a key outside the allowlist, naming it
+  - L527 repo-copy refuses an origin with a second push URL
+  - L548 AC2 each App step opens the new-App page for the org, prints every spec permission, then the install page
+  - L563 AC3 admin-secrets sends each key only on stdin; argv, output and setup-state.json never hold it
+  - L589 #578 AC2, AC3 the wizard, docs/setup.md and the skill give a new organization one order and keep the release key
+  - L616 AC4 admin-environment sends the signed-in owner as reviewer, a main branch policy and no admin bypass
+  - L631 admin-environment refuses another signed-in user, stops on extra policies and shows gh errors
+  - L642 AC5 elsewhere the key goes to a 0600 PEM and the wizard prints the variables to set
+  - L661 AC5 writePrivateFile replaces an existing file with a fresh 0600 one, cleans up a failed rename, refuses a symlink
+  - L684 AC5 on Windows the key goes through DPAPI to the files token.mjs reads, then the PEM may be deleted
+  - L703 gh drops colour variables in any case; the start refusal names the manual removal command
+  - L713 #307 AC2 repo-copy refuses a typed owner login that starts with a hyphen, asks once and writes nothing
+  - L723 #307 AC3 repo-copy refuses a typed owner that differs from the signed-in gh user before writing files
+  - L732 #307 AC3 repo-copy accepts a typed owner that differs from the signed-in gh user only by case
+  - L738 #308 AC1 a rerun accepts the setup commit after upstream main moved and was fetched
+  - L751 #308 AC2 a leading ~ in GROUNDWORK_AGENT_KEY_FILE expands to the home directory
+  - L758 #308 AC2 a relative GROUNDWORK_AGENT_KEY_FILE refuses with nothing written
+  - L764 #308 AC2 a ~ GROUNDWORK_AGENT_KEY_FILE without HOME refuses naming HOME, with nothing written
+  - L770 #308 AC3 a default slug over 34 characters refuses before config.json or CODEOWNERS is written
+  - L780 repo-copy removes groundwork legacyEpics and checks and keeps the layout of the rest
+  - L794 repo-copy refuses by naming only the Gate key or the field it cannot rewrite
+
+## 434b scripts/groundwork/admin-run.test.mjs: 90 declarations
+  uses survivor scripts/lib/github.mjs: createFixtureClient
+  uses survivor scripts/lib/config.mjs: repoRoot
+  reads: repoRoot(import.meta.url)
+  - L100 validateRequest: valid dispatches pass for every op
+  - L115 validateRequest: each rule rejects
+  - L146 validateRequest: reasons are one printable line without code-span or tag characters
+  - L158 REGISTRY: keys equal each module OP and the workflow op choices
+  - L174 admin-run.yml: no expression in run lines, admin environment only on apply, inputs via env
+  - L219 plan: apply-settings passes when ref is main head or an ancestor, and reports how far behind
+  - L230 plan: compares against the resolved main SHA, never the bare name
+  - L238 plan: apply-settings fails when ref is behind, diverged, unknown or unreadable
+  - L251 plan: an unresolvable main fails the ancestry check
+  - L260 plan: other ops make no ancestry call
+  - L267 plan: refused unless GITHUB_REF is refs/heads/main
+  - L278 plan: invalid inputs fail with a one-line reason
+  - L285 plan: summary names op, target, ref, args, token scope and permissions
+  - L298 plan: org op summary shows an installation-wide token and the single permission
+  - L307 plan: args render in a fence longer than any backtick run inside
+  - L317 plan: an op plan hook gets the config and its facts render without a source block
+  - L331 plan: needs no admin secrets
+  - L347 apply: mints with the op repositories and permissions
+  - L363 apply: org op gets no repositories and the checkout as settings root
+  - L376 apply: re-validates and never mints on invalid input, wrong ref or missing credentials
+  - L393 apply: a failed mint fails the run without a revoke
+  - L403 apply: masks the token before any later output and scrubs it from the summary
+  - L422 apply: call table lists method, path and status and never bodies
+  - L448 apply: apply-settings is followed by check with the same client and settings root
+  - L463 #564: the way back writes only the two branch rulesets, with keeper and Gate out of reach, and its check is green
+  - L495 apply: a failing check after apply-settings fails the run and keeps both summaries
+  - L509 apply: check alone runs once; a not-ok apply-settings skips check
+  - L524 apply: revokes after success
+  - L532 apply: revokes when the op throws and reports its one-line message
+  - L543 apply: a failed revoke fails the run even when the op passed
+  - L589 apply: check materialises settings at the default branch head
+  - L614 apply: apply-settings materialises at the input ref, not at the branch head
+  - L625 apply: ancestry is re-checked with the minted token; failure stops before the op and still revokes
+  - L639 apply: a truncated settings subtree or directory listing fails closed
+  - L660 materialiseSettings: skips segments with a backslash or colon without fetching them
+  - L665 materialiseSettings: rejects a tree response that is not an array
+  - L670 materialiseSettings: rejects a blob whose encoding is not base64
+  - L675 materialiseSettings: rejects a commit without .github/groundwork
+  - L684 apply: check fails when the repository response has no default_branch
+  - L695 apply: check fails when the branch head SHA is malformed
+  - L705 apply: a failing op and a failing revoke are both reported
+  - L717 apply: the ancestry check resolves main to a SHA and the summary says how far behind
+  - L742 apply: a multi-line key in an error message never reaches the summary or stderr text
+  - L760 apply: key lines are also scrubbed from op logs and a failing revoke message
+  - L769 apply: the fail-closed revoke inside mint is recorded and uses the injected client
+  - L790 apply: mint receives a makeClient that builds on the injected createClient
+  - L797 apply: calls an op records through ctx.recordCall land in the call table
+  - L809 apply: ops get an env without ADMIN_APP_KEY, mint keeps the original
+  - L823 apply: op code reads no ADMIN_APP_KEY from process.env while minting still works
+  - L844 apply: refuses process.env itself before any mint
+  - L852 apply: the token is revoked even when building the op client throws
+  - L867 apply and plan: error text renders in code spans so links and images stay inert
+  - L878 apply: a non-GitHub error from the ancestry check fails the run and still revokes
+  - L920 admin-run.yml: run-name carries every input for the owner delegation
+  - L925 admin-run.yml: lists script and selftest, declares script_path and carries it in run-name
+  - L937 validateRequest: script needs a SHA ref and an admin-ops path, selftest takes neither target nor ref
+  - L956 apply: a deferred op mints nothing before run and gets no client, token or target settings
+  - L967 withToken: every accepted grant signs a fresh JWT, mints exactly the request, masks and revokes
+  - L984 withToken: a callback error is rethrown after the revoke
+  - L995 withToken: a failed mint runs no callback and revokes nothing
+  - L1006 plan and apply: bootstrap refuses the control repository as target before any mint
+  - L1020 plan: bootstrap-pass2 may target the control repository and the summary says so
+  - L1032 apply: bootstrap-pass2 on the control repository mints once, restricted to it, with the op permissions
+  - L1049 withToken: a failed revoke fails the run even when the op swallows the outcome
+  - L1060 withToken: the op never sees ADMIN_APP_KEY or a JWT
+  - L1087 withToken: every undeclared grant is refused before any mint
+  - L1102 withToken: the request is copied at call time, later mutation never reaches the mint
+  - L1122 withToken: a nested call is refused and the outer token is still revoked
+  - L1134 withToken: ops with a token up front cannot mint another
+  - L1146 apply: after a passing deferred op, check runs with its own token against the target main head
+  - L1163 AC7 the check token after a deferred op carries administration write
+  - L1170 AC9 writeSummary with GITHUB_STEP_SUMMARY set writes the file and wraps the same text in a stdout group
+  - L1180 AC9 writeSummary without GITHUB_STEP_SUMMARY prints the plain text once
+  - L1186 apply: a failing trailing check fails the run, a failing op skips it, both revoke
+  - L1198 apply: bootstrap-pass2 mints for the target and ends with check on the target main head
+  - L1210 apply: ctx.writeSettings writes under the temp directory, loads config from it, and the directory is removed
+  - L1227 plan: a deferred op lists every mintable grant
+  - L1240 selftest targetRepo builds selftest-<run id> from digits only
+  - L1250 plan: selftest names selftest-<run id> and lists its three grants, none on another repository
+  - L1258 plan and apply: a non-digit GITHUB_RUN_ID is a refusal before any call, mint or write, not a crash
+  - L1275 withToken: selftest mints only its declared grants, keyed on selftest-<run id>
+  - L1301 apply: selftest runs the check only through ctx.runCheck, with the check grant on the throwaway repository
+  - L1322 plan: script prints the file, its SHA-256 and permissions, and publishes the hash as a job output
+  - L1329 plan: script refuses a ref that is not the main head and a file without permissions
+  - L1339 apply: script mints the control read, then one target token with exactly the script permissions, and its child sees no secret
+  - L1351 apply: script refuses an empty or different planned SHA-256 before the target mint
+  - L1360 withToken: the script target grant is absent until the file is parsed, then exact
+  - L1375 plan: an op without a plan export builds no client for it
+  - L1382 writeOutputs: appends name=value lines and refuses a line break in a name or value
+  - L1392 apply: a module targetRepo(env) names ctx.repo
+
+## 434b scripts/groundwork/selftest.test.mjs: 13 declarations
+  uses survivor scripts/lib/github.mjs: GitHubError, createFixtureClient
+  - L43 AC1 grants: control read and create exact, the throwaway repository subset, nothing else
+  - L52 AC1 run: bootstrap gets the repository and the run-id description, and every mint is a declared grant on the throwaway repository
+  - L75 AC1 run: refuses a repository other than selftest-<run id>, or the control repository, before any mint or step
+  - L85 AC2 run: the archive runs after a failing check and the run fails
+  - L96 AC2 run: the archive runs after a failing or throwing probe and the run fails
+  - L107 AC2 run: a failing bootstrap skips check and probes, still archives and fails
+  - L120 AC3 run: one table lists bootstrap, check, every probe and archive in order
+  - L129 AC3 run: a failed archive fails the run, whether the call is rejected or the mint fails
+  - L140 AC3 run: a table cell carries no pipe, line break, backtick, tag or unbounded text from a detail
+  - L149 R3 run: a step that throws undefined or null still archives
+  - L159 R1 run: a repository bootstrap would refuse as foreign is never archived, and the archive row says why
+  - L174 R1 run: an ours or fresh repository is still bootstrapped and archived
+  - L185 R1 run: an unreadable repository state is refused and never archived
+
+## 434b scripts/groundwork/selftest-probes.test.mjs: 17 declarations
+  uses survivor scripts/lib/github.mjs: createFixtureClient
+  - L39 runProbes returns one passing row per probe id, in order, in the contract shape
+  - L49 V3 fails when the repeat create is accepted
+  - L55 V11 fails when the tag ruleset has no update rule
+  - L61 V11 fails when the tag ruleset is missing
+  - L66 V16 fails when the forced rewind is accepted
+  - L72 V16 passes when the forced rewind is rejected with 409
+  - L77 V16 fails when the fast-forward is rejected
+  - L82 push-main passes when the non-forced push is rejected
+  - L88 push-main fails when main accepts the push
+  - L94 runProbes does not throw when one probe fails and still runs the others
+  - L100 a probe whose request has no fixture becomes a failed row
+  - L117 every call stays under the selftest repository (${label})
+  - L122 writes touch only the probe branches and main (${label})
+  - L130 V16 deletes the issue branch
+  - L135 V16 fails when the delete is rejected
+  - L141 V3 still passes when the cleanup delete finds the branch gone
+  - L146 push-main is inconclusive when main moved during the probe
+
+## 434b scripts/groundwork/script.test.mjs: 14 declarations
+  uses survivor scripts/lib/github.mjs: createFixtureClient
+  reads: new URL('../../admin-ops/repo-info.mjs'
+  - L28 parseScript: reads the permissions of the shipped example, which are read-only   <<< reads the real repository
+  - L35 parseScript: refuses a missing, repeated or malformed permissions statement
+  - L52 parseScript: refuses module loading and code evaluation tokens anywhere, comments included
+  - L57 validateArgs: caps the serialised args at 2000 characters
+  - L62 grants: the target entry exists only once the permissions are parsed
+  - L71 plan: returns the file, its SHA-256, the parsed permissions and the job output
+  - L80 plan: refuses a ref that is not the main head and a file the parser refuses, before any other call
+  - L126 run: one target mint with the script permissions, a child that sees no secret, and the reported calls and logs
+  - L144 run: refuses a missing or different planned SHA-256 before the target mint
+  - L154 run: a stray console.log, a missing result and a failing child fail the run
+  - L163 shipped example: reports the default branch and logs it
+  - L170 run: calls and logs reported before a throw are still recorded
+  - L180 run: a forged summary becomes one inert line in a code span
+  - L186 runChild: the child is denied an outside read, a write and a spawn
+
+## 434b scripts/groundwork/create-issue-types.test.mjs: 12 declarations
+  uses survivor scripts/lib/github.mjs: GitHubError, createFixtureClient
+  uses survivor scripts/lib/issue-model.mjs: ISSUE_TYPES
+  - L52 exports the op contract
+  - L59 validateArgs accepts no keys and rejects unknown keys
+  - L68 fresh org: deletes the default Task before creating the missing types
+  - L102 already-correct org: no write calls
+  - L115 disabled wanted type is enabled through the update endpoint
+  - L142 case variant bug is renamed to Bug, not duplicated or deleted
+  - L170 update preserves an existing description and omits color when the type has none
+  - L191 case variant 'task' is deleted like the default Task
+  - L211 custom type outside the five is left alone and makes the run report ok:false
+  - L232 a delete that does not stick is reported as divergence
+  - L247 API failure on a write throws GitHubError
+  - L261 syncIssueTypes requires an org
+
+## 397? scripts/ci/check-results.test.mjs: 1 declarations
+  uses survivor scripts/lib/github.mjs: createFixtureClient
+  uses survivor scripts/lib/config.mjs: loadConfig, repoRoot
+  reads: repoRoot(import.meta.url) | new URL('../lib/fixtures/config-root/' | new URL('./fixtures/check-results.json'
+  - L33 needsClient is false

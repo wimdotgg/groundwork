@@ -1,0 +1,35 @@
+397	NAMES .github/workflows/pr-metadata.yml	<- scripts/groundwork/install-tree.mjs
+397	NAMES .github/workflows/pr-metadata.yml	<- scripts/groundwork/install-tree.test.mjs
+397	NAMES .github/workflows/pr-metadata.yml	<- scripts/kit-update.mjs
+397	NAMES .github/workflows/pr-metadata.yml	<- scripts/kit-update.test.mjs
+397	NAMES .github/workflows/protected-labels.yml	<- .github/groundwork/settings.json
+397	NAMES .github/workflows/protected-labels.yml	<- scripts/groundwork/apply-settings.test.mjs [436]
+397	NAMES .github/workflows/protected-labels.yml	<- scripts/groundwork/install-tree.mjs
+397	NAMES .github/workflows/protected-labels.yml	<- scripts/groundwork/install-tree.test.mjs
+397	NAMES .github/workflows/protected-labels.yml	<- scripts/kit-update.mjs
+397	NAMES .github/workflows/protected-labels.yml	<- scripts/lib/settings.mjs
+397	NAMES scripts/ci/fixtures/protected-labels.json	<- scripts/groundwork/install-tree.mjs
+397	NAMES scripts/ci/fixtures/protected-labels.json	<- scripts/groundwork/install-tree.test.mjs
+397	NAMES scripts/ci/protected-labels.mjs	<- scripts/groundwork/install-tree.mjs
+397	NAMES scripts/ci/protected-labels.mjs	<- scripts/groundwork/install-tree.test.mjs
+397	NAMES scripts/ci/protected-labels.test.mjs	<- scripts/groundwork/install-tree.mjs
+397	NAMES scripts/ci/protected-labels.test.mjs	<- scripts/groundwork/install-tree.test.mjs
+397?	NAMES scripts/ci/check-results.mjs	<- .github/workflows/ci.yml
+434a	NAMES .claude/skills/groundwork-setup/SKILL.md	<- scripts/groundwork/bootstrap-tree.test.mjs
+434a	NAMES .claude/skills/groundwork-setup/SKILL.md	<- scripts/kit-update.test.mjs
+434a	NAMES scripts/owner/setup.mjs	<- .claude/settings.json
+434a	NAMES scripts/owner/setup.mjs	<- scripts/groundwork/bootstrap-tree.test.mjs
+434b	NAMES .github/workflows/admin-run.yml	<- scripts/groundwork/bootstrap-tree.mjs
+434b	NAMES .github/workflows/admin-run.yml	<- scripts/groundwork/bootstrap-tree.test.mjs
+434b	NAMES .github/workflows/admin-run.yml	<- scripts/look-tree.test.mjs
+434b	NAMES scripts/groundwork/admin-run.mjs	<- scripts/groundwork/bootstrap.test.mjs [436]
+436	IMPORT scripts/groundwork/app-token.mjs	<- scripts/groundwork/admin-run.mjs [434b]
+436	IMPORT scripts/groundwork/app-token.mjs	<- scripts/groundwork/admin-run.test.mjs [434b]
+436	IMPORT scripts/groundwork/apply-settings.mjs	<- scripts/groundwork/admin-run.mjs [434b]
+436	IMPORT scripts/groundwork/bootstrap-pass2.mjs	<- scripts/groundwork/admin-run.mjs [434b]
+436	IMPORT scripts/groundwork/bootstrap-repo.mjs	<- scripts/groundwork/selftest.mjs [434b]
+436	IMPORT scripts/groundwork/bootstrap.mjs	<- scripts/groundwork/admin-run.mjs [434b]
+436	IMPORT scripts/groundwork/bootstrap.mjs	<- scripts/groundwork/selftest.mjs [434b]
+436	IMPORT scripts/groundwork/check.mjs	<- scripts/groundwork/admin-run.mjs [434b]
+436	NAMES scripts/groundwork/check.mjs	<- scripts/groundwork/bootstrap-tree.test.mjs
+436	NAMES scripts/groundwork/check.mjs	<- scripts/kit-update.test.mjs
