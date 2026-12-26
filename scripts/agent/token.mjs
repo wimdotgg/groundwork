@@ -26,9 +26,9 @@ const NOT_INSTALLED_STATUSES = [403, 404];
 const OWNER_PATTERN = /^[A-Za-z0-9-]+$/;
 const REPO_PATTERN = /^[A-Za-z0-9._-]+$/;
 const ORIGIN_PATTERNS = [
-  /^https:\/\/(?:[^/?#@]*@)?github\.com\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/i,
-  /^git@github\.com:([^/]+)\/([^/]+?)(?:\.git)?$/i,
-  /^ssh:\/\/git@(?:github\.com(?::22)?|ssh\.github\.com:443)\/([^/]+)\/([^/]+?)(?:\.git)?$/i,
+  /^https:\/\/(?:[^\\/?#@]*@)?github\.com(?::443)?\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/i,
+  /^git@github\.com:([^/]+)\/([^/]+?)(?:\.git)?\/?$/i,
+  /^ssh:\/\/git@(?:github\.com(?::22)?|ssh\.github\.com:443)\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/i,
 ];
 // Git or the caller can set these, and they would point the exec parent and the credential helper at different repositories.
 const GIT_REDIRECT_VARIABLES = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_COUNT'];
