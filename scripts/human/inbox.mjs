@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.mjs';
 import { loadConfig, repoRoot } from '../lib/config.mjs';
-import { IssueTypeError, deriveStatus, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
+import { IssueTypeError, deriveStatus, epicPlanOf, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
 import { parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
 import { isTrustedAuthor, normalizeLabel, sameLogin, untrustedBlock, validLabels } from '../lib/trust.mjs';
 import '../agent/token.mjs'; // exits on an unsupported Node before the script runs
@@ -81,6 +81,12 @@ function epicCandidates(issue, config) {
 async function proposedEpics({ openIssues, client, repoRef, config }) {
   const items = [];
   for (const { epic, conflict } of (await openIssues()).flatMap((issue) => epicCandidates(issue, config))) {
+    const plan = conflict ? null : await epicPlanOf(client, repoRef, epic.number, { config });
+    if (plan) {
+      const detail = plan.next ?? plan.reviewStep;
+      if (detail) items.push({ ...itemFor(epic, { kind: 'issue', config }), detail });
+      continue;
+    }
     const timeline = await client.paginate(apiPath(`${REPO_PATH}/issues/{number}/timeline`, { ...repoRef, number: epic.number }));
     if (conflict || !hasLabel(validLabels({ labels: labelNames(epic), timeline }, config), 'accepted')) items.push({ ...itemFor(epic, { kind: 'issue', config }), ...conflict });
   }

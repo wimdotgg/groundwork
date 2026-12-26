@@ -13,6 +13,7 @@ const config = {
   trustedAuthors: [{ actor: 'owner', scope: 'any' }, { actor: 'agent', scope: 'any' }],
   labelActors: {},
   limits: { resumeLines: 300 },
+  legacyEpics: [1],
 };
 const found = (data) => ({ status: 200, data, headers: {} });
 const missing = { status: 404, data: {}, headers: {} };
@@ -40,6 +41,7 @@ function routes(overrides = {}) {
     [`GET ${REPO}/pulls?head=acme:issue/5&per_page=100&state=all`]: found([
       { number: 7, state: 'open', draft: true, created_at: '2026-11-20T01:00:00Z', head: { ref: 'issue/5', repo: { full_name: 'acme/app' } }, body: STATE_BODY },
     ]),
+    [`GET ${REPO}/pulls?head=acme:plan/1&per_page=100&state=all`]: found([]),
     [`GET ${REPO}/issues/7/comments?per_page=100`]: found([
       journal(1, 'oldest'), journal(2, 'second'), journal(3, 'third'), journal(4, 'fourth'), journal(5, 'forged', 'intruder'),
       { user: { login: 'agent-bot[bot]' }, created_at: '2026-11-20T06:00:00Z', body: 'plain comment' },

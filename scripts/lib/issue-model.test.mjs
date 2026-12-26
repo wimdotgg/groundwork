@@ -24,7 +24,7 @@ import {
   validateTaskBody,
 } from './issue-model.mjs';
 
-const config = { limits: { draftLeaseMinutes: 240, claimWithoutPrMinutes: 30 } };
+const config = { limits: { draftLeaseMinutes: 240, claimWithoutPrMinutes: 30 }, legacyEpics: [1, 2, 5] };
 const NOW = new Date('2026-01-01T12:00:00Z');
 const minutesAgo = (minutes) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
 
@@ -442,6 +442,7 @@ const loadConfig = {
   apps: {},
   trustedAuthors: [],
   labelActors: { accepted: 'owner', 'priority:*': 'owner' },
+  legacyEpics: [1],
 };
 const REPO = '/repos/acme/app';
 const found = (data, headers = {}) => ({ status: 200, data, headers });
@@ -545,8 +546,8 @@ test('loadIssueFacts: two-level parent chain, nearest first, ends on 404', async
     [`GET ${REPO}/issues/1/parent`]: missing,
   });
   assert.deepEqual(facts.ancestors, [
-    { number: 3, type: 'Feature', validLabels: ['size:s'] },
-    { number: 1, type: 'Epic', validLabels: ['accepted'], criterionIds: ['E1', 'E2'] },
+    { number: 3, type: 'Feature', state: 'open', validLabels: ['size:s'] },
+    { number: 1, type: 'Epic', state: 'open', validLabels: ['accepted'], criterionIds: ['E1', 'E2'] },
   ]);
 });
 
@@ -994,4 +995,45 @@ test('#412 AC4: loadIssueFacts gives the native facts for label-mapped issue and
   assert.deepEqual(labelled.ancestors.map(({ number, type }) => [number, type]), [[3, 'Chore'], [1, 'Epic']]);
   assert.ok(labelled.ancestors[1].criterionIds.length > 0);
   assert.ok(calls.every(({ method, path }) => method === 'GET' || path === '/graphql'));
+});
+
+test('#398 AC1, AC2: facts carry the plan of an unlisted nearest Epic, read once', async () => {
+  const calls = [];
+  const client = createFixtureClient(issueRoutes({
+    [`GET ${REPO}/issues/5/parent`]: found(issueData({ number: 1, type: { name: 'Epic' }, state: 'closed' })),
+    [`GET ${REPO}/issues/1/timeline?per_page=100`]: found([]), [`GET ${REPO}/issues/1/parent`]: missing,
+    [`GET ${REPO}/pulls?head=acme:plan/1&per_page=100&state=all`]: found([]),
+  }), { onCall: ({ path }) => calls.push(path) });
+  const plans = new Map();
+  const read = (legacyEpics) => loadIssueFacts(client, { ...baseRepo, number: 5 }, { config: { ...loadConfig, legacyEpics }, plans });
+  assert.equal('epicPlan' in await read([1]), false);
+  assert.ok(calls.every((path) => !path.includes('plan')));
+  for (const loaded of [await read([]), await read([])]) {
+    const { next, ...plan } = loaded.epicPlan;
+    assert.deepEqual([loaded.ancestors[0].state, plan], ['closed', { epic: 1, approved: false, openPlanPr: null, reviewStep: null, sequence: [] }]);
+    assert.match(next, /^open a plan\/1 PR/);
+  }
+  assert.equal(calls.filter((path) => path.includes('head=acme%3Aplan')).length, 1);
+});
+
+test('#398 AC2: the nearest Epic decides, by label when listed and by plan when not', () => {
+  const epic = (number, extra = {}) => ({ number, type: 'Epic', state: 'open', validLabels: ['accepted'], ...extra });
+  const plan = (number, next = null) => ({ epicPlan: { epic: number, next } });
+  // A label from the wrong actor is not in validLabels, so it is the missing label here.
+  const cases = [
+    [[epic(1)], {}, 'accepted ancestor'],
+    [[epic(1, { validLabels: [] }), epic(8)], plan(1), 'no accepted ancestor'],
+    [[epic(1, { state: 'closed' })], {}, 'Epic #1 is closed'],
+    [[epic(8, { state: 'closed' })], plan(8), 'Epic #8 is closed'],
+    [[epic(8, { validLabels: [] }), epic(1, { validLabels: [] })], plan(8), 'approved plan'],
+    [[epic(8), epic(1)], plan(8, 'merge plan PR #70'), 'Epic #8 has no approved plan: merge plan PR #70'],
+    [[epic(8)], {}, 'Epic #8 has no approved plan: its plan was not read; rerun'],
+    [[epic(8)], plan(9), 'Epic #8 has no approved plan: its plan was not read; rerun'],
+  ];
+  for (const [ancestors, extra, reason] of cases) {
+    const expected = { status: /^(accepted ancestor|approved plan)$/.test(reason) ? 'ready' : 'proposed', reason };
+    assert.deepEqual(deriveStatus(facts({ ancestors, ...extra }), { config, now: NOW }), expected);
+  }
+  const own = { number: 8, type: 'Epic', ancestors: [epic(1)], validLabels: ['accepted'] };
+  assert.deepEqual([status(own), status({ ...own, ...plan(8) })], ['proposed', 'ready']);
 });
