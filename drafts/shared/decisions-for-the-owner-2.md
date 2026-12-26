@@ -1,10 +1,10 @@
-# Decisions made for you on epic #334 (D-43 to D-129)
+# Decisions made for you on epic #334 (D-43 to D-131)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
 - Nothing here was switched on, no setting was changed, and your login was not used.
-- State on 2026-12-26T15:41Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26. The next step only you can do is the rehearsal of the switch (#396).
+- State on 2026-12-26T16:07Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26. The next step only you can do is the rehearsal of the switch (#396).
 
 ## Worth a second look
 
@@ -34,6 +34,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-124: a planned task that only wrote a 40-line record (#391) was dropped, and the record with all its criteria moved into the rehearsal (#396). The place it freed went to the first part of #590, which was too large as well: #601 names the step a waiting epic or stage needs, #590 carries it out.
 - D-127, first part: a task with two probes (#420) moved into #401, because both need the same visit from you. The step that switches groundwork on in an existing project (#416) keeps its rules, and its drill becomes tasks of its own.
 - D-129: that drill was too large for one task and has two parts, the second after the first and after #399. Until both have proven everything, the drill says that it is not passed. To make room, the 40-line record that opens stage 6D (#433) moved into #397, the task that deletes the old checks. The record comes first there, and nothing is deleted before every one of its conditions is met.
+- D-131: the command that switches groundwork on in a project was too large as well and has two parts: first the checks (#416), then the command itself with its labels (#604). To make room, two tasks that only delete parts of the old admin runner became one (#434, with the former #435). So you look at one pull request instead of two: 19 files, about 6,400 deleted lines, one approval with one exception for the size and one that names the deleted tests.
 
 ## How Gate judges
 
@@ -111,6 +112,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-116, second part: the install now reports success only when this very run opened its pull request with the right labels. If it finds one that is already open, it always ends as not done and says what to do.
 - D-120: the fourth round found two more faults in the install, both only with a wrongly prepared computer: the App's key could have gone to another address, or the push could have used another login. Both are repaired. Whoever can prepare your computer like that can already do anything there, so further cases of this kind are named as limits, not repaired one by one.
 - D-127, second part: when a project switches groundwork on, pull requests that were already open may keep their branch name; an issue, evidence and a review are still needed. Rules are imported under names of their own that begin with `groundwork-`. The project's main branch gets no way around the rules; if Gate breaks, you switch the rule off. Missing labels are added, existing ones are never changed. Gate runs the project's own checks once, not twice, and may post results shortly before the rules are imported, right before the drill.
+- D-130: the rules a project gets when it switches groundwork on are worked out from groundwork's own rules, not kept in a second file, and a test holds the result for the main branch. If the project already has a rule set of the same name, the command only says so and does not compare the two; the drill has to prove that it works. The repository check took groundwork's own Gate workflow for one that deploys, which would have blocked every project; that is repaired in #409.
 - D-127, third part, for you to decide, at the visit for #419 at the latest and before #430: both Apps are private to the organization, so they cannot be installed on your personal account, where winzelle-projects lives. Recommended: make them public. That shares no key and gives nobody access to your repositories; it only allows others to install them on their own.
 
 ## Order of the work
@@ -145,4 +147,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-130.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-132.
