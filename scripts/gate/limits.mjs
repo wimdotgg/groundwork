@@ -55,12 +55,15 @@ const itemFor = (file) => (file.previousFilename ? `${file.previousFilename} -> 
 // The legacy check reads an empty or blank patch as a diff with nothing in it; Gate reads it as omitted.
 const withOmittedPatch = (file) => (isText(file.patch) ? file : { ...file, patch: null });
 
+// The collector puts the content of an added file into its patch. Lines there that GitHub does not count are hidden from the owner and the size limit.
+const hasUncountedContent = (file) => file.status === 'added' && isText(file.patch) && file.patch.includes('\n+');
+
 // Git calls a text file with one NUL byte binary, so an emptied test or an added suppression shows no patch and no counted line.
 // The same old and new blob proves that nothing was lost, whatever the status: a pure rename or copy, or a change of permissions.
 // An added file comes with its content as the patch, also when it is empty; without one it could not be read.
 function isUnverifiable(file) {
   if (['removed', 'unchanged'].includes(file.status) || file.contentUnchanged === true) return false;
-  if (isText(file.patch) || file.additions + file.deletions > 0) return false;
+  if (file.additions + file.deletions > 0 || (isText(file.patch) && !hasUncountedContent(file))) return false;
   return ![file.filename, file.previousFilename ?? file.filename].every((name) => BINARY_FILE.test(name));
 }
 
