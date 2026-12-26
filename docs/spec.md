@@ -565,6 +565,10 @@ Gate is one check that judges a PR against this contract. It is being built besi
 
 **One result.** Gate publishes one result per PR head: the check `Gate` for a pull request to `main` and for a merge group, `Gate (epic)` for a pull request to `epic/*`, because a check belongs to a commit, not to a base, and a green result for an Epic must not count for `main`; both are authored by the keeper App (`apps.release`). The same name from any other author counts for nothing. The judge's code and config come from the trusted base, never from the PR, and text from untrusted authors is quoted as data. `gate-signal` or `ci` completing starts the judge from the default branch, one judgement per head SHA at a time. A missing, unreadable, malformed or pending result is not a pass.
 
+**Sweep.** `gate-sweep` runs every hour from the default branch while `GATE_MODE` is set and looks at every open PR to `main` and `epic/*`, at most 256 heads per run, branches of this repository first. It judges each PR again and writes only when the verdict differs from the posted one, so a result that no longer holds is replaced within the hour. A PR without any result gets a failing one instead of a judgement, and keeps it until a signal starts one. It names the cause: a fork PR waiting for workflow approval, a judge that crashed, a conflict, a signal that the PR removed, or an event lost in an outage. In `shadow` the sweep writes the neutral check and the one comment, nothing else.
+
+**Missing or crashed result.** It blocks like a failure, also after an outage. Follow its `NEXT` once. If the same fault returns, open a tooling issue, and ask the owner with `needs-decision` when work waits on it; nothing merges meanwhile.
+
 **Guidance.** Every failure says `WHAT`, `WHY` and `NEXT` (one command or owner action) and links the PR or issue to repair. The same text goes to the job log, the annotation and one updated PR comment.
 
 **Never switchable:** every merge traces to an open, trusted, well-formed issue; Gate and every configured project check pass; only the owner grants exceptions.
@@ -876,6 +880,7 @@ On `groundwork`, `allow_merge_commit` is on in the file because `sync/E` needs m
 | `release` | all | none | false | true (API default) | branch `main` | secret `RELEASE_APP_KEY`; var `RELEASE_APP_CLIENT_ID` (App ID or client ID) |
 | `production` | projects | `wianvdm` | false | false | tag `v*` | project deploy secrets (none with `"deploy": "none"`) |
 | `admin` | `groundwork` only | `wianvdm` | false | false | branch `main` | secrets `ADMIN_APP_KEY`, `RELEASE_APP_KEY`; vars `ADMIN_APP_CLIENT_ID`, `RELEASE_APP_CLIENT_ID` |
+| `main` | `groundwork` only | none | false | true | branch `main` | secret `KEEPER_APP_KEY`; var `KEEPER_APP_CLIENT_ID`. The owner sets both; `GATE_MODE` is a repository variable, not in `settings.json` (7.2) |
 
 - `PUT /repos/{o}/{r}/environments/{name}` body: `reviewers: [{ "type": "User", "id": <numeric user id> }]` (resolved from the login with `GET /users/{login}` at apply time), `prevent_self_review`, `can_admins_bypass`, `deployment_branch_policy: { "protected_branches": false, "custom_branch_policies": true }` (the two booleans must differ). `protected_branches: true` is not used: `main` is protected by a ruleset, not by classic branch protection.
 - Then one `POST /repos/{o}/{r}/environments/{name}/deployment-branch-policies` per ref: `{ "name": "main", "type": "branch" }` or `{ "name": "v*", "type": "tag" }`.
