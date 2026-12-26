@@ -178,6 +178,10 @@ Comment the question and options on the issue, apply `needs-decision` to the iss
 - The owner reviews every `.github/` change and the other protected paths at each landing.
 - Branch pairs, order, commands and release notes: [spec 7.1](docs/spec.md#71-epic-branches).
 
+## Gate (7.2)
+
+- Being built (#340) and inert unless `GATE_MODE` is `shadow` or `active`; `Check`, `PR metadata` and `pr-size` still decide. Contract: [spec 7.2](docs/spec.md#72-gate).
+
 ## Limits (16)
 
 - PR size: 400 changed lines, 20 files; only the owner's `size-exception` lifts it. A sync counts only its non-`main` changes and a valid `epic/E` landing is exempt (spec 7.1).

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -309,4 +310,119 @@ test('loadConfig rejects labelActors keys that differ only by case', async () =>
 
 test('repoRoot throws ConfigError for a non-file URL', () => {
   assert.throws(() => repoRoot('https://example.com/scripts/x.mjs'), ConfigError);
+});
+
+const GATE_DEFAULTS = { legacyEpics: [], checks: { required: [] }, protected: [], dependency: { majorApproval: 'on' } };
+// Gate replaces these, so naming one as a project check would block what Gate accepts.
+const REPLACED_CHECKS = ['Check', 'test-integrity', 'PR metadata', 'pr-size'];
+const REQUIRED_CHECKS = [
+  'verify / verify', 'scripts', 'settings-plan', 'security / actionlint', 'security / dependency-review',
+  'security / gitleaks', 'security / osv-scanner', 'security / zizmor',
+];
+// Projects run these tests on their own config, and only the control repo has scripts/groundwork/.
+const isControlRepo = existsSync(path.join(realRoot, 'scripts', 'groundwork'));
+
+async function loadFixture(extra) {
+  let loaded;
+  await withTempRoot({ 'config.json': { ...fixtureConfig(), ...extra } }, async (root) => {
+    loaded = await loadConfig({ root });
+  });
+  return loaded;
+}
+
+async function assertRejectsValues(key, values, pattern) {
+  for (const value of values) {
+    await assertRejectsConfig((config) => { config[key] = value; }, pattern);
+  }
+}
+
+test('#382 AC4: an old config loads with the Gate defaults and its existing values unchanged', async () => {
+  assert.deepEqual(await loadFixture({}), { ...fixtureConfig(), ...GATE_DEFAULTS });
+});
+
+test('#382 AC4: a new config keeps every Gate value and the agent account', async () => {
+  const gate = {
+    legacyEpics: [334, 7],
+    checks: { required: ['verify / verify', 'scripts'] },
+    protected: ['migrations/'],
+    dependency: { majorApproval: 'off' },
+  };
+  const loaded = await loadFixture(gate);
+  assert.deepEqual(loaded, { ...fixtureConfig(), ...gate });
+  assert.equal(loaded.accounts.agent, 'acme-agent');
+});
+
+test('#382 AC4: an empty dependency section keeps major approval on', async () => {
+  assert.deepEqual((await loadFixture({ dependency: {} })).dependency, { majorApproval: 'on' });
+});
+
+test('#382 AC4: unknown Gate keys are refused, nested ones too', async () => {
+  await assertRejectsConfig((config) => { config.legacyEpic = [334]; }, /unknown top-level key "legacyEpic"/);
+  await assertRejectsConfig(
+    (config) => { config.checks = { required: ['scripts'], optional: [] }; },
+    /unknown checks key "optional"/,
+  );
+  await assertRejectsConfig(
+    (config) => { config.dependency = { minorApproval: 'on' }; },
+    /unknown dependency key "minorApproval"/,
+  );
+});
+
+test('#382 AC4: malformed legacyEpics is refused', async () => {
+  const values = [null, 334, ['334'], [0], [-1], [1.5], [334, 334], [2 ** 53]];
+  await assertRejectsValues('legacyEpics', values, /legacyEpics must be an array of unique positive integers/);
+});
+
+test('#382 AC4: a present checks key needs a non-empty list of unique, non-blank names', async () => {
+  await assertRejectsValues('checks', [null, []], /checks must be an object/);
+  const lists = [undefined, [], 'scripts', [''], ['  '], [1], ['scripts', 'scripts']];
+  await assertRejectsValues('checks', lists.map((required) => ({ required })), /checks\.required must be a non-empty array/);
+});
+
+test('#382 AC4: malformed protected and dependency values are refused', async () => {
+  await assertRejectsValues('protected', [null, 'src/', [''], [1]], /protected must be an array of non-blank paths/);
+  await assertRejectsValues('dependency', [null, 'on', []], /dependency must be an object/);
+  const approvals = [null, true, 'maybe'].map((majorApproval) => ({ majorApproval }));
+  await assertRejectsValues('dependency', approvals, /dependency\.majorApproval must be one of on, off/);
+});
+
+test('#382: a refused Gate setting says WHAT, WHY and NEXT', async () => {
+  await assertRejectsConfig(
+    (config) => { config.legacyEpics = 'all'; },
+    /WHAT: .+ WHY: .+ NEXT: fix legacyEpics in \.github\/groundwork\/config\.json/,
+  );
+});
+
+test('#382: checks.required refuses padded names and the checks Gate replaces', async () => {
+  const padded = [' scripts', 'scripts '].map((name) => ({ required: [name] }));
+  await assertRejectsValues('checks', padded, /WHAT: .+ has spaces at an end\. WHY: .+ NEXT: fix checks\.required/);
+  const replaced = REPLACED_CHECKS.map((name) => ({ required: ['scripts', name] }));
+  await assertRejectsValues('checks', replaced, /WHAT: .+, which Gate replaces\. WHY: .+ NEXT: fix checks\.required/);
+});
+
+test('#382 AC3, AC8: the control repo config holds groundwork\'s own Gate settings', async () => {
+  if (!isControlRepo) return;
+  const raw = JSON.parse(await readFile(path.join(realRoot, '.github', 'groundwork', 'config.json'), 'utf8'));
+  const { checks, dependency } = await loadConfig({ root: realRoot });
+  assert.deepEqual(checks.required, REQUIRED_CHECKS);
+  // #440 removes the key once no Epic needs it.
+  if (Object.hasOwn(raw, 'legacyEpics')) assert.deepEqual(raw.legacyEpics, [334]);
+  assert.equal(dependency.majorApproval, 'on');
+});
+
+test('#382: spec 7.2 names both Gate checks and the owner exception lines', async () => {
+  if (!isControlRepo) return;
+  const spec = await readFile(path.join(realRoot, 'docs', 'spec.md'), 'utf8');
+  assert.ok(spec.includes('the check `Gate` for a pull request to `main` and for a merge group, `Gate (epic)` for a pull request to `epic/*`'));
+  assert.ok(spec.includes('`size-exception: LINES/FILES` and `integrity-exception: PATH`'));
+  assert.ok(spec.includes('a keeper `Gate (epic)` on `epic/*`'));
+});
+
+test('#382 AC2: CODEOWNERS gives scripts/gate/ to the repository owner', async () => {
+  // kit-update never copies CODEOWNERS to a project.
+  if (!isControlRepo) return;
+  const text = await readFile(path.join(realRoot, '.github', 'CODEOWNERS'), 'utf8');
+  const { accounts } = await loadConfig({ root: realRoot });
+  const rule = text.split('\n').map((line) => line.trim().split(/\s+/)).find(([pattern]) => pattern === '/scripts/gate/');
+  assert.deepEqual(rule?.slice(1).map((owner) => owner.toLowerCase()), [`@${accounts.owner}`]);
 });

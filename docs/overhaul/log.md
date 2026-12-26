@@ -316,3 +316,14 @@ A live takeover and a live `release --decision`; the hooks inside Claude Code in
 **Owner steps:** none on a stage 3 child. PR #333 recovery and the unread settings wait for the owner at [#389](https://github.com/wimdotgg/groundwork/issues/389).
 
 **Release:** no release is affected. No release PR was open on 2026-12-25; `main` is `ea4553817f56eee70614b9ffd25901169e0cba28`, newest release [v0.11.1](https://github.com/wimdotgg/groundwork/releases/tag/v0.11.1). No agent merges a release PR. This session closes #339 as completed after [PR #487](https://github.com/wimdotgg/groundwork/pull/487) merges.
+
+## 2026-12-26T00:19:52Z: stage 4A build entry
+
+Gate implementation starts after this entry ([#382](https://github.com/wimdotgg/groundwork/issues/382) AC6). Task re-checks and probe preparation are in the stage 4A gate entry, `docs/overhaul/probes/stage-4-apps.md` in open [PR #479](https://github.com/wimdotgg/groundwork/pull/479).
+
+- **Predecessors:** [#379](https://github.com/wimdotgg/groundwork/issues/379) closed as completed at 2026-12-25T22:16:46Z, [#339](https://github.com/wimdotgg/groundwork/issues/339) at 2026-12-25T22:18:13Z.
+- **Seven invariant answers for stage 3:** in the closing entry above, 2026-12-25T22:00:22Z.
+- **Probes:** [#380](https://github.com/wimdotgg/groundwork/issues/380) (A6, A12, A17) and [#381](https://github.com/wimdotgg/groundwork/issues/381) (A7, A9) are open and wait for three owner approvals. By decision of the coordinating session they do not hold back the Gate code: it stays off and uses each fallback in spec 7.2 until an outcome is recorded. [#485](https://github.com/wimdotgg/groundwork/issues/485) waits for #381; [#390](https://github.com/wimdotgg/groundwork/issues/390) AC7 compares every outcome with the rules.
+- **legacyEpics:** `[334]`, the complete list of open accepted Epics, read on 2026-12-26.
+
+**Owner steps:** none on #382; the landing review is [#426](https://github.com/wimdotgg/groundwork/issues/426).
