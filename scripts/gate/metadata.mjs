@@ -1,14 +1,19 @@
-import { evaluate } from '../ci/pr-metadata.mjs';
+import { evaluateWithPolicy, hasLabel, noAcceptedAncestorError } from '../ci/pr-metadata.mjs';
+import { ISSUE_TYPES, isHotfixLane, isStandaloneTask, normalizeIssueBody } from '../lib/issue-model.mjs';
+import { parseSections } from '../lib/markdown.mjs';
 import { gateResult } from './evaluate.mjs';
 import { sameLogin } from '../lib/trust.mjs';
-import { RERUN_STEP, createFailure } from './guidance.mjs';
+import { RERUN_STEP, createFailure, quote } from './guidance.mjs';
 
 const MERGE_GROUP_EVENT = 'merge_group';
 const EPIC_HEAD = /^epic\/([1-9]\d*)$/;
+const ACCEPTED_LABEL = 'accepted';
+const isPrNumber = (value) => Number.isInteger(value) && value > 0;
+const REQUIRED_LANDING_EXCEPTIONS = ['size', 'integrity'];
 const ISSUE_KINDS = new Set([
   'issue-closed', 'issue-type', 'issue-format', 'issue-body', 'issue-author',
   'issue-acceptance', 'issue-blocked', 'epic-missing', 'epic-closed',
-  'epic-type', 'epic-author', 'epic-acceptance', 'epic-body',
+  'epic-type', 'epic-author', 'epic-acceptance', 'epic-body', 'epic-plan', 'grouping-issue',
 ]);
 
 const numberOr = (value, fallback) => (Number.isInteger(value) ? value : fallback);
@@ -25,13 +30,25 @@ const CHECKPOINT = '`node scripts/agent/token.mjs exec -- node scripts/agent/che
 const TITLE_WHY = 'The squash title must be a Conventional Commit that fits the linked issue.';
 const FORK_NEXT = 'Open a replacement PR from a branch in this repository that closes an issue with `Closes #N`.';
 
+function nearestEpic(issue) {
+  return issue?.ancestors.find((ancestor) => ancestor.type === 'Epic') ?? null;
+}
+
+function epicNumber(facts) {
+  return numberOr(facts.pair?.epic ?? nearestEpic(facts.issue)?.number, 'E');
+}
+
 function expectedBase(facts) {
   if (facts.issue?.ancestors.length === 0) return 'main';
+  const epic = nearestEpic(facts.issue);
+  if (epic && typeof facts.gate?.epicBranchExists === 'boolean') {
+    return facts.gate.epicBranchExists ? `epic/${epic.number}` : 'main';
+  }
   return facts.expectedBase || 'main';
 }
 
 function retarget(facts) {
-  const pairBase = facts.pair?.kind === 'landing' ? 'main' : `epic/${numberOr(facts.pair?.epic, 'E')}`;
+  const pairBase = facts.pair?.kind === 'landing' ? 'main' : `epic/${epicNumber(facts)}`;
   const base = facts.pair ? pairBase : expectedBase(facts);
   return `Run \`node scripts/agent/token.mjs exec -- gh pr edit ${prNumber(facts)} --base ${base}\`.`;
 }
@@ -128,6 +145,8 @@ export const ERROR_ROWS = [
     (facts) => `Make docs/plans/${pairEpic(facts)}.md the only changed file, added or modified, then push.`],
   [/^Epic #\d+ was not found/, 'epic-missing', 'The head branch names no existing Epic.',
     () => 'Fix the head branch so that it names an existing Epic, in a replacement PR.'],
+  [/^Epic #\d+ is not open$/, 'epic-closed', 'A closed Epic cannot accept work on its child issues.',
+    (facts) => thenRerun(`Ask the owner to reopen Epic #${epicNumber(facts)}.`)],
   [/^Epic #\d+ is not open/, 'epic-closed', 'A closed Epic cannot accept pair work.',
     (facts) => thenRerun(`Ask the owner to reopen Epic #${pairEpic(facts)}.`)],
   [/^Issue #\d+ must have type Epic/, 'epic-type', 'The pair must reference an Epic issue.',
@@ -138,6 +157,17 @@ export const ERROR_ROWS = [
     (facts) => thenRerun(`Ask the owner to apply the accepted label to Epic #${pairEpic(facts)}.`)],
   [/^Epic #\d+ body is invalid/, 'epic-body', 'The Epic body violates the issue contract.',
     (facts) => thenRerun(`Edit Epic #${pairEpic(facts)} to fix the exact body error quoted in WHAT.`)],
+  [/^Epic #\d+ has no owner-approved plan/, 'epic-plan', 'An unlisted Epic needs an owner-approved merged plan.',
+    (facts) => thenRerun(`Ask the owner to approve and merge plan/${epicNumber(facts)} for Epic #${epicNumber(facts)}.`)],
+  [/^Epic #\d+ has open plan PR/, 'epic-plan', 'An unlisted Epic cannot have another open plan PR.',
+    (facts) => thenRerun(`Finish plan PR #${numberOr(facts.gate?.epicPlan?.openPlanPr, 'N')}: get the owner's approval and merge it into epic/${epicNumber(facts)}.`)],
+  [/^Base epic\/\d+ has no open /, 'open-epic-prs', 'An unlisted Epic branch needs an open landing or plan PR.',
+    (facts) => thenRerun(`Open the draft landing or plan PR for ${quote(facts.pr.baseRef)}.`)],
+  [/^Landing PR #\d+ is missing recorded owner exceptions:/, 'owner-exceptions',
+    'An issue/L landing needs current-head owner size and integrity exceptions.',
+    (facts) => thenRerun(`Ask the owner to approve the current head of PR #${prNumber(facts)} in a review with the line \`size-exception: LINES/FILES\` and a line \`integrity-exception: PATH\` for every refused file; the size and integrity refusals of the same Gate result give the exact values.`)],
+  [/^Issue #\d+ has \d+ sub-issues;/, 'grouping-issue', 'A grouping issue cannot be closed by a task PR.',
+    () => 'Close this PR and claim one leaf sub-issue on its own issue/N branch instead.'],
 ];
 
 export function matchErrorRow(error) {
@@ -169,9 +199,107 @@ export function errorToFailure(error, facts) {
   return createFailure({ kind, what: error, why, next: next(facts), item: itemForError(kind, facts, prUrl) });
 }
 
-function resolveLanding(facts) {
+const legacySet = (config) => new Set(config.legacyEpics ?? []);
+
+function epicStateErrors(epic, facts) {
+  const state = facts.gate?.epicState;
+  if (state === 'open') return [];
+  if (state === 'closed') return [`Epic #${epic} is not open`];
+  return [`Epic #${epic} state could not be read`];
+}
+
+function epicPlanErrors(epic, facts) {
+  const plan = facts.gate?.epicPlan;
+  if (!plan || plan.epic !== epic || typeof plan.approved !== 'boolean'
+    || (plan.openPlanPr !== null && !isPrNumber(plan.openPlanPr))) {
+    return [`Epic #${epic} plan approval could not be read`];
+  }
+  const errors = [];
+  if (!plan.approved) errors.push(`Epic #${epic} has no owner-approved plan`);
+  // A sync PR only brings main into the Epic branch, so an open plan PR never holds it back.
+  if (plan.openPlanPr !== null && facts.pair?.kind !== 'sync') errors.push(`Epic #${epic} has open plan PR #${plan.openPlanPr}`);
+  return errors;
+}
+
+function hasTouchesLanding(issue, epic) {
+  if (!ISSUE_TYPES.includes(issue.type)) return false;
+  const touches = parseSections(normalizeIssueBody(issue.type, issue.body)).byName.Touches ?? '';
+  return touches.split('\n').some((line) => {
+    const cleaned = line.trim().replace(/^[-*][ \t]+/, '').replace(/^`(.*)`$/, '$1').trim();
+    return cleaned === `lands epic/${epic}`;
+  });
+}
+
+function isLegacyTaskLanding(facts, epic, config) {
+  const { issue, pr } = facts;
+  return Boolean(issue && legacySet(config).has(epic)
+    && facts.gate?.epicBranchExists === true && pr.headRef === `issue/${issue.number}` && pr.baseRef === 'main'
+    && hasTouchesLanding(issue, epic));
+}
+
+const GATE_POLICY = {
+  issueAcceptanceErrors(issue, facts, config) {
+    if (isHotfixLane(issue, config) || isStandaloneTask(issue)) return [];
+    const epic = nearestEpic(issue);
+    if (!epic) return [noAcceptedAncestorError(issue)];
+    const stateErrors = epicStateErrors(epic.number, facts);
+    if (stateErrors.length > 0) return stateErrors;
+    if (legacySet(config).has(epic.number)) {
+      return hasLabel(epic.validLabels, ACCEPTED_LABEL) ? [] : [noAcceptedAncestorError(issue)];
+    }
+    return epicPlanErrors(epic.number, facts);
+  },
+  pairAcceptanceErrors(epic, facts, config) {
+    if (legacySet(config).has(epic.number)) {
+      return hasLabel(epic.validLabels, ACCEPTED_LABEL)
+        ? [] : [`Epic #${epic.number} needs its own valid accepted label, applied by the owner`];
+    }
+    return epicPlanErrors(epic.number, facts);
+  },
+  epicBaseErrors(facts, config) {
+    const { issue, pr } = facts;
+    const epic = nearestEpic(issue);
+    if (!epic) return [];
+    if (typeof facts.gate?.epicBranchExists !== 'boolean') {
+      return [`Branch epic/${epic.number} existence could not be read`];
+    }
+    if (isLegacyTaskLanding(facts, epic.number, config)) {
+      const exceptions = facts.gate?.ownerExceptions;
+      if (!Array.isArray(exceptions)) return [`Owner exceptions for landing PR #${pr.number} could not be read`];
+      const missing = REQUIRED_LANDING_EXCEPTIONS.filter((item) => !exceptions.includes(item));
+      return missing.length > 0
+        ? [`Landing PR #${pr.number} is missing recorded owner exceptions: ${missing.join(', ')}`] : [];
+    }
+    const expected = facts.gate.epicBranchExists ? `epic/${epic.number}` : 'main';
+    if (pr.baseRef === expected) return [];
+    return [`Issue #${issue.number} belongs to an Epic; base must be ${quote(expected)}, not ${quote(pr.baseRef)}. Retarget with gh pr edit ${pr.number} --base ${expected}`];
+  },
+  openEpicPrErrors(facts, config) {
+    const match = EPIC_HEAD.exec(facts.pr.baseRef ?? '');
+    const epic = match ? Number(match[1]) : null;
+    if (epic === null || legacySet(config).has(epic)) return [];
+    const open = facts.gate?.openEpicPrs;
+    if (!Array.isArray(open) || !open.every(isPrNumber)) return [`Open epic or plan PRs for epic/${epic} could not be read`];
+    if (open.length === 0 && facts.pair?.kind !== 'plan') {
+      return [`Base epic/${epic} has no open epic/${epic} or plan/${epic} PR`];
+    }
+    return [];
+  },
+  groupingIssueErrors(facts) {
+    if (!facts.issue || !/^issue\/\d+$/.test(facts.pr.headRef ?? '')) return [];
+    const count = facts.issue.subIssueCount;
+    if (!Number.isInteger(count) || count < 0) return [`Issue #${facts.issue.number} sub-issue count could not be read`];
+    return count > 0 ? [`Issue #${facts.issue.number} has ${count} sub-issues; grouping issues cannot be closed by a PR`] : [];
+  },
+};
+
+function resolveLanding(facts, config, details) {
   const match = EPIC_HEAD.exec(facts.pr?.headRef ?? '');
-  return match ? { epic: Number(match[1]), task: null } : null;
+  if (match) return { epic: Number(match[1]), task: null };
+  if (details.startsWith('Exempt:') || !facts.issue) return null;
+  const epic = nearestEpic(facts.issue);
+  return epic && isLegacyTaskLanding(facts, epic.number, config)
+    ? { epic: epic.number, task: facts.issue.number } : null;
 }
 
 export function evaluateMetadata(facts, config) {
@@ -179,8 +307,8 @@ export function evaluateMetadata(facts, config) {
     return { name: 'metadata', conclusion: 'skip', failures: [], warnings: [], details: '', actions: [], landing: null };
   }
   requiredPrUrl(facts);
-  const legacy = evaluate(facts, config);
+  const legacy = evaluateWithPolicy(facts, config, GATE_POLICY);
   const failures = legacy.errors.map((error) => errorToFailure(error, facts));
   const result = gateResult('metadata', { failures, warnings: legacy.warnings, details: legacy.details });
-  return { ...result, actions: legacy.actions, landing: resolveLanding(facts) };
+  return { ...result, actions: legacy.actions, landing: resolveLanding(facts, config, legacy.details) };
 }
