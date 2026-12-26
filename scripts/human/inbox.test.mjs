@@ -7,7 +7,7 @@ import { collectInbox, formatOutput, isProtectedPath, parseArgs, parseProtectedP
 
 const root = repoRoot(import.meta.url);
 const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
-const config = await loadConfig({ root: configRoot });
+const config = { ...await loadConfig({ root: configRoot }), legacyEpics: [10, 11, 12, 13, 50] };
 const repoRef = { owner: 'wimdotgg', repo: 'groundwork' };
 const BASE = '/repos/wimdotgg/groundwork';
 const HTML = 'https://github.com/wimdotgg/groundwork';
@@ -476,4 +476,27 @@ test('#413 AC4: a claimed issue with a type conflict is shown with the reason an
   const [item] = sectionOf(await collectLabelled(orphanClient([], { claimed: typed(60, ['type:epic', 'type:bug']) })), 'orphaned-claims').items;
   assert.equal(item.title, '#60 issue 60');
   assert.match(item.detail, /issue #60 has type labels type:epic, type:bug; /);
+});
+
+test('#398 AC5: an unlisted Epic is listed with its plan step, a listed one by its label, and no other section changes', async () => {
+  const ok = (data) => ({ status: 200, data });
+  const epic = (number, names = []) => issue(number, { type: { name: 'Epic' }, labels: names.map((name) => ({ name })) });
+  const plan = (number, merged_at) => pull(number, { state: merged_at ? 'closed' : 'open', merged_at, base: { ref: 'epic/70' }, head: { ...pull(number).head, ref: 'plan/70' } });
+  const file = (ref, text) => ({ [`GET ${BASE}/contents/docs%2Fplans%2F70.md?ref=${ref}`]: ok({ sha: text, encoding: 'base64', content: Buffer.from(text).toString('base64') }) });
+  const [approved, open] = [plan(90, LONG_AGO), plan(91, null)];
+  const cases = [[[], /^open a plan\/70 PR/], [[open], /^the owner approves .*#91/], [[approved], null], [[approved, open], /^the owner approves .*#91/]];
+  for (const [pulls, step] of cases) {
+    const [{ items }, ...others] = await collect(inboxClient({
+      [`GET ${BASE}/issues?per_page=100&state=open`]: ok([epic(10), epic(11, ['accepted']), epic(70, ['accepted'])]),
+      [`GET ${BASE}/issues/10/timeline?per_page=100`]: ok([]),
+      [`GET ${BASE}/issues/11/timeline?per_page=100`]: ok([{ event: 'labeled', label: { name: 'accepted' }, actor: { login: OWNER }, created_at: LONG_AGO }]),
+      [`GET ${BASE}/pulls?head=wimdotgg:plan/70&per_page=100&state=all`]: ok(pulls),
+      [`GET ${BASE}/pulls/90/reviews?per_page=100`]: ok([{ state: 'APPROVED', commit_id: 'head90', submitted_at: LONG_AGO, user: { login: OWNER } }]),
+      [`GET ${BASE}/pulls/91/reviews?per_page=100`]: ok([]), ...file('epic/70', '- a\n- b'), ...file('head90', '- a\n- b'), ...file('head91', '- b\n- a'),
+    }));
+    assert.deepEqual(items.map(({ title }) => title), ['#10 issue 10', ...(step ? ['#70 issue 70'] : [])]);
+    assert.equal(items[0].detail, undefined);
+    if (step) assert.match(items[1].detail, step);
+    assert.ok(others.every((section) => section.items.length === 0 && !section.unreadable));
+  }
 });
