@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createFixtureClient } from '../lib/github.mjs';
-import { deriveStatus, parseFooter } from '../lib/issue-model.mjs';
+import { IssueTypeError, deriveStatus, parseFooter } from '../lib/issue-model.mjs';
 import { hasMarker, hasMarkerLine } from '../lib/markdown.mjs';
 import { parseArguments, release, ReleaseRefusal } from './release.mjs';
 
@@ -59,8 +59,8 @@ function recordingClient(routes) {
   return { client, writes };
 }
 
-const context = (client) => ({ client, repo: REPO, config, handoverTemplate });
-const run = (client, mode) => release(context(client), { number: 89, mode, session: SESSION });
+const context = (client, used = config) => ({ client, repo: REPO, config: used, handoverTemplate });
+const run = (client, mode, used) => release(context(client, used), { number: 89, mode, session: SESSION });
 const decisionClient = (routes) => recordingClient({
   'GET /repos/o/r/issues/89': ok({ labels: [{ name: 'needs-decision' }] }), ...routes,
 });
@@ -514,3 +514,53 @@ test('merged: a fork issue PR yields to an Epic landing but is refused for a tas
   await assert.rejects(run(task.client, 'merged'), refusalWith(1, /PR #8 head repository o\/fork is not o\/r/));
   assert.deepEqual(task.writes, []);
 });
+
+const TYPE_LABELS = Object.fromEntries(['Epic', 'Feature', 'Bug', 'Chore', 'Spike'].map((type) => [`type:${type.toLowerCase()}`, type]));
+const labelConfig = { ...config, issueTypeLabels: TYPE_LABELS };
+const native = (name) => ({ type: { name } });
+const marked = (name) => ({ type: null, labels: [{ name: `type:${name.toLowerCase()}` }] });
+const TWO_LABELS = { type: null, labels: [{ name: 'type:epic' }, { name: 'type:spike' }] };
+// [config, form of the issue, form of its parent]; the first is the behaviour before label types.
+const FORMS = [[config, native, native], [labelConfig, native, native], [labelConfig, marked, marked],
+  [labelConfig, native, marked], [labelConfig, marked, native]];
+const spikeOf = (issue, parentIssue) => ({ ...spikeRoutes(parentIssue), 'GET /repos/o/r/issues/89': ok({ number: 89, state: 'open', ...issue }) });
+
+const EQUIVALENTS = [
+  ['a child close and handover', (of, parentOf) => epicRoutes({ issue: of('Feature'), parent: epic(EPIC_BODY, parentOf('Epic')) }), ['PATCH', 'POST']],
+  ['a Spike decision', (of, parentOf) => spikeOf(of('Spike'), epic(EPIC_BODY, parentOf('Epic'))), ['POST', 'PATCH']],
+  ['an Epic landing', (of) => landingRoutes({ issue: of('Epic') }), ['POST']],
+  ['an Epic landing beside a fork PR', (of) => ({ ...landingRoutes({ issue: of('Epic') }), [PULLS]: ok([pull({ head: { ref: 'issue/89', repo: { full_name: 'o/fork' } } })]) }), ['POST']],
+  ['a non-Epic parent', (of, parentOf) => ({ ...epicRoutes({ issue: of('Feature'), parent: epic(EPIC_BODY, parentOf('Feature')) }), 'GET /repos/o/r/issues/74/parent': notFound }), /does not match expected main/],
+  ['closing an Epic', (of, parentOf) => epicRoutes({ issue: of('Epic'), parent: epic(EPIC_BODY, parentOf('Epic')) }), /issue #89 is an Epic/],
+  ['a non-Epic without a PR', (of) => landingRoutes({ pull: null, issue: of('Feature') }), /no pull request for issue\/89/],
+];
+for (const [name, routesFor, expected] of EQUIVALENTS) {
+  test(`#413 AC3: label-marked types release like native ones for ${name}`, async () => {
+    const runs = [];
+    for (const [used, of, parentOf] of FORMS) {
+      const { client, writes } = recordingClient(routesFor(of, parentOf));
+      const outcome = await run(client, 'merged', used).catch((error) => [error.name, error.message]);
+      runs.push({ outcome, writes });
+    }
+    for (const other of runs.slice(1)) assert.deepEqual(other, runs[0]);
+    const { outcome, writes } = runs[0];
+    if (Array.isArray(expected)) return assert.deepEqual([outcome.changed, writes.map((write) => write.method)], [true, expected]);
+    assert.match(outcome[1], expected);
+    assert.deepEqual([outcome[0], writes], ['ReleaseRefusal', []]);
+  });
+}
+
+for (const [name, routes] of [
+  ['the issue of a child', epicRoutes({ issue: TWO_LABELS })],
+  ['the parent of a child', epicRoutes({ issue: marked('Feature'), parent: epic(EPIC_BODY, TWO_LABELS) })],
+  ['the issue of a merge to main', spikeOf(TWO_LABELS, notFound)],
+  ['the parent of a Spike', spikeOf(marked('Spike'), epic(EPIC_BODY, TWO_LABELS))],
+  ['a landing', landingRoutes({ issue: TWO_LABELS })],
+  ['a native type outside the five', epicRoutes({ issue: native('Initiative') })],
+]) {
+  test(`#413 AC3: a type conflict on ${name} is refused before any write`, async () => {
+    const { client, writes } = recordingClient(routes);
+    await assert.rejects(run(client, 'merged', labelConfig), (error) => error instanceof IssueTypeError && error.exitCode === undefined);
+    assert.deepEqual(writes, []);
+  });
+}
