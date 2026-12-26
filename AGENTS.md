@@ -63,7 +63,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
 - Triage: the owner hands one untrusted report from `inbox` to `groundwork-triage`; it posts one recommendation and acts only on the owner's answer (6.8).
 - All roles act as the agent App (see Identity); the session id separates them. Skills live in `.claude/skills/groundwork-*`.
 - Worker resolves each review thread after fixing or answering, with `resolve-thread` (never a `gh api` write), and logs it in `## Review log`.
-- Reviewer starts each review with `Reviewer: MODEL/HARNESS · session SESSION_ID` as the first line (the last also counts). `review-queue` applies Gate's review rule (`scripts/gate/review.mjs`): a review covers only the head it was made on; any later push, a base update included, or a base change returns the PR to the queue. Only reviews from the agent App count, so a separate reviewer App needs a `review-queue` change first.
+- Reviewer starts each review with `Reviewer: MODEL/HARNESS · session SESSION_ID` as the first line (the last also counts). `review-queue` applies Gate's review rule (`scripts/gate/review.mjs`): a review covers its head and later clean updates from the base that Gate recomputes; any other push or a base change returns the PR to the queue. Only reviews from the agent App count, so a separate reviewer App needs a `review-queue` change first.
 - Reviewer reviews Dependabot PRs first, then enqueues only the `enqueue #N` lines of `review-queue` (reviewed, green, minor or patch; 10.2). A major needs its Chore issue and the owner's decision. `review-queue` does not exclude your own session: drop your own entries.
 
 ## Planning for width (6.2)

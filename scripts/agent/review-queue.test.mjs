@@ -12,17 +12,18 @@ const TEN = '2026-12-25T10:00:00Z';
 const ELEVEN = '2026-12-25T11:00:00Z';
 const OLD_HEAD = 'b'.repeat(40);
 const COUNTED = 'Reviewer: c/d · session s2';
+const NO_UPDATES = { from: [], stop: { commit: 'c'.repeat(40), reason: 'it is an ordinary commit' } };
 const shaOf = (number) => String(number).padStart(40, '0');
 const urlOf = (number) => `https://github.com/acme/app/pull/${number}`;
 const found = (data) => ({ status: 200, data, headers: {} });
 const footer = (session) => `Closes #1\n\n---\nAgent: a/b · session ${session}`;
 const agentPull = (number, session, overrides = {}) => ({
   number, title: `feat: change ${number}`, draft: false, user: { login: 'agent-bot[bot]' }, body: footer(session), head: { sha: shaOf(number) }, html_url: urlOf(number),
-  base: { ref: 'main', repo: { default_branch: 'main' } }, ...overrides,
+  base: { ref: 'main', repo: { default_branch: 'main', clone_url: 'https://github.com/acme/app.git' } }, ...overrides,
 });
 const dependabotPull = (number, title, overrides = {}) => ({
   number, title, draft: false, user: { login: 'dependabot[bot]' }, body: '', head: { sha: shaOf(number) }, html_url: urlOf(number), auto_merge: null,
-  base: { ref: 'main', repo: { default_branch: 'main' } }, ...overrides,
+  base: { ref: 'main', repo: { default_branch: 'main', clone_url: 'https://github.com/acme/app.git' } }, ...overrides,
 });
 const review = (body, overrides = {}) => ({ state: 'COMMENTED', user: { login: 'agent-bot[bot]' }, commit_id: shaOf(7), submitted_at: TEN, body, ...overrides });
 const reviewsRoute = (number, reviews, { timeline = [], events = [] } = {}) => ({
@@ -39,9 +40,9 @@ const commitsRoute = (number, messages = [commitMessage()], login = 'dependabot[
   [`GET ${REPO}/pulls/${number}/commits?per_page=100`]: found(messages.map((message) => ({ author: { login }, commit: { message } }))),
 });
 
-const run = (pulls, routes = {}, calls = []) => reviewQueue(
+const run = (pulls, routes = {}, calls = [], findCleanUpdates = async () => NO_UPDATES) => reviewQueue(
   createFixtureClient({ [`GET ${REPO}/pulls?per_page=100&state=open`]: found(pulls), ...routes },
-    { onCall: (call) => calls.push(call.path) }), REPO_REF, { config },
+    { onCall: (call) => calls.push(call.path) }), REPO_REF, { config, findCleanUpdates, token: 't0' },
 );
 
 test('AC1: a ready PR reviewed only by its own session is listed', async () => {
@@ -237,7 +238,7 @@ test('AC1: reviewQueue and Gate give the same answer for the same reviews', asyn
     const gate = evaluateReview({
       prKind: 'main', prUrl: urlOf(7), headSha: shaOf(7), agent: config.accounts.agent, session: 's1', footer: 'ok', baseChangedAt: null,
       reviews: [{ author: item.user.login, body: item.body, state: item.state, commitId: item.commit_id, submittedAt: item.submitted_at ?? null }],
-      cleanBaseUpdateFrom: null, cleanUpdateStop: null,
+      cleanBaseUpdateFrom: NO_UPDATES.from, cleanUpdateStop: NO_UPDATES.stop,
     });
     const { review: listed } = await run([agentPull(7, 's1')], reviewsRoute(7, [item]));
     assert.deepEqual([gate.conclusion === 'pass', listed.length === 0], [counts, counts], name);
@@ -260,16 +261,29 @@ test('AC2, AC4: epic children, drafts and release PRs are unread; the release la
   assert.ok(!calls.some((call) => /\/[456]\//.test(call)));
 });
 
-test('a clean base update after the review asks for a fresh review, with the reason Gate gives', async () => {
-  const kept = review(COUNTED, { commit_id: OLD_HEAD });
-  const { failures: [{ what, why, next }] } = evaluateReview({
-    prKind: 'main', prUrl: urlOf(7), headSha: shaOf(7), agent: config.accounts.agent, session: 's1', footer: 'ok', baseChangedAt: null,
-    reviews: [{ author: kept.user.login, body: kept.body, state: kept.state, commitId: OLD_HEAD, submittedAt: TEN }],
-    cleanBaseUpdateFrom: null, cleanUpdateStop: null,
-  });
-  const { review: [entry] } = await run([agentPull(7, 's1')], reviewsRoute(7, [kept]));
-  assert.match(what, /not of the current head/);
-  assert.equal(entry.reason, `${what}. ${why} ${next}`);
+test('D-52: a review stays valid after clean base updates that Gate recomputed, and only those', async () => {
+  const stale = review(COUNTED, { commit_id: OLD_HEAD });
+  const malformed = review('no line', { submitted_at: ELEVEN });
+  const cases = [
+    ['kept', [stale], { from: [OLD_HEAD], stop: null }, null],
+    ['kept behind a newer malformed review', [stale, malformed], { from: [OLD_HEAD], stop: null }, null],
+    ['own commit after the review', [stale], NO_UPDATES, /it is an ordinary commit/],
+    ['not computed', [stale], { from: null, stop: { ...NO_UPDATES.stop, reason: 'the time limit was reached' } }, /the time limit was reached/],
+  ];
+  for (const [name, reviews, updates, reason] of cases) {
+    const inputs = [];
+    const { review: listed } = await run([agentPull(7, 's1')], reviewsRoute(7, reviews), [], async (input) => (inputs.push(input), updates));
+    assert.deepEqual(inputs, [{ remoteUrl: 'https://github.com/acme/app.git', headSha: shaOf(7), baseRef: 'main', token: 't0' }], name);
+    if (reason === null) assert.deepEqual(listed, [], name);
+    else assert.match(listed[0].reason, reason, name);
+  }
+});
+
+test('D-52: clean updates are not computed when they cannot change the answer', async () => {
+  const staleSelf = review('Reviewer: a/b · session s1', { commit_id: OLD_HEAD });
+  for (const reviews of [[], [review(COUNTED)], [staleSelf], [review('no line', { commit_id: OLD_HEAD })]]) {
+    await run([agentPull(7, 's1')], reviewsRoute(7, reviews), [], () => assert.fail('computed'));
+  }
 });
 
 test('a base change after the review voids it, whichever list names the event', async () => {
@@ -286,6 +300,12 @@ test('a base change after the review voids it, whichever list names the event', 
     if (reason === null) assert.deepEqual(listed, []);
     else assert.match(listed[0].reason, reason);
   }
+  const kept = reviewsRoute(7, [review(COUNTED, { commit_id: OLD_HEAD })], { timeline: [change(ELEVEN)] });
+  const { review: [entry] } = await run([agentPull(7, 's1')], kept, [], async () => ({ from: [OLD_HEAD], stop: null }));
+  assert.match(entry.reason, /not newer than the last base change/);
+  const calls = [], earlier = reviewsRoute(7, [review(COUNTED, { commit_id: OLD_HEAD })], { timeline: [change('2026-12-25T09:00:00Z')] });
+  const { review: listed } = await run([agentPull(7, 's1')], earlier, [], async (input) => (calls.push(input), { from: [OLD_HEAD], stop: null }));
+  assert.deepEqual([listed, calls.length], [[], 1]);
 });
 
 test('AC3: a Dependabot PR is listed for review with its head and checks until a review counts', async () => {
