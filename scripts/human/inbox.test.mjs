@@ -184,7 +184,7 @@ function orphanClient(openPulls = [], options = {}) {
     [`GET ${BASE}/git/matching-refs/heads/issue/?per_page=100`]: { status: 200, data: [
       { ref: 'refs/heads/issue/60' }, { ref: 'refs/heads/issue/61' },
     ] },
-    [`GET ${own}`]: { status: 200, data: issue(60, { type: { name: 'Feature' }, state: 'open', body: '' }) },
+    [`GET ${own}`]: { status: 200, data: options.claimed ?? issue(60, { type: { name: 'Feature' }, state: 'open', body: '' }) },
     [`GET ${own}/timeline?per_page=100`]: { status: 200, data: [] },
     [`GET ${own}/parent`]: { status: 404, data: {} },
     [`GET ${own}/dependencies/blocked_by?per_page=100`]: { status: 200, data: [] },
@@ -448,4 +448,32 @@ test('--json keeps the shape and carries the untrusted-reports key', async () =>
   assert.deepEqual(Object.keys(json), ['ok', 'empty', 'sections']);
   assert.equal(json.empty, false);
   assert.equal(json.sections.at(-1).key, 'untrusted-reports');
+});
+
+const labelConfig = { ...config, issueTypeLabels: Object.fromEntries(['Epic', 'Feature', 'Bug', 'Chore', 'Spike'].map((type) => [`type:${type.toLowerCase()}`, type])) };
+const collectLabelled = (client) => collectInbox({ client, repoRef, config: labelConfig, root });
+const typed = (number, names, extra = {}) => issue(number, { type: null, labels: names.map((name) => ({ name })), ...extra });
+
+test('#413 AC4: native and label-mapped epics list the same; a label conflict is listed with the reason', async () => {
+  const epics = [[10, []], [11, ['accepted'], OWNER], [12, ['accepted'], 'stranger'], [13, [], undefined, { user: { login: 'stranger' } }]];
+  const timelines = Object.fromEntries([...epics, [14], [15]].map(([number, , actor]) => [`GET ${BASE}/issues/${number}/timeline?per_page=100`,
+    { status: 200, data: actor ? [{ event: 'labeled', label: { name: 'accepted' }, actor: { login: actor }, created_at: LONG_AGO }] : [] }]));
+  const list = async (data, run) => sectionOf(await run(inboxClient({
+    [`GET ${BASE}/issues?per_page=100&state=open`]: { status: 200, data }, ...timelines,
+  })), 'proposed-epics').items;
+  const native = epics.map(([number, names, , extra]) => typed(number, names, { type: { name: 'Epic' }, ...extra }));
+  const labelled = epics.map(([number, names, , extra]) => typed(number, [...names, 'type:epic'], extra));
+  const expected = await list(native, collect);
+  assert.deepEqual(expected.map((item) => item.title), ['#10 issue 10', '#12 issue 12', '```untrusted stranger\n#13 issue 13\n```']);
+  assert.deepEqual(await list(native, collectLabelled), expected);
+  assert.deepEqual(await list(labelled, collectLabelled), expected);
+  const [conflict, ...others] = await list([typed(14, ['type:epic', 'type:bug']), typed(15, ['type:epic'], { type: { name: 'Task' } })], collectLabelled);
+  assert.deepEqual([conflict.title, others], ['#14 issue 14', []]);
+  assert.match(conflict.detail, /issue #14 has type labels type:epic, type:bug; .+keep exactly one/);
+});
+
+test('#413 AC4: a claimed issue with a type conflict is shown with the reason and the inbox goes on', async () => {
+  const [item] = sectionOf(await collectLabelled(orphanClient([], { claimed: typed(60, ['type:epic', 'type:bug']) })), 'orphaned-claims').items;
+  assert.equal(item.title, '#60 issue 60');
+  assert.match(item.detail, /issue #60 has type labels type:epic, type:bug; /);
 });

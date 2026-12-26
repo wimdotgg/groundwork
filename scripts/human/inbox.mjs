@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.mjs';
 import { loadConfig, repoRoot } from '../lib/config.mjs';
-import { deriveStatus, loadIssueFacts } from '../lib/issue-model.mjs';
+import { IssueTypeError, deriveStatus, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
 import { parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
 import { isTrustedAuthor, normalizeLabel, sameLogin, untrustedBlock, validLabels } from '../lib/trust.mjs';
 import '../agent/token.mjs'; // exits on an unsupported Node before the script runs
@@ -68,11 +68,21 @@ export function isProtectedPath(file, patterns) {
   return patterns.some((pattern) => matchesPattern(parts, pattern));
 }
 
+// Conflicting type labels may hide an Epic, so they are listed; a native type outside the five stays out.
+function epicCandidates(issue, config) {
+  try {
+    return resolveIssueType(issue, config) === 'Epic' ? [{ epic: issue }] : [];
+  } catch (error) {
+    if (!(error instanceof IssueTypeError)) throw error;
+    return issue.type ? [] : [{ epic: issue, conflict: { detail: error.message } }];
+  }
+}
+
 async function proposedEpics({ openIssues, client, repoRef, config }) {
   const items = [];
-  for (const epic of (await openIssues()).filter((issue) => issue.type?.name === 'Epic')) {
+  for (const { epic, conflict } of (await openIssues()).flatMap((issue) => epicCandidates(issue, config))) {
     const timeline = await client.paginate(apiPath(`${REPO_PATH}/issues/{number}/timeline`, { ...repoRef, number: epic.number }));
-    if (!hasLabel(validLabels({ labels: labelNames(epic), timeline }, config), 'accepted')) items.push(itemFor(epic, { kind: 'issue', config }));
+    if (conflict || !hasLabel(validLabels({ labels: labelNames(epic), timeline }, config), 'accepted')) items.push({ ...itemFor(epic, { kind: 'issue', config }), ...conflict });
   }
   return items;
 }
@@ -138,6 +148,16 @@ async function alertIssues({ openIssues, config }) {
   return alerts.map((issue) => itemFor(issue, { kind: 'issue', config }));
 }
 
+async function orphanDetail(number, { client, repoRef, config }) {
+  try {
+    const facts = await loadIssueFacts(client, { ...repoRef, number }, { config });
+    return deriveStatus(facts, { config, now: new Date() }).status === 'orphaned' ? `delete branch issue/${number}` : null;
+  } catch (error) {
+    if (!(error instanceof IssueTypeError)) throw error;
+    return error.message;
+  }
+}
+
 async function orphanedClaims({ openIssues, openPulls, client, repoRef, config }) {
   const refs = await client.paginate(apiPath(`${REPO_PATH}/git/matching-refs/heads/issue/`, repoRef));
   const issuesByNumber = new Map((await openIssues()).map((issue) => [issue.number, issue]));
@@ -148,10 +168,8 @@ async function orphanedClaims({ openIssues, openPulls, client, repoRef, config }
     .filter((number) => issuesByNumber.has(number) && !withOpenPull.has(`issue/${number}`));
   const items = [];
   for (const number of claimed) {
-    const facts = await loadIssueFacts(client, { ...repoRef, number }, { config });
-    if (deriveStatus(facts, { config, now: new Date() }).status !== 'orphaned') continue;
-    const claim = itemFor(issuesByNumber.get(number), { kind: 'issue', config });
-    items.push({ ...claim, detail: `delete branch issue/${number}` });
+    const detail = await orphanDetail(number, { client, repoRef, config });
+    if (detail) items.push({ ...itemFor(issuesByNumber.get(number), { kind: 'issue', config }), detail });
   }
   return items;
 }

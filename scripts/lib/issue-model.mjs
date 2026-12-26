@@ -453,7 +453,7 @@ export function resolveIssueType(issue, config) {
 
 /** @returns {Promise<number|null>} the nearest Epic in the raw issue's parent chain
  * An unreadable parent must never count as absent: that would put a child on main. */
-export async function findNearestEpic(client, repoRef, issue) {
+export async function findNearestEpic(client, repoRef, issue, config) {
   const seen = new Set([issue.number]);
   let child = issue;
   for (;;) {
@@ -462,7 +462,7 @@ export async function findNearestEpic(client, repoRef, issue) {
     if (parent.type === undefined) {
       throw new GitHubError(`parent #${parent.number} issue type could not be read; no base was chosen; rerun`);
     }
-    if (parent.type?.name === 'Epic') return parent.number;
+    if (resolveIssueType(parent, config) === 'Epic') return parent.number;
     if (seen.has(parent.number)) throw new GitHubError(`issue #${issue.number} has a parent cycle at #${parent.number}`);
     seen.add(parent.number);
     child = parent;

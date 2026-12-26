@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { REQUIRED_HEADINGS, STANDALONE_TYPES, TITLE_TYPES, loadIssueFacts, normalizeIssueBody,
-  parseConventionalTitle, validateIssueSyntax } from './lib/issue-model.mjs';
+import { IssueTypeError, REQUIRED_HEADINGS, STANDALONE_TYPES, TITLE_TYPES, loadIssueFacts, normalizeIssueBody,
+  parseConventionalTitle, resolveIssueType, validateIssueSyntax } from './lib/issue-model.mjs';
 import { parseSections, templatePlaceholders } from './lib/markdown.mjs';
 import { apiPath, createClient, currentRepo, repoFromEnv } from './lib/github.mjs';
 import { loadConfig, repoRoot } from './lib/config.mjs';
@@ -103,13 +103,19 @@ function createReason(result, env) {
   return detail || `child exited ${result.code} without an error`;
 }
 
-export async function checkIssue({ client, repo, config, number, type, now = new Date() }) {
+export const checkIssue = (request) => refusalReason(request).catch((error) => {
+  if (!(error instanceof IssueTypeError)) throw error;
+  return `#${request.number}: ${error.message}`;
+});
+
+async function refusalReason({ client, repo, config, number, type, now = new Date() }) {
   const target = { ...repo, number };
   const issue = (await client.request('GET', apiPath('/repos/{owner}/{repo}/issues/{number}', target))).data;
   if (issue.pull_request) return `#${number} is a pull request; choose an issue instead`;
   const suffix = `/repos/${repo.owner}/${repo.repo}`.toLowerCase();
   if (!String(issue.repository_url ?? '').toLowerCase().endsWith(suffix)) return `#${number} is in another repository; choose an issue in ${repo.owner}/${repo.repo}`;
-  if (type && issue.type?.name !== type) return `#${number} is ${issue.type?.name ?? 'untyped'}, not ${type}; omit --type or choose another issue`;
+  const actual = resolveIssueType(issue, config);
+  if (type && actual !== type) return `#${number} is ${actual ?? 'untyped'}, not ${type}; omit --type or choose another issue`;
   const facts = await loadIssueFacts(client, target, { config });
   const unmet = unmetReadiness(facts, { config, now });
   return unmet ? `#${number} is not ready (${unmet.code}): ${unmet.reason}; resolve it or choose another issue` : null;

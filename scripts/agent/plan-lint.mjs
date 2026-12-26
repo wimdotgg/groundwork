@@ -3,7 +3,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CONFIG_DIR, loadConfig, loadHotspots, repoRoot } from '../lib/config.mjs';
 import { apiPath, createClient, currentRepo, repoFromEnv } from '../lib/github.mjs';
-import { ISSUE_TYPES, normalizeIssueBody } from '../lib/issue-model.mjs';
+import { ISSUE_TYPES, IssueTypeError, normalizeIssueBody, resolveIssueType } from '../lib/issue-model.mjs';
 import { criterionIds, fillTemplate, hasMarker, parseSections, parseTable, removeMarker } from '../lib/markdown.mjs';
 import { isTrustedAuthor, sameLogin } from '../lib/trust.mjs';
 import { isUnder, namesHotspot } from './next.mjs';
@@ -11,7 +11,7 @@ import './token.mjs'; // exits on an unsupported Node before the script runs
 
 /** @typedef {import('../lib/github.mjs').GitHubClient} GitHubClient */
 /** @typedef {{ number: number, title: string, type: string|null, state: 'open'|'closed', body: string,
- *   stateReason: string|null, parent: number, level: number, blockedBy: Array<number|string> }} PlanNode
+ *   stateReason: string|null, parent: number, level: number, blockedBy: Array<number|string>, typeConflict?: string }} PlanNode
  *   level: the epic is 1, its sub-issues 2. title is empty for an author that is not trusted (6.7).
  *   blockedBy: a bare number for this repository, `<repository url>#<number>` for another one */
 /** @typedef {{ code: string, task: number|null, message: string }} Failure */
@@ -50,6 +50,17 @@ async function loadBlockers({ client, repo }, issue) {
   return blockers.map((blocker) => blockerKey(blocker, repo));
 }
 
+function typeOf(issue, config) {
+  try {
+    return { type: resolveIssueType(issue, config) };
+  } catch (error) {
+    if (!(error instanceof IssueTypeError)) throw error;
+    // A native type outside the five is read as before (sectionsOf); only conflicting labels are a failure.
+    if (issue.type) return { type: issue.type.name };
+    return { type: null, typeConflict: error.message };
+  }
+}
+
 async function collectNodes(context, { parent, level }, nodes) {
   const { client, repo, config } = context;
   const children = await client.paginate(apiPath(`${REPO_PATH}/issues/{number}/sub_issues`, { ...repo, number: parent }));
@@ -58,7 +69,7 @@ async function collectNodes(context, { parent, level }, nodes) {
     nodes.push({
       number: issue.number,
       title: trusted ? issue.title ?? '' : '',
-      type: issue.type?.name ?? null,
+      ...typeOf(issue, config),
       state: openOrClosed(issue.state),
       stateReason: issue.state_reason ?? null,
       body: issue.body ?? '',
@@ -81,7 +92,8 @@ async function collectNodes(context, { parent, level }, nodes) {
 export async function loadPlan(context, epic) {
   const { client, repo } = context;
   const issue = (await client.request('GET', apiPath(`${REPO_PATH}/issues/{number}`, { ...repo, number: epic }))).data;
-  if (issue.type?.name !== 'Epic') throw new PlanLintError(`#${epic} is not an epic`);
+  const { type, typeConflict } = typeOf(issue, context.config);
+  if (type !== 'Epic') throw new PlanLintError(`#${epic} is not an epic${typeConflict ? `: ${typeConflict}` : ''}`);
   const nodes = [];
   await collectNodes(context, { parent: epic, level: FIRST_TASK_LEVEL }, nodes);
   const byName = parseSections(normalizeIssueBody('Epic', issue.body ?? '')).byName;
@@ -163,6 +175,8 @@ export function analyzePlan(nodes) {
   const cycles = findCycles(graph);
   return { nodes, tasks, graph, cycles, lanes: cycles.length > 0 ? null : buildLanes(tasks) };
 }
+
+const typeFailures = (nodes) => nodes.filter((node) => node.typeConflict).map((node) => ({ code: 'type-conflict', task: node.number, message: node.typeConflict }));
 
 function cycleFailures({ cycles }) {
   return cycles.map((cycle) => ({
@@ -291,6 +305,7 @@ function overlapFailures({ tasks, graph }, hotspots) {
  */
 export function lintPlan(plan, { limits, hotspots, epicCriteria }) {
   return [
+    ...typeFailures(plan.nodes),
     ...sizeFailures(plan.nodes, limits),
     ...depthFailures(plan, limits),
     ...groupLinkFailures(plan),
@@ -395,6 +410,7 @@ function emptyEpicFailures({ nodes, epicCriteria }) {
 export function lintClose(plan, acceptance) {
   return [
     ...emptyEpicFailures(plan),
+    ...typeFailures(plan.nodes),
     ...plan.nodes.flatMap((node) => subIssueCloseFailures(node, plan.decisions)),
     ...acceptanceFailures(acceptance, plan.epicCriteria),
   ];

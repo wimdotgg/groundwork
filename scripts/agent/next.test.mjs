@@ -193,7 +193,7 @@ test('epic base: next matches the shared resolver and reads each Epic ref once',
   }
   for (const { pick } of result.ranked) {
     const issue = { number: pick.number, parent_issue_url: `${BASE}/issues/${pick.epic}` };
-    const epic = await findNearestEpic(client, repoRef, issue);
+    const epic = await findNearestEpic(client, repoRef, issue, config);
     assert.equal(pick.base, (await resolveBase(client, repoRef, epic)).name);
   }
   assert.match(formatOutput({ ...chooseNext(result.ranked, result.skipped), bases: result.bases }, { json: false }), /base epic\/334/);
