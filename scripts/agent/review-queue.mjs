@@ -3,6 +3,8 @@ import { GitHubError, apiPath, createClient, currentRepo, repoFromEnv } from '..
 import { loadConfig, repoRoot } from '../lib/config.mjs';
 import { footerRefusal } from '../lib/issue-model.mjs';
 import { normalizeLabel, resolveActor, sameLogin } from '../lib/trust.mjs';
+import { findCleanUpdates as findGateCleanUpdates } from '../gate/clean-update.mjs';
+import { isSha } from '../gate/facts.mjs';
 import { footerState, newestBaseChange } from '../gate/read-pr.mjs';
 import { evaluateReview } from '../gate/review.mjs';
 import { dependabotCommitsAreTrusted, dependabotUpdateType, loadCommitFacts } from '../ci/pr-metadata.mjs';
@@ -62,7 +64,7 @@ async function loadReviewFacts({ client, repoRef, config }, pull) {
     reviews: reviews.map((review) => ({
       author: review.user?.login, body: review.body, state: review.state, commitId: review.commit_id, submittedAt: review.submitted_at ?? null,
     })),
-    ...footerState(pull.body), cleanBaseUpdateFrom: null, cleanUpdateStop: null, baseChangedAt: null,
+    ...footerState(pull.body), cleanBaseUpdateFrom: [], cleanUpdateStop: null, baseChangedAt: null,
   };
 }
 
@@ -75,12 +77,26 @@ async function loadBaseChangedAt({ client, repoRef }, { number }) {
 
 const failureOf = (facts) => evaluateReview(facts).failures[0] ?? null;
 
+/** Computing updates is slow, so it runs only when a review would count if every reviewed commit were kept. */
+async function failureAfterUpdates(facts, loadUpdates) {
+  if (failureOf(facts) === null) return null;
+  const reviewedCommits = facts.reviews.map((review) => review.commitId).filter(isSha);
+  const bestCase = failureOf({ ...facts, cleanBaseUpdateFrom: reviewedCommits });
+  if (bestCase !== null) return bestCase;
+  const { from, stop } = await loadUpdates();
+  return failureOf({ ...facts, cleanBaseUpdateFrom: from, cleanUpdateStop: stop });
+}
+
 async function reviewFailure(context, pull) {
+  let updates;
+  const loadUpdates = () => (updates ??= context.findCleanUpdates({
+    remoteUrl: pull.base.repo.clone_url, headSha: pull.head.sha, baseRef: pull.base.ref, token: context.token,
+  }));
   const facts = await loadReviewFacts(context, pull);
-  const failure = failureOf(facts);
+  const failure = await failureAfterUpdates(facts, loadUpdates);
   if (failure !== null) return failure;
   const baseChangedAt = await loadBaseChangedAt(context, pull);
-  return baseChangedAt === null ? null : failureOf({ ...facts, baseChangedAt });
+  return baseChangedAt === null ? null : failureAfterUpdates({ ...facts, baseChangedAt }, loadUpdates);
 }
 
 function reasonFor({ kind, what, why, next }, pull) {
@@ -117,11 +133,11 @@ async function readyDependabotPull(client, repoRef, { pull, config }) {
  * minor or patch PRs with green checks that are not queued yet. Drafts and release PRs are in neither list.
  * @param {import('../lib/github.mjs').GitHubClient} client
  * @param {{ owner: string, repo: string }} repoRef
- * @param {{ config: object }} options
+ * @param {{ config: object, findCleanUpdates?: typeof findGateCleanUpdates, token?: string }} options   token: for the Git fetch
  * @returns {Promise<{ review: ReviewEntry[], dependabot: DependabotEntry[] }>}
  */
-export async function reviewQueue(client, repoRef, { config }) {
-  const context = { client, repoRef, config };
+export async function reviewQueue(client, repoRef, { config, findCleanUpdates = findGateCleanUpdates, token }) {
+  const context = { client, repoRef, config, findCleanUpdates, token };
   const pulls = await client.paginate(apiPath(`${REPO_PATH}/pulls`, repoRef), { query: { state: 'open' } });
   const queue = { review: [], dependabot: [] };
   const candidates = pulls.filter((candidate) => !candidate.draft && targetsDefaultBranch(candidate) && !isReleasePull(candidate, config));
@@ -171,7 +187,7 @@ async function main(argv) {
   const { json } = parseCliArguments(argv);
   const config = await loadConfig({ root: repoRoot(import.meta.url) });
   const repoRef = process.env.GITHUB_REPOSITORY ? repoFromEnv(process.env) : await currentRepo();
-  const queue = await reviewQueue(createClient({ env: process.env }), repoRef, { config });
+  const queue = await reviewQueue(createClient({ env: process.env }), repoRef, { config, token: process.env.GH_TOKEN || process.env.GITHUB_TOKEN });
   console.log(formatOutput(queue, { json }));
 }
 
