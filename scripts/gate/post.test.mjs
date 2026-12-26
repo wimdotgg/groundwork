@@ -161,6 +161,20 @@ test('another PR gets the comment only while it is open with the judged head', a
   }
 });
 
+test('a refusal of several PRs is not posted once all of them closed or moved, and stays when one cannot be read', async () => {
+  const [closed, moved] = [{ state: 'closed' }, { head: { sha: OTHER } }];
+  const reads = (seven, eight) => ({ 'GET /repos/o/r/pulls/7': ok({ ...live, ...seven }), 'GET /repos/o/r/pulls/8': eight && ok({ ...live, number: 8, ...eight }),
+    'GET /repos/o/r/issues/8/comments?per_page=100': ok([]), 'POST /repos/o/r/issues/8/comments': { status: 201 } });
+  const several = make({ pull: null, commentOn: [7, 8] });
+  const { outcome, checks, comments } = await post(several, reads(closed, moved));
+  assert.deepEqual([outcome.reason, checks, comments], ['pull-moved', [], []]);
+  for (const eight of [{}, undefined]) assert.deepEqual(states((await post(several, reads(closed, eight))).checks), BOTH_FAILED);
+  // The judge names five PRs at most, so a full list may leave out one that is still open here.
+  assert.deepEqual(states((await post({ ...several, commentOn: [7, 8, 7, 8, 7] }, reads(closed, moved))).checks), BOTH_FAILED);
+  const queued = await post(several, reads(closed, moved), { ...trigger, event: 'merge_group' });
+  assert.deepEqual(states(queued.checks), [done('Gate', 'failure')]);
+});
+
 test('the command posts with the keeper token and logs each refusal as text and annotation', async () => {
   const env = { VERDICT: JSON.stringify(make()), GATE_MODE: 'active', KEEPER_TOKEN: 'k', GITHUB_REPOSITORY: 'o/r',
     GITHUB_EVENT_PATH: 'event.json', GITHUB_RUN_ID: '99', GITHUB_SERVER_URL: 'https://github.com' };
