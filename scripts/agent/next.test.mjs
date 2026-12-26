@@ -26,13 +26,19 @@ function labeledEvents(labels, actor = OWNER) {
     .map((label) => ({ event: 'labeled', label: { name: label }, actor: { login: actor }, created_at: OLD }));
 }
 
+// `native: null` on a spec gives a payload without a native type, as a personal account does.
+const nativeType = (issue, fallback) => {
+  const name = 'native' in issue ? issue.native : issue.type ?? fallback;
+  return name === null ? null : { name };
+};
+
 // One issue's worth of fixtures for `loadIssueFacts`.
 function issueRoutes(issue) {
-  const { number, parent = null, labels = [], ref = null, pr = null, type = 'Feature', subIssueCount = 0 } = issue;
+  const { number, parent = null, labels = [], ref = null, pr = null, subIssueCount = 0 } = issue;
   const own = `${BASE}/issues/${number}`;
   const routes = {
     [`GET ${own}`]: { status: 200, data: {
-      number, title: `task ${number}`, type: { name: type }, state: 'open', user: { login: issue.author ?? OWNER },
+      number, title: `task ${number}`, type: nativeType(issue, 'Feature'), state: 'open', user: { login: issue.author ?? OWNER },
       body: issue.body ?? OK_BODY, labels: labels.map((name) => ({ name })), parent_issue_url: parent ? `${BASE}/issues/${parent.number}` : null,
       sub_issues_summary: subIssueCount === null ? {} : { total: subIssueCount },
     } },
@@ -40,7 +46,7 @@ function issueRoutes(issue) {
     ...(parent ? { [`GET ${BASE}/issues/${parent.number}/timeline?per_page=100`]: { status: 200, data: labeledEvents(parent.labels, issue.parentActor ?? OWNER) } } : {}),
     [`GET ${own}/parent`]: parent
       ? { status: 200, data: {
-        number: parent.number, repository_url: `https://api.github.com${BASE}`, type: { name: parent.type ?? 'Epic' },
+        number: parent.number, repository_url: `https://api.github.com${BASE}`, type: nativeType(parent, 'Epic'),
         labels: parent.labels.map((name) => ({ name })), body: '## Success criteria\n- [ ] E1 done\n',
       } }
       : { status: 404, data: {} },
@@ -61,20 +67,20 @@ function issueRoutes(issue) {
 
 // `epics`: [{ number, labels, children: [issue] }]; `tasks` and `bugs` join the one open-issue listing.
 // A closed, Epic or untrusted child gets no issue routes: loading its facts would throw, which proves it was skipped from the list.
-function world({ epics = [], bugs = [], tasks = [], onCall }) {
+function world({ epics = [], bugs = [], tasks = [], onCall, epicQuery }) {
   const userOf = (issue) => ({ login: issue.author ?? OWNER });
   const listed = (issue) => ({
-    number: issue.number, type: { name: issue.type ?? 'Feature' }, user: userOf(issue), labels: (issue.labels ?? []).map((name) => ({ name })),
+    number: issue.number, type: nativeType(issue, 'Feature'), user: userOf(issue), labels: (issue.labels ?? []).map((name) => ({ name })),
     parent_issue_url: issue.parent ? `${BASE}/issues/${issue.parent.number}` : null,
     sub_issues_summary: issue.listSubIssueCount === null ? {} : { total: issue.listSubIssueCount ?? issue.subIssueCount ?? 0 },
     issue_dependencies_summary: issue.issue_dependencies_summary,
   });
   const routes = {
     [`GET ${BASE}/git/ref/heads/main`]: { status: 200, data: { object: { sha: 'main-sha' } } },
-    [`GET ${BASE}/issues?per_page=100&state=open&type=Epic`]: { status: 200, data: epics.map((epic) => ({
+    [`GET ${BASE}/issues?per_page=100&state=open&type=Epic`]: epicQuery ?? { status: 200, data: epics.map((epic) => ({
       number: epic.number, labels: epic.labels.map((name) => ({ name })),
     })) },
-    [`GET ${BASE}/issues?per_page=100&state=open`]: { status: 200, data: [...bugs, ...tasks].map(listed) },
+    [`GET ${BASE}/issues?per_page=100&state=open`]: { status: 200, data: [...epics.filter((epic) => epic.native === null), ...bugs, ...tasks].map(listed) },
   };
   const graphql = [];
   const addIssue = (issue) => {
@@ -85,7 +91,8 @@ function world({ epics = [], bugs = [], tasks = [], onCall }) {
     routes[`GET ${BASE}/issues/${parent.number}/sub_issues?per_page=100`] = {
       status: 200,
       data: parent.children.map((child) => ({
-        number: child.number, state: child.state ?? 'open', type: { name: child.type ?? 'Feature' }, user: userOf(child),
+        number: child.number, state: child.state ?? 'open', type: nativeType(child, 'Feature'),
+        ...('native' in child ? { labels: child.labels.map((name) => ({ name })) } : {}), user: userOf(child),
         sub_issues_summary: { total: child.children?.length ?? 0 },
         issue_dependencies_summary: child.issue_dependencies_summary,
       })),
@@ -578,4 +585,65 @@ test('standalone: own priority follows epics of equal priority, then issue numbe
     tasks: [standalone(30, 'Feature', { labels: sized(['priority:p1']) }), standalone(20, 'Feature', { labels: sized(['priority:p2']) }), standalone(40)],
   });
   assert.deepEqual(order(result), [11, 30, 20, 40]);
+});
+
+const TYPE_LABELS = Object.fromEntries(['Epic', 'Feature', 'Bug', 'Chore', 'Spike'].map((type) => [`type:${type.toLowerCase()}`, type]));
+const labelConfig = { ...config, issueTypeLabels: TYPE_LABELS };
+const noTypeFilter = { status: 422, data: { message: 'Validation Failed' } };
+const rank = (spec, used) => rankCandidates({ client: world(spec), repoRef, config: used, now: NOW });
+const byLabel = (issue) => ({
+  ...issue, native: null, labels: [...issue.labels, `type:${(issue.type ?? 'Feature').toLowerCase()}`],
+  ...(issue.children ? { children: issue.children.map(byLabel) } : {}),
+});
+const labelWorld = ({ epics = [], bugs = [], tasks = [] }) => ({
+  epics: epics.map((epic) => byLabel({ ...epic, type: 'Epic' })), bugs: bugs.map(byLabel), tasks: tasks.map(byLabel),
+  epicQuery: noTypeFilter,
+});
+const hotfix = (number, extra = {}) => ({ number, type: 'Bug', labels: sized(['priority:p0']), body: BUG_BODY, ...extra });
+const EQUIVALENTS = {
+  'Epics with children': { epics: [accepted(10, [task(11), task(12, { labels: [] })], ['priority:p2']), accepted(20, [task(21)])] },
+  'a grouping Feature': { epics: [accepted(10, [{ number: 3, type: 'Feature', labels: [], children: [task(4)] }, task(11)])] },
+  'standalone tasks': { tasks: [standalone(40), standalone(41, 'Spike'), standalone(42, 'Chore', { subIssueCount: 2 })] },
+  'a hotfix Bug': { epics: [accepted(10, [task(11)])], bugs: [hotfix(50)] },
+};
+
+for (const [name, spec] of Object.entries(EQUIVALENTS)) {
+  test(`#412 AC5: label-mapped types rank like native ones for ${name}`, async () => {
+    const native = await rank(spec, config);
+    assert.ok(native.ranked.length > 0);
+    assert.deepEqual(await rank(labelWorld(spec), labelConfig), native);
+  });
+}
+
+test('#412 AC5: a failed Epic query propagates unless it is a 422 and a label maps to Epic', async () => {
+  const withoutEpic = { ...config, issueTypeLabels: { 'type:bug': 'Bug' } };
+  for (const [epicQuery, used] of [[noTypeFilter, config], [noTypeFilter, withoutEpic], [{ status: 500, data: {} }, labelConfig]]) {
+    await assert.rejects(rank({ epicQuery }, used), (error) => error instanceof GitHubError && error.status === epicQuery.status);
+  }
+});
+
+test('#412 AC1: a type conflict on an issue, child or parent skips that task only', async () => {
+  const calls = [];
+  const conflicting = (number, extra = {}) => ({ number, native: null, labels: sized(['type:bug', 'type:chore']), ...extra });
+  const spec = {
+    epics: [accepted(10, [task(11), conflicting(12, { children: [task(13)] })])],
+    bugs: [hotfix(80, { parent: conflicting(70) })],
+    tasks: [conflicting(60), standalone(61)],
+    onCall: (call) => calls.push(call),
+  };
+  const result = await rank(spec, labelConfig);
+  assert.deepEqual(order(result), [11, 61]);
+  assert.deepEqual(result.skipped.map(({ number, code }) => [number, code]), [[12, 'type'], [80, 'type'], [60, 'type']]);
+  assert.match(result.skipped[1].reason, /issue #70 .*type:bug, type:chore/);
+  assert.ok(calls.every(({ path }) => path !== `${BASE}/issues/12/sub_issues?per_page=100`));
+});
+
+test('#412 AC3: native types with the mapping configured give the same result and the same calls', async () => {
+  const runs = [];
+  for (const used of [config, labelConfig]) {
+    const calls = [];
+    const spec = { epics: [accepted(10, [task(11), task(12, { labels: [] })])], tasks: [standalone(40)], onCall: (call) => calls.push(call) };
+    runs.push({ result: await rank(spec, used), calls });
+  }
+  assert.deepEqual(runs[1], runs[0]);
 });
