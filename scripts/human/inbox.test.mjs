@@ -492,7 +492,8 @@ test('#413 AC4: a claimed issue with a type conflict is shown with the reason an
 test('#398 AC5: an unlisted Epic is listed with its plan step, a listed one by its label, and no other section changes', async () => {
   const ok = (data) => ({ status: 200, data });
   const epic = (number, names = []) => issue(number, { type: { name: 'Epic' }, labels: names.map((name) => ({ name })) });
-  const plan = (number, merged_at) => pull(number, { state: merged_at ? 'closed' : 'open', merged_at, base: { ref: 'epic/70' }, head: { ...pull(number).head, ref: 'plan/70' } });
+  const shaOf = (number) => `${number}`.padStart(40, '0');
+  const plan = (number, merged_at) => pull(number, { state: merged_at ? 'closed' : 'open', merged_at, base: { ref: 'epic/70' }, head: { ...pull(number).head, sha: shaOf(number), ref: 'plan/70' } });
   const file = (ref, text) => ({ [`GET ${BASE}/contents/docs%2Fplans%2F70.md?ref=${ref}`]: ok({ sha: text, encoding: 'base64', content: Buffer.from(text).toString('base64') }) });
   const [approved, open] = [plan(90, LONG_AGO), plan(91, null)];
   const cases = [[[], /^open a plan\/70 PR/], [[open], /^the owner approves .*#91/], [[approved], null], [[approved, open], /^the owner approves .*#91/]];
@@ -502,8 +503,10 @@ test('#398 AC5: an unlisted Epic is listed with its plan step, a listed one by i
       [`GET ${BASE}/issues/10/timeline?per_page=100`]: ok([]),
       [`GET ${BASE}/issues/11/timeline?per_page=100`]: ok([{ event: 'labeled', label: { name: 'accepted' }, actor: { login: OWNER }, created_at: LONG_AGO }]),
       [`GET ${BASE}/pulls?head=wimdotgg:plan/70&per_page=100&state=all`]: ok(pulls),
-      [`GET ${BASE}/pulls/90/reviews?per_page=100`]: ok([{ state: 'APPROVED', commit_id: 'head90', submitted_at: LONG_AGO, user: { login: OWNER } }]),
-      [`GET ${BASE}/pulls/91/reviews?per_page=100`]: ok([]), ...file('epic/70', '- a\n- b'), ...file('head90', '- a\n- b'), ...file('head91', '- b\n- a'),
+      [`GET ${BASE}/pulls/90/reviews?per_page=100`]: ok([{ state: 'APPROVED', commit_id: shaOf(90), submitted_at: LONG_AGO, user: { login: OWNER } }]),
+      // Pushed over a minute before the approval: any closer counts as arriving after it (approval-view).
+      [`GET ${BASE}/activity?per_page=100&ref=refs/heads/plan/70`]: ok([{ activity_type: 'push', after: shaOf(90), timestamp: '2025-12-31T00:00:00Z' }]),
+      [`GET ${BASE}/pulls/91/reviews?per_page=100`]: ok([]), ...file('epic/70', '- a\n- b'), ...file(shaOf(90), '- a\n- b'), ...file(shaOf(91), '- b\n- a'),
     }));
     assert.deepEqual(items.map(({ title }) => title), ['#10 issue 10', ...(step ? ['#70 issue 70'] : [])]);
     assert.equal(items[0].detail, undefined);
