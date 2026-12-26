@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ISSUE_TYPES, IssueTypeError, REQUIRED_HEADINGS, STANDALONE_TYPES, TITLE_TYPES, loadIssueFacts, normalizeIssueBody,
   parseConventionalTitle, resolveIssueType, validateIssueSyntax } from './lib/issue-model.mjs';
@@ -14,8 +16,10 @@ import { collectStatus, formatStatus, outageOf, unreachableStatus } from './huma
 import './agent/token.mjs';
 
 const PICK_UP_USAGE = 'usage: gw.mjs pick-up --issue N [--type T] [--size S|M] [--sections FILE] [--write --seen FINGERPRINT]';
-const USAGE = 'usage: gw.mjs start (--issue N [--type T] | --type T --size S|M --title TITLE --body-file PATH) | status [--json] | pick-up --issue N';
+const USAGE = 'usage: gw.mjs start (--issue N [--type T] | --type T --size S|M --title TITLE --body-file PATH) | status [--json] | pick-up --issue N'
+  + ' | install OWNER/REPO --clone DIR --issue N [--label NAME]...';
 const STATUS_USAGE = 'usage: gw.mjs status [--json]';
+const INSTALL_USAGE = 'usage: gw.mjs install OWNER/REPO --clone DIR --issue N [--label NAME]...';
 const CHECK_USAGE = 'usage: gw.mjs check-issue --issue N [--type T]';
 const SETUP = 'see docs/setup.md';
 const ISSUE_URL = /https:\/\/github\.com\/\S+\/issues\/(\d+)/;
@@ -273,6 +277,41 @@ async function pickUpMain(argv, context) {
   return code;
 }
 
+function installRequest(argv) {
+  const options = { clone: { type: 'string' }, issue: { type: 'string' }, label: { type: 'string', multiple: true, default: [] } };
+  try {
+    const { values: { clone, issue, label }, positionals } = parseArgs({ args: argv.slice(1), strict: true, allowPositionals: true, options });
+    if (positionals.length !== 1 || !clone || !/^[1-9]\d*$/.test(issue)) return null;
+    // The wrapped run starts in the checkout, where a relative path would mean another folder.
+    return { target: positionals[0], clone: path.resolve(clone), issue: Number(issue), labels: label };
+  } catch {
+    return null;
+  }
+}
+
+async function install(argv, context) {
+  // The installer does not ship to projects, so it cannot be a static import.
+  const installer = path.join(context.root, 'scripts/groundwork/install-preview.mjs');
+  if (!existsSync(installer)) return refuse(context, 'install runs from a groundwork checkout at a release tag, not from a project; run it there');
+  const request = installRequest(argv);
+  if (!request) return refuse(context, INSTALL_USAGE);
+  const { target, clone, issue, labels } = request;
+  if (!context.env.GH_TOKEN) {
+    const result = await runWithToken(['install', target, '--clone', clone, '--issue', String(issue), ...labels.map((label) => `--label=${label}`)], context);
+    context.writeOut(redact(result.stdout, context.env));
+    const failure = redact(result.stderr, context.env).trimEnd() || `install exited ${result.code} without a reason; run the same command again`;
+    return result.code === 0 ? 0 : refuse(context, `${failure}${setupHint(failure)}`);
+  }
+  const { previewInstall, refusalText } = await import(pathToFileURL(installer).href);
+  try {
+    const { text } = await previewInstall(request, { client: context.client ?? createClient({ env: context.env }), root: context.root, now: context.now });
+    context.writeOut(redact(text, context.env));
+    return 0;
+  } catch (error) {
+    return refuse(context, redact(refusalText(error), context.env));
+  }
+}
+
 export async function main(options) {
   const { argv, env = process.env, root = repoRoot(import.meta.url) } = options;
   const context = { ...options, env, root, runWrapped: options.runWrapped ?? ((args) => runProcess(args, { env, root })),
@@ -280,6 +319,7 @@ export async function main(options) {
   if (['start', 'check-issue'].includes(argv[0])) return start(argv, context);
   if (argv[0] === 'status') return status(argv, context);
   if (argv[0] === 'pick-up') return pickUpMain(argv, context);
+  if (argv[0] === 'install') return install(argv, context);
   return refuse(context, USAGE);
 }
 
