@@ -188,6 +188,12 @@ test('a plain line after a comment, or after the blank line that ends a quote, c
   for (const before of ['<!-- note -->', '> said\n', '## Exceptions', '- checked `<del>`\n']) assert.ok(counted(before), before);
 });
 
+test('a tag that a comment cuts up, holds or ends early drops every line after it', () => {
+  for (const form of ['<!-- --!> <s> -->', '<!-- x --!> <s>', '<<!-- x -->s>', '<!-- <!-- x --> <s>', '<!<!-- x -->-- <s> -->', '<br><!-- <s> -->']) {
+    assert.deepEqual(record(review(`${form}\n\nsize-exception: 512/21`)).names, [], form);
+  }
+});
+
 const limits = JSON.parse(readFileSync(new URL('../ci/fixtures/gate-limits.json', import.meta.url), 'utf8'));
 
 // The review holds only what the refusal tells the owner to write.
