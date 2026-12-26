@@ -56,12 +56,8 @@
     "prChangedLines": 400,
     "prFiles": 20,
     "tasksPerWorker": 1,
-    "activeWorkers": 4,
     "draftLeaseMinutes": 240,
     "claimWithoutPrMinutes": 15,
-    "reviewRounds": 3,
-    "sameFailureAttempts": 3,
-    "ciReruns": 1,
     "stateLines": 40,
     "journalLines": 10,
     "resumeLines": 300
