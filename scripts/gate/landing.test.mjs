@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { evaluateLanding } from './landing.mjs';
+import { lintClose } from '../agent/plan-lint.mjs';
 import { assertVoice } from './assert-voice.mjs';
 import { NEW_HEAD_STEP, RERUN_STEP } from './guidance.mjs';
 
@@ -109,7 +110,7 @@ test('AC3: a not-planned task without a reason blocks, and NEXT names the accept
   const result = evaluate({ descendants: [notPlanned(5)] });
   assert.deepEqual(items(result), [url(5)]);
   assert.match(result.failures[0].next, /^Add a line in ## Decisions of #10 that names #5/);
-  assert.equal(result.failures[0].why, 'main must never hold half of Epic #10');
+  assert.equal(result.failures[0].why, 'The main branch must never hold half of Epic #10.');
   assert.match(result.failures[0].next, /"not planned", "dropped", "won't", "superseded", "duplicate", "obsolete", "no longer" or "cancel"\. Re-run Gate /);
 });
 
@@ -121,7 +122,7 @@ test('AC3: a visible Decisions line with the task number and a reason settles it
     ...words.map((word) => decisions(`- #5: ${word}`)),
     // An unclosed comment below the reason, or one quoted as code, hides nothing.
     ...['- 2026-12-25: #5 dropped, #7 covers it.', '- #5 dropped\n- <!-- x', '- `<!--` x\n- #5 dropped', '[//]: # (#5 dropped)\n- #5 dropped',
-      '<?\nx\n?>\n- [#5](https://a.b/5) dropped', '[x]: y\n\n#5 dropped', '- **#5** dropped, see [x](https://a.b)', '- `#5` dropped', '- x\n    ```\n    y\n    ```\n- #5 dropped'].map(decisions),
+      '<?\nx\n?>\n- [#5](https://a.b/5) dropped', '[x]: y\n\n#5 dropped', '- **#5** dropped, see [x](https://a.b)', '- `#5` dropped', '- <https://a.b> #5 dropped', '- x\n    ```\n    y\n    ```\n- #5 dropped'].map(decisions),
   ];
   const blocking = [
     '## Goal\n#5 dropped as obsolete\n',
@@ -131,13 +132,22 @@ test('AC3: a visible Decisions line with the task number and a reason settles it
     ...[
       '- #50 dropped as obsolete', '- see #5', '- #5 claimed by another session', '- #5', '- [x] 2026-12-25: #5, #7', '- <!-- x\n- #5 dropped',
       '<!-- #5 dropped as obsolete -->', '```\n#5 dropped as obsolete\n```', '[//]: # (#5 dropped as obsolete)', '- [//]: # (#5 dropped as obsolete)', '<? #5 dropped as obsolete ?>',
-      '- <b title="> #5 dropped">x</b>', '- [x](foo\\)-#5) dropped', '- <b>#5</b> dropped', '- <https://a.b> #5 dropped',
+      '- <b title="> #5 dropped">x</b>', '- [x](foo\\)-#5) dropped', '- <b>#5</b> dropped',
       '<b title="#5 dropped">x</b>', '[x](y "#5 dropped")', '[#5](y "z") dropped', '![#5 dropped](y)', '[x](y\n"#5 dropped")', '- #5 dropped <b>x</b>',
       '[x](a-#5-dropped)', '- #*5 dropped [x](a-#5-dropped)', '- #*5 dropped\n- <b>#5 dropped</b>', '#5*0* dropped', '#*5 dropped, dropped #5**0**', '[#5](x)0 dropped', '#5**0** dropped', '`#5`0 dropped', '| a |\n|---|\n| b | #5 dropped |', '<details>\n\n- #5 dropped\n\n</details>', '- ~~~\n  #5 dropped\n  ~~~', '- ~~~\n  x\n  ~~~\n#5 dropped', '``` a ` b\n\n#5 dropped',
     ].map(decisions),
   ];
   for (const epicBody of settling) assert.equal(concludeDropped(epicBody), 'pass', epicBody);
   for (const epicBody of blocking) assert.equal(concludeDropped(epicBody), 'fail', epicBody);
+});
+
+test('#600 AC3: Gate and plan-lint --close agree on a reason line with a link in angle brackets', () => {
+  const planLintAccepts = (line) => !lintClose({ epicCriteria: [], decisions: line, nodes: [{ number: 5, state: 'closed', stateReason: 'not_planned', type: 'Bug' }] }, null)
+    .some(({ code }) => code === 'not-planned-without-reason');
+  for (const [line, accepted] of [['- #5 not planned, see <https://example.com/a_5_6>', true], ['- **#5** <https://a.b/dropped>', true], ['- #5 dropped <https://a.b/1*2*(3)_4_!@c>', true],
+    ['- <https://a.b/#5> dropped', false], ['- #5 see <https://a.b/c>', false]]) {
+    assert.deepEqual([planLintAccepts(line), concludeDropped(decisions(line)) === 'pass'], [accepted, accepted], line);
+  }
 });
 
 test('#575 AC1: a sub-issue of another repository has to go, because a re-run reads it again', () => {
@@ -161,10 +171,10 @@ test('AC1, AC3: an unreadable or incomplete fact refuses and names it', () => {
     [{ descendants: null }, /sub-issues of #10/],
     [{ descendants: [] }, /sub-issues of #10: the list is missing, empty or incomplete/],
     [{ landing: { epic: 10, task: 4 }, descendants: [task(1)] }, /sub-issues of #10: the list .*incomplete/],
-    [{ descendants: [task(1, { subIssueCount: null })] }, /sub-issue count of #1$/],
+    [{ descendants: [task(1, { subIssueCount: null })] }, /sub-issue count of #1\.$/],
     [{ epicBody: null }, /body of #10/],
     [{ pr: { body: null } }, /the PR body/],
-    [{ template: null }, /pull request template/],
+    [{ template: null }, /PR template/],
   ];
   for (const [facts, what] of cases) {
     const result = evaluate(facts);

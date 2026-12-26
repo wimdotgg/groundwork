@@ -150,7 +150,7 @@ test('a head without a result gets one failing keeper check that names what is m
   for (const [sha, number, GATE_MODE, ...expected] of [[MAIN, 7, 'shadow', ...shadow], [CHILD, 11, 'shadow', ...shadow], [MAIN, 7, 'active', 'Gate', 'failure'], [CHILD, 11, 'active', 'Gate (epic)', 'failure']]) {
     const world = gitHub({ checks: [] });
     const { result, failures: [failure, ...others] } = JSON.parse(await sweepHead(sha, world, { GATE_MODE }));
-    assert.deepEqual([result, others, failure], ['fail', [], { kind: 'signal-lost', what: `Commit ${sha} has no Gate result and no run of the gate-signal workflow`,
+    assert.deepEqual([result, others, failure], ['fail', [], { kind: 'signal-lost', what: `Commit ${sha} has no Gate result and no run of the gate-signal workflow.`,
       why: 'A missing result is not permission to merge.', next: LOST.replaceAll(' 7', ` ${number}`), item: `https://github.com/wimdotgg/groundwork/pull/${number}` }]);
     const [posted, comment, ...rest] = world.writes();
     assert.deepEqual([posted.token, posted.body.name, posted.body.conclusion, posted.body.head_sha, posted.body.output.title], ['keeper', ...expected, sha, 'refused']);
@@ -261,7 +261,7 @@ test('an unset mode ends every command before any read, and an unknown mode or c
   for (const name of ['plan', 'judge', 'post']) {
     for (const GATE_MODE of [undefined, '']) assert.equal(await run(name, { ...input, env: { GATE_MODE } }), 0);
     const { status, stderr } = spawnSync(process.execPath, [`${ROOT}scripts/gate/sweep.mjs`, name], { encoding: 'utf8', env: { ...env, GATE_MODE: 'on' } });
-    assert.deepEqual([status, /WHAT: GATE_MODE holds the unknown value `on`\nWHY: .+\nNEXT: .*shadow or active/.test(stderr)], [1, true], stderr);
+    assert.deepEqual([status, /WHAT: `GATE_MODE` holds the unknown value `on`\.\nWHY: .+\nNEXT: .*`shadow` or `active`/.test(stderr)], [1, true], stderr);
   }
   await assert.rejects(run('merge', { env }), /one of plan, judge, post/);
 });
