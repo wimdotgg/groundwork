@@ -2,6 +2,8 @@
 
 # #399 Gate in the kit, and the cutover guard
 
+**Newer than the rest of this file (2026-12-26T20:03Z):** the draft is `399-rebuilt.diff`, 381 lines in 15 files on `epic/334` db512a5, with #395, #564 and #578 merged below it. `since-kimi.diff` shows what changed after the older reviews; Kimi has passed the whole draft since. It waits for #396 alone. The drill run is in `drill/`, the rest in `../handover/s4b-11.md`. `399.diff` and the section "Apply" are history.
+
 - State: draft complete, not claimed. Waits for #396 and #415. Handover: `../handover/s4b-11.md`.
 - `399.diff`: 369 lines, 13 files. Written by Claude. Kimi: fail, then pass on the final code, no findings.
 - `red-tests.diff`: the first tests alone. `red.txt`: which failed. `red-review-1.txt`: the failing run for the repair of review point R1.

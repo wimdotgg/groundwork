@@ -1,15 +1,15 @@
-# Decisions made for you on epic #334 (D-43 to D-136)
+# Decisions made for you on epic #334 (D-43 to D-140)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
 - Nothing here was switched on, no setting was changed, and your login was not used.
-- State on 2026-12-26T18:05Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26. The next step only you can do is the rehearsal of the switch (#396), in three visits: the phone for 2 minutes, the phone again for 2 minutes, then the computer for about 20 minutes. Each comes as a message with links when it is ready.
+- State on 2026-12-26T20:03Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. It comes as a message with links when it is ready.
 
 ## Worth a second look
 
 - Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125, D-133, D-134, D-136.
-- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135.
+- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137.
 - One review round more than the limit: D-57, D-63, D-82, D-95, D-103, D-116, D-126.
 
 ## Tasks cut into smaller ones
@@ -70,6 +70,14 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-125: somebody from outside can make Gate slow, but only on their own pull request: about 3 seconds with a long text, up to about 45 with thousands of very long file names. That is accepted for now.
 - D-128: a pull request that repairs the settings Gate itself reads is refused by Gate, because Gate cannot judge with broken settings. You then merge it by hand: with your bypass, or, in a project without one, by switching the rule off for that one pull request. A pull request into an unknown branch is refused for that reason alone.
 - D-134: four choices for the hourly sweep. A pull request from another repository never keeps `main` from being brought into a waiting epic. When a finished epic is in conflict with `main`, the sweep only writes a comment. When the sweep skips an update, it still brings `main` in; when it stops because something is wrong, it does not. One known limit: if somebody makes such an update by hand under the name of our release App and Gate lets it pass, your approval of that epic is lost and you approve once more. Nothing reaches `main` without you.
+- D-137: groundwork will tell you when the live settings no longer match the files on `main` (#425). Five choices belong to it:
+  - The key of our App is used only to read. The one issue with the report is written with the ordinary built-in key of the run, and your status list shows it among the alerts.
+  - The comparison runs with every hourly sweep. While Gate is only on trial it writes a summary and no issue. The issue changes only when the state changes. You close it once you have looked at the settings our App may not read; it opens again only for something new.
+  - Which settings the App may not read is not written down in advance: the report shows what GitHub really refused. The visit for #401 can still change three lines about the App's permissions.
+  - The steps for importing a rule file are worded so that they hold whatever GitHub does with a name that already exists.
+  - The first import step says: import a file that requires Gate only after Gate has passed a pull request there. The report does not check that itself.
+
+  The report changes no setting and stops no merge.
 
 ## Reviews and dependency updates
 
@@ -149,7 +157,10 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 - ADR-72: threads are restarted from a handover file before they reach their context limit, because one stopped without a word.
 - ADR-73: you paused the work on 2026-12-26 at about 09:00Z. Running tasks were finished, nothing new was started.
 - ADR-74: you ordered this saving of the state during the pause.
+- D-138, your decision: on 2026-12-26 at 18:05Z you wanted no new work given out, and the running tasks were finished. At about 19:58Z you lifted that: "This message lifts the stop on new work of 2026-12-26, 18:05Z; where the epic, the branch or the board still says otherwise, this message wins".
+- D-139, your decision in the same message: a message that restarts a thread is the order itself. The thread starts at once and does not first confirm and wait for a go.
+- D-140, your decision in the same message: a task that only waits for you is never cancelled because its maximum time is over.
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-137.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-141.

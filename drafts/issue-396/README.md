@@ -11,6 +11,7 @@ State: drafts up to the claim, all passed by Kimi in this form. Nothing was writ
 | `396-agent-steps.md` | #396: the drill in 37 steps, agent and owner apart |
 | `drill-tests-392.diff`, `drill-tests-395.diff` | expected values of tests, for the copy in the practice repository only (D-104) |
 | `drill-wrong-app.json` | #396 AC5: a ruleset that asks for Gate from the wrong App |
+| `claim-396.md` | #396: rebuild, edits of the issue and the commands for the gate record, as used at the claim |
 
 The owner's lists are `../shared/owner-steps/392-drill-approval.md` and `396-rehearsal.md` there.
 

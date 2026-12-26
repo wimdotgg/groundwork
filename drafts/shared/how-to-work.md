@@ -12,7 +12,7 @@ Merged on 2026-12-26 from the coordinating session's working rules. `AGENTS.md` 
 That covers claim, commits, pushes to `issue/N`, the PR and its comments, the merge into `epic/334` and closing the task. It does not cover `main`, labels reserved for the owner, settings or rulesets, other issues or PRs, or the owner's login. If GitHub refuses something, report it; do not work around it.
 
 ## Pause
-The owner paused the work on 2026-12-26 at about 09:00Z and lifted the pause the same day at about 10:50Z ("The pause is lifted."). Work runs again, in fast mode, with at most 4 claimed tasks. One coordinating session grants the claims; read the live claims from GitHub. A session that only reads this file has not been told to start: it waits for its order.
+None. The owner stopped new work on 2026-12-26 at 18:05Z and lifted that at about 19:58Z (D-138). Work runs, in fast mode, with at most 4 claimed tasks. One coordinating session grants the claims; read the live claims from GitHub. A session that only reads this file has not been told to start: it waits for its order. A message that starts or restarts a thread is that order: begin at once, without ACK and GO (D-139). A task that only waits for the owner is never cancelled for its maximum time (D-140).
 
 ## Reading
 Read your handover file, the live issue, the draft folder, then the spec clauses the issue names. Do not read #334's comments, stage issues, closed tasks or old threads unless a decision needs them.

@@ -1,3 +1,5 @@
+> Saved 2026-12-26T20:03Z from the worktree of the thread. The stop on new work it names was lifted on 2026-12-26 at about 19:58Z; the thread still waits for its claim. On this branch the two patches, `contract.md` and `pr-notes.md` are here in `issue-425/`. `work`, `logs/`, `suite.sh` and `lint.sh` exist only in that worktree.
+
 # Handover p425-1: #425, settings drift report (2026-12-26, 20:55 SAST). Finished draft, waits for its claim.
 
 No claim, no GitHub write, `apply-settings` never run. Paths under `.artifacts/`. The user asked for no new work after the running drafts (ADR-110).

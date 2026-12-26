@@ -2,7 +2,7 @@
 
 # Drafts and records of epic #334
 
-**Start with [RESUME.md](RESUME.md).** Work runs again since 2026-12-26, about 10:50Z, when the owner lifted the pause; one coordinating session grants the claims.
+**Start with [RESUME.md](RESUME.md).** Work runs again since 2026-12-26, about 19:58Z, when the owner lifted the stop on new work; one coordinating session grants the claims.
 
 This branch keeps drafts, handovers and records of [epic #334](https://github.com/wimdotgg/groundwork/issues/334). It is never merged and has no PR. Only `drafts/` differs from its first commit. Delete it after #440. Live issues and the live `epic/334` win over every file here.
 
@@ -12,20 +12,21 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 |---|---|---|
 | `handover/` | one file per line of work | current |
 | `shared/` | rules, decisions, open points, owner steps | current, except the files its README calls history |
-| `issue-393`, `issue-559` | missing results; inbox | reviewed; #559 needs a rebuild |
-| `issue-395` | rulesets | reviewed |
-| `issue-399` | Gate in the kit | reviewed |
-| `issue-404` | sweep finishes work | contract only |
-| `issue-564`, `issue-578` | Gate rules in projects | reviewed; last change of #564 not read |
-| `issue-575` | next steps; wording of refusals | facts for #575; `part-b.patch` is the draft of #600 |
+| `issue-396` | rehearsal of the switch | claimed, running |
+| `issue-399` | Gate in the kit | rebuilt, reviewed |
+| `issue-401` | keeper probes | reviewed |
+| `issue-594`, `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | reviewed |
+| `issue-405` | dependency updates | reviewed |
 | `issue-406` | release lane, first-push scan | reviewed |
 | `issue-409` | contract of Look, install and On | reviewed |
+| `issue-416`, `issue-604`, `issue-605` | rules and command of On, first drill | reviewed |
+| `issue-425` | settings drift report | reviewed |
 
 In each: `README.md` first; `criteria.md` is a copy of the live issue's criteria from 2026-12-26 about 10:00Z.
 
 ## History, because the task has merged
 
-`issue-379`, `issue-380`, `issue-381`, `issue-382`, `issue-383`, `issue-384`, `issue-385`, `issue-387`, `issue-388`, `issue-390`, `issue-392`, `issue-410`, `issue-415`, `issue-421`, `issue-424`, `issue-481`, `issue-484`, `issue-485`, `issue-552`, `issue-570`, `issue-571`, `issue-572`, `issue-576` and `gate-series`. The drafts of #550, #558 and #563 were in `issue-415` and are taken out, because they have merged.
+`issue-379`, `issue-380`, `issue-381`, `issue-382`, `issue-383`, `issue-384`, `issue-385`, `issue-387`, `issue-388`, `issue-390`, `issue-392`, `issue-393`, `issue-395`, `issue-410`, `issue-415`, `issue-421`, `issue-424`, `issue-481`, `issue-484`, `issue-485`, `issue-552`, `issue-559`, `issue-564`, `issue-570`, `issue-571`, `issue-572`, `issue-575`, `issue-576`, `issue-578` and `gate-series`. The drafts of #550, #558 and #563 were in `issue-415` and are taken out, because they have merged.
 
 ## How the files got here
 
