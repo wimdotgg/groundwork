@@ -2,13 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GitHubError, createFixtureClient } from '../lib/github.mjs';
 import { repoRoot } from '../lib/config.mjs';
-import { AGENT, BASE, FLAG, HTML, NOW, RELEASED, ago, branch, comment, config, draft, everyKind, fixture, issue, ok, question,
+import { AGENT, BASE, FLAG, HTML, NOW, RELEASED, ago, branch, comment as writtenComment, config, draft, everyKind, fixture, issue, ok, question,
   repoRef } from './fixtures/status-world.mjs';
 import { WRAPPER as W, claimStep } from './dead-work.mjs';
 import { collectStatus, formatStatus } from './status.mjs';
 
 const root = repoRoot(import.meta.url);
 const SWEEP_RUNS = `GET ${BASE}/actions/workflows/gate-sweep.yml/runs?branch=main&event=schedule&per_page=1`;
+const comment = (...args) => ({ ...writtenComment(...args), lastEditedAt: null });
 const labelEvent = (type, hours) => ({ __typename: type, createdAt: ago(hours), label: FLAG });
 
 const collect = (client, extra = {}) => collectStatus({ client, repoRef, config, root, now: NOW, listLocalBranches: async () => [], ...extra });
@@ -45,6 +46,23 @@ test('#403 AC1: prints answered items, the five dead-work kinds in order, then o
   assert.ok(text.includes(`  #111 pull 111\n    ${HTML}/pull/111\n    stale-draft; 50h old; session s111\n    next (agent): ${claimStep(11)} && `));
   assert.ok(text.includes(`  #20 issue 20\n    ${HTML}/issues/20\n    opened 200h ago\n    next (owner): `));
   assert.equal(formatStatus(await statusOf(), { json: false }), 'nothing waits: no answered question, dead work or owner wait');
+});
+
+test('#572 AC6: the text of an answer that was edited, or not proven unedited, is withheld and asked for again', async () => {
+  for (const [edit, evidence] of [[{ lastEditedAt: ago(2) }, 'the answer was edited, so its text is not shown'],
+    [{ lastEditedAt: undefined }, 'the edits of the answer could not be read, so its text is not shown']]) {
+    for (const labels of [[FLAG], []]) {
+      const events = [labelEvent('LabeledEvent', 30), ...(labels.length > 0 ? [] : [labelEvent('UnlabeledEvent', 6)])];
+      const world = (...comments) => ({ issues: [issue(10, { labels })], pulls: [draft(110, 'issue/10', { body: RELEASED })], details: { i10: question(comments, ...events) } });
+      const changed = { ...comment(20, 'Push it all'), ...edit };
+      const status = await statusOf(world(changed));
+      const next = 'answer the question again in a new comment on this issue; an edited comment does not count';
+      assert.deepEqual(status.answered.map((row) => [row.evidence, row.next, row.by]), [[evidence, next, 'owner']]);
+      assert.ok(!formatStatus(status, { json: true }).includes('Push it all'));
+      const renewed = await statusOf(world(changed, comment(10, 'Option C')));
+      assert.deepEqual(renewed.answered.map((row) => [row.evidence, row.by]), [['answer: "Option C"', 'agent']]);
+    }
+  }
 });
 
 test('#403 AC2: the inbox judges a claim by the time that status was given', async () => {
