@@ -7,7 +7,7 @@ import { sameLogin } from '../lib/trust.mjs';
 import {
   TITLE_TYPES, claimCommitMessage, findNearestEpic, isValidAgent, isValidSessionId, leaseState, loadIssueFacts,
   parseClaimCommit, parseConventionalTitle, parseFooter, resolveBase,
-  footerAnalysis, footerRefusal, footerSessions,
+  footerAnalysis, footerRefusal, footerSessions, IssueTypeError, resolveIssueType,
 } from '../lib/issue-model.mjs';
 import { unmetReadiness } from './next.mjs';
 import { fillTemplate, findClosingRefs, hasMarkerLine, removeMarkerLine, stripCommentsAndFences, templateSection } from '../lib/markdown.mjs';
@@ -55,6 +55,7 @@ const issueBranch = (number) => `issue/${number}`;
 const formatTime = (now) => now.toISOString().slice(0, 16).replace('T', ' ');
 
 const footerSession = (body) => parseFooter(body)?.session ?? null;
+const notClaimable = (number) => `#${number} is not a claimable issue (a PR, closed, or without a claimable type)`;
 
 function titlePrefix(issueType) {
   const mapping = TITLE_TYPES[issueType];
@@ -348,6 +349,16 @@ async function completeClaim(context, posts, resume) {
  * @returns {Promise<ClaimOutcome>}
  */
 export async function runClaim(context) {
+  try {
+    return await claimIssue(context);
+  } catch (error) {
+    // Every type read comes before the first write, so a conflict leaves nothing behind.
+    if (!(error instanceof IssueTypeError)) throw error;
+    return { exitCode: EXIT_HELD, reason: `${notClaimable(context.number)}: ${error.message}` };
+  }
+}
+
+async function claimIssue(context) {
   const { client, repo, config, number, session } = context;
   const held = await findHeldDrafts(context);
   if (held.length >= config.limits.tasksPerWorker) {
@@ -356,10 +367,8 @@ export async function runClaim(context) {
     return { exitCode: EXIT_ERROR, reason: reason.filter(Boolean).join('; ') };
   }
   const issue = (await client.request('GET', apiPath(`${REPO_PATH}/issues/{number}`, repoParams(repo, { number })))).data;
-  const prefix = titlePrefix(issue.type?.name);
-  if (issue.pull_request || issue.state === 'closed' || !prefix) {
-    return { exitCode: EXIT_HELD, reason: `#${number} is not a claimable issue (a PR, closed, or without a claimable type)` };
-  }
+  const prefix = issue.pull_request || issue.state === 'closed' ? null : titlePrefix(resolveIssueType(issue, config));
+  if (!prefix) return { exitCode: EXIT_HELD, reason: notClaimable(number) };
   const posts = renderPosts(context, issue, prefix);
   const branch = await readBranch(context);
   const openPull = branch.exists ? await findOpenPull(context) : null;
@@ -372,7 +381,7 @@ export async function runClaim(context) {
     const unmet = await context.findUnmetReadiness(number);
     if (unmet) return { exitCode: EXIT_HELD, reason: `#${number} is not ready (${unmet.code}): ${unmet.reason}` };
   }
-  const base = openPull ? null : await resolveBase(client, repo, await findNearestEpic(client, repo, issue));
+  const base = openPull ? null : await resolveBase(client, repo, await findNearestEpic(client, repo, issue, config));
   const strayReason = claimCommit ? await strayBaseReason(context, claimCommit, base) : null;
   if (strayReason) return { exitCode: EXIT_ERROR, reason: strayReason };
   if (!branch.exists && !await createClaimRef(context, base.sha)) {
