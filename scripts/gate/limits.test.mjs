@@ -205,6 +205,15 @@ test('#572 AC4: a file without patch and counted lines cannot be verified, whate
   }
 });
 
+test('#572 AC4: an added file with content but no counted line is refused, however harmless it reads', () => {
+  // As GitHub lists a new file with an early NUL byte (drill PR 79); the collector puts its content into the patch.
+  const added = { ...silent, status: 'added', filename: 'docs/probe-392/source.mjs', patch: '@@ -0,0 +1,1 @@\n+// early \0 byte' };
+  assert.match(judgeOne(added).failures[0].what, /no diff and no counted lines, cannot verify/);
+  for (const change of [{ additions: 1 }, { patch: '@@ -0,0 +1,0 @@\n' }, { filename: 'a.png' }]) {
+    assert.equal(judgeOne({ ...added, ...change }).conclusion, 'pass', JSON.stringify(change));
+  }
+});
+
 test('Gate refuses a test file that one NUL byte made binary, emptied or not', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'gate-nul-'));
   t.after(() => rm(root, { recursive: true, force: true }));

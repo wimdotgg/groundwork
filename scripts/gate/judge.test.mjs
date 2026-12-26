@@ -184,11 +184,13 @@ const SUPPRESSION = `// ${['eslint', 'disable'].join('-')}\n`;
 
 test('an added file whose patch GitHub leaves out is judged on its content, and refused when that cannot be read', async () => {
   assert.deepEqual(kinds(await judged(added({ additions: 2 }, contentOf('const a = 1;\nconst b = 2;\n')))), []);
-  for (const additions of [0, 1]) assert.deepEqual(kinds(await judged(added({ additions }, contentOf(SUPPRESSION)))), ['integrity']);
+  // Without a counted line the hidden content is refused as well.
+  for (const [additions, refusals] of [[0, ['integrity', 'integrity']], [1, ['integrity']]]) assert.deepEqual(kinds(await judged(added({ additions }, contentOf(SUPPRESSION)))), refusals);
   const unreadable = ok({ encoding: 'none', content: '' });
   for (const changes of [{}, { patch: '' }]) assert.deepEqual(kinds(await judged(added(changes, unreadable))), ['integrity']);
   assert.deepEqual(kinds(await judged(added({}, { status: 403 }))), ['integrity']);
   assert.deepEqual(kinds(await judged(added({}, contentOf('')))), []);
+  assert.deepEqual(kinds(await judged(added({}, contentOf('// early \0 byte\n')))), ['integrity']);
 });
 
 test('an unread blob ID is a warning, and the file still counts as changed', async () => {
