@@ -22,8 +22,8 @@ test('the author, head, head repository and base tell the kind of a PR', () => {
   const pull = { author: agent, headRef: 'issue/5', headRepo: 'o/r', baseRef: 'main', repo: 'o/r' };
   const releasePull = { ...pull, author: release, headRef: 'release-please--branches--main' };
   for (const [change, kind] of [
-    [releasePull, 'release'], [{ ...releasePull, author: agent }, 'main'], [{ ...releasePull, headRepo: 'fork/r' }, 'main'],
-    [{ ...releasePull, headRef: 'issue/5' }, 'main'], [{ ...releasePull, baseRef: 'epic/3' }, 'child'],
+    [releasePull, 'release'], [{ ...releasePull, author: agent }, 'main'], [{ ...releasePull, headRepo: 'fork/r' }, 'unknown'],
+    [{ ...releasePull, headRef: 'issue/5' }, 'unknown'], [{ ...releasePull, baseRef: 'epic/3' }, 'unknown'],
     [{ author: dependabot }, 'dependabot'], [{ author: dependabot, baseRef: 'epic/3' }, 'dependabot'],
     [{ baseRef: 'epic/3' }, 'child'], [{}, 'main'], [{ headRepo: 'fork/r' }, 'main'], [{ baseRef: 'Main' }, 'unknown'],
     [{ baseRef: 'epic/x' }, 'unknown'], [{ baseRef: 'epic/3/x' }, 'unknown'], [{ baseRef: undefined }, 'unknown'], [{ author: '' }, 'unknown'],
@@ -67,7 +67,10 @@ test('a Dependabot PR is refused unless its base is main', () => {
   assert.match(failure.why, /Dependency updates go to main/);
   assert.match(failure.next, /gh pr edit https:\S+\/pull\/7 --base main/);
   assert.equal(base({ kind: 'dependabot', pr: { ...pr, baseRef: 'main' }, files: undefined }).conclusion, 'pass');
-  assert.equal(base({ kind: 'unknown' }).conclusion, 'fail');
+  assert.match(base({ kind: 'unknown' }).failures[0].next, /--base main/);
+  const [stray] = base({ kind: 'unknown', isReleaseApp: true }).failures;
+  assert.match(stray.what, /release App .*`issue\/5` into `epic\/3`/);
+  assert.match(stray.next, /token\.mjs exec -- gh pr close https:\S+\/pull\/7/);
 });
 
 test('a PR into an epic branch may change a plan file only as plan/E or sync/E of that epic', () => {
