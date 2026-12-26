@@ -10,6 +10,7 @@ import { CODE, SEEN, viewLines } from './visibility.mjs';
 const DEPENDABOT = 'dependabot[bot]';
 const EPIC_BASE = /^epic\/([1-9]\d*)$/;
 const PLAN_FOLDER = 'docs/plans/';
+const PLAN_FILE = /^docs\/plans\/([1-9]\d*)\.md$/;
 const PLAN_WRITERS = ['plan', 'sync'];
 const KINDS = ['main', 'dependabot', 'release', 'child'];
 const REVIEWED_KINDS = ['main', 'dependabot'];
@@ -60,16 +61,26 @@ function writesPlans({ pair, pr }) {
   return PLAN_WRITERS.some((writer) => pair?.kind === writer && pr.headRef === `${writer}/${epicOf(pr.baseRef)}`);
 }
 
+/** Returns the plan files among the changed files that this PR may not change, or null when it may change them all. */
+function planGuard({ kind, pair, pr }) {
+  if (kind === 'child') return writesPlans({ pair, pr }) ? null : (files) => files.flatMap(namesOf).filter((name) => name.startsWith(PLAN_FOLDER));
+  // A landing brings the plan of its Epic. docs/plans/README.md is no plan, so a task may edit it on main.
+  if (kind !== 'main' || EPIC_BASE.test(pr.headRef)) return null;
+  // The exact revert of a landing removes its plan file; the path is protected, so the owner still approves it.
+  return (files) => files.filter((file) => file.status !== 'removed').flatMap(namesOf).filter((name) => PLAN_FILE.test(name));
+}
+
 function planProblems({ kind, pair, pr, files }) {
-  if (kind !== 'child' || writesPlans({ pair, pr })) return [];
+  const barredPlans = planGuard({ kind, pair, pr });
+  if (barredPlans === null) return [];
   if (!isList(files, isChangedFile)) {
     return [{ kind: 'base-unread', what: 'The changed files could not be read', why: 'Gate never passes on missing evidence.', next: RERUN_STEP }];
   }
-  return files.flatMap(namesOf).filter((name) => name.startsWith(PLAN_FOLDER)).map((name) => ({
+  return barredPlans(files).map((name) => ({
     kind: 'base-plan',
-    what: `A PR into an epic branch changes plan file ${quote(name)}`,
+    what: `A PR into ${quote(pr.baseRef)} changes plan file ${quote(name)}`,
     why: 'Only plan/E edits a plan file, and sync/E brings it from main.',
-    next: `Restore that file as ${quote(pr.baseRef)} has it and push, or change the plan through ${quote(`plan/${epicOf(pr.baseRef)}`)}.`,
+    next: `Restore that file as ${quote(pr.baseRef)} has it and push, or change the plan through ${quote(`plan/${epicOf(pr.baseRef) ?? PLAN_FILE.exec(name)[1]}`)}.`,
   }));
 }
 

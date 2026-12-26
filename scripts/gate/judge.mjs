@@ -89,6 +89,17 @@ function withGate(context, { prUrl, facts, epic, exceptions }) {
   } };
 }
 
+// The legacy judgement of a pair asks every Epic for the `accepted` label, so Gate judges the pair again for the size rule.
+// As there, no label counts, and what a sync changed is left to the size rule itself.
+function withGatePair(size, { metadataFacts, judgeMetadata }) {
+  if (!size.pair) return size;
+  const metadata = metadataFacts();
+  const { pr, pair } = metadata;
+  const sync = pair.sync && { ...pair.sync, conflicted: [], changed: [] };
+  const { failures } = judgeMetadata({ ...metadata, pr: { ...pr, labels: [], validLabels: [] }, pair: { ...pair, sync } });
+  return { ...size, pair: { ...size.pair, contractErrors: failures.map((failure) => failure.what) } };
+}
+
 // The legacy collector reads the content of an added file whose patch GitHub leaves out; the evidence compares blob IDs.
 function integrityFiles(collected, evidence) {
   const unchanged = new Set(evidence.files?.filter((file) => file.contentUnchanged === true).map((file) => file.filename));
@@ -154,8 +165,9 @@ async function evaluateAll(context, { subject, facts, evaluators }) {
   const isDependabotWork = kind === 'dependabot' && prMetadata.dependabotCommitsAreTrusted(commitAuthors ?? [], config);
   const exceptions = recordedExceptions({ reviews: evidence.reviews, headSha, number: live.number, owner,
     cleanBaseUpdateFrom: clean.from, baseChangedAt: evidence.baseChangedAt });
-  const metadata = safely('metadata', () => evaluators.evaluateMetadata(
-    withGate(context, { prUrl, facts: withoutUpdates(valueOf(collected.metadata), updates), epic, exceptions }), config));
+  const metadataFacts = () => withGate(context, { prUrl, facts: withoutUpdates(valueOf(collected.metadata), updates), epic, exceptions });
+  const judgeMetadata = (judged) => evaluators.evaluateMetadata(judged, config);
+  const metadata = safely('metadata', () => judgeMetadata(metadataFacts()));
   const landing = metadata?.landing;
   const pair = collected.metadata.value?.pair;
   // A list GitHub cut short is no list: base and approvals would miss the files that are not on it.
@@ -164,7 +176,8 @@ async function evaluateAll(context, { subject, facts, evaluators }) {
   const shared = { prUrl, headSha, baseChangedAt: evidence.baseChangedAt };
   const reviews = { ...shared, reviews: evidence.reviews, agent, cleanBaseUpdateFrom: clean.from };
   const counts = { changedFiles: evidence.changedFiles, pr: { number: live.number, headSha } };
-  const sizeFacts = () => ({ ...withoutUpdates(valueOf(collected.size), updates), ...counts, files: evidence.files });
+  const sizeFacts = () => ({ ...withGatePair(withoutUpdates(valueOf(collected.size), updates), { metadataFacts, judgeMetadata }),
+    ...counts, files: evidence.files });
   const integrityFacts = () => {
     const legacy = valueOf(collected.integrity);
     return { ...legacy, ...counts, files: integrityFiles(legacy, evidence) };
@@ -185,6 +198,7 @@ async function evaluateAll(context, { subject, facts, evaluators }) {
     safely('review', () => evaluators.evaluateReview({ ...reviews, prKind: kind === 'dependabot' && !isDependabotWork ? 'main' : kind, footer: evidence.footer, session: evidence.session,
       cleanUpdateStop: clean.stop })),
     safely('landing', () => evaluators.evaluateLanding({ ...below, landing, prUrl, epicBody: epic?.epicBody,
+      plannedTasks: config.legacyEpics.includes(landing?.epic) ? null : epic?.epicPlan?.sequence,
       pr: { body: live.body ?? '' }, template: facts.template })),
   ];
   const { problems, warnings } = factFindings(subject, { ...facts, search }, config);
