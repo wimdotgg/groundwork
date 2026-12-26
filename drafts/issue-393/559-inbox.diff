@@ -1,0 +1,575 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 4ab9d07..e6ceb82 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -184,7 +184,7 @@ Comment the question and options on the issue, apply `needs-decision` to the iss
+ - Red means a required check failed, or has no result while no check on the head is queued or running. A PR with a queued or running check is not dead work. A check that only waits for the owner is not red.
+ - Never stale, however old: an issue without a branch or PR (locked future tasks included), an unanswered `needs-decision`, and work whose only missing item is the owner.
+ - Owner waits are the `inbox` sections, minus items already shown.
+-- Notices are never an empty inbox: `github-unreachable` when a GitHub read fails, with what is known locally; `sweep-down` when `gate-sweep.yml` is on `main` and its newest scheduled run is missing, failed or `staleHours` old or older, naming that workflow.
++- Notices are never an empty inbox: `github-unreachable` when a GitHub read fails, with what is known locally; `sweep-down` when `gate-sweep.yml` is on `main` and its newest scheduled run is missing, failed or `staleHours` old or older, naming that workflow. A cancelled run is passed over for the newest other one; a skipped run means Gate is off, so there is no notice.
+ 
+ ## Trust boundary (6.7)
+ 
+diff --git a/docs/spec.md b/docs/spec.md
+index 19cb1a2..0db8fe7 100644
+--- a/docs/spec.md
++++ b/docs/spec.md
+@@ -1021,7 +1021,7 @@ Node 24+, ESM, no npm dependencies. They call GitHub through `gh api` (agent mac
+ | `agent/plan-lint.mjs` | epic number, `--post` or `--close` (not both), `--json` | Planning lint (6.2) or, with `--close`, the 4.5 epic close check. Read-only except `--post`, which creates or updates the one report comment, found by the hidden marker `<!-- groundwork:plan-lint -->`, from `templates/plan-comment.md` (keys `epic`, `result`, `width`, `lanes`, `failures`). `--close` posts nothing; its acceptance template `templates/acceptance-comment.md` has keys `criteria` and `gaps` and marker `acceptance`. `--json`: plan mode `{ ok, reason?, epic, tasks, width, failures[], posted }` (`tasks` counts leaf tasks; `width` is `null` on a dependency cycle; `posted` is `created`, `updated`, `unchanged` or `null`); `--close` `{ ok, reason?, epic, tasks, failures[] }` with no `width` or `posted` (`tasks` counts every sub-issue). Exit 0 clean; 1 on a lint failure (`--json` carries `failures`) and on an error (`{ ok: false, reason }`, no `failures`), so callers tell them apart by the `failures` key. |
+ | `agent/review-queue.mjs` | `--json` | Open ready PRs targeting the repository's default branch that need a review, and Dependabot PRs to that branch with green checks for the reviewer to enqueue. PRs into `epic/E` are absent; when one needs a review, the working session gives the reviewer its number. A PR is reviewed only when the agent account posted a review on its current head SHA whose first or last non-empty line is `Reviewer: <model>/<harness> · session <id>`; any push reopens it. `--json`: `{ ok, review[], dependabot[] }`. Exit 0 whenever it answers, 1 error. It does not exclude the caller's own session (the reviewer drops entries whose PR footer names its own); PRs without an agent footer (owner, release-please) are always listed. A PR whose footer names a session but cannot be read stays listed with the repair in `reason`, whoever reviewed it. A Dependabot entry is minor or patch only; entries touching `.github/` carry no owner-approval note. Only the agent account's reviews count, so a separate reviewer App (`apps.reviewer`) needs a `review-queue` change first. Dependabot entries use the same commit-trailer classification through the shared metadata path, with green checks; unknown evidence and already-armed PRs stay out. |
+ | `gw.mjs` | `start --issue N [--type T]`, or `start --type <Feature\|Bug\|Chore\|Spike> --size <S\|M> --title <title> --body-file <path>` | Validates the issue and type, or the draft against its markdown template, then creates the issue through `token.mjs exec`; prints the claim command. Explicit reuse exits 0 when ready for its claim. If the agent identity is missing, creation exits 1 after printing the validated draft and setup instruction, and creates no issue. |
+-| `human/inbox.mjs` | `--json` | Proposed epics, `needs-decision`, protected-path PRs awaiting you (those without the owner's approval on their head; drafts, release PRs, fork PRs and PRs that do not target the default branch are skipped; matched against the working copy of `.github/CODEOWNERS`), release PR, pending `production` and `admin` approvals, alert issues, orphaned claims, untrusted reports to triage (below). Run by an agent with the agent App token (reads only); it prints links you open in the browser. `--json`: `{ ok, empty, sections[{ key, heading, items[{ title, url, detail? }], unreadable? }] }`. A section the token cannot read (403 or 404) is `unreadable` and exits 0; any other error exits 1. Titles from untrusted authors are fenced. |
++| `human/inbox.mjs` | `--json` | Proposed epics, `needs-decision`, protected-path PRs awaiting you (those without the owner's approval on their head; drafts, release PRs, fork PRs and PRs that do not target the default branch are skipped; matched against the working copy of `.github/CODEOWNERS`), release PR, pending `production` and `admin` approvals, alert issues, orphaned claims, untrusted reports to triage (below). A listed PR shows Gate's state and next step once Gate runs. Notices come first: `sweep-down`, or `github-unreachable` with exit 1, as in `gw status`. Run by an agent with the agent App token (reads only); it prints links you open in the browser. `--json`: `{ ok, empty, notices[{ kind, message, next, by }], sections[{ key, heading, items[{ title, url, detail? }], unreadable? }] }`. A section the token cannot read (403 or 404) is `unreadable` and exits 0; any other error exits 1. Titles from untrusted authors are fenced. |
+ | `admin/request.mjs` | `op` (`apply-settings`, `check`, `create-issue-types`, `bootstrap`, `bootstrap-pass2`, `probe`, `script`, `selftest`), `--repo`, `--ref` (`apply-settings`: defaults to the target `main` head; `script`: defaults to the `groundwork` `main` head), `--script` (`script` only, required, `admin-ops/<name>.mjs`), `--args` (refused by `bootstrap-pass2`, `probe` and `selftest`) | Dispatches `admin-run` on `main` of `groundwork` (org and control repo name from `config.json`) with inputs `op`, `target_repo`, `ref`, `script_path`, `args` (`script_path` empty unless `script`); prints the run URL to approve. `script` needs `--repo` and `--script`; `selftest` takes no `--repo`, `--ref` or `--script`. `request.mjs probe --repo <r>` dispatches nothing: it runs the push probe below locally as the agent App through `token.mjs exec`, no approval. |
+ | `ci/*.mjs` | event payload path, env | CI validators (section 8); contracts in 13.1 |
+ | `lib/*.mjs` | | Shared modules; contracts in 13.1 |
+diff --git a/scripts/human/fixtures/status-world.mjs b/scripts/human/fixtures/status-world.mjs
+index 8ad7abd..82a7bae 100644
+--- a/scripts/human/fixtures/status-world.mjs
++++ b/scripts/human/fixtures/status-world.mjs
+@@ -38,6 +38,8 @@ export const check = (conclusion, extra = {}) => ({
+   __typename: 'CheckRun', databaseId: 1, name: 'Check', status: 'COMPLETED', conclusion, completedAt: ago(90), summary: '',
+   checkSuite: { app: { databaseId: 7 } }, ...extra,
+ });
++export const SWEEP_RUNS = `GET ${BASE}/actions/workflows/gate-sweep.yml/runs?branch=main&event=schedule&per_page=100`;
++export const sweepRun = (hours, conclusion, status = 'completed') => ({ created_at: ago(hours), status, conclusion, html_url: `${HTML}/actions/runs/1` });
+ const isRun = (result) => result.__typename === 'CheckRun';
+ const runStatesOf = (checks) => checks.filter(isRun).map(({ status, conclusion }) => (status === 'COMPLETED' ? conclusion : status));
+ const countsOf = (states) => states.map((state) => ({ state, count: 1 }));
+diff --git a/scripts/human/inbox.mjs b/scripts/human/inbox.mjs
+index c3a4b82..bfedaad 100644
+--- a/scripts/human/inbox.mjs
++++ b/scripts/human/inbox.mjs
+@@ -1,13 +1,18 @@
+ import { readFile } from 'node:fs/promises';
+ import path from 'node:path';
++import { readGateResult } from '../gate/gate-result.mjs';
++import { TITLES } from '../gate/post.mjs';
+ import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.mjs';
+ import { loadConfig, repoRoot } from '../lib/config.mjs';
+ import { IssueTypeError, deriveStatus, epicPlanOf, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
+ import { parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
+ import { isTrustedAuthor, normalizeLabel, sameLogin, untrustedBlock, validLabels } from '../lib/trust.mjs';
++import { WRAPPER, isStale } from './dead-work.mjs';
++import { hoursSince, readOverview } from './work-facts.mjs';
+ import '../agent/token.mjs'; // exits on an unsupported Node before the script runs
+ 
+ /** @typedef {{ title: string, url: string, detail?: string }} InboxItem */
++/** @typedef {{ kind: string, message: string, next: string, by: string }} Notice */
+ /** @typedef {{ key: string, heading: string, items: InboxItem[], unreadable?: string }} Section */
+ 
+ const REPO_PATH = '/repos/{owner}/{repo}';
+@@ -23,6 +28,12 @@ const CROSS_REFERENCED = 'cross-referenced';
+ const FORM_CONTEXT_HEADING = /^###[ \t]+Context[ \t]*$/;
+ const ANY_HEADING = /^#{1,3}[ \t]/;
+ const EMPTY_INBOX = 'inbox empty: nothing waits on you';
++const SWEEP = 'gate-sweep.yml';
++const SHADOW_GATE = 'Gate (shadow)';
++const NEXT_PREFIX = 'NEXT: ';
++const NO_RESULT = 'no result; wait for the next hourly gate-sweep run, which posts the cause and the repair step';
++const MAX_LINE_LENGTH = 200;
++export const UNREACHABLE = 'github-unreachable';
+ 
+ const labelName = (label) => (typeof label === 'string' ? label : label?.name);
+ const labelNames = (item) => (item.labels ?? []).map(labelName).filter(Boolean);
+@@ -36,6 +47,89 @@ export function itemFor(item, { kind, config }) {
+   const title = isTrustedAuthor({ login, kind }, config) ? heading : untrustedBlock(heading, login);
+   return { title, url: item.html_url };
+ }
++
++/** One line of someone else's text without control and format characters, cut to a length that fits a list. */
++export const plainLine = (line) => [...line.replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '').trim()].slice(0, MAX_LINE_LENGTH).join('');
++
++// Only 403 and 404 mean "this token cannot read it"; any other failure is a real error and stops the run.
++const isUnreadable = (error) => error instanceof GitHubError && UNREADABLE_STATUSES.includes(error.status);
++
++function cancelledProblem(runs, source) {
++  const oldest = runs.at(-1);
++  if (!oldest) return 'no scheduled run exists';
++  return isStale(oldest.created_at, source) ? `every scheduled run of the last ${hoursSince(oldest.created_at, source.now)}h was cancelled: ${runs[0].html_url}` : null;
++}
++
++function sweepProblem(run, source) {
++  if (run.status === 'completed' && run.conclusion !== 'success') return `the newest scheduled run ended in ${run.conclusion}: ${run.html_url}`;
++  return isStale(run.created_at, source) ? `the newest scheduled run is ${hoursSince(run.created_at, source.now)}h old: ${run.html_url}` : null;
++}
++
++async function readSweep(source) {
++  const { defaultBranch, hasSweep } = await source.overview();
++  if (!hasSweep) return { problem: null, isGateOn: false };
++  const query = { branch: defaultBranch, event: 'schedule', per_page: 100 };
++  try {
++    const { data } = await source.client.request('GET', apiPath(`${REPO_PATH}/actions/workflows/${SWEEP}/runs`, source.repoRef), { query });
++    // GitHub cancels a waiting sweep job when an event judgement of the same head replaces it, so that says nothing about the sweep.
++    const run = data.workflow_runs.find(({ conclusion }) => conclusion !== 'cancelled');
++    if (!run) return { problem: cancelledProblem(data.workflow_runs, source), isGateOn: false };
++    // A sweep is skipped while GATE_MODE is unset: Gate is off, not broken.
++    const isGateOn = run.conclusion !== 'skipped';
++    return { problem: isGateOn ? sweepProblem(run, source) : null, isGateOn };
++  } catch (error) {
++    if (!isUnreadable(error)) throw error;
++    return { problem: `the scheduled runs are unreadable (${error.message})`, isGateOn: false };
++  }
++}
++
++export async function sweepNotices(source) {
++  const { problem } = await source.sweep();
++  const next = `inspect .github/workflows/${SWEEP}: ${WRAPPER} gh run list --workflow ${SWEEP} --event schedule`;
++  return problem ? [{ kind: 'sweep-down', message: `${SWEEP}: ${problem}`, next, by: 'agent' }] : [];
++}
++
++export function unreachableNotice(reason) {
++  const next = 'check the network and https://www.githubstatus.com, then rerun node scripts/gw.mjs status';
++  return { kind: UNREACHABLE, message: reason, next, by: 'agent' };
++}
++
++function describeGate(result) {
++  if (!result) return `Gate: ${NO_RESULT}`;
++  const state = `${result.name === SHADOW_GATE ? SHADOW_GATE : 'Gate'}: ${plainLine(result.title ?? 'result without a title')}`;
++  const next = result.summary.split(/\r?\n/).find((line) => line.startsWith(NEXT_PREFIX));
++  return result.title === TITLES.fail && next ? `${state}; ${plainLine(next.slice(NEXT_PREFIX.length))}` : state;
++}
++
++async function judgedPull(number, { overview, sweep }) {
++  try {
++    const { isGateOn } = await sweep();
++    return isGateOn ? (await overview()).pulls.find((candidate) => candidate.number === number) : null;
++  } catch (error) {
++    if (!(error instanceof GitHubError)) throw error;
++    // Not swallowed: sweepNotices awaits the same memoized reads and reports the outage. Here it would only cost the PR its row.
++    return null;
++  }
++}
++
++async function gateDetail({ number }, context) {
++  const { client, repoRef, config } = context;
++  const pull = await judgedPull(number, context);
++  if (!pull) return null;
++  try {
++    const target = { headSha: pull.headRefOid, baseRef: pull.baseRefName, modes: ['active', 'shadow'] };
++    return describeGate(await readGateResult({ client, repo: repoRef, config }, target));
++  } catch (error) {
++    if (!isUnreadable(error)) throw error;
++    return 'Gate: unreadable';
++  }
++}
++
++async function pullItem(pull, context, ownDetail) {
++  const detail = [ownDetail, await gateDetail(pull, context)].filter(Boolean).join('; ');
++  return { ...itemFor(pull, { kind: 'pull-request', config: context.config }), ...(detail && { detail }) };
++}
++
+ const isReleasePull = (pull) => labelNames(pull).some((label) => normalizeLabel(label).startsWith(RELEASE_LABEL_PREFIX));
+ 
+ /**
+@@ -93,10 +187,11 @@ async function proposedEpics({ openIssues, client, repoRef, config }) {
+   return items;
+ }
+ 
+-async function needsDecision({ openIssues, openPulls, config }) {
++async function needsDecision(context) {
++  const { openIssues, openPulls, config } = context;
+   const issues = (await openIssues()).filter((issue) => hasLabel(labelNames(issue), 'needs-decision'));
+   const pulls = (await openPulls()).filter((pull) => hasLabel(labelNames(pull), 'needs-decision'));
+-  const pullItems = pulls.map((pull) => ({ ...itemFor(pull, { kind: 'pull-request', config }), detail: 'PR' }));
++  const pullItems = await Promise.all(pulls.map((pull) => pullItem(pull, context, 'PR')));
+   return [...issues.map((issue) => itemFor(issue, { kind: 'issue', config })), ...pullItems];
+ }
+ 
+@@ -121,20 +216,20 @@ function targetsDefaultBranch(pull) {
+ 
+ // GitHub reads CODEOWNERS from the base branch; this reads the working copy.
+ async function protectedPulls(context) {
+-  const { openPulls, repoRef, root, config } = context;
++  const { openPulls, repoRef, root } = context;
+   const patterns = parseProtectedPatterns(await readFile(path.join(root, CODEOWNERS_PATH), 'utf8'));
+   const items = [];
+   for (const pull of await openPulls()) {
+     if (pull.draft || isReleasePull(pull) || !sameRepository(pull.head?.repo?.full_name, repoRef)) continue;
+     if (!targetsDefaultBranch(pull)) continue;
+     if (!await touchesProtectedPath(pull, context, patterns)) continue;
+-    if (!await isApprovedOnHead(pull, context)) items.push(itemFor(pull, { kind: 'pull-request', config }));
++    if (!await isApprovedOnHead(pull, context)) items.push(await pullItem(pull, context));
+   }
+   return items;
+ }
+ 
+-async function releasePulls({ openPulls, config }) {
+-  return (await openPulls()).filter(isReleasePull).map((pull) => itemFor(pull, { kind: 'pull-request', config }));
++async function releasePulls(context) {
++  return Promise.all((await context.openPulls()).filter(isReleasePull).map((pull) => pullItem(pull, context)));
+ }
+ 
+ async function pendingApprovals({ client, repoRef }) {
+@@ -227,7 +322,7 @@ const SECTIONS = [
+   { key: 'untrusted-reports', heading: 'Untrusted reports to triage', load: untrustedReports },
+ ];
+ 
+-export function memoize(load) {
++function memoize(load) {
+   let pending = null;
+   return () => {
+     pending ??= load();
+@@ -235,28 +330,32 @@ export function memoize(load) {
+   };
+ }
+ 
+-// Only 403 and 404 mean "this token cannot read it"; any other failure is a real error and stops the run.
+ async function loadSection({ key, heading, load }, context) {
+   try {
+     return { key, heading, items: await load(context) };
+   } catch (error) {
+-    if (!(error instanceof GitHubError) || !UNREADABLE_STATUSES.includes(error.status)) throw error;
++    if (!isUnreadable(error)) throw error;
+     return { key, heading, items: [], unreadable: error.message.split(/\r?\n/)[0] };
+   }
+ }
+ 
+ const listOpen = ({ client, repoRef }, resource) => client.paginate(apiPath(`${REPO_PATH}/${resource}`, repoRef), { query: { state: 'open' } });
+-export const openIssueReader = (source) => memoize(async () => (await listOpen(source, 'issues')).filter((issue) => !issue.pull_request));
++const openIssueReader = (source) => memoize(async () => (await listOpen(source, 'issues')).filter((issue) => !issue.pull_request));
++
++/** The reads that the sections, the notices and gw status share; each is made at most once. */
++export function createSource(context) {
++  const source = { ...context, openIssues: openIssueReader(context), overview: memoize(() => readOverview(context)) };
++  return { ...source, sweep: memoize(() => readSweep(source)) };
++}
+ 
+ /**
+  * Each section loads on its own: a read the token cannot make marks that section unreadable and never drops it.
+  * @param {{ client: import('../lib/github.mjs').GitHubClient, repoRef: { owner: string, repo: string }, config: object, root: string,
+- *   now?: Date, openIssues?: () => Promise<object[]> }} context `openIssues` shares one read of the open issues with the caller
++ *   now?: Date, openIssues?: () => Promise<object[]> }} input the readers of `createSource` share their reads with the caller
+  * @returns {Promise<Section[]>}
+  */
+-export async function collectInbox({ client, repoRef, config, root, now = new Date(), openIssues = openIssueReader({ client, repoRef }) }) {
+-  const openPulls = memoize(() => listOpen({ client, repoRef }, 'pulls'));
+-  const context = { client, repoRef, config, root, now, openIssues, openPulls };
++export async function collectInbox({ now = new Date(), ...input }) {
++  const context = { ...createSource({ ...input, now }), ...input, openPulls: memoize(() => listOpen(input, 'pulls')) };
+   // Waits for every section, so that the reported failure does not depend on which request ended first.
+   const loads = await Promise.allSettled(SECTIONS.map((section) => loadSection(section, context)));
+   const failure = loads.find(({ status }) => status === 'rejected');
+@@ -264,7 +363,14 @@ export async function collectInbox({ client, repoRef, config, root, now = new Da
+   return loads.map(({ value }) => value);
+ }
+ 
+-const isEmpty = (sections) => sections.every((section) => section.items.length === 0 && !section.unreadable);
++/** @returns {Promise<{ sections: Section[], notices: Notice[] }>} */
++export async function collectReport(context) {
++  const source = createSource(context);
++  const sections = await collectInbox(source);
++  return { sections, notices: await sweepNotices(source) };
++}
++
++const isEmpty = (sections, notices) => notices.length === 0 && sections.every((section) => section.items.length === 0 && !section.unreadable);
+ 
+ const formatItem = ({ title, url, detail }) => `  ${title}${detail ? ` [${detail}]` : ''}\n    ${url}`;
+ 
+@@ -273,15 +379,20 @@ function formatSection({ heading, items, unreadable }) {
+   return [`${heading} (${items.length})`, ...items.map(formatItem)];
+ }
+ 
++const formatNotice = ({ kind, message, next, by }) => `  ${kind}: ${message}\n    next (${by}): ${next}`;
++export const formatNotices = (notices) => (notices.length > 0 ? ['Notices', ...notices.map(formatNotice)] : []);
++
+ /**
+  * @param {Section[]} sections
+- * @param {{ json: boolean }} options
++ * @param {{ json: boolean, notices?: Notice[] }} options
+  * @returns {string}
+  */
+-export function formatOutput(sections, { json }) {
+-  if (json) return JSON.stringify({ ok: true, empty: isEmpty(sections), sections });
+-  if (isEmpty(sections)) return EMPTY_INBOX;
+-  return sections.filter((section) => section.items.length > 0 || section.unreadable).flatMap(formatSection).join('\n');
++export function formatOutput(sections, { json, notices }) {
++  const empty = isEmpty(sections, notices ?? []);
++  if (json) return JSON.stringify({ ok: true, empty, notices, sections });
++  if (empty) return EMPTY_INBOX;
++  const shown = sections.filter((section) => section.items.length > 0 || section.unreadable);
++  return [...formatNotices(notices ?? []), ...shown.flatMap(formatSection)].join('\n');
+ }
+ 
+ export function parseArgs(argv) {
+@@ -289,13 +400,25 @@ export function parseArgs(argv) {
+   return { json: argv.includes('--json') };
+ }
+ 
++function reportOutage(reason, { json }) {
++  const notices = [unreachableNotice(reason)];
++  console.log(json ? JSON.stringify({ ok: false, reason, notices }) : formatNotices(notices).join('\n'));
++  console.error(reason);
++  process.exitCode = 1;
++}
++
+ async function main(argv) {
+   const { json } = parseArgs(argv);
+   const root = repoRoot(import.meta.url);
+   const config = await loadConfig({ root });
+-  const client = createClient({ env: process.env });
+-  const sections = await collectInbox({ client, repoRef: await currentRepo(), config, root });
+-  console.log(formatOutput(sections, { json }));
++  try {
++    const client = createClient({ env: process.env });
++    const { sections, notices } = await collectReport({ client, repoRef: await currentRepo(), config, root, now: new Date() });
++    console.log(formatOutput(sections, { json, notices }));
++  } catch (error) {
++    if (!(error instanceof GitHubError)) throw error;
++    reportOutage(error.message, { json });
++  }
+ }
+ 
+ if (import.meta.main) {
+diff --git a/scripts/human/inbox.test.mjs b/scripts/human/inbox.test.mjs
+index 352d687..30c3072 100644
+--- a/scripts/human/inbox.test.mjs
++++ b/scripts/human/inbox.test.mjs
+@@ -1,9 +1,12 @@
++import { execFile } from 'node:child_process';
+ import { fileURLToPath } from 'node:url';
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { createFixtureClient, GitHubError } from '../lib/github.mjs';
+ import { loadConfig, repoRoot } from '../lib/config.mjs';
+-import { collectInbox, formatOutput, isProtectedPath, parseArgs, parseProtectedPatterns } from './inbox.mjs';
++import * as world from './fixtures/status-world.mjs';
++import { collectInbox, collectReport, formatOutput, isProtectedPath, parseArgs, parseProtectedPatterns } from './inbox.mjs';
++import { collectStatus } from './status.mjs';
+ 
+ const root = repoRoot(import.meta.url);
+ const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
+@@ -33,13 +36,14 @@ const alertTitle = (number) => `\`\`\`untrusted github-actions[bot]\n#${number}
+ // Routes every list the inbox reads; a test overrides the ones it cares about.
+ function inboxClient(overrides = {}, options = {}) {
+   const ok = (data) => ({ status: 200, data });
+-  return createFixtureClient({
++  const client = createFixtureClient({
+     [`GET ${BASE}/issues?per_page=100&state=open`]: ok([]),
+     [`GET ${BASE}/pulls?per_page=100&state=open`]: ok([]),
+     [`GET ${BASE}/actions/runs?per_page=100&status=waiting`]: ok({ total_count: 0, workflow_runs: [] }),
+     [`GET ${BASE}/git/matching-refs/heads/issue/?per_page=100`]: ok([]),
+     ...overrides,
+   }, options);
++  return { ...client, graphql: world.fixture().client.graphql };
+ }
+ 
+ const sectionOf = (sections, key) => sections.find((section) => section.key === key);
+@@ -509,3 +513,85 @@ test('#398 AC5: an unlisted Epic is listed with its plan step, a listed one by i
+     assert.ok(others.every((section) => section.items.length === 0 && !section.unreadable));
+   }
+ });
++
++const WAITING_LABELS = [{ name: 'needs-decision' }, { name: 'autorelease: pending' }];
++const checkRun = (id, title, extra = {}) => ({
++  id, name: 'Gate', status: 'completed', app: { slug: config.apps.release }, details_url: `${HTML}/actions/runs/9`, output: { title, summary: 'x' }, ...extra,
++});
++const refusal = (next) => ({ title: 'refused', summary: `## Gate: refused\n\n\`\`\`untrusted \nWHAT: x\nNEXT: ${next}\nITEM: y\n\`\`\`\n\nNEXT: later` });
++
++/** PR 30 waits as a question and as the release PR, PR 31 on a protected path; every read of check runs gets the given answer. */
++function gateWorld({ checks = [], checksStatus = 200, sweepRuns = [world.sweepRun(1, 'success')] } = {}) {
++  const listed = [world.draft(30, 'topic-30'), world.pull(31, 'topic-31')];
++  const answer = { status: checksStatus, data: { check_runs: checks, message: 'no' } };
++  return world.fixture({ pulls: listed, sweep: { oid: 'x' }, routes: {
++    [world.SWEEP_RUNS]: world.ok({ workflow_runs: sweepRuns }),
++    [`GET ${BASE}/pulls?per_page=100&state=open`]: world.ok([pull(30, { draft: true, labels: WAITING_LABELS }), pull(31)]),
++    [`GET ${BASE}/pulls/31/files?per_page=100`]: world.ok([{ filename: 'AGENTS.md' }]),
++    [`GET ${BASE}/pulls/31/reviews?per_page=100`]: world.ok([]),
++    ...Object.fromEntries(listed.map(({ headRefOid }) => [`GET ${BASE}/commits/${headRefOid}/check-runs?filter=all&per_page=100`, answer])),
++  } });
++}
++const contextOf = ({ client }) => ({ client, repoRef, config, root, now: world.NOW });
++
++test('#393 AC4: the notices lead the sections, and a notice is never beside an empty inbox', async () => {
++  const { sections, notices } = await collectReport(contextOf(gateWorld({ sweepRuns: [world.sweepRun(1, 'failure')] })));
++  assert.match(formatOutput(sections, { json: false, notices }),
++    /^Notices\n  sweep-down: gate-sweep\.yml: the newest scheduled run ended in failure: \S+\n    next \(agent\): inspect \.github\/workflows\/gate-sweep\.yml: .*\nNeeds decision \(1\)\n/);
++  const onlyNotice = JSON.parse(formatOutput([], { json: true, notices }));
++  assert.deepEqual([onlyNotice.empty, onlyNotice.notices, onlyNotice.sections], [false, notices, []]);
++  assert.doesNotMatch(formatOutput([], { json: false, notices }), /inbox empty/);
++  assert.equal(formatOutput([], { json: false, notices: [] }), 'inbox empty: nothing waits on you');
++});
++
++test('#393 AC4: the inbox and gw status show the same Gate state and next step for a PR, and only read', async () => {
++  const hostile = `run\u0007 \u202e${'x'.repeat(300)}`;
++  const cases = [
++    [{ checks: [checkRun(1, 'refused'), checkRun(2, 'passed')] }, 'Gate: passed'],
++    [{ checks: [checkRun(1, '', { output: refusal('fix the title') })] }, 'Gate: refused; fix the title'],
++    [{ checks: [checkRun(1, '', { name: 'Gate (shadow)', output: refusal(hostile) })] }, `Gate (shadow): refused; run ${'x'.repeat(196)}`],
++    [{ checks: [checkRun(1, 'waiting for project checks', { status: 'in_progress' })] }, 'Gate: waiting for project checks'],
++    [{ checks: [checkRun(1, 'passed', { app: { slug: 'other' } })] }, 'Gate: no result; wait for the next hourly gate-sweep run, which posts the cause and the repair step'],
++    [{ checksStatus: 403 }, 'Gate: unreadable'], [{ checksStatus: 404 }, 'Gate: unreadable'],
++    [{ checks: [checkRun(1, 'passed')], sweepRuns: [world.sweepRun(1, 'skipped')] }],
++    [{ sweepRuns: [] }],
++  ];
++  for (const [state, expected] of cases) {
++    const gate = gateWorld(state);
++    const { sections } = await collectReport(contextOf(gate));
++    const { ownerWaits } = await collectStatus({ ...contextOf(gate), listLocalBranches: async () => [] });
++    const details = [expected ? `PR; ${expected}` : 'PR', expected, expected];
++    assert.deepEqual(['needs-decision', 'protected-pulls', 'release-pull'].map((key) => sectionOf(sections, key).items[0].detail), details);
++    assert.deepEqual(ownerWaits.map(({ items }) => items[0].evidence ?? undefined), details);
++    assert.ok(gate.calls.every(({ method }) => method === 'GET') && gate.queries.every((query) => !/mutation/i.test(query)));
++  }
++  await assert.rejects(collectReport(contextOf(gateWorld({ checksStatus: 500 }))), GitHubError);
++});
++
++test('#393 AC4: a failed overview or sweep read keeps the rows of the PRs in gw status and is still an outage', async () => {
++  const statusOf = (context) => collectStatus({ ...context, listLocalBranches: async () => [] });
++  const withGraphql = (error) => contextOf({ client: { ...gateWorld().client, graphql: async () => { throw error; } } });
++  const sweepDown = gateWorld();
++  const request = async (...args) => (args[1].includes('gate-sweep') ? Promise.reject(new GitHubError('no route to host')) : sweepDown.client.request(...args));
++  for (const context of [withGraphql(new GitHubError('no route to host')), contextOf({ client: { ...sweepDown.client, request } })]) {
++    const { notices, ownerWaits } = await statusOf(context);
++    assert.deepEqual(notices.map(({ kind, message }) => [kind, message]), [['github-unreachable', 'no route to host']]);
++    assert.deepEqual(ownerWaits.map(({ key, items }) => [key, items[0].title, items[0].evidence ?? undefined]),
++      [['needs-decision', '#30 pull 30', 'PR'], ['protected-pulls', '#31 pull 31', undefined], ['release-pull', '#30 pull 30', undefined]]);
++    await assert.rejects(collectReport(context), /^GitHubError: no route to host$/);
++  }
++  await assert.rejects(statusOf(withGraphql(new TypeError('bug'))), TypeError);
++  await assert.rejects(collectReport(withGraphql(new TypeError('bug'))), TypeError);
++});
++
++test('#393 AC4: without GitHub the command prints the outage notice and exits 1; a usage error is not an outage', async () => {
++  const { GH_TOKEN, GITHUB_TOKEN, GITHUB_ACTIONS, ...env } = process.env;
++  const runInbox = (...args) => new Promise((resolve) => {
++    execFile(process.execPath, [fileURLToPath(new URL('./inbox.mjs', import.meta.url)), ...args], { env }, (error, stdout) => resolve([error?.code, stdout]));
++  });
++  const [[textCode, text], [jsonCode, json], [usageCode, usage]] = await Promise.all([runInbox(), runInbox('--json'), runInbox('--all')]);
++  assert.deepEqual([textCode, jsonCode, usageCode, usage], [1, 1, 1, '']);
++  assert.match(text, /^Notices\n  github-unreachable: refusing to call GitHub without the agent token.*\n    next \(agent\): check the network and /);
++  const { ok, reason, notices } = JSON.parse(json);
++  assert.deepEqual([ok, notices.map(({ kind, message }) => [kind, message])], [false, [['github-unreachable', reason]]]);
++});
+diff --git a/scripts/human/status.mjs b/scripts/human/status.mjs
+index d8362df..5b8e4f6 100644
+--- a/scripts/human/status.mjs
++++ b/scripts/human/status.mjs
+@@ -1,12 +1,9 @@
+-import { GitHubError, apiPath } from '../lib/github.mjs';
++import { GitHubError } from '../lib/github.mjs';
+ import { sameLogin } from '../lib/trust.mjs';
+-import { WRAPPER, arrange, asksQuestion, claimStep, deadWorkRows, isStale, resumeStep, surveyWork } from './dead-work.mjs';
+-import { collectInbox, itemFor, memoize, openIssueReader } from './inbox.mjs';
+-import { hoursSince, loginOf, newestOf, readDetails, readOverview } from './work-facts.mjs';
++import { WRAPPER, arrange, asksQuestion, claimStep, deadWorkRows, resumeStep, surveyWork } from './dead-work.mjs';
++import { UNREACHABLE, collectInbox, createSource, formatNotices, itemFor, plainLine, sweepNotices, unreachableNotice } from './inbox.mjs';
++import { hoursSince, loginOf, newestOf, readDetails } from './work-facts.mjs';
+ 
+-const SWEEP = 'gate-sweep.yml';
+-const UNREACHABLE = 'github-unreachable';
+-const MAX_ANSWER_LENGTH = 200;
+ const NOTHING_WAITS = 'nothing waits: no answered question, dead work or owner wait';
+ // In these sections the inbox detail already is the next step.
+ const STEP_IN_DETAIL = ['proposed-epics', 'orphaned-claims'];
+@@ -22,8 +19,7 @@ const OWNER_STEPS = {
+ 
+ // The first line the owner wrote, not one the owner quoted.
+ function answerText(body) {
+-  const line = body.split(/\r?\n/).find((text) => text.trim() !== '' && !text.trimStart().startsWith('>')) ?? '';
+-  return [...line.replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '').trim()].slice(0, MAX_ANSWER_LENGTH).join('');
++  return plainLine(body.split(/\r?\n/).find((text) => text.trim() !== '' && !text.trimStart().startsWith('>')) ?? '');
+ }
+ 
+ function newestLabelEvent(events, type) {
+@@ -65,22 +61,6 @@ async function collectWork(source) {
+   return { answered: answered.map((row) => toItem(row, source)), deadWork: deadWork.map((row) => toItem(row, source)), shown, createdAt };
+ }
+ 
+-function sweepProblem(run, source) {
+-  if (!run) return 'no scheduled run exists';
+-  if (run.status === 'completed' && run.conclusion !== 'success') return `the newest scheduled run ended in ${run.conclusion}: ${run.html_url}`;
+-  return isStale(run.created_at, source) ? `the newest scheduled run is ${hoursSince(run.created_at, source.now)}h old: ${run.html_url}` : null;
+-}
+-
+-async function sweepNotices(source) {
+-  const { defaultBranch, hasSweep } = await source.overview();
+-  if (!hasSweep) return [];
+-  const query = { branch: defaultBranch, event: 'schedule', per_page: 1 };
+-  const path = apiPath(`/repos/{owner}/{repo}/actions/workflows/${SWEEP}/runs`, source.repoRef);
+-  const problem = sweepProblem((await source.client.request('GET', path, { query })).data.workflow_runs[0], source);
+-  const next = `inspect .github/workflows/${SWEEP}: ${WRAPPER} gh run list --workflow ${SWEEP} --event schedule`;
+-  return problem ? [{ kind: 'sweep-down', message: `${SWEEP}: ${problem}`, next, by: 'agent' }] : [];
+-}
+-
+ function ownerWaitsOf(sections, { shown, createdAt }, now) {
+   const toWait = (key) => ({ detail = null, ...item }) => {
+     const step = STEP_IN_DETAIL.includes(key) ? detail : null;
+@@ -97,16 +77,13 @@ function localWork(branches, now) {
+ }
+ 
+ export async function unreachableStatus({ reason, listLocalBranches, now }) {
+-  const next = 'check the network and https://www.githubstatus.com, then rerun node scripts/gw.mjs status';
+-  const notice = { kind: UNREACHABLE, message: reason, next, by: 'agent' };
+-  return { notices: [notice], answered: [], deadWork: [], ownerWaits: [], local: localWork(await listLocalBranches(), now) };
++  return { notices: [unreachableNotice(reason)], answered: [], deadWork: [], ownerWaits: [], local: localWork(await listLocalBranches(), now) };
+ }
+ 
+ export const outageOf = ({ notices }) => notices.find(({ kind }) => kind === UNREACHABLE);
+ 
+ export async function collectStatus({ client, repoRef, config, root, now, listLocalBranches }) {
+-  const openIssues = openIssueReader({ client, repoRef });
+-  const source = { client, repoRef, config, now, openIssues, overview: memoize(() => readOverview({ client, repoRef })) };
++  const source = createSource({ client, repoRef, config, now });
+   const parts = await Promise.allSettled([collectWork(source), collectInbox({ ...source, root }), sweepNotices(source)]);
+   const failures = parts.filter(({ status }) => status === 'rejected').map(({ reason }) => reason);
+   const fault = failures.find((error) => !(error instanceof GitHubError));
+@@ -123,7 +100,6 @@ function formatItem({ kind, title, url, ageHours, evidence, next, by }, toAge) {
+ }
+ const formatWork = (item) => formatItem(item, (hours) => `${hours}h old`);
+ const formatWait = (item) => formatItem(item, (hours) => `opened ${hours}h ago`);
+-const formatNotice = ({ kind, message, next, by }) => `  ${kind}: ${message}\n    next (${by}): ${next}`;
+ const formatLocal = ({ branch, ageHours, next, by }) => `  ${branch}; last commit ${ageHours}h ago\n    next (${by}): ${next}`;
+ const formatSection = ({ heading, items, unreadable }) => (
+   unreadable ? [`  ${heading}: unreadable (${unreadable})`] : [`  ${heading} (${items.length})`, ...items.map(formatWait)]);
+@@ -134,7 +110,7 @@ export function formatStatus(status, { json }) {
+   const outage = outageOf(status);
+   if (json) return JSON.stringify({ ok: !outage, ...(outage && { reason: outage.message }), notices, answered, deadWork, ownerWaits, local });
+   const lines = [
+-    ...group('Notices', notices.map(formatNotice)),
++    ...formatNotices(notices),
+     ...group(`Answered (${answered.length})`, answered.map(formatWork)),
+     ...group(`Dead work (${deadWork.length})`, deadWork.map(formatWork)),
+     ...group(`Waiting on the owner (${ownerWaits.flatMap(({ items }) => items).length})`, ownerWaits.flatMap(formatSection)),
+diff --git a/scripts/human/status.test.mjs b/scripts/human/status.test.mjs
+index 3b5ffdf..fc94e8c 100644
+--- a/scripts/human/status.test.mjs
++++ b/scripts/human/status.test.mjs
+@@ -2,13 +2,12 @@ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { GitHubError, createFixtureClient } from '../lib/github.mjs';
+ import { repoRoot } from '../lib/config.mjs';
+-import { AGENT, BASE, FLAG, HTML, NOW, RELEASED, ago, branch, comment, config, draft, everyKind, fixture, issue, ok, question,
+-  repoRef } from './fixtures/status-world.mjs';
++import { AGENT, BASE, FLAG, HTML, NOW, RELEASED, SWEEP_RUNS, ago, branch, comment, config, draft, everyKind, fixture, issue, ok, question,
++  repoRef, sweepRun } from './fixtures/status-world.mjs';
+ import { WRAPPER as W, claimStep } from './dead-work.mjs';
+ import { collectStatus, formatStatus } from './status.mjs';
+ 
+ const root = repoRoot(import.meta.url);
+-const SWEEP_RUNS = `GET ${BASE}/actions/workflows/gate-sweep.yml/runs?branch=main&event=schedule&per_page=1`;
+ const labelEvent = (type, hours) => ({ __typename: type, createdAt: ago(hours), label: FLAG });
+ 
+ const collect = (client, extra = {}) => collectStatus({ client, repoRef, config, root, now: NOW, listLocalBranches: async () => [], ...extra });
+@@ -67,13 +66,18 @@ test('#403 AC3: a failed read keeps the other parts and the local branches, and
+ });
+ 
+ test('#403 AC3: a missing, failed or stale sweep names the workflow, and a healthy or absent one is silent', async () => {
+-  const run = (hours, conclusion, state = 'completed') => [{ created_at: ago(hours), status: state, conclusion, html_url: `${HTML}/actions/runs/1` }];
++  const run = (...args) => [sweepRun(...args)];
+   const cases = [[[], 'no scheduled run'], [run(1, 'failure'), 'ended in failure'], [run(4, 'success'), '4h old'],
+-    [run(3, 'success')], [run(1, null, 'in_progress')], [null]];
++    [run(3, 'success')], [run(1, null, 'in_progress')], [null], [run(9, 'skipped')],
++    [[sweepRun(1, 'cancelled'), sweepRun(2, 'success')]], [[sweepRun(1, 'cancelled'), sweepRun(5, 'success')], '5h old'],
++    [[sweepRun(1, 'cancelled'), sweepRun(2, 'failure')], 'ended in failure'], [run(1, 'cancelled')],
++    [[sweepRun(1, 'cancelled'), sweepRun(6, 'cancelled')], 'every scheduled run of the last 6h was cancelled']];
+   for (const [runs, expected] of cases) {
+     const status = await statusOf({ sweep: runs && { oid: 'x' }, routes: { [SWEEP_RUNS]: ok({ workflow_runs: runs }) } });
+     assert.match(formatStatus(status, { json: false }), expected ? new RegExp(`^Notices\n  sweep-down: gate-sweep\\.yml: .*${expected}`) : /^nothing waits/);
+   }
++  const unreadable = await statusOf({ sweep: { oid: 'x' }, routes: { [SWEEP_RUNS]: { status: 403, data: { message: 'no access' } } } });
++  assert.match(formatStatus(unreadable, { json: false }), /^Notices\n  sweep-down: gate-sweep\.yml: the scheduled runs are unreadable \(.*no access/);
+ });
+ 
+ test('#403 AC4: an untrusted title stays fenced in text and JSON and never reaches a command', async () => {

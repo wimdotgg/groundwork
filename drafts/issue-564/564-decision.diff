@@ -1,0 +1,569 @@
+diff --git a/scripts/groundwork/apply-settings.mjs b/scripts/groundwork/apply-settings.mjs
+index 42b1278..7b1ae2f 100644
+--- a/scripts/groundwork/apply-settings.mjs
++++ b/scripts/groundwork/apply-settings.mjs
+@@ -5,6 +5,7 @@ import {
+   SettingsError, appliesToKind, assertionState, loadDesiredState, namedEventPolicies, readSignals, repoKind, resolvePlaceholders, sameEventPolicy,
+ } from '../lib/settings.mjs';
+ import { normalizeLabel, resolveActor } from '../lib/trust.mjs';
++import { oldRulesets, rulesetsFor } from './gate-rules.mjs';
+ 
+ /** @typedef {import('../lib/github.mjs').GitHubClient} GitHubClient */
+ /** @typedef {import('../lib/settings.mjs').DesiredState} DesiredState */
+@@ -50,6 +51,8 @@ const RELEASE_WRITES = [
+   { command: 'variable', name: 'RELEASE_APP_CLIENT_ID' },
+ ];
+ const DEPLOYMENT_BRANCH_POLICY = { protected_branches: false, custom_branch_policies: true };
++const REQUIRED_CHECKS_ARG = 'requiredChecks';
++const OLD_CHECKS_VALUE = 'old';
+ const REPOSITORY_RULESET_SOURCE = 'Repository';
+ const GH_ENVIRONMENT_ALLOWLIST = ['PATH', 'Path', 'PATHEXT', 'SystemRoot', 'HOME', 'USERPROFILE', 'TEMP', 'TMP', 'TMPDIR'];
+ 
+@@ -63,7 +66,9 @@ const refKey = (ref) => `${ref.type}:${ref.name}`;
+  */
+ export function validateArgs(args) {
+   if (!isPlainObject(args)) return ['args must be a JSON object'];
+-  return Object.keys(args).map((key) => `unknown key "${key}"`);
++  const problems = Object.keys(args).filter((key) => key !== REQUIRED_CHECKS_ARG).map((key) => `unknown key "${key}"`);
++  const isKnown = !Object.hasOwn(args, REQUIRED_CHECKS_ARG) || args[REQUIRED_CHECKS_ARG] === OLD_CHECKS_VALUE;
++  return isKnown ? problems : [...problems, `${REQUIRED_CHECKS_ARG} must be "${OLD_CHECKS_VALUE}" when given`];
+ }
+ 
+ /** @returns {Promise<{ code: number|null, stderr: string }>} */
+@@ -353,8 +358,10 @@ function assertNamedForDeletion(undeclared, replaceRulesets) {
+ }
+ 
+ async function applyRulesets(context) {
++  const { rulesets } = context.desired;
++  const chosen = context.requiredChecks === OLD_CHECKS_VALUE ? oldRulesets(rulesets) : await rulesetsFor({ ...context, rulesets });
+   const bodies = [];
+-  for (const ruleset of context.desired.rulesets) {
++  for (const ruleset of chosen.rulesets) {
+     const resolved = await resolvePlaceholders(ruleset, context);
+     bodies.push(withoutDeferredRules(resolved, context.signals));
+   }
+@@ -378,7 +385,7 @@ async function applyRulesets(context) {
+     await repoRequest(context, { method: 'DELETE', suffix: '/rulesets/{id}', params: { id: entry.id } });
+     counts.deleted += 1;
+   }
+-  return describeCounts(counts);
++  return chosen.notice ? `${describeCounts(counts)}; ${chosen.notice}` : describeCounts(counts);
+ }
+ 
+ /** `settings` is repository, team access, security, Actions and environments (spec 13.1). */
+@@ -447,7 +454,8 @@ export async function applySections(ctx, groups, dependencies = DEFAULT_DEPENDEN
+   return { ok: true, summary: [`### ${OP} ${ctx.org}/${ctx.repo}`, '', ...outcomes].join('\n') };
+ }
+ 
+-/** Syncs every group, in the fixed step order. */
++/** Syncs every group, in the fixed step order. The arguments come from the dispatch input, which admin-run has validated. */
+ export function run(ctx, dependencies = DEFAULT_DEPENDENCIES) {
+-  return applySections(ctx, SECTION_GROUPS, dependencies);
++  const { [REQUIRED_CHECKS_ARG]: requiredChecks } = JSON.parse(ctx.env.INPUT_ARGS || '{}');
++  return applySections({ ...ctx, requiredChecks }, SECTION_GROUPS, dependencies);
+ }
+diff --git a/scripts/groundwork/apply-settings.test.mjs b/scripts/groundwork/apply-settings.test.mjs
+index 86fd8b6..a74312e 100644
+--- a/scripts/groundwork/apply-settings.test.mjs
++++ b/scripts/groundwork/apply-settings.test.mjs
+@@ -5,7 +5,7 @@ import os from 'node:os';
+ import path from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ import { GitHubError, createFixtureClient } from '../lib/github.mjs';
+-import { SettingsError } from '../lib/settings.mjs';
++import { SettingsError, loadDesiredState, resolvePlaceholders } from '../lib/settings.mjs';
+ import { OP, PERMISSIONS, SECTION_GROUPS, TOKEN_SCOPE, applySections, run, validateArgs } from './apply-settings.mjs';
+ 
+ const REAL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+@@ -16,6 +16,8 @@ const CONFIG = {
+   apps: { admin: 'wimdotgg-admin', release: 'wimdotgg-release' },
+   deploy: 'scripts',
+ };
++const KEEPER_ID = 5796650;
++const OLD_CHECKS = ['Check', 'PR metadata', 'pr-size'].map((context) => ({ context, integration_id: 15368 }));
+ const CONTROL = 'groundwork';
+ const PROJECT = 'widget';
+ const TOKEN = 'installation-token';
+@@ -63,7 +65,8 @@ function readRoutes(repo, { kitInstalled = true, setupState = 'configured', live
+     [`GET ${base}/actions/variables?per_page=100`]: { status: 200, data: { variables } },
+     [`GET ${base}/labels?per_page=100`]: { status: 200, data: labels },
+     'GET /users/wianvdm': { status: 200, data: { id: 11 } },
+-    'GET /apps/wimdotgg-release': { status: 200, data: { id: 4242 } },
++    'GET /apps/wimdotgg-release': { status: 200, data: { id: KEEPER_ID } },
++    [`GET ${base}/pulls?direction=desc&per_page=30&sort=updated&state=all`]: { status: 200, data: [] },
+   };
+   routes[`GET ${base}/contents/.github/groundwork/kit-version.txt`] = kitInstalled ? OK : { status: 404, data: { message: 'Not Found' } };
+   for (const summary of liveRulesets) {
+@@ -211,6 +214,9 @@ test('exports the admin op contract', () => {
+ 
+ test('validateArgs accepts an empty object and rejects unknown keys and non-objects', () => {
+   assert.deepEqual(validateArgs({}), []);
++  assert.deepEqual(validateArgs({ requiredChecks: 'old' }), []);
++  for (const value of ['gate', 'OLD', '', true, null]) assert.deepEqual(validateArgs({ requiredChecks: value }), ['requiredChecks must be "old" when given']);
++  assert.deepEqual(validateArgs({ requiredChecks: 'old', ref: 'abc' }), ['unknown key "ref"']);
+   assert.deepEqual(validateArgs({ ref: 'abc' }), ['unknown key "ref"']);
+   assert.deepEqual(validateArgs(null), ['args must be a JSON object']);
+   assert.deepEqual(validateArgs([]), ['args must be a JSON object']);
+@@ -377,7 +383,7 @@ test('rulesets: updated by id when present, created otherwise, placeholders reso
+   const outcome = succeeded(await runOp({ root, reads, writes: okWrites(expected) }));
+   const rulesetEvents = outcome.events.filter((event) => event.line.includes('/rulesets'));
+   assert.deepEqual(rulesetEvents.map((event) => event.line), expected);
+-  assert.equal(rulesetEvents[1].body.bypass_actors[0].actor_id, 4242);
++  assert.equal(rulesetEvents[1].body.bypass_actors[0].actor_id, KEEPER_ID);
+   assert.equal(Object.hasOwn(rulesetEvents[0].body, 'id'), false);
+ });
+ 
+@@ -687,6 +693,68 @@ test('rulesets: a live summary without source_type is kept, not deleted', async
+   assert.match(outcome.result.summary, /rulesets: 1 updated$/m);
+ });
+ 
++const requiredRule = (ruleset) => ruleset.rules.find((rule) => rule.type === 'required_status_checks');
++
++/** The shipped rulesets as a run sends them; `checks`, when given, stand in for the required ones of both branch rulesets. */
++async function shippedBodies(checks) {
++  const { rulesets } = await loadDesiredState({ root: REAL_ROOT });
++  const client = createFixtureClient(readRoutes(CONTROL));
++  const bodies = await Promise.all(rulesets.map((ruleset) => resolvePlaceholders(ruleset, { client, config: CONFIG })));
++  if (checks) for (const rule of bodies.map(requiredRule).filter(Boolean)) rule.parameters.required_status_checks = checks;
++  return bodies;
++}
++
++test('#564 AC1-AC2: a control apply writes the old checks until Gate has passed a pull request, then the files', async () => {
++  const root = await makeShippedRoot(SMALL_LABELS);
++  const base = repoPath(CONTROL);
++  const writes = okWrites([createMain(CONTROL)]);
++  const sent = (outcome) => outcome.events.map((event) => event.body);
++  const without = succeeded(await runOp({ root, groups: ['rulesets'], reads: readRoutes(CONTROL), writes }));
++  assert.deepEqual(sent(without), await shippedBodies(OLD_CHECKS));
++  assert.match(without.result.summary, /^- rulesets: 5 created; .*epic-branches, main.*wimdotgg\/groundwork.*Gate sweep: owner only.*apply-settings.*$/m);
++
++  const passed = { id: 1, name: 'Gate', app: { slug: CONFIG.apps.release }, output: { title: 'passed', summary: 'Gate' } };
++  const reads = {
++    ...readRoutes(CONTROL),
++    [`GET ${base}/pulls?direction=desc&per_page=30&sort=updated&state=all`]: { status: 200, data: [{ head: { sha: 'a1' }, base: { ref: 'main' } }] },
++    [`GET ${base}/commits/a1/check-runs?filter=all&per_page=100`]: { status: 200, data: { check_runs: [passed] } },
++  };
++  const working = succeeded(await runOp({ root, groups: ['rulesets'], reads, writes }));
++  assert.deepEqual(sent(working), await shippedBodies());
++  assert.match(working.result.summary, /^- rulesets: 5 created$/m);
++});
++
++test('#564: requiredChecks old puts the old checks back over live Gate rules, whatever the keeper is, and a plain run requires Gate again', async () => {
++  const root = await makeShippedRoot(SMALL_LABELS);
++  const base = repoPath(CONTROL);
++  const main = (await shippedBodies()).find((ruleset) => ruleset.name === 'main');
++  const reads = readRoutes(CONTROL, { liveRulesets: [{ id: 5, name: 'main', target: 'branch' }], mainRules: main.rules });
++  const writes = Object.fromEntries(['PATCH', 'PUT', 'POST'].flatMap((method) => [
++    '', '/private-vulnerability-reporting', '/vulnerability-alerts', '/automated-security-fixes', '/actions/permissions', '/actions/permissions/workflow',
++    '/actions/permissions/fork-pr-contributor-approval', '/actions/variables', '/labels', '/rulesets', '/rulesets/5',
++    ...['release', 'admin', 'main'].flatMap((name) => [`/environments/${name}`, `/environments/${name}/deployment-branch-policies`]),
++  ].map((suffix) => [`${method} ${base}${suffix}`, OK])));
++  const required = (outcome) => requiredRule(body(outcome.events, `PUT ${base}/rulesets/5`)).parameters.required_status_checks;
++
++  const noGate = { ...reads, 'GET /apps/wimdotgg-release': { status: 200, data: { id: 4242 } } };
++  delete noGate[`GET ${base}/pulls?direction=desc&per_page=30&sort=updated&state=all`];
++  const back = succeeded(await runOp({ root, reads: noGate, writes, env: { ...RELEASE_ENV, INPUT_ARGS: '{"requiredChecks":"old"}' } }));
++  assert.deepEqual(required(back), OLD_CHECKS);
++  assert.match(back.result.summary, /^- rulesets: .*old checks.*epic-branches, main.*`apply-settings` again without/m);
++
++  const plain = succeeded(await runOp({ root, reads, writes, env: { ...RELEASE_ENV, INPUT_ARGS: '{}' } }));
++  assert.deepEqual(required(plain), requiredRule(main).parameters.required_status_checks);
++});
++
++test('#564 AC3: a keeper with another App ID stops the run before any ruleset write', async () => {
++  const root = await makeShippedRoot(SMALL_LABELS);
++  const reads = { ...readRoutes(CONTROL), 'GET /apps/wimdotgg-release': { status: 200, data: { id: 4242 } } };
++  const outcome = await runOp({ root, groups: ['rulesets'], reads });
++  assert.ok(outcome.error instanceof SettingsError);
++  assert.match(outcome.error.message, /^step 1\/1 rulesets: .*5796650.*4242/);
++  assert.deepEqual(outcome.events, []);
++});
++
+ const PROJECT_BASE = repoPath(PROJECT);
+ const SECTION_WRITES = {
+   labels: [`POST ${PROJECT_BASE}/labels`],
+diff --git a/scripts/groundwork/bootstrap.test.mjs b/scripts/groundwork/bootstrap.test.mjs
+index e631574..c7b7413 100644
+--- a/scripts/groundwork/bootstrap.test.mjs
++++ b/scripts/groundwork/bootstrap.test.mjs
+@@ -344,6 +344,20 @@ test('AC5 the summary lists every pass 1 step with its result and the tag', asyn
+   assert.deepEqual(lines.slice(0, 2), [`### bootstrap ${ORG}/${REPO}`, '']);
+ });
+ 
++test('#564 AC1 a new project gets the old required checks, and the summary says why', async () => {
++  const requiring = (checks) => ({ ...MAIN_RULESET, rules: [{ type: 'required_status_checks', parameters: { required_status_checks: checks } }] });
++  const files = { ...RELEASE_FILES, '.github/groundwork/rulesets/main.json': JSON.stringify(requiring([{ context: 'Gate', integration_id: 9911 }])) };
++  const overrides = {
++    [`GET /apps/${CONFIG.apps.release}`]: reply(200, { id: 9911 }),
++    [`GET ${TARGET_PATH}/pulls?direction=desc&per_page=30&sort=updated&state=all`]: reply(200, []),
++  };
++  const world = createWorld({ state: 'absent', files, overrides });
++  const { summary } = await run(world.ctx, world.seams);
++  const [written] = world.bodies.filter((write) => write.path === `${TARGET_PATH}/rulesets`);
++  assert.deepEqual(written.body, requiring(['Check', 'PR metadata', 'pr-size'].map((context) => ({ context, integration_id: 15368 }))));
++  assert.match(summary, /^- rulesets: 1 created; .*wimdotgg\/widget.*Gate sweep: owner only/m);
++});
++
+ test('AC8 the last step lists labels again and deletes the defaults GitHub seeded meanwhile', async () => {
+   const defaults = ['bug', 'documentation', 'duplicate', 'enhancement', 'good first issue', 'help wanted', 'invalid', 'question', 'wontfix', 'accessibility']
+     .map((name) => ({ name, color: 'ededed', description: '' }));
+diff --git a/scripts/groundwork/check.mjs b/scripts/groundwork/check.mjs
+index 14aedbc..a45bd0b 100644
+--- a/scripts/groundwork/check.mjs
++++ b/scripts/groundwork/check.mjs
+@@ -3,6 +3,7 @@ import { sameLogin } from '../lib/trust.mjs';
+ import {
+   appliesToKind, compareStates, loadDesiredState, readLiveState, readSignals, repoKind, resolvePlaceholders, SettingsError,
+ } from '../lib/settings.mjs';
++import { rulesetsFor, wayBackNotice } from './gate-rules.mjs';
+ 
+ /** @typedef {import('../lib/github.mjs').GitHubClient} GitHubClient */
+ /** @typedef {import('../lib/config.mjs').Config} Config */
+@@ -66,10 +67,10 @@ const valueText = (value) => JSON.stringify(value) ?? 'null';
+ /**
+  * @param {{ org: string, repo: string }} target
+  * @param {import('../lib/settings.mjs').ComparisonRow[]} rows
+- * @param {boolean} ok
++ * @param {{ ok: boolean, notice: string|null }} result
+  * @returns {string} Markdown job summary
+  */
+-function renderSummary({ org, repo }, rows, ok) {
++function renderSummary({ org, repo }, rows, { ok, notice }) {
+   const mismatches = rows.filter((row) => !isPassing(row));
+   const failing = mismatches.length;
+   const lines = [
+@@ -79,6 +80,7 @@ function renderSummary({ org, repo }, rows, ok) {
+       ? `Result: **pass** (${rows.length} rows, all match or deferred).`
+       : `Result: **fail** (${failing} of ${rows.length} rows mismatch).`,
+     '',
++    ...(notice ? [`Required checks: ${notice}.`, ''] : []),
+   ];
+   if (mismatches.length > 0) {
+     lines.push(TABLE_HEADER, TABLE_DIVIDER);
+@@ -130,7 +132,7 @@ async function compareCodeowners(client, { owner, repo }, accountOwner) {
+  * Read-only comparison of the target repo against the desired state in settingsRoot.
+  * Content mismatches come back as ok:false; API failures throw GitHubError from the client.
+  * @param {OpContext} ctx
+- * @returns {Promise<{ ok: boolean, rows: import('../lib/settings.mjs').ComparisonRow[] }>}
++ * @returns {Promise<{ ok: boolean, rows: import('../lib/settings.mjs').ComparisonRow[], notice: string|null }>}
+  */
+ export async function runCheck({ client, org, repo, settingsRoot, config }) {
+   if (repo === null) throw new SettingsError('check: repo is required');
+@@ -140,6 +142,8 @@ export async function runCheck({ client, org, repo, settingsRoot, config }) {
+   );
+   const kind = repoKind(repo, config);
+   const repoRef = { owner: org, repo };
++  const chosen = await rulesetsFor({ client, repoRef, config, rulesets: desired.rulesets });
++  desired.rulesets = chosen.rulesets;
+   const live = await readLiveState(client, repoRef, {
+     environmentNames: applicableEnvironmentNames(desired.settings, kind),
+     eventPolicies: (desired.settings.actions?.eventPolicies?.length ?? 0) > 0,
+@@ -153,7 +157,8 @@ export async function runCheck({ client, org, repo, settingsRoot, config }) {
+   // The vacuity guard counts the settings rows only: the CODEOWNERS row always exists.
+   const settingsRows = rows.length;
+   rows.push(await compareCodeowners(client, repoRef, config.accounts.owner));
+-  return { ok: settingsRows > 0 && rows.every(isPassing), rows };
++  const notice = chosen.notice ?? wayBackNotice(desired.rulesets, live.rulesets.readable ? live.rulesets.value : []);
++  return { ok: settingsRows > 0 && rows.every(isPassing), rows, notice };
+ }
+ 
+ /**
+@@ -161,8 +166,8 @@ export async function runCheck({ client, org, repo, settingsRoot, config }) {
+  * @returns {Promise<{ ok: boolean, summary: string }>}
+  */
+ export async function run(ctx) {
+-  const { ok, rows } = await runCheck(ctx);
++  const { ok, rows, notice } = await runCheck(ctx);
+   const failing = rows.filter((row) => !isPassing(row)).length;
+   ctx.log(`check ${ctx.org}/${ctx.repo}: ${rows.length} rows, ${failing === 0 ? 'all match or deferred' : `${failing} mismatching`}`);
+-  return { ok, summary: renderSummary({ org: ctx.org, repo: ctx.repo }, rows, ok) };
++  return { ok, summary: renderSummary({ org: ctx.org, repo: ctx.repo }, rows, { ok, notice }) };
+ }
+diff --git a/scripts/groundwork/check.test.mjs b/scripts/groundwork/check.test.mjs
+index 9121a97..238ff30 100644
+--- a/scripts/groundwork/check.test.mjs
++++ b/scripts/groundwork/check.test.mjs
+@@ -477,6 +477,37 @@ test('runCheck: control repo reads only control and all environments and resolve
+   });
+ });
+ 
++test('#564 AC4: check wants what a plain apply would write, and says when the old checks are in force', async () => {
++  const main = (contexts, integrationId) => ({
++    ...MATCH_FILES['rulesets/main.json'],
++    rules: [{ type: 'required_status_checks', parameters: { required_status_checks: contexts.map((context) => ({ context, integration_id: integrationId })) } }],
++  });
++  const gate = main(['Gate'], 9911);
++  const old = main(['Check', 'PR metadata', 'pr-size'], GITHUB_ACTIONS_APP_ID);
++  const pulls = `GET ${R}/pulls?direction=desc&per_page=30&sort=updated&state=all`;
++  const passed = {
++    [pulls]: ok([{ head: { sha: 'a1' }, base: { ref: 'main' } }]),
++    [`GET ${R}/commits/a1/check-runs?filter=all&per_page=100`]: ok({
++      check_runs: [{ id: 1, name: 'Gate', app: { slug: CONFIG.apps.release }, output: { title: 'passed', summary: 'Gate' } }],
++    }),
++  };
++  const [waiting, wentBack, none] = [/Gate sweep: owner only/, /Gate works here.*old checks are in force/, /^(?![^]*(Gate sweep|Gate works))/];
++  const cases = [
++    ['old checks, no pass', old, {}, true, waiting], ['an old check gone, no pass', main(['Check'], GITHUB_ACTIONS_APP_ID), {}, false, waiting],
++    ['old checks after a pass', old, passed, false, wentBack], ['Gate live', gate, {}, true, none],
++  ];
++  await withTempRoot({ ...MATCH_FILES, 'rulesets/main.json': gate }, async (root) => {
++    for (const [name, liveMain, routes, green, notice] of cases) {
++      const client = createFixtureClient(liveRoutes({
++        'GET /apps/wimdotgg-release': ok({ id: 9911 }), [pulls]: ok([]), [`GET ${R}/rulesets/1`]: ok({ id: 1, ...liveMain }), ...routes,
++      }));
++      const result = await run(opContext(client, root));
++      assert.equal(result.ok, green, name);
++      assert.match(result.summary, notice, name);
++    }
++  });
++});
++
+ test('runCheck: a null repo throws SettingsError before any reading', async () => {
+   await withTempRoot(MATCH_FILES, async (root) => {
+     await assert.rejects(
+diff --git a/scripts/groundwork/gate-rules.mjs b/scripts/groundwork/gate-rules.mjs
+new file mode 100644
+index 0000000..c230885
+--- /dev/null
++++ b/scripts/groundwork/gate-rules.mjs
+@@ -0,0 +1,92 @@
++// Which required checks the branch rulesets get. Gate that never answers would stop every merge, so a repository
++// keeps the old checks until the keeper has passed a pull request there.
++import { apiPath } from '../lib/github.mjs';
++import { SettingsError, lookupAppId } from '../lib/settings.mjs';
++import { readGateResult } from '../gate/gate-result.mjs';
++import { TITLES, checkNames } from '../gate/post.mjs';
++
++/** @typedef {import('../lib/settings.mjs').Ruleset} Ruleset */
++
++const ACTIVE = 'active';
++const GATE_CHECKS = checkNames({ mode: ACTIVE });
++const KEEPER_KEY = 'release';
++const REQUIRED_CHECKS_RULE = 'required_status_checks';
++const GITHUB_ACTIONS_APP_ID = 15368;
++const OLD_CHECKS = ['Check', 'PR metadata', 'pr-size'].map((context) => ({ context, integration_id: GITHUB_ACTIONS_APP_ID }));
++const RECENT_PULLS = { state: 'all', sort: 'updated', direction: 'desc', per_page: 30 };
++const RULESETS_PATH = '/repos/{owner}/{repo}/rulesets';
++
++const checksOf = (rule) => (rule.type === REQUIRED_CHECKS_RULE ? rule.parameters?.required_status_checks ?? [] : []);
++const gateChecksOf = (rule) => checksOf(rule).filter(({ context }) => GATE_CHECKS.includes(context));
++const requiresGate = (ruleset) => (ruleset.rules ?? []).some((rule) => gateChecksOf(rule).length > 0);
++const namesOf = (rulesets) => rulesets.filter(requiresGate).map(({ name }) => name).join(', ');
++
++function assertKeeper(rulesets, keeperId) {
++  const gated = rulesets.filter(requiresGate);
++  for (const { name, rules } of gated) {
++    const foreign = rules.flatMap(gateChecksOf).find((check) => check.integration_id !== keeperId);
++    if (!foreign) continue;
++    // Numbers first: admin-run cuts a refusal at 200 characters.
++    const files = gated.map((ruleset) => `rulesets/${ruleset.name}.json`).join(' and ');
++    throw new SettingsError(`rulesets/${name}.json requires Gate from App ${foreign.integration_id}, the keeper is App ${keeperId}: put ${keeperId} in ${files}`);
++  }
++}
++
++async function isRequiredLive({ client, repoRef, keeperId }) {
++  const summaries = await client.paginate(apiPath(RULESETS_PATH, repoRef), { query: { includes_parents: false } });
++  for (const { id } of summaries) {
++    const { data } = await client.request('GET', apiPath(`${RULESETS_PATH}/{id}`, { ...repoRef, id }));
++    if ((data.rules ?? []).flatMap(gateChecksOf).some((check) => check.integration_id === keeperId)) return true;
++  }
++  return false;
++}
++
++async function hasPassedPull({ client, repoRef, config }) {
++  const { data: pulls } = await client.request('GET', apiPath('/repos/{owner}/{repo}/pulls', repoRef), { query: RECENT_PULLS });
++  for (const { head, base } of pulls) {
++    const result = await readGateResult({ client, repo: repoRef, config }, { headSha: head.sha, baseRef: base.ref, modes: [ACTIVE] });
++    if (result?.title === TITLES.pass) return true;
++  }
++  return false;
++}
++
++function replaceGate(ruleset) {
++  if (!requiresGate(ruleset)) return ruleset;
++  const rules = ruleset.rules.map((rule) => (gateChecksOf(rule).length === 0 ? rule
++    : { ...rule, parameters: { ...rule.parameters, required_status_checks: structuredClone(OLD_CHECKS) } }));
++  return { ...ruleset, rules };
++}
++
++/**
++ * The rulesets this repository gets now, with one line on why when Gate is left out. A live ruleset that requires
++ * Gate from the keeper settles it: old results disappear, and that must not bring the old checks back. The same name
++ * from another App says nothing about this Gate.
++ * @param {{ client: import('../lib/github.mjs').GitHubClient, repoRef: import('../lib/github.mjs').RepoRef,
++ *   config: import('../lib/config.mjs').Config, rulesets: Ruleset[] }} input
++ * @returns {Promise<{ rulesets: Ruleset[], notice: string|null }>}
++ */
++export async function rulesetsFor({ client, repoRef, config, rulesets }) {
++  if (!rulesets.some(requiresGate)) return { rulesets, notice: null };
++  const keeperId = await lookupAppId(KEEPER_KEY, { client, config });
++  assertKeeper(rulesets, keeperId);
++  const github = { client, repoRef, config, keeperId };
++  if (await isRequiredLive(github) || await hasPassedPull(github)) return { rulesets, notice: null };
++  const notice = `${namesOf(rulesets)} keep the old checks, because the keeper has not passed a pull request in ${repoRef.owner}/${repoRef.repo} yet. `
++    + 'Next: do "Gate sweep: owner only" in docs/setup.md, let Gate pass one pull request, then run `apply-settings` again';
++  return { rulesets: rulesets.map(replaceGate), notice };
++}
++
++/** The way back. It asks GitHub nothing, so that no fault of Gate or its settings can block it. */
++export function oldRulesets(rulesets) {
++  if (!rulesets.some(requiresGate)) return { rulesets, notice: null };
++  const notice = `the old checks are back in ${namesOf(rulesets)}, as requiredChecks asked. Next: run \`apply-settings\` again without the argument to require Gate`;
++  return { rulesets: rulesets.map(replaceGate), notice };
++}
++
++/** For a repository where Gate works: the line that explains live rulesets on which the way back was taken. */
++export function wayBackNotice(rulesets, live) {
++  const hasOldChecks = ({ rules = [] }) => OLD_CHECKS.every(({ context }) => rules.flatMap(checksOf).some((check) => check.context === context));
++  const old = rulesets.filter((ruleset) => requiresGate(ruleset) && live.some((entry) => entry.name === ruleset.name && hasOldChecks(entry)));
++  if (old.length === 0) return null;
++  return `Gate works here and the old checks are in force in ${namesOf(old)}. Next: run \`apply-settings\` without requiredChecks to require Gate`;
++}
+diff --git a/scripts/groundwork/gate-rules.test.mjs b/scripts/groundwork/gate-rules.test.mjs
+new file mode 100644
+index 0000000..766a43d
+--- /dev/null
++++ b/scripts/groundwork/gate-rules.test.mjs
+@@ -0,0 +1,129 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { GitHubError, createFixtureClient } from '../lib/github.mjs';
++import { SettingsError, loadDesiredState } from '../lib/settings.mjs';
++import { rulesetsFor } from './gate-rules.mjs';
++
++const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
++const { rulesets: SHIPPED } = await loadDesiredState({ root: ROOT });
++const KEEPER = 'acme-release';
++const KEEPER_ID = SHIPPED.find(({ name }) => name === 'main').rules.find(({ type }) => type === 'required_status_checks')
++  .parameters.required_status_checks[0].integration_id;
++const REPO = '/repos/acme/widget';
++const APP = `GET /apps/${KEEPER}`;
++const LIVE = `GET ${REPO}/rulesets?includes_parents=false&per_page=100`;
++const PULLS = `GET ${REPO}/pulls?direction=desc&per_page=30&sort=updated&state=all`;
++const checksKey = (sha) => `GET ${REPO}/commits/${sha}/check-runs?filter=all&per_page=100`;
++const OLD_CHECKS = ['Check', 'PR metadata', 'pr-size'].map((context) => ({ context, integration_id: 15368 }));
++
++const ok = (data) => ({ status: 200, data });
++const pull = (sha, ref = 'main') => ({ head: { sha }, base: { ref } });
++const checkRun = (fields = {}) => ({ id: 1, name: 'Gate', app: { slug: KEEPER }, output: { title: 'passed', summary: 'Gate' }, ...fields });
++const titled = (title) => ({ output: { title, summary: 'Gate' } });
++const checks = (...runs) => ok({ check_runs: runs });
++const requiring = (context, integrationId = KEEPER_ID) => ({
++  rules: [{ type: 'required_status_checks', parameters: { required_status_checks: [{ context, integration_id: integrationId }] } }],
++});
++
++async function decide(routes, rulesets = SHIPPED) {
++  const calls = [];
++  const client = createFixtureClient({ [APP]: ok({ id: KEEPER_ID }), [LIVE]: ok([]), [PULLS]: ok([]), ...routes },
++    { onCall: ({ method, path: called }) => calls.push(`${method} ${called}`) });
++  const repoRef = { owner: 'acme', repo: 'widget' };
++  try {
++    return { ...await rulesetsFor({ client, repoRef, config: { apps: { release: KEEPER } }, rulesets }), calls };
++  } catch (error) {
++    return { error, calls };
++  }
++}
++
++test('#564: without a required Gate check the rulesets come back as they are, with no request', async () => {
++  const plain = [{ name: 'main', ...requiring('Check') }, { name: 'epic-branches', ...requiring('Gate (shadow)') }, { name: 'tags' }];
++  const { rulesets, notice, calls } = await decide({}, plain);
++  assert.equal(rulesets, plain);
++  assert.deepEqual([notice, calls], [null, []]);
++});
++
++test('#564 AC1: without a pass only the required checks change, and the notice names rulesets, reason and next step', async () => {
++  const before = structuredClone(SHIPPED);
++  const { rulesets, notice } = await decide({});
++  const expected = structuredClone(SHIPPED);
++  for (const { name, rules } of expected.filter((ruleset) => ['main', 'epic-branches'].includes(ruleset.name))) {
++    const required = rules.find(({ type }) => type === 'required_status_checks');
++    assert.ok(required, name);
++    required.parameters.required_status_checks = OLD_CHECKS;
++  }
++  assert.deepEqual(rulesets, expected);
++  assert.deepEqual(SHIPPED, before);
++  for (const part of ['epic-branches, main', 'acme/widget', '"Gate sweep: owner only" in docs/setup.md', 'run `apply-settings` again']) assert.ok(notice.includes(part), notice);
++  assert.ok(!notice.includes('\n'));
++});
++
++test('#564 AC1: refused, waiting, shadow and foreign checks do not count', async () => {
++  const cases = {
++    refused: checkRun(titled('refused')), waiting: checkRun(titled('waiting for project checks')),
++    shadow: checkRun({ name: 'Gate (shadow)' }), foreign: checkRun({ app: { slug: 'github-actions' } }),
++  };
++  for (const [name, run] of Object.entries(cases)) {
++    const { notice, calls } = await decide({ [PULLS]: ok([pull('a1')]), [checksKey('a1')]: checks(run) });
++    assert.match(String(notice), /keep the old checks/, name);
++    assert.ok(calls.includes(checksKey('a1')), name);
++  }
++});
++
++test('#564 AC2: the first pass, on main or on an epic branch, applies the files and stops the reading', async () => {
++  for (const [name, ref] of [['Gate', 'main'], ['Gate (epic)', 'epic/7']]) {
++    const { rulesets, notice, calls } = await decide({
++      [PULLS]: ok([pull('a1'), pull('b2', ref), pull('c3')]),
++      [checksKey('a1')]: checks(checkRun(titled('refused'))),
++      [checksKey('b2')]: checks(checkRun({ name })),
++    });
++    assert.deepEqual([rulesets, notice], [SHIPPED, null], name);
++    assert.deepEqual(calls, [APP, LIVE, PULLS, checksKey('a1'), checksKey('b2')], name);
++  }
++});
++
++test('#564 AC2: a live ruleset that requires Gate decides without a look at pull requests', async () => {
++  for (const context of ['Gate', 'Gate (epic)']) {
++    const { rulesets, notice, calls } = await decide({
++      [LIVE]: ok([{ id: 4 }, { id: 5 }]), [`GET ${REPO}/rulesets/4`]: ok(requiring('Check')), [`GET ${REPO}/rulesets/5`]: ok(requiring(context)),
++    });
++    assert.deepEqual([rulesets, notice, calls.includes(PULLS)], [SHIPPED, null, false], context);
++  }
++});
++
++test('#564 AC2: a live rule that requires Gate from another App does not count', async () => {
++  const { notice, calls } = await decide({ [LIVE]: ok([{ id: 4 }]), [`GET ${REPO}/rulesets/4`]: ok(requiring('Gate', 15368)) });
++  assert.match(String(notice), /keep the old checks/);
++  assert.ok(calls.includes(PULLS));
++});
++
++test('#564 AC3: another App in either file stops the run before anything else is read', async () => {
++  for (const name of ['main', 'epic-branches']) {
++    const rulesets = structuredClone(SHIPPED);
++    rulesets.find((ruleset) => ruleset.name === name).rules.find(({ type }) => type === 'required_status_checks')
++      .parameters.required_status_checks[0].integration_id = 77;
++    const { error, calls } = await decide({}, rulesets);
++    assert.ok(error instanceof SettingsError);
++    for (const part of [`rulesets/${name}.json requires Gate from App 77`, `App ${KEEPER_ID}`, 'rulesets/epic-branches.json and rulesets/main.json']) {
++      assert.ok(error.message.includes(part), error.message);
++    }
++    assert.deepEqual(calls, [APP]);
++  }
++});
++
++test('#564: a failed read stops the run and is never a yes or a no', async () => {
++  const live = `GET ${REPO}/rulesets/4`;
++  const failing = {
++    [LIVE]: {}, [live]: { [LIVE]: ok([{ id: 4 }]) }, [PULLS]: {}, [checksKey('a1')]: { [PULLS]: ok([pull('a1')]) },
++  };
++  for (const [key, routes] of Object.entries(failing)) {
++    for (const status of [403, 404]) {
++      const { error } = await decide({ ...routes, [key]: { status, data: { message: 'no' } } });
++      assert.ok(error instanceof GitHubError && error.status === status, `${key} ${status}`);
++    }
++  }
++  assert.ok((await decide({ [APP]: { status: 404, data: {} } })).error instanceof SettingsError);
++});
+diff --git a/scripts/lib/settings.mjs b/scripts/lib/settings.mjs
+index 77f0434..d25890d 100644
+--- a/scripts/lib/settings.mjs
++++ b/scripts/lib/settings.mjs
+@@ -229,7 +229,7 @@ export async function loadDesiredState({ root }) {
+   return { settings, labels: labelsJson.labels, rulesets };
+ }
+ 
+-async function lookupAppId(key, { client, config }) {
++export async function lookupAppId(key, { client, config }) {
+   if (!Object.hasOwn(config.apps, key)) throw new SettingsError(`placeholder {{app-id:${key}}}: unknown app key "${key}"`);
+   const slug = config.apps[key];
+   let response;

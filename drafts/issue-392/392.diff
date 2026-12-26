@@ -1,0 +1,500 @@
+diff --git a/.github/groundwork/settings.json b/.github/groundwork/settings.json
+index fa0c49c..77131a7 100644
+--- a/.github/groundwork/settings.json
++++ b/.github/groundwork/settings.json
+@@ -94,6 +94,15 @@
+       "deployment_refs": [ { "name": "main", "type": "branch" } ],
+       "secrets": ["ADMIN_APP_KEY", "RELEASE_APP_KEY"],
+       "variables": ["ADMIN_APP_CLIENT_ID", "RELEASE_APP_CLIENT_ID"]
++    },
++    "main": {
++      "repos": "control",
++      "reviewers": [],
++      "prevent_self_review": false,
++      "can_admins_bypass": true,
++      "deployment_refs": [ { "name": "main", "type": "branch" } ],
++      "secrets": ["KEEPER_APP_KEY"],
++      "variables": ["KEEPER_APP_CLIENT_ID"]
+     }
+   }
+ }
+diff --git a/.github/workflows/gate-sweep-pr.yml b/.github/workflows/gate-sweep-pr.yml
+new file mode 100644
+index 0000000..33e1adc
+--- /dev/null
++++ b/.github/workflows/gate-sweep-pr.yml
+@@ -0,0 +1,71 @@
++name: gate-sweep-pr
++
++# The judge and post jobs of gate.yml for one head of gate-sweep.yml; sweep.test.mjs keeps them equal.
++on:
++  workflow_call:
++    inputs:
++      head_sha: { type: string, required: true }
++      mode: { type: string, required: true }
++    secrets:
++      KEEPER_APP_KEY: { required: true }
++
++permissions: {}
++
++jobs:
++  judge:
++    runs-on: ubuntu-latest
++    timeout-minutes: 20
++    permissions:
++      actions: read
++      contents: read
++      issues: read
++      pull-requests: read
++    outputs:
++      verdict: ${{ steps.judge.outputs.verdict }}
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          ref: ${{ github.event.repository.default_branch }}
++          persist-credentials: false
++      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
++        with:
++          node-version: 24
++          package-manager-cache: false
++      - id: judge
++        env:
++          GITHUB_TOKEN: ${{ github.token }}
++          GATE_MODE: ${{ inputs.mode }}
++          HEAD_SHA: ${{ inputs.head_sha }}
++        run: node scripts/gate/sweep.mjs judge
++
++  post:
++    needs: judge
++    if: always() && needs.judge.outputs.verdict != 'none'
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    environment: main
++    permissions:
++      contents: read
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          ref: ${{ github.event.repository.default_branch }}
++          persist-credentials: false
++      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
++        with:
++          node-version: 24
++          package-manager-cache: false
++      - id: keeper
++        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
++        with:
++          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
++          private-key: ${{ secrets.KEEPER_APP_KEY }}
++          permission-checks: write
++          permission-pull-requests: write
++      - name: Post the result
++        env:
++          KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}
++          VERDICT: ${{ needs.judge.outputs.verdict }}
++          GATE_MODE: ${{ inputs.mode }}
++          HEAD_SHA: ${{ inputs.head_sha }}
++        run: node scripts/gate/sweep.mjs post
+diff --git a/.github/workflows/gate-sweep.yml b/.github/workflows/gate-sweep.yml
+new file mode 100644
+index 0000000..131340b
+--- /dev/null
++++ b/.github/workflows/gate-sweep.yml
+@@ -0,0 +1,62 @@
++name: gate-sweep
++
++on:
++  schedule:
++    - cron: '17 * * * *'
++  workflow_dispatch:
++
++permissions: {}
++
++jobs:
++  # With GATE_MODE unset no job starts, so nothing is read. A scheduled run always takes the default branch.
++  plan:
++    if: vars.GATE_MODE != '' && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch)
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    permissions:
++      contents: read
++      pull-requests: read
++    outputs:
++      heads: ${{ steps.plan.outputs.heads }}
++      mode: ${{ steps.plan.outputs.mode }}
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          ref: ${{ github.event.repository.default_branch }}
++          persist-credentials: false
++      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
++        with:
++          node-version: 24
++          package-manager-cache: false
++      - id: plan
++        env:
++          GITHUB_TOKEN: ${{ github.token }}
++          GATE_MODE: ${{ vars.GATE_MODE }}
++        run: node scripts/gate/sweep.mjs plan
++
++  # A called workflow, because judge and post are separate jobs that need one concurrency group per head: the group
++  # of gate.yml, so that the sweep and an event never judge one head side by side.
++  sweep:
++    name: "PR ${{ join(matrix.head.pulls, ', ') }}"
++    needs: plan
++    if: needs.plan.outputs.heads != ''
++    strategy:
++      fail-fast: false
++      max-parallel: 4
++      matrix:
++        head: ${{ fromJSON(needs.plan.outputs.heads) }}
++    concurrency:
++      group: gate-${{ matrix.head.sha }}-judged
++      cancel-in-progress: false
++    permissions:
++      actions: read
++      contents: read
++      issues: read
++      pull-requests: read
++    uses: ./.github/workflows/gate-sweep-pr.yml # zizmor: ignore[self-repository] called at the commit of this file, as in ci.yml
++    with:
++      head_sha: ${{ matrix.head.sha }}
++      mode: ${{ needs.plan.outputs.mode }}
++    # Empty here: only post, which names the environment, gets the value. Without this line it would be empty there too.
++    secrets:
++      KEEPER_APP_KEY: ${{ secrets.KEEPER_APP_KEY }}
+diff --git a/docs/setup.md b/docs/setup.md
+index c4f0ea0..ff23cf8 100644
+--- a/docs/setup.md
++++ b/docs/setup.md
+@@ -209,6 +209,23 @@ The agent runs `node scripts/agent/token.mjs exec -- gh workflow run release-ple
+ - Field: "Review changes". Value: Approve (you are the code owner of the version files). Then "Merge when ready". Agents never merge release PRs.
+ - Verify: https://github.com/<org>/groundwork/tags lists `v0.1.0`. Setup and consent end here; bootstrap refuses to run without a release tag.
+ 
++## Gate sweep: owner only
++
++`gate-sweep` judges every open PR to `main` and `epic/*` each hour (spec 7.2) and does nothing until step 4. Keep this order: GitHub creates a missing environment without protection as soon as a job names it. Agents have no route to write any of these values. On this repository you do this in #389.
++
++1. Keeper permission, on `<release-app>`: https://github.com/organizations/<org>/settings/apps/<release-app>/permissions
++   - Field: Repository permissions, Checks. Value: Read and write; leave the others. Save. Then: https://github.com/organizations/<org>/settings/installations, `<release-app>`, Configure: accept the new permission.
++2. Environment, before step 4: https://github.com/<org>/groundwork/settings/environments/new
++   - Field: Name. Value: `main`. No required reviewers. Field: Deployment branches and tags. Value: "Selected branches and tags", one rule: branch `main`.
++3. On the page of environment `main`:
++   - Environment secret `KEEPER_APP_KEY`: the full `<release-app>` `.pem`, BEGIN and END lines included. Then delete the file.
++   - Environment variable `KEEPER_APP_CLIENT_ID`: the `<release-app>` client ID.
++4. Last: https://github.com/<org>/groundwork/settings/variables/actions
++   - New repository variable `GATE_MODE`. Value: `shadow`. It belongs neither in the environment nor in `settings.json`.
++   - Verify: with a PR open, Actions, `gate-sweep`, "Run workflow" on `main`. This first shadow run proves that the key arrives: without it the App token step fails and the run is red.
++
++To switch off: delete `GATE_MODE`, or open Actions, `gate-sweep`, "Disable workflow" (`gate` then still judges events).
++
+ ## Part 2: each project
+ 
+ Pass 1, the probe and pass 2 run through `request.mjs`; every `admin` run waits for your approval in the browser. The path is spec 14.2. To turn a repository you already have into a project in place, follow [adopt.md](adopt.md) for pass 1, then continue here at step 2.
+diff --git a/scripts/ci/fixtures/gate-sweep.json b/scripts/ci/fixtures/gate-sweep.json
+new file mode 100644
+index 0000000..a91a8c2
+--- /dev/null
++++ b/scripts/ci/fixtures/gate-sweep.json
+@@ -0,0 +1,10 @@
++{
++  "pulls": [ {"number":7,"state":"open","title":"chore: tidy notes","body":"Closes #5\n\n## Evidence\n| Criterion | Evidence |\n|---|---|\n| AC1 | test run |\n\n## State  (checkpoint 1)\nDone: none\nIn progress: none\nNext: none\nProven: none\nUnproven: none\nRejected: none\nGotchas: none\nOpen: none\n\n---\nAgent: model/harness · session s-1","draft":false,"user":{"login":"wimdotgg-agent[bot]"},"base":{"ref":"main","sha":"ffffffffffffffffffffffffffffffffffffffff"},"head":{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","ref":"issue/5","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"changed_files":1,"created_at":"2026-01-02T00:00:00Z"},
++    {"number":11,"state":"open","title":"chore: tidy the plan","body":"Closes #6\n\n## Evidence\n| Criterion | Evidence |\n|---|---|\n| AC1 | test run |\n\n## State  (checkpoint 1)\nDone: none\nIn progress: none\nNext: none\nProven: none\nUnproven: none\nRejected: none\nGotchas: none\nOpen: none\n\n---\nAgent: model/harness · session s-1","draft":false,"user":{"login":"wimdotgg-agent[bot]"},"base":{"ref":"epic/3","sha":"ffffffffffffffffffffffffffffffffffffffff"},"head":{"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","ref":"issue/6","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"changed_files":1,"created_at":"2026-01-02T00:00:00Z"},
++    {"number":9,"state":"open","title":"chore: land the Epic","body":"Closes #3","draft":false,"user":{"login":"wimdotgg-agent[bot]"},"base":{"ref":"main","sha":"ffffffffffffffffffffffffffffffffffffffff"},"head":{"sha":"cccccccccccccccccccccccccccccccccccccccc","ref":"epic/3","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"changed_files":1,"created_at":"2026-01-02T00:00:00Z"},
++    {"number":12,"state":"open","title":"chore: one","body":"Closes #21","draft":false,"user":{"login":"wimdotgg-agent[bot]"},"base":{"ref":"main","sha":"ffffffffffffffffffffffffffffffffffffffff"},"head":{"sha":"dddddddddddddddddddddddddddddddddddddddd","ref":"issue/21","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"changed_files":1,"created_at":"2026-01-02T00:00:00Z"},
++    {"number":13,"state":"open","title":"chore: two","body":"Closes #22","draft":false,"user":{"login":"wimdotgg-agent[bot]"},"base":{"ref":"epic/3","sha":"ffffffffffffffffffffffffffffffffffffffff"},"head":{"sha":"dddddddddddddddddddddddddddddddddddddddd","ref":"issue/22","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"changed_files":1,"created_at":"2026-01-02T00:00:00Z"},
++    {"number":14,"state":"open","title":"chore: old release","body":"Closes #23","draft":false,"user":{"login":"wimdotgg-agent[bot]"},"base":{"ref":"release/1","sha":"ffffffffffffffffffffffffffffffffffffffff"},"head":{"sha":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","ref":"issue/23","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"changed_files":1,"created_at":"2026-01-02T00:00:00Z"} ],
++  "answers": [ {"pulls/7/files":[{"filename":"docs/notes.md","status":"modified","additions":1,"deletions":0,"patch":"@@ -1 +1,2 @@\n a\n+b","sha":"ffffffffffffffffffffffffffffffffffffffff"}],"pulls/7/commits":[{"author":{"login":"wimdotgg-agent[bot]"},"commit":{"message":"chore: x"}}],"actions/runs?event=pull_request&head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":{"workflow_runs":[{"id":1,"event":"pull_request","head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","created_at":"2026-01-03T00:00:00Z","head_branch":"issue/5","head_repository":{"full_name":"wimdotgg/groundwork"}}]},"pulls?head=wimdotgg:issue/5&state=all":[{"number":7,"state":"open","title":"chore: tidy notes","body":"Closes #5\n\n## Evidence\n| Criterion | Evidence |\n|---|---|\n| AC1 | test run |\n\n## State  (checkpoint 1)\nDone: none\nIn progress: none\nNext: none\nProven: none\nUnproven: none\nRejected: none\nGotchas: none\nOpen: none\n\n---\nAgent: model/harness · session s-1","draft":false,"user":{"login":"wimdotgg-agent[bot]"},"base":{"ref":"main","sha":"ffffffffffffffffffffffffffffffffffffffff"},"head":{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","ref":"issue/5","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"changed_files":1,"created_at":"2026-01-02T00:00:00Z"}],"git/ref/heads/issue/5":{"object":{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},"git/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":{"message":"x"},"pulls/7/reviews":[{"user":{"login":"wimdotgg-agent[bot]"},"state":"COMMENTED","commit_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","submitted_at":"2026-01-03T00:00:00Z","body":"Reviewer: model/harness · session s-2"}],"issues/5":{"number":5,"title":"Task","state":"open","user":{"login":"wimdotgg-agent[bot]"},"type":{"name":"Chore"},"labels":[{"name":"size:S"}],"body":"## Outcome\ntext\n\n## Serves\n\n\n## Scope\ntext\n\n## Touches\ntext\n\n## Acceptance criteria\n- [ ] AC1 done\n\n## Verification plan\ntext\n\n## Risk\ntext\n\n## Context\ntext","sub_issues_summary":{"total":0},"html_url":"https://github.com/wimdotgg/groundwork/issues/5"}},
++    {"pulls/11/files":[{"filename":"docs/notes.md","status":"modified","additions":1,"deletions":0,"patch":"@@ -1 +1,2 @@\n a\n+b","sha":"ffffffffffffffffffffffffffffffffffffffff"}],"pulls/11/commits":[{"author":{"login":"wimdotgg-agent[bot]"},"commit":{"message":"chore: x"}}],"actions/runs?event=pull_request&head_sha=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb":{"workflow_runs":[{"id":2,"event":"pull_request","head_sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","created_at":"2026-01-03T00:00:00Z","head_branch":"issue/6","head_repository":{"full_name":"wimdotgg/groundwork"}}]},"pulls?head=wimdotgg:issue/6&state=all":[{"number":11,"state":"open","title":"chore: tidy the plan","body":"Closes #6\n\n## Evidence\n| Criterion | Evidence |\n|---|---|\n| AC1 | test run |\n\n## State  (checkpoint 1)\nDone: none\nIn progress: none\nNext: none\nProven: none\nUnproven: none\nRejected: none\nGotchas: none\nOpen: none\n\n---\nAgent: model/harness · session s-1","draft":false,"user":{"login":"wimdotgg-agent[bot]"},"base":{"ref":"epic/3","sha":"ffffffffffffffffffffffffffffffffffffffff"},"head":{"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","ref":"issue/6","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"changed_files":1,"created_at":"2026-01-02T00:00:00Z"}],"git/ref/heads/issue/6":{"object":{"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}},"git/commits/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb":{"message":"x"},"issues/6":{"number":6,"title":"Task","state":"open","user":{"login":"wimdotgg-agent[bot]"},"type":{"name":"Chore"},"labels":[{"name":"size:S"}],"body":"## Outcome\ntext\n\n## Serves\nE1\n\n## Scope\ntext\n\n## Touches\ntext\n\n## Acceptance criteria\n- [ ] AC1 done\n\n## Verification plan\ntext\n\n## Risk\ntext\n\n## Context\ntext","sub_issues_summary":{"total":0},"html_url":"https://github.com/wimdotgg/groundwork/issues/6"},"issues/6/parent":{"number":3,"title":"Task","state":"open","user":{"login":"wimdotgg-agent[bot]"},"type":{"name":"Epic"},"labels":[],"body":"## Success criteria\n- [ ] E1 done","sub_issues_summary":{"total":1},"html_url":"https://github.com/wimdotgg/groundwork/issues/3","repository_url":"https://api.github.com/repos/wimdotgg/groundwork"},"issues/3":{"number":3,"title":"Task","state":"open","user":{"login":"wimdotgg-agent[bot]"},"type":{"name":"Epic"},"labels":[],"body":"## Success criteria\n- [ ] E1 done","sub_issues_summary":{"total":1},"html_url":"https://github.com/wimdotgg/groundwork/issues/3","repository_url":"https://api.github.com/repos/wimdotgg/groundwork"},"git/ref/heads/epic/3":{"object":{"sha":"ffffffffffffffffffffffffffffffffffffffff"}},"pulls?head=wimdotgg:plan/3&state=all":[{"number":8,"merged_at":"2026-01-02T00:00:00Z","head":{"sha":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","ref":"plan/3","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"base":{"ref":"epic/3"}}],"pulls/8/reviews":[{"user":{"login":"wianvdm"},"state":"APPROVED","commit_id":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","submitted_at":"2026-01-03T00:00:00Z","body":""}]} ]
++}
+diff --git a/scripts/gate/main.mjs b/scripts/gate/main.mjs
+index 76ccb37..e572ad5 100644
+--- a/scripts/gate/main.mjs
++++ b/scripts/gate/main.mjs
+@@ -130,7 +130,7 @@ function renderLog({ verdict, none }, runId) {
+ }
+ 
+ /** An error of the command itself, as a refusal of the run: there may be no PR to name. */
+-function renderCrash(error, env) {
++export function renderCrash(error, env) {
+   const runPath = RUN_ID.test(env.GITHUB_RUN_ID) ? `/runs/${env.GITHUB_RUN_ID}` : '';
+   const stopped = { what: `The Gate command stopped: ${quote(error.message)}`, why: 'Without a verdict Gate fails closed.',
+     next: `Fix what WHAT names. ${RERUN_STEP}` };
+diff --git a/scripts/gate/sweep.mjs b/scripts/gate/sweep.mjs
+new file mode 100644
+index 0000000..903e7c7
+--- /dev/null
++++ b/scripts/gate/sweep.mjs
+@@ -0,0 +1,56 @@
++// The scheduled sweep (spec 7.2): main.mjs and post.mjs run for every open PR, as if its signal had just arrived.
++import { appendFile as appendFileDefault } from 'node:fs/promises';
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { createClient as createClientDefault, repoFromEnv } from '../lib/github.mjs';
++import { isText } from './facts.mjs';
++import { parseMode, renderCrash, run as runJudge } from './main.mjs';
++import { run as runPost } from './post.mjs';
++import { pullsAtHead, readOpenPulls } from './read-pr.mjs';
++
++const JUDGED_BASE = /^(main|epic\/\d+)$/;
++const MAX_HEADS = 256; // GitHub's limit for one matrix; a longer list fails the whole run.
++
++/** Both commands take the PR from the payload of a finished signal; the sweep has only its head. */
++const atHead = (command) => (input) => {
++  const payload = { workflow_run: { head_sha: input.env.HEAD_SHA, event: 'pull_request', head_branch: null } };
++  return command({ ...input, readFile: async () => JSON.stringify(payload) });
++};
++const COMMANDS = { plan, judge: atHead(runJudge), post: atHead(runPost) };
++const listed = (pulls) => pulls.map((pull) => `#${pull.number}`).join(', ') || 'none';
++
++async function plan({ env, appendFile = appendFileDefault, createClient = createClientDefault, stdout }) {
++  const openPulls = await readOpenPulls(createClient({ env }), repoFromEnv(env));
++  const unread = openPulls.filter((pull) => !isText(pull.base?.ref));
++  if (unread.length > 0) throw new Error(`GitHub named no base for ${listed(unread)}`);
++  const judged = openPulls.filter((pull) => JUDGED_BASE.test(pull.base.ref));
++  // Only a trusted account can create a branch here, so a flood of fork PRs never pushes these out.
++  const isOwn = (pull) => pull.head.repo?.full_name === env.GITHUB_REPOSITORY;
++  const shas = [...new Set(judged.toSorted((a, b) => isOwn(b) - isOwn(a)).map((pull) => pull.head.sha))];
++  const heads = shas.slice(0, MAX_HEADS).map((sha) => ({ sha, pulls: pullsAtHead(judged, sha).map((pull) => pull.number) }));
++  const skipped = listed(openPulls.filter((pull) => !judged.includes(pull)));
++  stdout(`To judge: ${listed(judged)}\nSkipped, the base is neither main nor epic/<number>: ${skipped}\n`);
++  if (shas.length > MAX_HEADS) stdout(`::warning::${shas.length - MAX_HEADS} heads are left out of this sweep; their event judgements still run.\n`);
++  // An empty matrix is an error on GitHub, so the output stays unset and the sweep job is skipped.
++  const headsLine = heads.length > 0 ? `heads=${JSON.stringify(heads)}\n` : '';
++  await appendFile(env.GITHUB_OUTPUT, `${headsLine}mode=${env.GATE_MODE}\n`);
++  return 0;
++}
++
++export async function run(name, { stdout = (text) => process.stdout.write(text), ...input }) {
++  if (parseMode(input.env.GATE_MODE) === 'off') {
++    stdout('Gate is off: GATE_MODE is unset.\n');
++    return 0;
++  }
++  if (!Object.hasOwn(COMMANDS, name)) throw new Error(`the sweep takes one of ${Object.keys(COMMANDS).join(', ')}`);
++  return COMMANDS[name]({ ...input, stdout });
++}
++
++if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
++  try {
++    process.exitCode = await run(process.argv[2], { env: process.env });
++  } catch (error) {
++    process.stderr.write(renderCrash(error, process.env));
++    process.exitCode = 1;
++  }
++}
+diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
+new file mode 100644
+index 0000000..3ca2dbc
+--- /dev/null
++++ b/scripts/gate/sweep.test.mjs
+@@ -0,0 +1,166 @@
++import assert from 'node:assert/strict';
++import { spawnSync } from 'node:child_process';
++import { readFileSync } from 'node:fs';
++import { test } from 'node:test';
++import { fileURLToPath } from 'node:url';
++import { loadConfig } from '../lib/config.mjs';
++import { createClient } from '../lib/github.mjs';
++import { addMarker } from '../lib/markdown.mjs';
++import { compareStates, loadDesiredState } from '../lib/settings.mjs';
++import { run } from './sweep.mjs';
++
++const ROOT = fileURLToPath(new URL('../../', import.meta.url));
++const textOf = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
++const config = await loadConfig({ root: ROOT });
++const { pulls: PULLS, answers } = JSON.parse(textOf('scripts/ci/fixtures/gate-sweep.json'));
++const REPO = '/repos/wimdotgg/groundwork';
++const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'wimdotgg/groundwork', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '99',
++  GITHUB_TOKEN: 'read', GITHUB_OUTPUT: 'output', GATE_MODE: 'shadow' };
++const [MAIN, CHILD, LANDING, TWO] = ['a', 'b', 'c', 'd'].map((digit) => digit.repeat(40));
++const EMPTY = /\/(timeline|events|comments|blocked_by|reviews)$|&state=closed$/;
++
++/** GitHub over HTTP, below the real client, so that no request of any command can miss the record. */
++function gitHub({ change = {}, routes = {} } = {}) {
++  const pulls = PULLS.map((pull) => (pull.number === 7 ? { ...pull, ...change } : pull));
++  const calls = [], jobs = { jobs: config.checks.required.map((name) => ({ name, status: 'completed', conclusion: 'success', html_url: null })) };
++  const known = Object.assign({ 'actions/runs/1/jobs': jobs, 'actions/runs/2/jobs': jobs, 'pulls?state=open': pulls.filter((pull) => pull.state === 'open') }, ...answers, routes);
++  for (const pull of pulls) Object.assign(known, { [`pulls/${pull.number}`]: pull, [`issues/${pull.number}`]: { ...pull, labels: [] } });
++  const fetchImpl = async (url, { method, headers, body }) => {
++    const path = decodeURIComponent(url.slice('https://api.github.com'.length)).replace(/([?&])per_page=100&?/, '$1').replace(/[?&]$/, '');
++    calls.push({ method, path, token: headers.Authorization.slice('Bearer '.length), body: body && JSON.parse(body) });
++    if (path === '/graphql') return Response.json({ data: { repository: { pullRequest: { isInMergeQueue: false } } } });
++    if (method !== 'GET') return Response.json({}, { status: 201 });
++    const found = known[path.slice(REPO.length + 1)] ?? (EMPTY.test(path) ? [] : null);
++    return Response.json(found ?? { message: 'Not Found' }, { status: found ? 200 : 404 });
++  };
++  return { calls, fetchImpl, writes: () => calls.filter(({ method, path }) => method !== 'GET' && path !== '/graphql') };
++}
++
++async function start(name, world, extra) {
++  let [log, output] = ['', ''];
++  const code = await run(name, { env: { ...env, ...extra }, stdout: (text) => { log += text; }, appendFile: async (_file, text) => { output += text; },
++    createClient: (options) => createClient({ ...options, fetchImpl: world.fetchImpl }),
++    evaluators: { findCleanUpdates: async () => ({ from: [], stop: { commit: MAIN, reason: 'an ordinary commit' } }) } });
++  assert.equal(code, 0);
++  return { log, output: Object.fromEntries(output.trim().split('\n').map((line) => line.split(/=(.*)/s))) };
++}
++
++/** What the called workflow does for one head: post runs unless judge handed over "none". */
++async function sweepHead(sha, world, { postWorld = world, GATE_MODE = 'shadow' } = {}) {
++  const { verdict } = (await start('judge', world, { HEAD_SHA: sha, GATE_MODE })).output;
++  if (verdict !== 'none') await start('post', postWorld, { HEAD_SHA: sha, GATE_MODE, VERDICT: verdict, GITHUB_TOKEN: undefined, KEEPER_TOKEN: 'keeper' });
++  return verdict;
++}
++
++test('settings.json declares the keeper environment for main only, and GATE_MODE neither there nor as drift', async () => {
++  const { settings, ...desired } = await loadDesiredState({ root: ROOT });
++  assert.deepEqual(settings.environments.main, { repos: 'control', reviewers: [], prevent_self_review: false, can_admins_bypass: true,
++    deployment_refs: [{ name: 'main', type: 'branch' }], secrets: ['KEEPER_APP_KEY'], variables: ['KEEPER_APP_CLIENT_ID'] });
++  const rows = compareStates({ settings, ...desired }, { variables: { readable: true, value: [{ name: 'GATE_MODE', value: 'shadow' }] } },
++    { repoKind: 'control', config, signals: { kitInstalled: true } });
++  assert.deepEqual([rows.some(({ section }) => section === 'variables'), /GATE_MODE/.test(JSON.stringify([settings, rows]))], [true, false]);
++});
++
++test('plan lists each head of a PR to main or an Epic once, names what it skips, and fails on an unreadable base', async () => {
++  const { log, output } = await start('plan', gitHub());
++  assert.deepEqual(JSON.parse(output.heads), [{ sha: MAIN, pulls: [7] }, { sha: CHILD, pulls: [11] }, { sha: LANDING, pulls: [9] }, { sha: TWO, pulls: [12, 13] }]);
++  assert.deepEqual([output.mode, /^Skipped.*: #14$/m.test(log), log.includes('::warning::')], ['shadow', true, false]);
++  assert.deepEqual((await start('plan', gitHub({ routes: { 'pulls?state=open': [] } }))).output, { mode: 'shadow' });
++  await assert.rejects(start('plan', gitHub({ change: { base: {} } })), /no base for #7/);
++});
++
++test('a flood of fork PRs is cut at the 256 heads of one matrix, never pushes out a branch of this repository, and is named', async () => {
++  const fork = (_, index) => ({ ...PULLS[0], number: 1000 + index, head: { sha: String(index).padStart(40, '0'), repo: index ? { full_name: 'stranger/groundwork' } : null } });
++  const { log, output } = await start('plan', gitHub({ routes: { 'pulls?state=open': [...Array.from({ length: 300 }, fork), ...PULLS] } }));
++  const shas = JSON.parse(output.heads).map(({ sha }) => sha);
++  assert.deepEqual([shas.length, ...shas.slice(0, 5)], [256, MAIN, CHILD, LANDING, TWO, '0'.repeat(40)]);
++  assert.match(log, /^::warning::48 heads .*event judgements still run/m);
++});
++
++test('a good PR to main and a good child of an Epic pass, in active mode under the name of their base', async () => {
++  const shadow = ['shadow', 'Gate (shadow)', 'neutral'];
++  for (const [sha, GATE_MODE, ...expected] of [[MAIN, ...shadow], [CHILD, ...shadow], [MAIN, 'active', 'Gate', 'success'], [CHILD, 'active', 'Gate (epic)', 'success']]) {
++    const world = gitHub();
++    const { result, failures } = JSON.parse(await sweepHead(sha, world, { GATE_MODE }));
++    assert.deepEqual([result, failures], ['pass', []]);
++    assert.deepEqual(world.writes().map(({ body }) => [body.name, body.conclusion, body.head_sha]), [[...expected, sha]]);
++  }
++});
++
++test('a closed PR and a head that moved before or after the judgement get no write', async () => {
++  for (const change of [{ state: 'closed' }, { head: { ...PULLS[0].head, sha: 'e'.repeat(40) } }]) {
++    const early = [gitHub({ change }), gitHub({ change, routes: { 'pulls?state=open': PULLS } })];
++    for (const world of early) assert.deepEqual([await sweepHead(MAIN, world), world.writes()], ['none', []]);
++    const [world, postWorld] = [gitHub(), gitHub({ change })];
++    assert.notEqual(await sweepHead(MAIN, world, { postWorld }), 'none');
++    assert.deepEqual([postWorld.calls.length > 0, ...world.writes(), ...postWorld.writes()], [true]);
++  }
++});
++
++test('a whole shadow sweep writes only neutral shadow checks and the one keeper comment', async () => {
++  const world = gitHub({ routes: { 'issues/12/comments': [{ id: 900, user: { login: 'wimdotgg-release[bot]' }, body: addMarker('old', 'gate') }] } });
++  for (const { sha } of JSON.parse((await start('plan', world)).output.heads)) await sweepHead(sha, world);
++  const check = `keeper: POST ${REPO}/check-runs`;
++  assert.deepEqual(world.writes().map(({ method, path, token }) => `${token}: ${method} ${path}`), [check, check, check, `keeper: POST ${REPO}/issues/9/comments`,
++    check, `keeper: PATCH ${REPO}/issues/comments/900`, `keeper: POST ${REPO}/issues/13/comments`]);
++  for (const { query } of world.calls.filter(({ path }) => path === '/graphql').map(({ body }) => body)) assert.match(query, /^query\((?!.*mutation)/s);
++  const checks = world.writes().map(({ body }) => body).filter((body) => 'conclusion' in body);
++  for (const { output, head_sha: _sha, ...rest } of checks) {
++    assert.deepEqual(rest, { name: 'Gate (shadow)', status: 'completed', conclusion: 'neutral', details_url: 'https://github.com/wimdotgg/groundwork/actions/runs/99' });
++    if (output.title === 'refused') assert.match(output.summary, /WHAT: .+\nWHY: .+\nNEXT: .+/);
++  }
++  assert.deepEqual(checks.map((body) => [body.head_sha, body.output.title]), [[MAIN, 'passed'], [CHILD, 'passed'], [LANDING, 'refused'], [TWO, 'refused']]);
++});
++
++test('an unset mode ends every command before any read, and an unknown mode or command is refused', async () => {
++  const touched = () => assert.fail('touched');
++  const input = { createClient: touched, readFile: touched, appendFile: touched, stdout: () => {} };
++  for (const name of ['plan', 'judge', 'post']) {
++    for (const GATE_MODE of [undefined, '']) assert.equal(await run(name, { ...input, env: { GATE_MODE } }), 0);
++    const { status, stderr } = spawnSync(process.execPath, [`${ROOT}scripts/gate/sweep.mjs`, name], { encoding: 'utf8', env: { ...env, GATE_MODE: 'on' } });
++    assert.deepEqual([status, /WHAT: GATE_MODE holds the unknown value `on`\nWHY: .+\nNEXT: .*shadow or active/.test(stderr)], [1, true], stderr);
++  }
++  await assert.rejects(run('merge', { env }), /one of plan, judge, post/);
++});
++
++const [GATE, SWEEP, CALLED] = ['gate', 'gate-sweep', 'gate-sweep-pr'].map((name) => textOf(`.github/workflows/${name}.yml`));
++/** The lines below a header, down to the first line that is not indented deeper. */
++function below(text, header) {
++  const lines = text.split(`\n${header}\n`)[1].split('\n');
++  return lines.slice(0, lines.findIndex((line) => line.search(/\S/) <= header.search(/\S/))).join('\n');
++}
++const entries = (text, header) => below(text, header).split('\n').map((line) => line.trim());
++
++test('the sweep starts hourly or by hand, on the default branch with a mode set, and shares the group of a judged event', () => {
++  assert.deepEqual(entries(SWEEP, 'on:'), ['schedule:', "- cron: '17 * * * *'", 'workflow_dispatch:']);
++  const [plan, sweep] = ['  plan:', '  sweep:'].map((header) => below(SWEEP, header));
++  assert.match(plan, /^ {4}if: vars\.GATE_MODE != '' && \(github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch\)$/m);
++  assert.deepEqual(entries(plan, '    permissions:'), ['contents: read', 'pull-requests: read']);
++  assert.ok(plan.includes(below(GATE, '  judge:').match(/ {4}steps:\n[^]*?(?= {6}- id: judge)/)[0]), 'plan checks out and sets up as gate.yml does');
++  assert.match(sweep, /^ {4}if: needs\.plan\.outputs\.heads != ''$/m);
++  const judged = GATE.match(/^ {2}group: (.*)$/m)[1].replace(/\$\{\{ github\S+ \}\}/, 'SHA').replace(/\$\{\{ contains\(.*&& '(\w+)' \|\|.*\}\}/, '$1');
++  assert.deepEqual(entries(sweep, '    concurrency:'), [`group: ${judged.replace('SHA', '${{ matrix.head.sha }}')}`, 'cancel-in-progress: false']);
++  assert.deepEqual(entries(sweep, '    permissions:'), [...new Set(['  judge:', '  post:'].flatMap((job) => entries(below(CALLED, job), '    permissions:')))]);
++});
++
++test('only post can use the keeper key: the caller passes that one secret by name', () => {
++  const passed = 'KEEPER_APP_KEY: ${{ secrets.KEEPER_APP_KEY }}';
++  assert.deepEqual(entries(SWEEP, '    secrets:'), [passed]);
++  assert.doesNotMatch(SWEEP.replace(passed, ''), /KEEPER|inherit|environment:|secrets\./);
++  assert.deepEqual(entries(CALLED, '    secrets:'), ['KEEPER_APP_KEY: { required: true }']);
++  assert.doesNotMatch(below(CALLED, '  judge:'), /KEEPER|secrets|environment:/);
++  for (const text of [SWEEP, CALLED]) assert.match(text, /^permissions: \{\}$/m);
++});
++
++test('judge and post are those of gate.yml apart from the listed replacements, and no expression stands in a run', () => {
++  const inputs = ['GATE_MODE: ${{ vars.GATE_MODE }}', 'GATE_MODE: ${{ inputs.mode }}\n          HEAD_SHA: ${{ inputs.head_sha }}'];
++  const replacements = {
++    '  judge:': [[/ {4}needs: mode\n {4}if: .*\n/, ''], inputs, ['gate/main.mjs', 'gate/sweep.mjs judge']],
++    '  post:': [['needs: [mode, judge]', 'needs: judge'], [/if: >-\n.*\n.*/, "if: always() && needs.judge.outputs.verdict != 'none'"], inputs, ['gate/post.mjs', 'gate/sweep.mjs post']],
++  };
++  const replaced = (header) => replacements[header].reduce((text, [from, to]) => text.replace(from, () => to), below(GATE, header));
++  for (const header of Object.keys(replacements)) assert.equal(below(CALLED, header), replaced(header));
++  assert.deepEqual(CALLED.split('\njobs:\n')[1].match(/^ {2}\w+:$/gm), Object.keys(replacements));
++  const scripts = [...`${SWEEP}${CALLED}`.matchAll(/\brun: *(.*)$/gm)].map((match) => match[1]).join();
++  assert.equal(scripts, 'node scripts/gate/sweep.mjs plan,node scripts/gate/sweep.mjs judge,node scripts/gate/sweep.mjs post');
++});
+diff --git a/scripts/groundwork/apply-settings.test.mjs b/scripts/groundwork/apply-settings.test.mjs
+index f20a033..86fd8b6 100644
+--- a/scripts/groundwork/apply-settings.test.mjs
++++ b/scripts/groundwork/apply-settings.test.mjs
+@@ -70,7 +70,7 @@ function readRoutes(repo, { kitInstalled = true, setupState = 'configured', live
+     const rules = summary.name === 'main' ? mainRules : [];
+     routes[`GET ${base}/rulesets/${summary.id}`] = { status: 200, data: { ...summary, rules } };
+   }
+-  for (const name of ['release', 'production', 'admin']) {
++  for (const name of ['release', 'production', 'admin', 'main']) {
+     const refs = policies[name] ?? [];
+     routes[`GET ${base}/environments/${name}/deployment-branch-policies?per_page=100`] = { status: 200, data: { branch_policies: refs } };
+   }
+@@ -232,6 +232,8 @@ test('control repo: full apply in spec order with rulesets last and controlRepos
+     `POST ${base}/environments/release/deployment-branch-policies`,
+     `PUT ${base}/environments/admin`,
+     `POST ${base}/environments/admin/deployment-branch-policies`,
++    `PUT ${base}/environments/main`,
++    `POST ${base}/environments/main/deployment-branch-policies`,
+     `gh secret set RELEASE_APP_KEY --env release --repo wimdotgg/${CONTROL}`,
+     `gh variable set RELEASE_APP_CLIENT_ID --env release --repo wimdotgg/${CONTROL}`,
+     `POST ${base}/labels`,
+@@ -554,6 +556,7 @@ test('no log line or summary holds a secret value', async () => {
+     `POST ${base}/actions/variables`,
+     `PUT ${base}/environments/release`, `POST ${base}/environments/release/deployment-branch-policies`,
+     `PUT ${base}/environments/admin`, `POST ${base}/environments/admin/deployment-branch-policies`,
++    `PUT ${base}/environments/main`, `POST ${base}/environments/main/deployment-branch-policies`,
+     `POST ${base}/labels`, `POST ${base}/rulesets`,
+   ]);
+   const outcome = succeeded(await runOp({ root, reads: readRoutes(CONTROL), writes }));
+diff --git a/scripts/lib/settings.test.mjs b/scripts/lib/settings.test.mjs
+index 7ab85fa..eb534bd 100644
+--- a/scripts/lib/settings.test.mjs
++++ b/scripts/lib/settings.test.mjs
+@@ -578,7 +578,9 @@ function liveRoutes(desired) {
+           { type: 'required_reviewers', prevent_self_review: false, reviewers: [{ type: 'User', reviewer: { login: 'wianvdm' } }] },
+         ],
+       },
++      { name: 'main', can_admins_bypass: true, deployment_branch_policy: CUSTOM_POLICIES, protection_rules: [] },
+     ] }),
++    ...environmentRoutes('main', ['KEEPER_APP_KEY'], ['KEEPER_APP_CLIENT_ID'], [{ id: 3, name: 'main', type: 'branch' }]),
+     ...environmentRoutes('release', ['RELEASE_APP_KEY'], ['RELEASE_APP_CLIENT_ID'], [{ id: 1, name: 'main', type: 'branch' }]),
+     ...environmentRoutes('admin', ['ADMIN_APP_KEY', 'RELEASE_APP_KEY'], ['ADMIN_APP_CLIENT_ID', 'RELEASE_APP_CLIENT_ID'], [{ id: 2, name: 'main', type: 'branch' }]),
+     [`GET ${R}/labels?per_page=100`]: ok(desired.labels.map((label) => ({ id: 9, ...label }))),

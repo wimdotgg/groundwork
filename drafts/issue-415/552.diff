@@ -1,0 +1,489 @@
+diff --git a/scripts/groundwork/install-preview.mjs b/scripts/groundwork/install-preview.mjs
+index 89436e6..ac639d7 100644
+--- a/scripts/groundwork/install-preview.mjs
++++ b/scripts/groundwork/install-preview.mjs
+@@ -2,29 +2,37 @@ import { execFileSync } from 'node:child_process';
+ import { createHash } from 'node:crypto';
+ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+ import path from 'node:path';
+-import { ADOPTION_FILE } from '../lib/adoption.mjs';
++import { ADOPTION_FILE, parseAdoption } from '../lib/adoption.mjs';
+ import { loadConfig } from '../lib/config.mjs';
+ import { loadDesiredState } from '../lib/settings.mjs';
+ import { normalizeLogin } from '../lib/trust.mjs';
+ import { look } from '../look.mjs';
+ import { readOnly } from '../look-read.mjs';
+-import { compare, quote } from '../look-report.mjs';
+-import { buildBootstrapTree, contentPaths } from './bootstrap-tree.mjs';
+-import { MERGEABLE_PATHS } from './install-merge.mjs';
++import { compare, failureText, inline, quote } from '../look-report.mjs';
++import { CODEOWNERS_PATH, buildBootstrapTree, contentPaths } from './bootstrap-tree.mjs';
++import { MERGEABLE_PATHS, foreignOwners } from './install-merge.mjs';
+ import { installCollisions, planInstall } from './install-tree.mjs';
+ 
+ const DECISION_KEYS = ['schemaVersion', 'target', 'head', 'kitTag', 'adoptedAt', 'issues', 'files', 'leaveOut', 'typeLabels'];
++// GitHub reads the first of these that exists.
++const CODEOWNERS_PLACES = [CODEOWNERS_PATH, 'CODEOWNERS', 'docs/CODEOWNERS'];
+ const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
+ const TARGET = /^(?!\.\.?\/)[\w.-]+\/(?!\.\.?$)[\w.-]+$/;
+ // Without one of these the plan would miss a collision or an issue.
+ const NEEDED_BY_PLAN = /^ {2}WHAT (collisions|issues|labels|workflow files) WHY .*$/gm;
+ // The contents API, through which the baseline is read, returns no larger file.
+ const MAX_BASELINE_BYTES = 1_000_000;
++const MAX_BODY_CHARACTERS = 65_536;
+ 
+ const refuse = (what, next) => { throw new Error(`${what}; ${next}`); };
+ const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+ const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+ 
++export function refusalText(error) {
++  if (error.field || error.path) return failureText(error).trimEnd();
++  return ['install refused', ...error.message.split('\n').map(inline)].join('\n');
++}
++
+ function runGit(args, { cwd, input, settings = {} }) {
+   // An inherited GIT_DIR would point at another repository; the rest keeps git from writing, fetching and swapping objects.
+   const inherited = Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith('GIT_'));
+@@ -106,6 +114,24 @@ async function readTarget(client, target) {
+   return { repo, issues, labels, tags, head: branch.commit.sha };
+ }
+ 
++function requireSetupIssue(issues, number) {
++  const setup = issues.find((issue) => issue.number === number);
++  const next = 'pass an open issue without sub-issues with --issue';
++  if (!setup) return refuse(`#${number} is not an issue of the target`, next);
++  if (setup.pull_request) return refuse(`#${number} is a pull request`, next);
++  if (setup.state !== 'open') return refuse(`the setup issue #${number} is closed`, next);
++  if (setup.sub_issues_summary?.total !== 0) refuse(`the setup issue #${number} has sub-issues, or their number is unreadable`, next);
++}
++
++function requireLabels(chosen, existing) {
++  const missing = chosen.find((label) => !existing.includes(label));
++  if (missing !== undefined) refuse(`the project has no label ${quote(missing)}`, 'use an existing one, case included');
++  const [types, areas] = [/^type:/i, /^area:/i].map((pattern) => [existing, chosen].map((names) => names.filter((name) => pattern.test(name))));
++  const next = ([names]) => `use --label with one of ${names.map(quote).join(', ')}`;
++  if (types[0].length > 0 && types[1].length !== 1) refuse('the pull request needs exactly one type:* label', next(types));
++  if (areas[0].length > 0 && areas[1].length === 0) refuse('the pull request needs at least one area:* label', next(areas));
++}
++
+ // JSON.parse keeps the last of two equal keys and says nothing, so one decision of the owner would vanish.
+ function repeatedKey(text) {
+   const objects = [];
+@@ -158,22 +184,82 @@ function baselineText({ adoptedAt, issues }) {
+   return text;
+ }
+ 
++/** The recorded issues against the live ones; `since` holds the issues that came later. */
++function compareIssues({ baseline, live, setupIssue }) {
++  const { baselined, adoptedAt } = parseAdoption(baseline);
++  if (baselined.has(setupIssue)) refuse(`the setup issue #${setupIssue} is in the baseline`, 'pass the issue of the first run');
++  const issues = live.issues.filter((issue) => !issue.pull_request && issue.number !== setupIssue);
++  const isLater = (issue) => Date.parse(issue.created_at) > adoptedAt;
++  const wrong = issues.find((issue) => baselined.has(issue.number) === isLater(issue));
++  if (wrong) refuse(`#${wrong.number} does not fit the issues and adoptedAt of the decision file`, 'rename the file and rerun for a new one');
++  const closed = issues.filter((issue) => baselined.has(issue.number) && issue.state === 'closed').length;
++  return { since: issues.filter(isLater), total: baselined.size, closed };
++}
++
++/** Our protected paths that the CODEOWNERS after the install gives to somebody else, one text per deciding line. */
++function foreignLines({ plan, kit, ours, theirs, owner }) {
++  const textAt = (place) => {
++    const entry = plan.entries.find((candidate) => candidate.path === place);
++    return entry ? entry.content ?? kit.texts[place] : theirs[place]?.toString();
++  };
++  const codeowners = CODEOWNERS_PLACES.map(textAt).find((text) => text !== undefined) ?? '';
++  const isProtected = (name) => foreignOwners({ codeowners: ours, paths: [name], owner }).length === 0;
++  const foreign = foreignOwners({ codeowners, paths: plan.entries.map((entry) => entry.path).filter(isProtected), owner });
++  return [...Map.groupBy(foreign, ({ number }) => number)].map(([number, [{ line, path: name }, ...more]]) =>
++    `${number === null ? 'no line' : `line ${number} ${quote(line)}`} decides ${quote(name)} and ${more.length} more`);
++}
++
++const section = (title, note, rows) => [`## ${title}`, note, '', '```text', ...(rows.length > 0 ? rows : ['none']), '```', ''].join('\n');
++/** One block of the Look report, as printed. */
++const lookBlock = (report, title) => new RegExp(`^${title}:.*\\n(?: {2}.*\\n)*`, 'm').exec(report)[0].trimEnd().split('\n');
++
++function newlyIgnored({ plan, kit, theirs }) {
++  if (!plan.entries.some((entry) => entry.path === '.gitignore')) return [];
++  const held = new Set((theirs['.gitignore'] ?? '').toString().split(/\r?\n/));
++  return kit.texts['.gitignore'].split('\n').filter((line) => line && !line.startsWith('#') && !held.has(line)).map(quote);
++}
++
++// Text of the target stands only quoted inside code blocks, where GitHub follows no mention and no closing word.
++function prBody({ plan, kit, theirs, entries, report, issues, foreign, setupIssue, target }) {
++  const present = new Set(entries.map((entry) => entry.path));
++  const added = plan.entries.map((entry) => entry.path).filter((name) => !present.has(name));
++  const { total, closed } = issues;
++  return [`Closes #${setupIssue}\n`,
++    section('Files with a decision', 'Path, state, decision and result.',
++      plan.table.map((row) => `${quote(row.path)} | ${row.state} | ${row.decision} | ${row.result}`)),
++    section('Files added', `${added.length} files from groundwork ${kit.tag}.`, added.map(quote)),
++    section('Workflows added', 'They start after the merge.', added.filter((name) => name.startsWith('.github/workflows/')).map(quote)),
++    section('Newly ignored by Git', 'Our `.gitignore` lines that the project lacks. Files already tracked stay tracked.', newlyIgnored({ plan, kit, theirs })),
++    section('Left out', 'Retired and left-out files, with the reason.', plan.leftOut.map((row) => `${quote(row.path)} | ${row.reason}`)),
++    section('Code owners', 'Warning: these CODEOWNERS lines give protected paths to somebody else, or to nobody.', foreign),
++    section('Labels and rulesets', 'All labels and rulesets stay untouched until On. These have the name of one of ours:',
++      lookBlock(report, 'decisions').filter((row) => /^ {2}(?:label|ruleset) /.test(row))),
++    section('Look: blockers and findings', 'Blockers stop On, not this install.', lookBlock(report, 'findings')),
++    section('Look: unreadable', 'What Look could not read.', lookBlock(report, 'unreadable')),
++    section('Open pull requests', 'They stay on their branches and are not part of the baseline.', lookBlock(report, 'pull requests')),
++    '## Baseline', `${total} issues: ${total - closed} open, ${closed} closed. They stay as they are until somebody picks them up.\n`,
++    '## Before the merge', 'A new public repository needs its Dependency graph on, or the dependency review fails: '
++      + `https://github.com/${target}/settings/security_analysis\n`,
++    '## Merge', 'The owner of the project merges this under the rules of the project. Groundwork does not merge it.\n',
++    '## Rollback', 'Revert this one pull request. It changes no setting, ruleset, label or issue.\n'].join('\n');
++}
++
+ function writeDecisions({ file, decisions, collisions }) {
+   mkdirSync(path.dirname(file), { recursive: true });
+   // wx: a file that appeared meanwhile holds decisions of the owner.
+   writeFileSync(file, `${JSON.stringify(decisions, null, 2)}\n`, { flag: 'wx' });
+   const rows = collisions.map(({ path: name, state, allowed }) => `  ${quote(name)} | ${state} | ${allowed.join(', ')}`);
+   return { text: ['decision file written, every collision is set to keep:', `  ${file}`, 'collisions and the possible words:',
+-    ...(rows.length > 0 ? rows : ['  none']), 'edit the file, then run the same command again', ''].join('\n') };
++    ...(rows.length > 0 ? rows : ['  none']), 'edit the file, then run the same command again for the preview', ''].join('\n') };
+ }
+ 
+ /**
+- * Reads only: GitHub through GET, the clone through git. The first run writes the decision file, a later one builds the plan and the baseline.
+- * @param {{ target: string, clone: string, issue: number }} request
++ * Reads only: GitHub through GET, the clone through git. The first run writes the decision file, a later one builds the preview.
++ * @param {{ target: string, clone: string, issue: number, labels: string[] }} request
+  * @param {{ client: object, root: string, now?: Date }} deps
+- * @returns {Promise<{ text: string, plan?: object, baseline?: string }>}
++ * @returns {Promise<{ text: string, plan?: object, baseline?: string, title?: string, body?: string, labels?: string[], pin?: object }>}
+  */
+-export async function previewInstall({ target, clone, issue: setupIssue }, { client, root, now = new Date() }) {
++export async function previewInstall({ target, clone, issue: setupIssue, labels }, { client, root, now = new Date() }) {
+   if (!TARGET.test(target)) refuse('the target is not OWNER/REPO', 'pass its name on GitHub');
+   const kit = readKit(root);
+   const checkout = openClone(clone, target);
+@@ -184,20 +270,26 @@ export async function previewInstall({ target, clone, issue: setupIssue }, { cli
+   const unread = [...report.matchAll(NEEDED_BY_PLAN)].map(([, field]) => field);
+   if (unread.length > 0) refuse(`Look could not read ${unread.join(', ')}`, `run scripts/look.mjs ${target} and follow its NEXT`);
+   const live = await readTarget(client, target);
++  const chosen = [...new Set(labels)];
++  requireSetupIssue(live.issues, setupIssue);
++  requireLabels(chosen, live.labels);
+   const decisions = recorded ?? newDecisions({ target: live.repo.full_name, kit, live, now, setupIssue });
+   requireSamePin(decisions, { target: live.repo.full_name, head: live.head, kitTag: kit.tag });
++  const { head } = live;
+   try {
+-    checkout.git('cat-file', '-e', `${live.head}^{commit}`);
++    checkout.git('cat-file', '-e', `${head}^{commit}`);
+   } catch {
+-    refuse(`the clone does not hold ${live.head}, the head of the default branch`, 'run git fetch there, then rerun');
++    refuse(`the clone does not hold ${head}, the head of the default branch`, 'run git fetch there, then rerun');
+   }
+   const baseline = baselineText(decisions);
+-  const entries = treeEntries(checkout, live.head);
++  const issues = compareIssues({ baseline, live, setupIssue });
++
++  const entries = treeEntries(checkout, head);
++  const theirs = readBlobs(checkout, entries, [...MERGEABLE_PATHS, ...CODEOWNERS_PLACES]);
+   const [, name] = target.split('/');
+   const tree = buildBootstrapTree({ entries: kit.entries, contents: kit.texts, org: config.org, controlRepo: config.controlRepo, repo: name,
+     description: live.repo.description ?? name, tag: kit.tag, tagSha: kit.tagSha });
+-  const options = { kit: tree, kitTexts: kit.texts, target: { entries, texts: readBlobs(checkout, entries, MERGEABLE_PATHS), tags: live.tags, labels: live.labels },
+-    decisions };
++  const options = { kit: tree, kitTexts: kit.texts, target: { entries, texts: theirs, tags: live.tags, labels: live.labels }, decisions };
+   if (!recorded) {
+     const collisions = installCollisions(options);
+     // Refuses an installed project and a path that has to move first, before the file asks for decisions.
+@@ -205,7 +297,21 @@ export async function previewInstall({ target, clone, issue: setupIssue }, { cli
+     planInstall(options);
+     return writeDecisions({ file, decisions, collisions });
+   }
++
+   const plan = planInstall(options);
+   plan.entries = [...plan.entries, { path: ADOPTION_FILE, mode: '100644', content: baseline }].sort((a, b) => compare(a.path, b.path));
+-  return { plan, baseline, text: `the decisions fit ${kit.tag} and ${live.head}, nothing was written\n` };
++  const ours = tree.find((entry) => entry.path === CODEOWNERS_PATH).content ?? kit.texts[CODEOWNERS_PATH];
++  const foreign = foreignLines({ plan, kit, ours, theirs, owner: config.accounts.owner });
++  if (foreign.length > 0 && decisions.files[CODEOWNERS_PATH] === 'merge') {
++    refuse(`${CODEOWNERS_PATH} after the merge: ${foreign.join('\n')}`, 'change that line in the project, or decide keep or add-beside for this file');
++  }
++  const title = `chore(adopt): install groundwork ${kit.tag}`;
++  const body = prBody({ plan, kit, theirs, entries, report, issues, foreign, setupIssue, target });
++  if (body.length > MAX_BODY_CHARACTERS) refuse(`the pull request text is over ${MAX_BODY_CHARACTERS} characters`, 'shorten what Look lists');
++  const pin = { target: live.repo.full_name, branch: live.repo.default_branch, head, tag: kit.tag, tagSha: kit.tagSha,
++    adoptedAt: decisions.adoptedAt, issue: setupIssue };
++  const since = issues.since.length > 0 ? ` (${issues.since.map(({ number }) => `#${number}`).join(', ')})` : '';
++  const text = ['preview, nothing was written', `head: ${head}`, `issues opened since: ${issues.since.length}${since}`, `title: ${title}`,
++    `labels: ${chosen.map(quote).join(', ') || 'none'}`, '--- body ---', body].join('\n');
++  return { plan, baseline, title, body, labels: chosen, pin, text };
+ }
+diff --git a/scripts/groundwork/install-preview.test.mjs b/scripts/groundwork/install-preview.test.mjs
+index 932d08f..1c3ab7f 100644
+--- a/scripts/groundwork/install-preview.test.mjs
++++ b/scripts/groundwork/install-preview.test.mjs
+@@ -8,7 +8,8 @@ import test, { after } from 'node:test';
+ import { fileURLToPath } from 'node:url';
+ import { adoptionStateOf, parseAdoption } from '../lib/adoption.mjs';
+ import { createClient } from '../lib/github.mjs';
+-import { previewInstall } from './install-preview.mjs';
++import { findClosingRefs } from '../lib/markdown.mjs';
++import { previewInstall, refusalText } from './install-preview.mjs';
+ 
+ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+ const TEMP = mkdtempSync(path.join(os.tmpdir(), 'gw-install-'));
+@@ -49,7 +50,7 @@ const issue = (number, fields = {}) => ({ number, title: 't', state: 'open', bod
+ const SETUP = issue(9);
+ const treeOf = (dir) => git(dir, 'ls-tree', '-r', '-t', 'HEAD').split('\n').map((line) => /^(?<mode>\d+) (?<type>\w+) (?<sha>\w+)\t(?<path>.*)$/.exec(line).groups);
+ 
+-function world(clone, { issues = [SETUP], routes = {}, head = git(clone, 'rev-parse', 'HEAD') } = {}) {
++function world(clone, { issues = [SETUP], labels = [], tags = [], pulls = [], routes = {}, head = git(clone, 'rev-parse', 'HEAD') } = {}) {
+   const calls = [];
+   const table = {
+     [BASE]: { full_name: 'acme/shop', default_branch: 'main', visibility: 'public', owner: { type: 'Organization' }, description: null },
+@@ -59,7 +60,9 @@ function world(clone, { issues = [SETUP], routes = {}, head = git(clone, 'rev-pa
+     [`${BASE}/issues?per_page=100&state=open`]: issues.filter(({ state }) => state === 'open'),
+     [`${BASE}/issues?direction=asc&per_page=100&sort=created&state=all`]: issues.slice(0, 2),
+     [`${BASE}/issues?page=2`]: issues.slice(2),
+-    ...Object.fromEntries(['pulls?per_page=100&state=open', 'labels?per_page=100', 'tags?per_page=100'].map((list) => [`${BASE}/${list}`, []])),
++    [`${BASE}/pulls?per_page=100&state=open`]: pulls,
++    [`${BASE}/labels?per_page=100`]: labels.map((name) => ({ name })),
++    [`${BASE}/tags?per_page=100`]: tags.map((name) => ({ name })),
+     ...routes,
+   };
+   const fetchImpl = async (url, { method }) => {
+@@ -72,17 +75,21 @@ function world(clone, { issues = [SETUP], routes = {}, head = git(clone, 'rev-pa
+   return { calls, client: createClient({ env: {}, token: 'unused', fetchImpl }) };
+ }
+ 
+-const install = (clone, options = {}) =>
+-  previewInstall({ target: 'acme/shop', clone, issue: 9 }, { client: world(clone, options).client, root: KIT, now: NOW });
++const install = (clone, options = {}, request = {}) =>
++  previewInstall({ target: 'acme/shop', clone, issue: 9, labels: [], ...request }, { client: world(clone, options).client, root: KIT, now: NOW });
+ const refuses = (promise, pattern) => assert.rejects(promise, (error) => {
+-  assert.match(error.message, pattern);
++  assert.match(refusalText(error), pattern);
+   return true;
+ });
+ 
+-async function decided(clone, options) {
++/** First run, the owner's edit of the decision file, second run. */
++async function decided(clone, { world: options, request, edit = () => {} } = {}) {
+   rmSync(DECISIONS, { force: true });
+-  await install(clone, options);
+-  return install(clone, options);
++  await install(clone, options, request);
++  const decisions = JSON.parse(readFileSync(DECISIONS, 'utf8'));
++  edit(decisions);
++  writeFileSync(DECISIONS, JSON.stringify(decisions));
++  return install(clone, options, request);
+ }
+ 
+ const bytesOf = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+@@ -136,18 +143,24 @@ test('AC2 the first run writes keep for every collision with head, tag and time,
+   await refuses(install(clone), /head .* not .*rename/);
+ });
+ 
+-test('AC3 the baseline has every issue once, without pull requests and the setup issue', async () => {
++test('AC3 the baseline has every issue once, without pull requests and the setup issue, and later issues are only counted', async () => {
+   const clone = scratchClone();
+   const issues = [issue(12, { state: 'closed', body: null }), SETUP, issue(3, { type: { name: 'Bug' } }), issue(4, { pull_request: {} }),
+     issue(5, { labels: [{ name: 'type:bug' }] })];
+-  const { baseline, plan } = await decided(clone, { issues });
++  const { baseline } = await decided(clone, { world: { issues } });
+   const rows = [[3, 'body 3'], [5, 'body 5'], [12, '']].map(([number, body]) => `    {"number":${number},"bodySha256":"${sha256(body)}"}`);
+   const wanted = `{\n  "schemaVersion": 1,\n  "adoptedAt": "2026-02-01T00:00:00Z",\n  "issues": [\n${rows.join(',\n')}\n  ],\n  "pickedUp": []\n}\n`;
+   assert.equal(baseline, wanted);
+-  assert.equal(plan.entries.find((entry) => entry.path === '.github/groundwork/adoption.json').content, wanted);
+   assert.deepEqual([...parseAdoption(baseline).baselined], [3, 5, 12]);
++  const later = await install(clone, { issues: [...issues, issue(20, { created_at: '2026-02-02T00:00:00Z' })] });
++  assert.equal(later.baseline, wanted);
++  assert.match(later.text, /issues opened since: 1 \(#20\)/);
++  assert.match(later.body, /3 issues: 2 open, 1 closed/);
++  assert.equal(later.plan.entries.find((entry) => entry.path === '.github/groundwork/adoption.json').content, wanted);
++  await refuses(install(clone, { issues: [...issues, issue(21)] }), /#21/);
++  await refuses(install(clone, { issues }, { issue: 3 }), /setup issue #3 .*baseline/);
+   const newest = issue(30, { created_at: '2026-03-01T00:00:00Z' });
+-  const skewed = await decided(clone, { issues: [SETUP, newest] });
++  const skewed = await decided(clone, { world: { issues: [SETUP, newest] } });
+   assert.equal(adoptionStateOf(parseAdoption(skewed.baseline), newest), 'baselined');
+ });
+ 
+@@ -158,6 +171,53 @@ test('AC3 a baseline above 1 MB refuses', async () => {
+   assert.ok(!existsSync(DECISIONS));
+ });
+ 
++test('AC4 the preview shows every part, keeps target text inert and closes only the setup issue', async () => {
++  const clone = scratchClone({ 'AGENTS.md': 'mine\n', '.gitignore': 'node_modules/\n', 'docs/CODEOWNERS': '* @other\n', 'readme.md': '' });
++  const pulls = [{ number: 7, head: { ref: 'fixes #3', repo: { full_name: 'acme/shop' } }, user: { login: 'x' } }];
++  const edit = ({ files, leaveOut }) => {
++    Object.assign(files, { 'AGENTS.md': 'merge', '.gitignore': 'merge' });
++    leaveOut.push('.github/workflows/deploy.yml');
++  };
++  const { title, body, text, labels, pin } = await decided(clone, { edit, world: { pulls, tags: ['v0.1.0'], labels: ['bug'] }, request: { labels: ['bug'] } });
++  assert.equal(title, 'chore(adopt): install groundwork v9.9.9');
++  assert.deepEqual([labels, pin.head, pin.tag, pin.issue], [['bug'], git(clone, 'rev-parse', 'HEAD'), 'v9.9.9', 9]);
++  assert.ok(text.includes(body) && text.includes(title));
++  assert.ok(body.startsWith('Closes #9\n'));
++  assert.deepEqual(findClosingRefs(body).map(({ number }) => number), [9]);
++  for (const part of ['"AGENTS.md" | differs | merge | our marked block below their text', '".github/workflows/ci.yml"', 'start after the merge',
++    '".artifacts/"', '"LICENSE" | the project chooses its own license', '"version.txt" | the project has its own release files',
++    '".github/workflows/deploy.yml" | left out by decision', 'WHAT secrets WHY 403 hidden', '[blocks: ', '#7 | head: "fixes #3"', 'stay on their branches',
++    'not part of the baseline', 'Dependency graph', 'rules of the project', 'Revert this one pull request', 'line 1 "* @other"', 'until On']) {
++    assert.ok(body.includes(part), `${part}\n${body}`);
++  }
++  assert.ok(!/newly ignore[^#]*"node_modules\/"/.test(body));
++});
++
++test('AC5 a merged CODEOWNERS that gives a protected path to somebody else, or to nobody, stops with its line', async () => {
++  for (const line of ['* @other', '/.github/']) {
++    const clone = scratchClone({ '.github/CODEOWNERS': `# mine\n${line}\n` });
++    const edit = ({ files }) => { files['.github/CODEOWNERS'] = 'merge'; };
++    await refuses(decided(clone, { edit }), new RegExp(`line \\d+ ${RegExp.escape(JSON.stringify(line))}.*[^]*keep or add-beside`));
++    const { body } = await decided(clone);
++    assert.ok(body.includes(`line 2 ${JSON.stringify(line)}`), body);
++  }
++});
++
++test('AC5 labels must exist, with one type and an area where the project has them, and the setup issue is open and has no sub-issues', async () => {
++  const clone = scratchClone();
++  const names = { labels: ['type:chore', 'type:bug', 'area:ci', 'x'] };
++  const withLabels = (...labels) => install(clone, names, { labels });
++  await refuses(withLabels('type:chore', 'area:ci', 'X'), /no label "X"/);
++  await refuses(withLabels('area:ci'), /exactly one type:\* label/);
++  await refuses(withLabels('type:chore', 'type:bug', 'area:ci'), /exactly one type:\* label/);
++  await refuses(withLabels('type:chore'), /at least one area:\* label/);
++  assert.deepEqual((await decided(clone, { world: names, request: { labels: ['type:chore', 'area:ci'] } })).labels, ['type:chore', 'area:ci']);
++  for (const [fields, pattern] of [[{ state: 'closed' }, /is closed/], [{ sub_issues_summary: { total: 1 } }, /sub-issues/], [{ pull_request: {} }, /pull request/]]) {
++    await refuses(install(clone, { issues: [issue(9, fields)] }), pattern);
++  }
++  await refuses(install(clone, { issues: [issue(8)] }), /#9 .*not/);
++});
++
+ test('AC6 sends only GET, leaves the clone byte for byte alone and runs no filter or hook of it', async () => {
+   const clone = scratchClone({ '.gitattributes': '*.txt filter=spy\n', 'a.txt': 'a\n' });
+   const mark = path.join(TEMP, 'ran').replaceAll('\\', '/');
+@@ -167,7 +227,8 @@ test('AC6 sends only GET, leaves the clone byte for byte alone and runs no filte
+   rmSync(DECISIONS, { force: true });
+   const before = bytesOf(clone);
+   const { client, calls } = world(clone);
+-  for (let turn = 0; turn < 2; turn += 1) await previewInstall({ target: 'acme/shop', clone, issue: 9 }, { client, root: KIT, now: NOW });
++  const request = { target: 'acme/shop', clone, issue: 9, labels: [] };
++  for (let turn = 0; turn < 2; turn += 1) await previewInstall(request, { client, root: KIT, now: NOW });
+   assert.deepEqual(bytesOf(clone), before);
+   assert.ok(!existsSync(mark));
+   assert.deepEqual([...new Set(calls)], ['GET']);
+diff --git a/scripts/gw.mjs b/scripts/gw.mjs
+index cf2b969..45d7c34 100644
+--- a/scripts/gw.mjs
++++ b/scripts/gw.mjs
+@@ -1,6 +1,8 @@
+ import { spawn } from 'node:child_process';
++import { existsSync } from 'node:fs';
+ import { readFile } from 'node:fs/promises';
+ import path from 'node:path';
++import { pathToFileURL } from 'node:url';
+ import { parseArgs } from 'node:util';
+ import { IssueTypeError, REQUIRED_HEADINGS, STANDALONE_TYPES, TITLE_TYPES, loadIssueFacts, normalizeIssueBody,
+   parseConventionalTitle, resolveIssueType, validateIssueSyntax } from './lib/issue-model.mjs';
+@@ -12,8 +14,10 @@ import { unmetReadiness } from './agent/next.mjs';
+ import { collectStatus, formatStatus, outageOf, unreachableStatus } from './human/status.mjs';
+ import './agent/token.mjs';
+ 
+-const USAGE = 'usage: gw.mjs start (--issue N [--type T] | --type T --size S|M --title TITLE --body-file PATH) | status [--json]';
++const USAGE = 'usage: gw.mjs start (--issue N [--type T] | --type T --size S|M --title TITLE --body-file PATH) | status [--json]'
++  + ' | install OWNER/REPO --clone DIR --issue N [--label NAME]...';
+ const STATUS_USAGE = 'usage: gw.mjs status [--json]';
++const INSTALL_USAGE = 'usage: gw.mjs install OWNER/REPO --clone DIR --issue N [--label NAME]...';
+ const CHECK_USAGE = 'usage: gw.mjs check-issue --issue N [--type T]';
+ const SETUP = 'see docs/setup.md';
+ const ISSUE_URL = /https:\/\/github\.com\/\S+\/issues\/(\d+)/;
+@@ -216,6 +220,9 @@ async function readStatus(context, local) {
+   }
+ }
+ 
++const runSelf = (argv, context) => context.runWrapped([path.join(context.root, 'scripts/agent/token.mjs'), 'exec', '--',
++  process.execPath, path.join(context.root, 'scripts/gw.mjs'), ...argv]);
++
+ async function status(argv, context) {
+   if (argv.slice(1).some((arg) => arg !== '--json')) return refuse(context, STATUS_USAGE);
+   const local = { now: context.now ?? new Date(), listLocalBranches: context.listLocalBranches ?? (() => localBranches(context)) };
+@@ -224,8 +231,7 @@ async function status(argv, context) {
+     return outageOf(report) ? 1 : 0;
+   };
+   if (context.env.GH_TOKEN) return print(await readStatus(context, local));
+-  const command = [process.execPath, path.join(context.root, 'scripts/gw.mjs'), ...argv];
+-  const result = await context.runWrapped([path.join(context.root, 'scripts/agent/token.mjs'), 'exec', '--', ...command]);
++  const result = await runSelf(argv, context);
+   if (result.stdout.trim() !== '') {
+     context.writeOut(redact(result.stdout, context.env));
+     return result.code;
+@@ -234,12 +240,48 @@ async function status(argv, context) {
+   return print(await unreachableStatus({ reason: `${reason}${setupHint(reason)}`, ...local }));
+ }
+ 
++function installRequest(argv) {
++  const options = { clone: { type: 'string' }, issue: { type: 'string' }, label: { type: 'string', multiple: true, default: [] } };
++  try {
++    const { values: { clone, issue, label }, positionals } = parseArgs({ args: argv.slice(1), strict: true, allowPositionals: true, options });
++    if (positionals.length !== 1 || !clone || !/^[1-9]\d*$/.test(issue)) return null;
++    // The wrapped run starts in the checkout, where a relative path would mean another folder.
++    return { target: positionals[0], clone: path.resolve(clone), issue: Number(issue), labels: label };
++  } catch {
++    return null;
++  }
++}
++
++async function install(argv, context) {
++  // The installer does not ship to projects, so it cannot be a static import.
++  const installer = path.join(context.root, 'scripts/groundwork/install-preview.mjs');
++  if (!existsSync(installer)) return refuse(context, 'install runs from a groundwork checkout at a release tag, not from a project; run it there');
++  const request = installRequest(argv);
++  if (!request) return refuse(context, INSTALL_USAGE);
++  const { target, clone, issue, labels } = request;
++  if (!context.env.GH_TOKEN) {
++    const result = await runSelf(['install', target, '--clone', clone, '--issue', String(issue), ...labels.map((label) => `--label=${label}`)], context);
++    context.writeOut(redact(result.stdout, context.env));
++    const failure = redact(result.stderr, context.env).trimEnd();
++    return result.code === 0 ? 0 : refuse(context, `${failure}${setupHint(failure)}`);
++  }
++  const { previewInstall, refusalText } = await import(pathToFileURL(installer).href);
++  try {
++    const { text } = await previewInstall(request, { client: context.client ?? createClient({ env: context.env }), root: context.root, now: context.now });
++    context.writeOut(redact(text, context.env));
++    return 0;
++  } catch (error) {
++    return refuse(context, redact(refusalText(error), context.env));
++  }
++}
++
+ export async function main(options) {
+   const { argv, env = process.env, root = repoRoot(import.meta.url) } = options;
+   const context = { ...options, env, root, runWrapped: options.runWrapped ?? ((args) => runProcess(args, { env, root })),
+     writeOut: options.stdout ?? ((text) => process.stdout.write(text)), writeErr: options.stderr ?? ((text) => process.stderr.write(text)) };
+   if (['start', 'check-issue'].includes(argv[0])) return start(argv, context);
+   if (argv[0] === 'status') return status(argv, context);
++  if (argv[0] === 'install') return install(argv, context);
+   return refuse(context, USAGE);
+ }
+ 
+diff --git a/scripts/gw.test.mjs b/scripts/gw.test.mjs
+index bf56738..8dafff5 100644
+--- a/scripts/gw.test.mjs
++++ b/scripts/gw.test.mjs
+@@ -228,3 +228,21 @@ test('#414 AC7: check-issue names the pick-up step for a baselined issue, before
+   const client = createFixtureClient(issueRoutes({ baselined: true, type: 'Task' }));
+   assert.match(await checkIssue({ client, repo, config: used, number: 5, type: 'Feature', now: NOW }), /^#5 is in the adoption baseline.*"pickedUp"/);
+ });
++
++test('#552 AC6: install refuses in a project, checks its options, and runs itself through the wrapper with an absolute clone path', async () => {
++  const argv = ['install', 'o/r', '--clone', 'x', '--issue', '5', '--label', 'a', '--label', '-b'];
++  const project = await invoke(argv, undefined, { root: TEMP, env: {} });
++  assert.deepEqual([project.code, project.calls.length], [1, 0]);
++  assert.match(project.err, /^install runs from a groundwork checkout.*not from a project.*\n$/);
++  for (const wrong of [['install'], argv.slice(0, 4), argv.with(5, '0'), [...argv, '--write']]) {
++    const refused = await invoke(wrong, undefined, { env: {} });
++    assert.deepEqual([refused.code, refused.calls.length], [1, 0]);
++    assert.match(refused.err, /usage: gw\.mjs install OWNER\/REPO --clone DIR --issue N \[--label NAME\]\.\.\.\n$/);
++  }
++  const passed = await invoke(argv.with(8, '--label=-b').slice(0, 9), { code: 1, stdout: '', stderr: 'install refused ghs_abc123\nmore\n' }, { env: {} });
++  assert.deepEqual([passed.code, passed.err], [1, 'install refused [redacted]\nmore\n']);
++  assert.deepEqual(passed.calls[0].slice(3), [process.execPath, path.join(ROOT, 'scripts/gw.mjs'), 'install', 'o/r', '--clone', path.resolve('x'),
++    '--issue', '5', '--label=a', '--label=-b']);
++  const refused = await invoke(['install', 'o', '--clone', 'x', '--issue', '5'], undefined, { env: { GH_TOKEN: 'secret-value' }, client: createFixtureClient({}) });
++  assert.deepEqual([refused.code, refused.err.split('\n')[0]], [1, 'install refused']);
++});

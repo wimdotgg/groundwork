@@ -1,4 +1,28 @@
-# Paused work of epic #334
+# Drafts and records of epic #334
+
+> **Update 2026-12-26.** The hold is lifted. The section "Newer drafts" is current; everything after it describes the state of 2026-12-25 and is history, except how to fetch a folder.
+
+## Newer drafts, 2026-12-26
+
+| Folder | Task | State |
+|---|---|---|
+| `issue-388` | #388 Gate workflows | Reviewed; waits for #380 and #381 |
+| `issue-392` | #392 keeper setup and shadow sweep | Reviewed; waits for #388 |
+| `issue-393` | #393 missing results, #559 inbox | Reviewed; wait for #392 |
+| `issue-395` | #395 rulesets, drill edits for #396, owner steps for #389 and #396 | Newest version; review not recorded |
+| `issue-564` | #564 Gate rules only where Gate works | First half, not reviewed |
+| `issue-415` | #550, #558, #563, #552, and the contract for #415 | #550 reviewed, the others in review |
+| `issue-380/by-hand` | #380 and #381 after the owner's approvals | Checked list, run by hand |
+
+The five Gate patches (#388, #392, #393, #559, #395) apply one after another, and so do #550, #558, #563 and #552; each README names its base. No suite has run on that base. A task still needs its claim, a full test run and a review of its final code, and the live issue wins.
+
+**Merged since 2026-12-25, their folders are history:** `issue-379`, `issue-382`, `issue-383`, `issue-384`, `issue-385`, `issue-387`, `issue-410`, `issue-421`, `issue-424`, `issue-481`, `issue-484`, `issue-485` and `gate-series`.
+
+Decisions made for the owner: `shared/decisions-for-the-owner.md` (D-1 to D-42) and `shared/decisions-for-the-owner-2.md` (D-43 to D-95).
+
+Changed copies: a note on top of the READMEs of #392, #393 and #395, and session ids in `issue-388/pr-text.md` became `{{SESSION_ID}}`. Test logs, delegation packets and machine paths were left out.
+
+# State of 2026-12-25
 
 This branch keeps drafts, evidence and records of [epic #334](https://github.com/wimdotgg/groundwork/issues/334) while its work is on hold. It starts at `epic/334` badcc5828bd87e091c7dfa7db99a4c73d2c54a61. It is never merged, has no PR, and only `drafts/` differs from that commit. Delete it after #440.
 

@@ -1,0 +1,493 @@
+diff --git a/.github/workflows/gate-sweep-pr.yml b/.github/workflows/gate-sweep-pr.yml
+index 33e1adc..f6fce9d 100644
+--- a/.github/workflows/gate-sweep-pr.yml
++++ b/.github/workflows/gate-sweep-pr.yml
+@@ -17,6 +17,7 @@ jobs:
+     timeout-minutes: 20
+     permissions:
+       actions: read
++      checks: read
+       contents: read
+       issues: read
+       pull-requests: read
+diff --git a/.github/workflows/gate-sweep.yml b/.github/workflows/gate-sweep.yml
+index 131340b..824d769 100644
+--- a/.github/workflows/gate-sweep.yml
++++ b/.github/workflows/gate-sweep.yml
+@@ -50,6 +50,7 @@ jobs:
+       cancel-in-progress: false
+     permissions:
+       actions: read
++      checks: read
+       contents: read
+       issues: read
+       pull-requests: read
+diff --git a/docs/spec.md b/docs/spec.md
+index 1eabf9f..19cb1a2 100644
+--- a/docs/spec.md
++++ b/docs/spec.md
+@@ -565,6 +565,10 @@ Gate is one check that judges a PR against this contract. It is being built besi
+ 
+ **One result.** Gate publishes one result per PR head: the check `Gate` for a pull request to `main` and for a merge group, `Gate (epic)` for a pull request to `epic/*`, because a check belongs to a commit, not to a base, and a green result for an Epic must not count for `main`; both are authored by the keeper App (`apps.release`). The same name from any other author counts for nothing. The judge's code and config come from the trusted base, never from the PR, and text from untrusted authors is quoted as data. `gate-signal` or `ci` completing starts the judge from the default branch, one judgement per head SHA at a time. A missing, unreadable, malformed or pending result is not a pass.
+ 
++**Sweep.** `gate-sweep` runs every hour from the default branch while `GATE_MODE` is set and looks at every open PR to `main` and `epic/*`, at most 256 heads per run, branches of this repository first. It judges each PR again and writes only when the verdict differs from the posted one, so a result that no longer holds is replaced within the hour. A PR without any result gets a failing one instead of a judgement, and keeps it until a signal starts one. It names the cause: a fork PR waiting for workflow approval, a judge that crashed, a conflict, a signal that the PR removed, or an event lost in an outage. In `shadow` the sweep writes the neutral check and the one comment, nothing else.
++
++**Missing or crashed result.** It blocks like a failure, also after an outage. Follow its `NEXT` once. If the same fault returns, open a tooling issue, and ask the owner with `needs-decision` when work waits on it; nothing merges meanwhile.
++
+ **Guidance.** Every failure says `WHAT`, `WHY` and `NEXT` (one command or owner action) and links the PR or issue to repair. The same text goes to the job log, the annotation and one updated PR comment.
+ 
+ **Never switchable:** every merge traces to an open, trusted, well-formed issue; Gate and every configured project check pass; only the owner grants exceptions.
+@@ -874,6 +878,7 @@ On `groundwork`, `allow_merge_commit` is on in the file because `sync/E` needs m
+ | `release` | all | none | false | true (API default) | branch `main` | secret `RELEASE_APP_KEY`; var `RELEASE_APP_CLIENT_ID` (App ID or client ID) |
+ | `production` | projects | `wianvdm` | false | false | tag `v*` | project deploy secrets (none with `"deploy": "none"`) |
+ | `admin` | `groundwork` only | `wianvdm` | false | false | branch `main` | secrets `ADMIN_APP_KEY`, `RELEASE_APP_KEY`; vars `ADMIN_APP_CLIENT_ID`, `RELEASE_APP_CLIENT_ID` |
++| `main` | `groundwork` only | none | false | true | branch `main` | secret `KEEPER_APP_KEY`; var `KEEPER_APP_CLIENT_ID`. The owner sets both; `GATE_MODE` is a repository variable, not in `settings.json` (7.2) |
+ 
+ - `PUT /repos/{o}/{r}/environments/{name}` body: `reviewers: [{ "type": "User", "id": <numeric user id> }]` (resolved from the login with `GET /users/{login}` at apply time), `prevent_self_review`, `can_admins_bypass`, `deployment_branch_policy: { "protected_branches": false, "custom_branch_policies": true }` (the two booleans must differ). `protected_branches: true` is not used: `main` is protected by a ruleset, not by classic branch protection.
+ - Then one `POST /repos/{o}/{r}/environments/{name}/deployment-branch-policies` per ref: `{ "name": "main", "type": "branch" }` or `{ "name": "v*", "type": "tag" }`.
+diff --git a/scripts/ci/fixtures/gate-sweep.json b/scripts/ci/fixtures/gate-sweep.json
+index a91a8c2..a167d2a 100644
+--- a/scripts/ci/fixtures/gate-sweep.json
++++ b/scripts/ci/fixtures/gate-sweep.json
+@@ -5,6 +5,6 @@
+     {"number":12,"state":"open","title":"chore: one","body":"Closes #21","draft":false,"user":{"login":"wimdotgg-agent[bot]"},"base":{"ref":"main","sha":"ffffffffffffffffffffffffffffffffffffffff"},"head":{"sha":"dddddddddddddddddddddddddddddddddddddddd","ref":"issue/21","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"changed_files":1,"created_at":"2026-01-02T00:00:00Z"},
+     {"number":13,"state":"open","title":"chore: two","body":"Closes #22","draft":false,"user":{"login":"wimdotgg-agent[bot]"},"base":{"ref":"epic/3","sha":"ffffffffffffffffffffffffffffffffffffffff"},"head":{"sha":"dddddddddddddddddddddddddddddddddddddddd","ref":"issue/22","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"changed_files":1,"created_at":"2026-01-02T00:00:00Z"},
+     {"number":14,"state":"open","title":"chore: old release","body":"Closes #23","draft":false,"user":{"login":"wimdotgg-agent[bot]"},"base":{"ref":"release/1","sha":"ffffffffffffffffffffffffffffffffffffffff"},"head":{"sha":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","ref":"issue/23","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"changed_files":1,"created_at":"2026-01-02T00:00:00Z"} ],
+-  "answers": [ {"pulls/7/files":[{"filename":"docs/notes.md","status":"modified","additions":1,"deletions":0,"patch":"@@ -1 +1,2 @@\n a\n+b","sha":"ffffffffffffffffffffffffffffffffffffffff"}],"pulls/7/commits":[{"author":{"login":"wimdotgg-agent[bot]"},"commit":{"message":"chore: x"}}],"actions/runs?event=pull_request&head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":{"workflow_runs":[{"id":1,"event":"pull_request","head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","created_at":"2026-01-03T00:00:00Z","head_branch":"issue/5","head_repository":{"full_name":"wimdotgg/groundwork"}}]},"pulls?head=wimdotgg:issue/5&state=all":[{"number":7,"state":"open","title":"chore: tidy notes","body":"Closes #5\n\n## Evidence\n| Criterion | Evidence |\n|---|---|\n| AC1 | test run |\n\n## State  (checkpoint 1)\nDone: none\nIn progress: none\nNext: none\nProven: none\nUnproven: none\nRejected: none\nGotchas: none\nOpen: none\n\n---\nAgent: model/harness · session s-1","draft":false,"user":{"login":"wimdotgg-agent[bot]"},"base":{"ref":"main","sha":"ffffffffffffffffffffffffffffffffffffffff"},"head":{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","ref":"issue/5","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"changed_files":1,"created_at":"2026-01-02T00:00:00Z"}],"git/ref/heads/issue/5":{"object":{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},"git/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":{"message":"x"},"pulls/7/reviews":[{"user":{"login":"wimdotgg-agent[bot]"},"state":"COMMENTED","commit_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","submitted_at":"2026-01-03T00:00:00Z","body":"Reviewer: model/harness · session s-2"}],"issues/5":{"number":5,"title":"Task","state":"open","user":{"login":"wimdotgg-agent[bot]"},"type":{"name":"Chore"},"labels":[{"name":"size:S"}],"body":"## Outcome\ntext\n\n## Serves\n\n\n## Scope\ntext\n\n## Touches\ntext\n\n## Acceptance criteria\n- [ ] AC1 done\n\n## Verification plan\ntext\n\n## Risk\ntext\n\n## Context\ntext","sub_issues_summary":{"total":0},"html_url":"https://github.com/wimdotgg/groundwork/issues/5"}},
+-    {"pulls/11/files":[{"filename":"docs/notes.md","status":"modified","additions":1,"deletions":0,"patch":"@@ -1 +1,2 @@\n a\n+b","sha":"ffffffffffffffffffffffffffffffffffffffff"}],"pulls/11/commits":[{"author":{"login":"wimdotgg-agent[bot]"},"commit":{"message":"chore: x"}}],"actions/runs?event=pull_request&head_sha=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb":{"workflow_runs":[{"id":2,"event":"pull_request","head_sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","created_at":"2026-01-03T00:00:00Z","head_branch":"issue/6","head_repository":{"full_name":"wimdotgg/groundwork"}}]},"pulls?head=wimdotgg:issue/6&state=all":[{"number":11,"state":"open","title":"chore: tidy the plan","body":"Closes #6\n\n## Evidence\n| Criterion | Evidence |\n|---|---|\n| AC1 | test run |\n\n## State  (checkpoint 1)\nDone: none\nIn progress: none\nNext: none\nProven: none\nUnproven: none\nRejected: none\nGotchas: none\nOpen: none\n\n---\nAgent: model/harness · session s-1","draft":false,"user":{"login":"wimdotgg-agent[bot]"},"base":{"ref":"epic/3","sha":"ffffffffffffffffffffffffffffffffffffffff"},"head":{"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","ref":"issue/6","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"changed_files":1,"created_at":"2026-01-02T00:00:00Z"}],"git/ref/heads/issue/6":{"object":{"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}},"git/commits/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb":{"message":"x"},"issues/6":{"number":6,"title":"Task","state":"open","user":{"login":"wimdotgg-agent[bot]"},"type":{"name":"Chore"},"labels":[{"name":"size:S"}],"body":"## Outcome\ntext\n\n## Serves\nE1\n\n## Scope\ntext\n\n## Touches\ntext\n\n## Acceptance criteria\n- [ ] AC1 done\n\n## Verification plan\ntext\n\n## Risk\ntext\n\n## Context\ntext","sub_issues_summary":{"total":0},"html_url":"https://github.com/wimdotgg/groundwork/issues/6"},"issues/6/parent":{"number":3,"title":"Task","state":"open","user":{"login":"wimdotgg-agent[bot]"},"type":{"name":"Epic"},"labels":[],"body":"## Success criteria\n- [ ] E1 done","sub_issues_summary":{"total":1},"html_url":"https://github.com/wimdotgg/groundwork/issues/3","repository_url":"https://api.github.com/repos/wimdotgg/groundwork"},"issues/3":{"number":3,"title":"Task","state":"open","user":{"login":"wimdotgg-agent[bot]"},"type":{"name":"Epic"},"labels":[],"body":"## Success criteria\n- [ ] E1 done","sub_issues_summary":{"total":1},"html_url":"https://github.com/wimdotgg/groundwork/issues/3","repository_url":"https://api.github.com/repos/wimdotgg/groundwork"},"git/ref/heads/epic/3":{"object":{"sha":"ffffffffffffffffffffffffffffffffffffffff"}},"pulls?head=wimdotgg:plan/3&state=all":[{"number":8,"merged_at":"2026-01-02T00:00:00Z","head":{"sha":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","ref":"plan/3","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"base":{"ref":"epic/3"}}],"pulls/8/reviews":[{"user":{"login":"wianvdm"},"state":"APPROVED","commit_id":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","submitted_at":"2026-01-03T00:00:00Z","body":""}]} ]
++  "answers": [ {"pulls/7/files":[{"filename":"docs/notes.md","status":"modified","additions":1,"deletions":0,"patch":"@@ -1 +1,2 @@\n a\n+b","sha":"ffffffffffffffffffffffffffffffffffffffff"}],"pulls/7/commits":[{"author":{"login":"wimdotgg-agent[bot]"},"commit":{"message":"chore: x"}}],"actions/runs?event=pull_request&head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":{"workflow_runs":[{"id":1,"event":"pull_request","path":".github/workflows/ci.yml","status":"completed","conclusion":"success","html_url":"https://github.com/wimdotgg/groundwork/actions/runs/1","updated_at":"2026-01-03T00:00:00Z","head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","created_at":"2026-01-03T00:00:00Z","head_branch":"issue/5","head_repository":{"full_name":"wimdotgg/groundwork"}}]},"pulls?head=wimdotgg:issue/5&state=all":[{"number":7,"state":"open","title":"chore: tidy notes","body":"Closes #5\n\n## Evidence\n| Criterion | Evidence |\n|---|---|\n| AC1 | test run |\n\n## State  (checkpoint 1)\nDone: none\nIn progress: none\nNext: none\nProven: none\nUnproven: none\nRejected: none\nGotchas: none\nOpen: none\n\n---\nAgent: model/harness · session s-1","draft":false,"user":{"login":"wimdotgg-agent[bot]"},"base":{"ref":"main","sha":"ffffffffffffffffffffffffffffffffffffffff"},"head":{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","ref":"issue/5","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"changed_files":1,"created_at":"2026-01-02T00:00:00Z"}],"git/ref/heads/issue/5":{"object":{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},"git/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":{"message":"x"},"pulls/7/reviews":[{"user":{"login":"wimdotgg-agent[bot]"},"state":"COMMENTED","commit_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","submitted_at":"2026-01-03T00:00:00Z","body":"Reviewer: model/harness · session s-2"}],"issues/5":{"number":5,"title":"Task","state":"open","user":{"login":"wimdotgg-agent[bot]"},"type":{"name":"Chore"},"labels":[{"name":"size:S"}],"body":"## Outcome\ntext\n\n## Serves\n\n\n## Scope\ntext\n\n## Touches\ntext\n\n## Acceptance criteria\n- [ ] AC1 done\n\n## Verification plan\ntext\n\n## Risk\ntext\n\n## Context\ntext","sub_issues_summary":{"total":0},"html_url":"https://github.com/wimdotgg/groundwork/issues/5"}},
++    {"pulls/11/files":[{"filename":"docs/notes.md","status":"modified","additions":1,"deletions":0,"patch":"@@ -1 +1,2 @@\n a\n+b","sha":"ffffffffffffffffffffffffffffffffffffffff"}],"pulls/11/commits":[{"author":{"login":"wimdotgg-agent[bot]"},"commit":{"message":"chore: x"}}],"actions/runs?event=pull_request&head_sha=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb":{"workflow_runs":[{"id":2,"event":"pull_request","path":".github/workflows/ci.yml","status":"completed","conclusion":"success","html_url":"https://github.com/wimdotgg/groundwork/actions/runs/2","updated_at":"2026-01-03T00:00:00Z","head_sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","created_at":"2026-01-03T00:00:00Z","head_branch":"issue/6","head_repository":{"full_name":"wimdotgg/groundwork"}}]},"pulls?head=wimdotgg:issue/6&state=all":[{"number":11,"state":"open","title":"chore: tidy the plan","body":"Closes #6\n\n## Evidence\n| Criterion | Evidence |\n|---|---|\n| AC1 | test run |\n\n## State  (checkpoint 1)\nDone: none\nIn progress: none\nNext: none\nProven: none\nUnproven: none\nRejected: none\nGotchas: none\nOpen: none\n\n---\nAgent: model/harness · session s-1","draft":false,"user":{"login":"wimdotgg-agent[bot]"},"base":{"ref":"epic/3","sha":"ffffffffffffffffffffffffffffffffffffffff"},"head":{"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","ref":"issue/6","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"changed_files":1,"created_at":"2026-01-02T00:00:00Z"}],"git/ref/heads/issue/6":{"object":{"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}},"git/commits/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb":{"message":"x"},"issues/6":{"number":6,"title":"Task","state":"open","user":{"login":"wimdotgg-agent[bot]"},"type":{"name":"Chore"},"labels":[{"name":"size:S"}],"body":"## Outcome\ntext\n\n## Serves\nE1\n\n## Scope\ntext\n\n## Touches\ntext\n\n## Acceptance criteria\n- [ ] AC1 done\n\n## Verification plan\ntext\n\n## Risk\ntext\n\n## Context\ntext","sub_issues_summary":{"total":0},"html_url":"https://github.com/wimdotgg/groundwork/issues/6"},"issues/6/parent":{"number":3,"title":"Task","state":"open","user":{"login":"wimdotgg-agent[bot]"},"type":{"name":"Epic"},"labels":[],"body":"## Success criteria\n- [ ] E1 done","sub_issues_summary":{"total":1},"html_url":"https://github.com/wimdotgg/groundwork/issues/3","repository_url":"https://api.github.com/repos/wimdotgg/groundwork"},"issues/3":{"number":3,"title":"Task","state":"open","user":{"login":"wimdotgg-agent[bot]"},"type":{"name":"Epic"},"labels":[],"body":"## Success criteria\n- [ ] E1 done","sub_issues_summary":{"total":1},"html_url":"https://github.com/wimdotgg/groundwork/issues/3","repository_url":"https://api.github.com/repos/wimdotgg/groundwork"},"git/ref/heads/epic/3":{"object":{"sha":"ffffffffffffffffffffffffffffffffffffffff"}},"pulls?head=wimdotgg:plan/3&state=all":[{"number":8,"merged_at":"2026-01-02T00:00:00Z","head":{"sha":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","ref":"plan/3","repo":{"full_name":"wimdotgg/groundwork","owner":{"login":"wimdotgg"}}},"base":{"ref":"epic/3"}}],"contents/docs/plans/3.md?ref=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee":{"sha":"9999999999999999999999999999999999999999","encoding":"base64","content":""},"contents/docs/plans/3.md?ref=epic/3":{"sha":"9999999999999999999999999999999999999999","encoding":"base64","content":""},"pulls/8/reviews":[{"user":{"login":"wianvdm"},"state":"APPROVED","commit_id":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","submitted_at":"2026-01-03T00:00:00Z","body":""}]} ]
+ }
+diff --git a/scripts/gate/gate-result.mjs b/scripts/gate/gate-result.mjs
+new file mode 100644
+index 0000000..716f56d
+--- /dev/null
++++ b/scripts/gate/gate-result.mjs
+@@ -0,0 +1,24 @@
++// The newest result that Gate posted on a commit: one reading for the sweep, the inbox and gw status.
++import { apiPath } from '../lib/github.mjs';
++import { isList, isNullOr, isText } from './facts.mjs';
++import { checkNames } from './post.mjs';
++
++const isCheckRun = (run) => Number.isSafeInteger(run.id)
++  && isNullOr(run.output?.title ?? null, isText) && isNullOr(run.output?.summary ?? null, isText);
++
++/**
++ * Only the keeper's own checks count, under the names that `modes` give for the PR's base.
++ * @returns {Promise<{ name: string, title: string|null, summary: string }|null>}
++ */
++export async function readGateResult({ client, repo, config }, { headSha, baseRef, modes }) {
++  const names = modes.flatMap((mode) => checkNames({ mode, pull: { baseRef } }));
++  const path = apiPath('/repos/{owner}/{repo}/commits/{headSha}/check-runs', { ...repo, headSha });
++  const runs = await client.paginate(path, { query: { filter: 'all' }, itemsKey: 'check_runs' });
++  // An odd check of another App must not matter, so only the keeper's own are validated.
++  const own = runs.filter((run) => run?.app?.slug === config.apps.release && names.includes(run.name));
++  if (!isList(own, isCheckRun)) throw new Error(`GET ${path}: GitHub returned a malformed check run`);
++  const newest = own.sort((a, b) => a.id - b.id).at(-1);
++  if (!newest) return null;
++  const { name, output } = newest;
++  return { name, title: output?.title ?? null, summary: output?.summary ?? '' };
++}
+diff --git a/scripts/gate/main.mjs b/scripts/gate/main.mjs
+index e572ad5..ac20bd7 100644
+--- a/scripts/gate/main.mjs
++++ b/scripts/gate/main.mjs
+@@ -111,7 +111,9 @@ export async function judge({ payload, mode, env, client, config, root }, evalua
+   const context = { client, repo, repoUrl, config, root, env, mode, headSha: signal.headSha };
+   const subject = await findSubject(context, signal);
+   if (subject.none) return { none: subject.none };
+-  return { verdict: makeVerdict(context, subject.refusal ?? await judgeSubject(context, subject, rules)) };
++  const judgement = subject.refusal ?? await judgeSubject(context, subject, rules);
++  if (judgement.none) return { none: judgement.none };
++  return { verdict: makeVerdict(context, judgement) };
+ }
+ 
+ // Reasons, warnings and refusals can carry GitHub text, so workflow commands are off while they print.
+diff --git a/scripts/gate/observe.mjs b/scripts/gate/observe.mjs
+new file mode 100644
+index 0000000..7cb6899
+--- /dev/null
++++ b/scripts/gate/observe.mjs
+@@ -0,0 +1,149 @@
++// Judges one PR for the sweep (spec 7.2): only a verdict that differs from the posted one goes on, and a missing result is refused.
++import { isDeepStrictEqual } from 'node:util';
++import { apiPath } from '../lib/github.mjs';
++import { isList, isNullOr, isText, isTime } from './facts.mjs';
++import { readGateResult } from './gate-result.mjs';
++import { RERUN_STEP, createFailure, quote } from './guidance.mjs';
++import { UNREAD_WHY, judgePull, pullUrl } from './judge.mjs';
++import { TITLES, textHash } from './post.mjs';
++
++const REPO_PATH = '/repos/{owner}/{repo}';
++const SIGNAL_PATH = '.github/workflows/gate-signal.yml';
++const OTHER_MODE = { shadow: 'active', active: 'shadow' };
++// The longest that judge (20 minutes) and post (10 minutes) of gate.yml may run.
++const GRACE_MS = 30 * 60 * 1000;
++const WRAPPER = 'node scripts/agent/token.mjs exec --';
++const MISSING_WHY = 'A missing result is not permission to merge.';
++// Comments are left out: Gate's own comment would start a judgement at every sweep.
++const CHANGE_EVENTS = ['renamed', 'labeled', 'unlabeled', 'ready_for_review', 'convert_to_draft', 'base_ref_changed', 'automatic_base_change_succeeded',
++  'base_ref_force_pushed', 'head_ref_force_pushed', 'reopened', 'reviewed', 'review_dismissed'];
++const EDIT_QUERY = 'query($owner: String!, $repo: String!, $number: Int!) { repository(owner: $owner, name: $repo) '
++  + '{ pullRequest(number: $number) { lastEditedAt } } }';
++
++const missingWhat = (live) => `Commit ${live.head.sha} has no Gate result`;
++
++const isEvent = (item) => isText(item?.event);
++const isFile = (file) => isText(file?.filename);
++const isRun = (run) => Number.isSafeInteger(run?.id) && [run.path, run.status, run.html_url].every(isText) && isNullOr(run.conclusion, isText)
++  && isTime(run.updated_at);
++
++async function readList({ client }, path, { isItem, ...options }) {
++  const items = await client.paginate(path, options);
++  if (!isList(items, isItem)) throw new Error(`GET ${path}: GitHub returned a malformed item`);
++  return items;
++}
++
++const readHeadRuns = (context, live) => readList(context, apiPath(`${REPO_PATH}/actions/runs`, context.repo),
++  { isItem: isRun, itemsKey: 'workflow_runs', query: { head_sha: live.head.sha, event: 'pull_request' } });
++
++/** The newest change of the PR, in milliseconds: its judgement may still be on the way. */
++async function readNewestChange(context, { live, runs }) {
++  const { client, repo } = context;
++  const variables = { ...repo, number: live.number };
++  const timeline = await readList(context, apiPath(`${REPO_PATH}/issues/{number}/timeline`, variables), { isItem: isEvent });
++  // A body edit is not in the timeline.
++  const lastEditedAt = (await client.graphql(EDIT_QUERY, variables)).repository?.pullRequest?.lastEditedAt;
++  const times = [live.created_at, ...(lastEditedAt === null ? [] : [lastEditedAt]),
++    ...timeline.filter(({ event }) => CHANGE_EVENTS.includes(event)).map((item) => (item.event === 'reviewed' ? item.submitted_at : item.created_at)),
++    ...runs.filter(({ status }) => status === 'completed').map((run) => run.updated_at)];
++  if (!isList(times, isTime)) throw new Error('a change of the PR has no readable time');
++  return Math.max(...times.map((time) => Date.parse(time)));
++}
++
++// GitHub works out mergeable after the first request for it, so the value from before the other reads can be null.
++async function isConflicted({ client, repo }, live) {
++  if (live.mergeable !== null) return live.mergeable === false;
++  const { data } = await client.request('GET', apiPath(`${REPO_PATH}/pulls/{number}`, { ...repo, number: live.number }));
++  return data?.mergeable === false;
++}
++
++async function touchesSignal(context, live) {
++  const path = apiPath(`${REPO_PATH}/pulls/{number}/files`, { ...context.repo, number: live.number });
++  const files = await readList(context, path, { isItem: isFile });
++  return files.some((file) => [file.filename, file.previous_filename].includes(SIGNAL_PATH));
++}
++
++async function causeWithoutSignal(context, live) {
++  const missing = `${missingWhat(live)} and no run of the gate-signal workflow`;
++  const base = quote(live.base.ref);
++  if (await isConflicted(context, live)) {
++    return { kind: 'signal-conflict', what: `${missing}: GitHub starts none for a PR with conflicts`,
++      next: `Merge the base ${base} into the branch of this PR, resolve the conflicts and push it.` };
++  }
++  if (await touchesSignal(context, live)) {
++    return { kind: 'signal-removed', what: `${missing}: this PR removes or changes ${quote(SIGNAL_PATH)}`,
++      next: `Restore ${quote(SIGNAL_PATH)} from the base ${base} and push it.` };
++  }
++  const reopen = ['close', 'reopen'].map((command) => `${WRAPPER} gh pr ${command} ${live.number}`).join(' && ');
++  return { kind: 'signal-lost', what: missing, next: `Run \`${reopen}\` to start a new event.`, mayStillCome: true };
++}
++
++function causeOfSignal(live, { id, conclusion, html_url: url }) {
++  const missing = missingWhat(live);
++  if (conclusion === 'action_required') {
++    return { kind: 'signal-unapproved', what: `${missing}: gate-signal run ${id} waits for approval of the workflows of a fork`,
++      next: `The owner opens ${url}, reads the workflow changes of this PR and approves the workflows to run.` };
++  }
++  return { kind: 'result-missing', what: `${missing}: gate-signal run ${id} completed, but its judgement crashed or never started`,
++    next: `Run \`${WRAPPER} gh run rerun ${id}\`.`, mayStillCome: true };
++}
++
++async function observeMissing(context, live) {
++  const runs = await readHeadRuns(context, live);
++  // GitHub can add @ref to the path of a run.
++  const signal = runs.filter((run) => run.path.split('@')[0] === SIGNAL_PATH).sort((a, b) => a.id - b.id).at(-1);
++  if (signal && signal.status !== 'completed') return { none: `gate-signal run ${signal.id} has not completed` };
++  const { mayStillCome, ...cause } = signal ? causeOfSignal(live, signal) : await causeWithoutSignal(context, live);
++  if (mayStillCome && Date.now() - await readNewestChange(context, { live, runs }) < GRACE_MS) {
++    return { none: 'there is no result yet, but the PR changed so recently that one can still come' };
++  }
++  return refusal(context, live, { ...cause, why: MISSING_WHY });
++}
++
++function refusal(context, live, problem) {
++  const url = pullUrl(context, live.number);
++  const pull = { number: live.number, url, headSha: live.head.sha, baseRef: live.base.ref, draft: live.draft, textHash: textHash(live) };
++  return { pull, commentOn: [live.number], result: 'fail', failures: [createFailure({ ...problem, item: url })] };
++}
++
++// post.mjs writes each WHAT unchanged on a line of its own, and no other line starts like one.
++const postedWhats = ({ summary }) => summary.split(/\r?\n/).filter((line) => line.startsWith('WHAT: '));
++
++// Text that post.mjs cut or left out makes the two differ, so a doubt ends in a new post.
++const saysTheSame = (posted, { result, failures }) => posted.title === TITLES[result]
++  && isDeepStrictEqual(postedWhats(posted).sort(), failures.map(({ what }) => `WHAT: ${what}`).sort());
++
++const unread = (what, error) => ({ kind: 'result-unread', what: `${what}: ${quote(error.message)}`, why: UNREAD_WHY, next: RERUN_STEP });
++
++async function judgeMissing(context, live) {
++  try {
++    return await observeMissing(context, live);
++  } catch (error) {
++    // Still named as missing, so that the next sweep looks for the signal again and does not judge.
++    return refusal(context, live, unread(`${missingWhat(live)}, and its cause could not be read`, error));
++  }
++}
++
++/** A result under the name of the other mode also shows that signal and judge work: only the mode changed. */
++async function readPosted(context, live) {
++  const resultIn = (mode) => readGateResult(context, { headSha: live.head.sha, baseRef: live.base.ref, modes: [mode] });
++  const posted = await resultIn(context.mode);
++  const evidence = posted ?? await resultIn(OTHER_MODE[context.mode]);
++  const isMissing = !evidence || postedWhats(evidence).some((line) => line.startsWith(`WHAT: ${missingWhat(live)}`));
++  return { posted, isMissing };
++}
++
++/** Wraps the judge of one PR. It judges every time, because a deleted run leaves no trace of the change. */
++export const judgeForSweep = (judge = judgePull) => async (context, subject, rules) => {
++  const { live } = subject;
++  let found;
++  try {
++    found = await readPosted(context, live);
++  } catch (error) {
++    return refusal(context, live, unread('The Gate state of this PR could not be read', error));
++  }
++  const { posted, isMissing } = found;
++  const judgement = isMissing ? await judgeMissing(context, live) : await judge(context, subject, rules);
++  if (judgement.none || !posted || !saysTheSame(posted, judgement)) return judgement;
++  return { none: `the posted result still says the same: ${posted.title}` };
++};
+diff --git a/scripts/gate/post.mjs b/scripts/gate/post.mjs
+index 650681f..89b4dd1 100644
+--- a/scripts/gate/post.mjs
++++ b/scripts/gate/post.mjs
+@@ -24,7 +24,7 @@ const TEXT_HASH = /^[0-9a-f]{64}$/;
+ const LINE_BREAK = /[\r\n\u2028\u2029]/;
+ const MARKER = 'gate';
+ const KEEPER = 'app:release';
+-const TITLES = { pass: 'passed', fail: 'refused', pending: 'waiting for project checks' };
++export const TITLES = { pass: 'passed', fail: 'refused', pending: 'waiting for project checks' };
+ const done = (conclusion) => ({ status: 'completed', conclusion });
+ const STATES = { pass: done('success'), fail: done('failure'), pending: { status: 'in_progress' } };
+ 
+diff --git a/scripts/gate/sweep.mjs b/scripts/gate/sweep.mjs
+index 903e7c7..1f5c53b 100644
+--- a/scripts/gate/sweep.mjs
++++ b/scripts/gate/sweep.mjs
+@@ -1,10 +1,12 @@
+ // The scheduled sweep (spec 7.2): main.mjs and post.mjs run for every open PR, as if its signal had just arrived.
++// observe.mjs refuses a missing result and hands over only a verdict that differs from the posted one.
+ import { appendFile as appendFileDefault } from 'node:fs/promises';
+ import path from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ import { createClient as createClientDefault, repoFromEnv } from '../lib/github.mjs';
+ import { isText } from './facts.mjs';
+ import { parseMode, renderCrash, run as runJudge } from './main.mjs';
++import { judgeForSweep } from './observe.mjs';
+ import { run as runPost } from './post.mjs';
+ import { pullsAtHead, readOpenPulls } from './read-pr.mjs';
+ 
+@@ -16,7 +18,9 @@ const atHead = (command) => (input) => {
+   const payload = { workflow_run: { head_sha: input.env.HEAD_SHA, event: 'pull_request', head_branch: null } };
+   return command({ ...input, readFile: async () => JSON.stringify(payload) });
+ };
+-const COMMANDS = { plan, judge: atHead(runJudge), post: atHead(runPost) };
++// The posted result is compared here and not in plan: only inside this job does the concurrency group keep an event judgement out.
++const judge = ({ evaluators, ...input }) => runJudge({ ...input, evaluators: { ...evaluators, judgePull: judgeForSweep(evaluators?.judgePull) } });
++const COMMANDS = { plan, judge: atHead(judge), post: atHead(runPost) };
+ const listed = (pulls) => pulls.map((pull) => `#${pull.number}`).join(', ') || 'none';
+ 
+ async function plan({ env, appendFile = appendFileDefault, createClient = createClientDefault, stdout }) {
+diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
+index 3ca2dbc..f81d43f 100644
+--- a/scripts/gate/sweep.test.mjs
++++ b/scripts/gate/sweep.test.mjs
+@@ -17,20 +17,31 @@ const REPO = '/repos/wimdotgg/groundwork';
+ const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'wimdotgg/groundwork', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '99',
+   GITHUB_TOKEN: 'read', GITHUB_OUTPUT: 'output', GATE_MODE: 'shadow' };
+ const [MAIN, CHILD, LANDING, TWO] = ['a', 'b', 'c', 'd'].map((digit) => digit.repeat(40));
++const NAMES = ['Gate (shadow)', 'Gate', 'Gate (epic)'];
++const STORED = /^commits\/(\w+)\/check-runs\?filter=all$/;
++/** One check of the keeper. */
++const check = (sha, name, change = {}) => ({ id: 1, name, head_sha: sha, app: { slug: config.apps.release },
++  output: { title: 'passed', summary: 'text' }, ...change });
++const WAITING = { output: { title: 'waiting for project checks', summary: 'text' } };
++const PENDING = [MAIN, CHILD, LANDING, TWO].flatMap((sha) => NAMES.map((name) => check(sha, name, WAITING)));
+ const EMPTY = /\/(timeline|events|comments|blocked_by|reviews)$|&state=closed$/;
+ 
+-/** GitHub over HTTP, below the real client, so that no request of any command can miss the record. */
+-function gitHub({ change = {}, routes = {} } = {}) {
++/** GitHub over HTTP, with the checks that a sweep posts, below the real client, so that no request of any command can miss the record. */
++function gitHub({ change = {}, routes = {}, checks: before = PENDING, lastEditedAt = null } = {}) {
+   const pulls = PULLS.map((pull) => (pull.number === 7 ? { ...pull, ...change } : pull));
+-  const calls = [], jobs = { jobs: config.checks.required.map((name) => ({ name, status: 'completed', conclusion: 'success', html_url: null })) };
+-  const known = Object.assign({ 'actions/runs/1/jobs': jobs, 'actions/runs/2/jobs': jobs, 'pulls?state=open': pulls.filter((pull) => pull.state === 'open') }, ...answers, routes);
++  const checks = [...before], calls = [], jobs = { jobs: config.checks.required.map((name) => ({ name, status: 'completed', conclusion: 'success', html_url: null })) };
++  const known = Object.assign({ 'actions/runs/1/jobs': jobs, 'actions/runs/2/jobs': jobs, 'pulls?state=open': pulls.filter((pull) => pull.state === 'open') }, ...answers);
+   for (const pull of pulls) Object.assign(known, { [`pulls/${pull.number}`]: pull, [`issues/${pull.number}`]: { ...pull, labels: [] } });
++  Object.assign(known, routes);
+   const fetchImpl = async (url, { method, headers, body }) => {
+     const path = decodeURIComponent(url.slice('https://api.github.com'.length)).replace(/([?&])per_page=100&?/, '$1').replace(/[?&]$/, '');
+     calls.push({ method, path, token: headers.Authorization.slice('Bearer '.length), body: body && JSON.parse(body) });
+-    if (path === '/graphql') return Response.json({ data: { repository: { pullRequest: { isInMergeQueue: false } } } });
++    if (path === '/graphql') return Response.json({ data: { repository: { pullRequest: { isInMergeQueue: false, lastEditedAt } } } });
++    if (path.endsWith('/check-runs')) checks.push({ ...JSON.parse(body), id: 1000 + checks.length, app: { slug: config.apps.release } });
+     if (method !== 'GET') return Response.json({}, { status: 201 });
+-    const found = known[path.slice(REPO.length + 1)] ?? (EMPTY.test(path) ? [] : null);
++    const name = path.slice(REPO.length + 1), stored = STORED.exec(name);
++    const answer = stored && !(name in known) ? { check_runs: checks.filter((run) => run.head_sha === stored[1]) } : known[name];
++    const found = (typeof answer === 'function' ? answer() : answer) ?? (EMPTY.test(path) ? [] : null);
+     return Response.json(found ?? { message: 'Not Found' }, { status: found ? 200 : 404 });
+   };
+   return { calls, fetchImpl, writes: () => calls.filter(({ method, path }) => method !== 'GET' && path !== '/graphql') };
+@@ -49,9 +60,17 @@ async function start(name, world, extra) {
+ async function sweepHead(sha, world, { postWorld = world, GATE_MODE = 'shadow' } = {}) {
+   const { verdict } = (await start('judge', world, { HEAD_SHA: sha, GATE_MODE })).output;
+   if (verdict !== 'none') await start('post', postWorld, { HEAD_SHA: sha, GATE_MODE, VERDICT: verdict, GITHUB_TOKEN: undefined, KEEPER_TOKEN: 'keeper' });
++  assertOnlyObserves([world, postWorld]);
+   return verdict;
+ }
+ 
++function assertOnlyObserves(worlds) {
++  for (const { calls, writes } of worlds) {
++    for (const { method, path, token } of writes()) assert.match(`${token}: ${method} ${path}`, /^keeper: (POST \S+\/check-runs|POST \S+\/issues\/\d+\/comments|PATCH \S+\/issues\/comments\/\d+)$/);
++    for (const { body } of calls.filter(({ path }) => path === '/graphql')) assert.match(body.query, /^query\((?!.*mutation)/s);
++  }
++}
++
+ test('settings.json declares the keeper environment for main only, and GATE_MODE neither there nor as drift', async () => {
+   const { settings, ...desired } = await loadDesiredState({ root: ROOT });
+   assert.deepEqual(settings.environments.main, { repos: 'control', reviewers: [], prevent_self_review: false, can_admins_bypass: true,
+@@ -112,6 +131,122 @@ test('a whole shadow sweep writes only neutral shadow checks and the one keeper
+   assert.deepEqual(checks.map((body) => [body.head_sha, body.output.title]), [[MAIN, 'passed'], [CHILD, 'passed'], [LANDING, 'refused'], [TWO, 'refused']]);
+ });
+ 
++const SIGNAL_PATH = '.github/workflows/gate-signal.yml';
++const runsAt = (sha) => `actions/runs?event=pull_request&head_sha=${sha}`;
++const signalRun = (change = {}) => ({ id: 60, event: 'pull_request', head_sha: MAIN, path: SIGNAL_PATH, status: 'completed', conclusion: 'success',
++  html_url: 'https://github.com/wimdotgg/groundwork/actions/runs/60', updated_at: '2026-01-03T00:00:00Z', ...change });
++const withRuns = (...runs) => ({ [runsAt(MAIN)]: { workflow_runs: runs } });
++const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
++const W = 'node scripts/agent/token.mjs exec --';
++const LOST = `Run \`${W} gh pr close 7 && ${W} gh pr reopen 7\` to start a new event.`;
++const RERUN = `Run \`${W} gh run rerun 60\`.`;
++const RESTORE = `Restore \`${SIGNAL_PATH}\` from the base \`main\` and push it.`;
++const UNREAD_NEXT = 'Re-run Gate with the command it prints under its result, or re-run the gate-signal job from the Checks tab of this PR.';
++const MERGE = 'Merge the base `main` into the branch of this PR, resolve the conflicts and push it.';
++
++test('a head without a result gets one failing keeper check that names what is missing, never a pass', async () => {
++  const shadow = ['Gate (shadow)', 'neutral'];
++  for (const [sha, number, GATE_MODE, ...expected] of [[MAIN, 7, 'shadow', ...shadow], [CHILD, 11, 'shadow', ...shadow], [MAIN, 7, 'active', 'Gate', 'failure'], [CHILD, 11, 'active', 'Gate (epic)', 'failure']]) {
++    const world = gitHub({ checks: [] });
++    const { result, failures: [failure, ...others] } = JSON.parse(await sweepHead(sha, world, { GATE_MODE }));
++    assert.deepEqual([result, others, failure], ['fail', [], { kind: 'signal-lost', what: `Commit ${sha} has no Gate result and no run of the gate-signal workflow`,
++      why: 'A missing result is not permission to merge.', next: LOST.replaceAll(' 7', ` ${number}`), item: `https://github.com/wimdotgg/groundwork/pull/${number}` }]);
++    const [posted, comment, ...rest] = world.writes();
++    assert.deepEqual([posted.token, posted.body.name, posted.body.conclusion, posted.body.head_sha, posted.body.output.title], ['keeper', ...expected, sha, 'refused']);
++    assert.deepEqual([comment.path, rest], [`${REPO}/issues/${number}/comments`, []]);
++    for (const text of [posted.body.output.summary, comment.body.body]) assert.ok(text.includes(`WHAT: ${failure.what}\nWHY: ${failure.why}\nNEXT: ${failure.next}\n`), text);
++  }
++});
++
++test('each cause of a missing result has its own next step, and a judgement that can still come is left alone', async () => {
++  const files = (file) => ({ ...withRuns(), 'pulls/7/files': [{ filename: 'docs/a.md', ...file }] });
++  const mergeable = [null, false];
++  const slow = () => ({ ...PULLS[0], mergeable: mergeable.shift() });
++  const approve = `The owner opens ${signalRun().html_url}, reads the workflow changes of this PR and approves the workflows to run.`;
++  const rows = [
++    ['queued signal', { routes: withRuns(signalRun({ status: 'queued', conclusion: null })) }],
++    ['running signal, after a finished one', { routes: withRuns(signalRun(), signalRun({ id: 61, status: 'in_progress', conclusion: null })) }],
++    ['fork waits for approval', { routes: withRuns(signalRun({ conclusion: 'action_required', updated_at: minutesAgo(1) })) }, 'signal-unapproved', approve],
++    ['crashed judge', { routes: withRuns(signalRun({ path: `${SIGNAL_PATH}@main`, updated_at: minutesAgo(31) })) }, 'result-missing', RERUN],
++    ['judge within the grace time', { routes: withRuns(signalRun({ updated_at: minutesAgo(29) })) }],
++    ['conflicted PR', { change: { mergeable: false }, routes: withRuns() }, 'signal-conflict', MERGE],
++    ['conflict GitHub had not computed yet', { routes: { ...withRuns(), 'pulls/7': slow } }, 'signal-conflict', MERGE],
++    ['removed signal', { routes: files({ filename: SIGNAL_PATH }) }, 'signal-removed', RESTORE],
++    ['renamed signal', { routes: files({ previous_filename: SIGNAL_PATH }) }, 'signal-removed', RESTORE],
++    ['lost event', { change: { created_at: minutesAgo(31) }, routes: withRuns() }, 'signal-lost', LOST],
++    ['new PR within the grace time', { change: { created_at: minutesAgo(29) }, routes: withRuns() }],
++    ['body edited within the grace time', { routes: withRuns(), lastEditedAt: minutesAgo(29) }],
++    ['label within the grace time', { routes: { ...withRuns(), 'issues/7/timeline': [{ event: 'labeled', created_at: minutesAgo(29) }] } }],
++    ['review within the grace time', { routes: { ...withRuns(), 'issues/7/timeline': [{ event: 'reviewed', submitted_at: minutesAgo(29) }] } }],
++    ['unread event time', { routes: { ...withRuns(), 'issues/7/timeline': [{ event: 'renamed' }] } }, 'result-unread', UNREAD_NEXT],
++    ['result of another App', { routes: withRuns(), checks: [check(MAIN, 'Gate (shadow)', { app: { slug: 'stranger' } })] }, 'signal-lost', LOST],
++  ];
++  for (const [name, options, ...expected] of rows) {
++    const world = gitHub({ checks: [], ...options });
++    const verdict = await sweepHead(MAIN, world);
++    const found = verdict === 'none' ? [] : JSON.parse(verdict).failures.flatMap(({ kind, next }) => [kind, next]);
++    assert.deepEqual([found, world.writes().length], [expected, expected.length], name);
++  }
++});
++
++test('a result under the name of the other mode shows that signal and judge work, so the PR is judged', async () => {
++  for (const [sha, GATE_MODE, posted, name] of [[MAIN, 'active', 'Gate (shadow)', 'Gate'], [CHILD, 'active', 'Gate (shadow)', 'Gate (epic)'], [MAIN, 'shadow', 'Gate', 'Gate (shadow)']]) {
++    for (const [checks, result] of [[[check(sha, posted)], 'pass'], [[], 'fail'], [[check(sha, posted, { app: { slug: 'stranger' } })], 'fail']]) {
++      const world = gitHub({ checks });
++      assert.equal(JSON.parse(await sweepHead(sha, world, { GATE_MODE })).result, result);
++      assert.equal(world.writes()[0].body.name, name);
++    }
++  }
++});
++
++const kindsOf = (verdict) => (verdict === 'none' ? [] : JSON.parse(verdict).failures.map(({ kind }) => kind));
++
++test('every sweep judges again and writes only a verdict that differs from the posted one', async () => {
++  const jobs = (change) => ({ 'actions/runs/1/jobs': { jobs: config.checks.required.map((name) => ({ name, status: 'completed', conclusion: 'success', html_url: null, ...change })) } });
++  const result = (change) => ({ checks: [check(MAIN, 'Gate (shadow)', change)] });
++  const refused = (what) => result({ output: { title: 'refused', summary: `WHAT: ${what}\nWHY: x` } });
++  const rows = [
++    ['the same pass', {}, 'none'],
++    ['odd check of another App', { checks: [...result().checks, check(MAIN, 'Gate (shadow)', { id: 2, app: { slug: 'stranger' }, output: { title: '', summary: '' } })] }, 'none'],
++    ['deleted project runs', { routes: withRuns() }, 'fail', 'check-missing'],
++    ['title change', { change: { title: 'tidy' } }, 'fail'], ['body edit', { change: { body: 'Closes #5' } }, 'fail'],
++    ['dismissed review', { routes: { 'pulls/7/reviews': [] } }, 'fail'], ['later ci run', { routes: jobs({ conclusion: 'failure' }) }, 'fail'],
++    ['running ci', { routes: jobs({ status: 'in_progress', conclusion: null }) }, 'pending', 'check-pending'],
++    ['label after a refusal', { ...refused('old'), routes: { 'issues/7/timeline': [{ event: 'labeled', created_at: '2026-01-05T00:00:00Z' }] } }, 'pass'],
++    ['cancelled judgement', refused('Judge run 50 gave no usable verdict for this commit'), 'pass'],
++    ['other refusal', { ...refused('old'), routes: withRuns() }, 'fail', 'check-missing'],
++    ['finished ci', result(WAITING), 'pass'], ['no title', result({ output: { title: null, summary: null } }), 'pass'],
++  ];
++  for (const [name, options, expected, kind] of rows) {
++    const world = gitHub({ ...result(), ...options });
++    const verdict = await sweepHead(MAIN, world);
++    assert.equal(verdict === 'none' ? verdict : JSON.parse(verdict).result, expected, name);
++    if (kind) assert.ok(kindsOf(verdict).includes(kind), name);
++    const written = world.writes().length;
++    assert.deepEqual([written > 0, await sweepHead(MAIN, world), world.writes().length], [expected !== 'none', 'none', written], name);
++  }
++  for (const options of [{ routes: { [`commits/${MAIN}/check-runs?filter=all`]: null } }, result({ output: { title: '', summary: 'text' } })]) {
++    assert.deepEqual(kindsOf(await sweepHead(MAIN, gitHub(options))), ['result-unread']);
++  }
++});
++
++test('a missing refusal follows its cause and is never judged away, whatever changes on the PR or in the mode', async () => {
++  let [runs, timeline] = [[], []];
++  const world = gitHub({ checks: [], routes: { [runsAt(MAIN)]: () => runs && { workflow_runs: runs }, 'issues/7/timeline': () => timeline } });
++  const sweep = async (GATE_MODE) => kindsOf(await sweepHead(MAIN, world, { GATE_MODE }));
++  assert.deepEqual([await sweep(), await sweep()], [['signal-lost'], []]);
++  timeline = ['labeled', 'renamed'].map((event) => ({ event, created_at: '2026-01-05T00:00:00Z' }));
++  assert.deepEqual(await sweep(), []);
++  runs = [signalRun({ status: 'queued', conclusion: null })];
++  assert.deepEqual(await sweep(), []);
++  runs = null;
++  assert.deepEqual([await sweep(), await sweep()], [['result-unread'], []]);
++  runs = [signalRun()];
++  assert.deepEqual([await sweep(), await sweep()], [['result-missing'], []]);
++  assert.deepEqual([await sweep('active'), await sweep('active')], [['result-missing'], []]);
++  assert.deepEqual(world.writes().filter(({ body }) => body.name).map(({ body }) => body.name), ['Gate (shadow)', 'Gate (shadow)', 'Gate (shadow)', 'Gate']);
++});
++
+ test('an unset mode ends every command before any read, and an unknown mode or command is refused', async () => {
+   const touched = () => assert.fail('touched');
+   const input = { createClient: touched, readFile: touched, appendFile: touched, stdout: () => {} };
+@@ -155,7 +290,7 @@ test('only post can use the keeper key: the caller passes that one secret by nam
+ test('judge and post are those of gate.yml apart from the listed replacements, and no expression stands in a run', () => {
+   const inputs = ['GATE_MODE: ${{ vars.GATE_MODE }}', 'GATE_MODE: ${{ inputs.mode }}\n          HEAD_SHA: ${{ inputs.head_sha }}'];
+   const replacements = {
+-    '  judge:': [[/ {4}needs: mode\n {4}if: .*\n/, ''], inputs, ['gate/main.mjs', 'gate/sweep.mjs judge']],
++    '  judge:': [['actions: read\n', 'actions: read\n      checks: read\n'], [/ {4}needs: mode\n {4}if: .*\n/, ''], inputs, ['gate/main.mjs', 'gate/sweep.mjs judge']],
+     '  post:': [['needs: [mode, judge]', 'needs: judge'], [/if: >-\n.*\n.*/, "if: always() && needs.judge.outputs.verdict != 'none'"], inputs, ['gate/post.mjs', 'gate/sweep.mjs post']],
+   };
+   const replaced = (header) => replacements[header].reduce((text, [from, to]) => text.replace(from, () => to), below(GATE, header));

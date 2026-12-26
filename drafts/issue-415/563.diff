@@ -1,0 +1,397 @@
+diff --git a/scripts/groundwork/install-preview.mjs b/scripts/groundwork/install-preview.mjs
+new file mode 100644
+index 0000000..89436e6
+--- /dev/null
++++ b/scripts/groundwork/install-preview.mjs
+@@ -0,0 +1,211 @@
++import { execFileSync } from 'node:child_process';
++import { createHash } from 'node:crypto';
++import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
++import path from 'node:path';
++import { ADOPTION_FILE } from '../lib/adoption.mjs';
++import { loadConfig } from '../lib/config.mjs';
++import { loadDesiredState } from '../lib/settings.mjs';
++import { normalizeLogin } from '../lib/trust.mjs';
++import { look } from '../look.mjs';
++import { readOnly } from '../look-read.mjs';
++import { compare, quote } from '../look-report.mjs';
++import { buildBootstrapTree, contentPaths } from './bootstrap-tree.mjs';
++import { MERGEABLE_PATHS } from './install-merge.mjs';
++import { installCollisions, planInstall } from './install-tree.mjs';
++
++const DECISION_KEYS = ['schemaVersion', 'target', 'head', 'kitTag', 'adoptedAt', 'issues', 'files', 'leaveOut', 'typeLabels'];
++const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
++const TARGET = /^(?!\.\.?\/)[\w.-]+\/(?!\.\.?$)[\w.-]+$/;
++// Without one of these the plan would miss a collision or an issue.
++const NEEDED_BY_PLAN = /^ {2}WHAT (collisions|issues|labels|workflow files) WHY .*$/gm;
++// The contents API, through which the baseline is read, returns no larger file.
++const MAX_BASELINE_BYTES = 1_000_000;
++
++const refuse = (what, next) => { throw new Error(`${what}; ${next}`); };
++const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
++const sha256 = (text) => createHash('sha256').update(text).digest('hex');
++
++function runGit(args, { cwd, input, settings = {} }) {
++  // An inherited GIT_DIR would point at another repository; the rest keeps git from writing, fetching and swapping objects.
++  const inherited = Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith('GIT_'));
++  const env = { ...Object.fromEntries(inherited), GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1' };
++  const pairs = Object.entries(settings);
++  pairs.forEach(([key, value], index) => Object.assign(env, { [`GIT_CONFIG_KEY_${index}`]: key, [`GIT_CONFIG_VALUE_${index}`]: value }));
++  env.GIT_CONFIG_COUNT = String(pairs.length);
++  return execFileSync('git', args, { cwd, input, env, maxBuffer: Infinity, windowsHide: true, stdio: 'pipe' });
++}
++
++/** Git in one clean checkout, with the hooks and filters that its configuration names switched off. */
++function openGit(cwd, name) {
++  let bytes, changes;
++  try {
++    const keys = runGit(['config', '--name-only', '-z', '--list'], { cwd }).toString().split('\0').filter((key) => key.startsWith('filter.'));
++    const filters = Object.fromEntries(keys.map((key) => [key, key.endsWith('.required') ? 'false' : '']));
++    const settings = { 'core.fsmonitor': 'false', 'core.hooksPath': '/dev/null', ...filters };
++    bytes = (args, input) => runGit(args, { cwd, input, settings });
++    changes = bytes(['status', '--porcelain', '-unormal', '--ignore-submodules=dirty']);
++  } catch (error) {
++    return refuse(`${name} ${quote(cwd)} is no readable git checkout (${error.code ?? 'git failed'})`, 'check the folder and rerun');
++  }
++  if (changes.length > 0) refuse(`${name} ${quote(cwd)} has uncommitted changes`, 'commit or remove them, then rerun');
++  return { bytes, git: (...args) => bytes(args).toString().trimEnd() };
++}
++
++const treeEntries = ({ git }, commit) => git('ls-tree', '-r', '-t', '-z', '--full-tree', commit).split('\0').filter(Boolean)
++  .map((line) => /^(?<mode>\d+) (?<type>\w+) (?<sha>\w+)\t(?<path>.*)$/s.exec(line).groups);
++
++/** The committed bytes of `paths`, so no checkout conversion counts. */
++function readBlobs({ bytes }, entries, paths) {
++  const wanted = entries.filter(({ path: name, type }) => type === 'blob' && paths.includes(name));
++  const output = bytes(['cat-file', '--batch'], wanted.map(({ sha }) => `${sha}\n`).join(''));
++  let start = 0;
++  return Object.fromEntries(wanted.map(({ path: name }) => {
++    const headEnd = output.indexOf('\n', start);
++    const size = Number(output.toString('utf8', start, headEnd).split(' ')[2]);
++    if (!Number.isInteger(size)) refuse(`the content of ${quote(name)} is not in the checkout`, 'fetch the whole commit, then rerun');
++    start = headEnd + size + 2;
++    return [name, output.subarray(headEnd + 1, headEnd + 1 + size)];
++  }));
++}
++
++function readKit(root) {
++  const checkout = openGit(root, 'the groundwork checkout');
++  const tags = checkout.git('tag', '--points-at', 'HEAD').split('\n').filter((tag) => RELEASE_TAG.test(tag));
++  if (tags.length !== 1) refuse('the groundwork checkout is not at one release tag', 'check out a vX.Y.Z tag there, then rerun');
++  const entries = treeEntries(checkout, 'HEAD').filter(({ type }) => type === 'blob');
++  const blobs = readBlobs(checkout, entries, [...contentPaths(entries), ...MERGEABLE_PATHS]);
++  const texts = Object.fromEntries(Object.entries(blobs).map(([name, bytes]) => [name, bytes.toString()]));
++  return { tag: tags[0], tagSha: checkout.git('rev-parse', 'HEAD'), entries, texts };
++}
++
++function openClone(clone, target) {
++  const checkout = openGit(clone, 'the clone');
++  const isTarget = new RegExp(`^(?:https://(?:[^@/]+@)?github\\.com/|(?:ssh://)?git@github\\.com[:/])${RegExp.escape(target)}(?:\\.git)?/?$`, 'i');
++  // The URL can hold a password, so it is not shown.
++  const remotes = checkout.git('remote', '-v').split('\n').filter((line) => line.startsWith('origin\t')).map((line) => line.split(/[\t ]/)[1]);
++  if (remotes.length === 0 || !remotes.every((url) => isTarget.test(url))) {
++    refuse(`origin is not ${target} on github.com`, 'pass a clone of the target');
++  }
++  return checkout;
++}
++
++async function readTarget(client, target) {
++  const read = readOnly(client);
++  const base = `/repos/${target}`;
++  const dataOf = (field, { denied, data }) =>
++    denied ? refuse(`could not read the ${field} of ${target}: ${denied}`, 'check the access of the agent App, then rerun') : data;
++  const list = async (field, query) => dataOf(field, await read.list(`${base}/${field}`, { query }));
++  const repo = dataOf('settings', await read.get(base));
++  // Oldest first, so an issue opened between two pages shifts none of them.
++  const issues = await list('issues', { state: 'all', sort: 'created', direction: 'asc' });
++  const isIssue = ({ number, created_at: created, body }) => Number.isInteger(number) && Date.parse(created) > 0 && typeof (body ?? '') === 'string';
++  if (!issues.every(isIssue) || new Set(issues.map(({ number }) => number)).size !== issues.length) refuse('the list of issues is malformed', 'rerun');
++  const [labels, tags] = [await list('labels'), await list('tags')].map((items) => items.map(({ name }) => name));
++  // Last, so a head that moved during the reads above is seen.
++  const branch = dataOf('default branch', await read.get(`${base}/branches/${encodeURIComponent(repo.default_branch)}`));
++  return { repo, issues, labels, tags, head: branch.commit.sha };
++}
++
++// JSON.parse keeps the last of two equal keys and says nothing, so one decision of the owner would vanish.
++function repeatedKey(text) {
++  const objects = [];
++  for (const [token, key] of text.matchAll(/("(?:[^"\\]|\\.)*")\s*:|"(?:[^"\\]|\\.)*"|[{}]/g)) {
++    if (token === '{') objects.push(new Set());
++    if (token === '}') objects.pop();
++    if (key && objects.at(-1).has(JSON.parse(key))) return JSON.parse(key);
++    if (key) objects.at(-1).add(JSON.parse(key));
++  }
++}
++
++function readDecisions(file) {
++  if (!existsSync(file)) return null;
++  const text = readFileSync(file, 'utf8');
++  const bad = (problem) => refuse(`the decision file ${quote(file)} ${problem}`, 'repair it, or rename it and rerun for a new one');
++  let decisions;
++  try {
++    decisions = JSON.parse(text);
++  } catch {
++    return bad('is not valid JSON');
++  }
++  const repeated = repeatedKey(text);
++  if (repeated !== undefined) bad(`has the key ${quote(repeated)} twice`);
++  if (Object.keys(Object(decisions)).sort().join() !== DECISION_KEYS.toSorted().join()) bad(`needs exactly the keys ${DECISION_KEYS.join(', ')}`);
++  const { schemaVersion, issues, files, leaveOut, typeLabels } = decisions;
++  const isRow = (row) => Number.isInteger(row?.number) && /^[0-9a-f]{64}$/.test(row.bodySha256);
++  const isValid = schemaVersion === 1 && [files, typeLabels].every(isObject) && [leaveOut, issues].every(Array.isArray) && issues.every(isRow);
++  return isValid ? decisions : bad('has a field of the wrong form');
++}
++
++function newDecisions({ target, kit, live, now, setupIssue }) {
++  const listed = live.issues.filter((issue) => !issue.pull_request && issue.number !== setupIssue);
++  // A clock behind GitHub's would put a listed issue after the adoption.
++  const adopted = listed.reduce((latest, issue) => Math.max(latest, Date.parse(issue.created_at)), now.getTime());
++  const issues = listed.map(({ number, body }) => ({ number, bodySha256: sha256(body ?? '') }));
++  return { schemaVersion: 1, target, head: live.head, kitTag: kit.tag, adoptedAt: new Date(adopted).toISOString().replace(/\.\d+/, ''),
++    issues, files: {}, leaveOut: [], typeLabels: {} };
++}
++
++function requireSamePin(decisions, expected) {
++  const moved = Object.entries(expected).find(([key, value]) => decisions[key] !== value);
++  const next = 'rename it, rerun for a new one and carry the decisions over';
++  if (moved) refuse(`the decision file has ${moved[0]} ${quote(decisions[moved[0]])}, not ${quote(moved[1])}`, next);
++}
++
++function baselineText({ adoptedAt, issues }) {
++  const rows = issues.toSorted((a, b) => a.number - b.number).map(({ number, bodySha256 }) => `\n    ${JSON.stringify({ number, bodySha256 })}`);
++  const text = `{\n  "schemaVersion": 1,\n  "adoptedAt": ${JSON.stringify(adoptedAt)},\n  "issues": [${rows.join(',')}\n  ],\n  "pickedUp": []\n}\n`;
++  if (Buffer.byteLength(text) > MAX_BASELINE_BYTES) refuse(`the baseline of ${issues.length} issues is over 1 MB`, 'groundwork cannot read it');
++  return text;
++}
++
++function writeDecisions({ file, decisions, collisions }) {
++  mkdirSync(path.dirname(file), { recursive: true });
++  // wx: a file that appeared meanwhile holds decisions of the owner.
++  writeFileSync(file, `${JSON.stringify(decisions, null, 2)}\n`, { flag: 'wx' });
++  const rows = collisions.map(({ path: name, state, allowed }) => `  ${quote(name)} | ${state} | ${allowed.join(', ')}`);
++  return { text: ['decision file written, every collision is set to keep:', `  ${file}`, 'collisions and the possible words:',
++    ...(rows.length > 0 ? rows : ['  none']), 'edit the file, then run the same command again', ''].join('\n') };
++}
++
++/**
++ * Reads only: GitHub through GET, the clone through git. The first run writes the decision file, a later one builds the plan and the baseline.
++ * @param {{ target: string, clone: string, issue: number }} request
++ * @param {{ client: object, root: string, now?: Date }} deps
++ * @returns {Promise<{ text: string, plan?: object, baseline?: string }>}
++ */
++export async function previewInstall({ target, clone, issue: setupIssue }, { client, root, now = new Date() }) {
++  if (!TARGET.test(target)) refuse('the target is not OWNER/REPO', 'pass its name on GitHub');
++  const kit = readKit(root);
++  const checkout = openClone(clone, target);
++  const file = path.join(root, '.artifacts/adoption', `${normalizeLogin(target).replace('/', '-')}.json`);
++  const recorded = readDecisions(file);
++  const [config, desired] = await Promise.all([loadConfig({ root }), loadDesiredState({ root })]);
++  const report = await look({ client, target, config, desired, typeLabels: recorded?.typeLabels });
++  const unread = [...report.matchAll(NEEDED_BY_PLAN)].map(([, field]) => field);
++  if (unread.length > 0) refuse(`Look could not read ${unread.join(', ')}`, `run scripts/look.mjs ${target} and follow its NEXT`);
++  const live = await readTarget(client, target);
++  const decisions = recorded ?? newDecisions({ target: live.repo.full_name, kit, live, now, setupIssue });
++  requireSamePin(decisions, { target: live.repo.full_name, head: live.head, kitTag: kit.tag });
++  try {
++    checkout.git('cat-file', '-e', `${live.head}^{commit}`);
++  } catch {
++    refuse(`the clone does not hold ${live.head}, the head of the default branch`, 'run git fetch there, then rerun');
++  }
++  const baseline = baselineText(decisions);
++  const entries = treeEntries(checkout, live.head);
++  const [, name] = target.split('/');
++  const tree = buildBootstrapTree({ entries: kit.entries, contents: kit.texts, org: config.org, controlRepo: config.controlRepo, repo: name,
++    description: live.repo.description ?? name, tag: kit.tag, tagSha: kit.tagSha });
++  const options = { kit: tree, kitTexts: kit.texts, target: { entries, texts: readBlobs(checkout, entries, MERGEABLE_PATHS), tags: live.tags, labels: live.labels },
++    decisions };
++  if (!recorded) {
++    const collisions = installCollisions(options);
++    // Refuses an installed project and a path that has to move first, before the file asks for decisions.
++    decisions.files = Object.fromEntries(collisions.map((collision) => [collision.path, 'keep']));
++    planInstall(options);
++    return writeDecisions({ file, decisions, collisions });
++  }
++  const plan = planInstall(options);
++  plan.entries = [...plan.entries, { path: ADOPTION_FILE, mode: '100644', content: baseline }].sort((a, b) => compare(a.path, b.path));
++  return { plan, baseline, text: `the decisions fit ${kit.tag} and ${live.head}, nothing was written\n` };
++}
+diff --git a/scripts/groundwork/install-preview.test.mjs b/scripts/groundwork/install-preview.test.mjs
+new file mode 100644
+index 0000000..932d08f
+--- /dev/null
++++ b/scripts/groundwork/install-preview.test.mjs
+@@ -0,0 +1,174 @@
++import assert from 'node:assert/strict';
++import { execFileSync } from 'node:child_process';
++import { createHash } from 'node:crypto';
++import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import test, { after } from 'node:test';
++import { fileURLToPath } from 'node:url';
++import { adoptionStateOf, parseAdoption } from '../lib/adoption.mjs';
++import { createClient } from '../lib/github.mjs';
++import { previewInstall } from './install-preview.mjs';
++
++const ROOT = fileURLToPath(new URL('../../', import.meta.url));
++const TEMP = mkdtempSync(path.join(os.tmpdir(), 'gw-install-'));
++after(() => rmSync(TEMP, { recursive: true, force: true }));
++const BASE = '/repos/acme/shop';
++const DAY_1 = '2026-01-01T00:00:00Z';
++const NOW = new Date('2026-02-01T00:00:00.900Z');
++const IDENTITY = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'core.autocrlf=false'];
++const git = (cwd, ...args) => execFileSync('git', [...IDENTITY, ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
++const sha256 = (text) => createHash('sha256').update(text).digest('hex');
++let sequence = 0;
++
++// The real kit at a scratch tag, so a file that joins or leaves it meets these tests.
++const KIT = path.join(TEMP, 'kit');
++git(TEMP, 'clone', '-q', '--no-tags', ROOT, KIT);
++git(KIT, 'tag', 'v9.9.9');
++const DECISIONS = path.join(KIT, '.artifacts/adoption/acme-shop.json');
++
++function commitFiles(dir, files) {
++  for (const [name, text] of Object.entries(files)) {
++    mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
++    writeFileSync(path.join(dir, name), text);
++  }
++  git(dir, 'add', '-A');
++  git(dir, 'commit', '-qm', 'x', '--allow-empty');
++}
++
++function scratchClone(files = { 'a.txt': 'a\n' }) {
++  const dir = path.join(TEMP, `clone-${sequence += 1}`);
++  git(TEMP, 'init', '-q', '-b', 'main', dir);
++  git(dir, 'remote', 'add', 'origin', 'git@github.com:acme/shop.git');
++  commitFiles(dir, files);
++  return dir;
++}
++
++const issue = (number, fields = {}) => ({ number, title: 't', state: 'open', body: `body ${number}`, created_at: DAY_1, labels: [], user: { login: 'x' },
++  parent_issue_url: `https://api.github.com${BASE}/issues/1`, sub_issues_summary: { total: 0 }, ...fields });
++const SETUP = issue(9);
++const treeOf = (dir) => git(dir, 'ls-tree', '-r', '-t', 'HEAD').split('\n').map((line) => /^(?<mode>\d+) (?<type>\w+) (?<sha>\w+)\t(?<path>.*)$/.exec(line).groups);
++
++function world(clone, { issues = [SETUP], routes = {}, head = git(clone, 'rev-parse', 'HEAD') } = {}) {
++  const calls = [];
++  const table = {
++    [BASE]: { full_name: 'acme/shop', default_branch: 'main', visibility: 'public', owner: { type: 'Organization' }, description: null },
++    [`${BASE}/branches/main`]: { commit: { sha: head } },
++    [`${BASE}/git/trees/main?recursive=1`]: { truncated: false, tree: treeOf(clone) },
++    '/repos/wimdotgg/groundwork/git/trees/HEAD?recursive=1': { truncated: false, tree: [{ path: 'AGENTS.md', type: 'blob', mode: '100644', sha: 'x' }] },
++    [`${BASE}/issues?per_page=100&state=open`]: issues.filter(({ state }) => state === 'open'),
++    [`${BASE}/issues?direction=asc&per_page=100&sort=created&state=all`]: issues.slice(0, 2),
++    [`${BASE}/issues?page=2`]: issues.slice(2),
++    ...Object.fromEntries(['pulls?per_page=100&state=open', 'labels?per_page=100', 'tags?per_page=100'].map((list) => [`${BASE}/${list}`, []])),
++    ...routes,
++  };
++  const fetchImpl = async (url, { method }) => {
++    const { pathname, search } = new URL(url);
++    calls.push(method);
++    const data = table[`${pathname}${search}`];
++    const link = search.includes('direction=asc') && issues.length > 2 ? { link: `<https://api.github.com${BASE}/issues?page=2>; rel="next"` } : {};
++    return data ? new Response(JSON.stringify(data), { headers: link }) : new Response('{"message":"hidden"}', { status: 403 });
++  };
++  return { calls, client: createClient({ env: {}, token: 'unused', fetchImpl }) };
++}
++
++const install = (clone, options = {}) =>
++  previewInstall({ target: 'acme/shop', clone, issue: 9 }, { client: world(clone, options).client, root: KIT, now: NOW });
++const refuses = (promise, pattern) => assert.rejects(promise, (error) => {
++  assert.match(error.message, pattern);
++  return true;
++});
++
++async function decided(clone, options) {
++  rmSync(DECISIONS, { force: true });
++  await install(clone, options);
++  return install(clone, options);
++}
++
++const bytesOf = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
++  .map((entry) => path.join(entry.parentPath, entry.name)).sort().map((file) => [file, sha256(readFileSync(file))]);
++
++test('AC1 refuses an unreadable list, a moved head, a changed or foreign clone and an installed project, and writes no decision file', async () => {
++  rmSync(DECISIONS, { force: true });
++  const clone = scratchClone();
++  const denied = (key) => ({ routes: { [key]: undefined } });
++  await refuses(install(clone, denied('/repos/wimdotgg/groundwork/git/trees/HEAD?recursive=1')), /Look could not read collisions/);
++  await refuses(install(clone, { routes: { [`${BASE}/git/trees/main?recursive=1`]: { truncated: true, tree: [] } } }), /Look could not read .*workflow files/);
++  await refuses(install(clone, denied(`${BASE}/labels?per_page=100`)), /could not read .*labels/);
++  await refuses(install(clone, denied(`${BASE}/issues?direction=asc&per_page=100&sort=created&state=all`)), /could not read the issues/);
++  await refuses(install(clone, { head: 'a'.repeat(40) }), /does not hold a{40}.*git fetch/);
++  await refuses(install(scratchClone({ '.github/groundwork/kit-version.txt': 'v1.0.0\n' })), /already installed/);
++  writeFileSync(path.join(clone, 'new.txt'), '');
++  await refuses(install(clone), /clone .*has uncommitted changes/);
++  rmSync(path.join(clone, 'new.txt'));
++  git(clone, 'remote', 'set-url', '--push', 'origin', 'https://user:secret@github.com/evil/shop');
++  await refuses(install(clone), /^(?![^]*secret)[^]*origin is not acme\/shop/);
++  assert.ok(!existsSync(DECISIONS));
++});
++
++test('AC1 refuses a groundwork checkout that is changed or not exactly at one release tag', async () => {
++  const clone = scratchClone();
++  const extra = path.join(KIT, 'extra.txt');
++  writeFileSync(extra, '');
++  await refuses(install(clone), /groundwork checkout .* has uncommitted changes/);
++  rmSync(extra);
++  git(KIT, 'tag', '-d', 'v9.9.9');
++  await refuses(install(clone), /not at one release tag/);
++  git(KIT, 'tag', 'v9.9.9');
++});
++
++test('AC2 the first run writes keep for every collision with head, tag and time, once; a moved head or a doubled key refuses', async () => {
++  rmSync(DECISIONS, { force: true });
++  const clone = scratchClone({ 'AGENTS.md': 'mine\n', 'scripts/verify': 'x\n' });
++  const first = await install(clone);
++  assert.deepEqual([Object.keys(first), first.text.includes('acme-shop.json')], [['text'], true]);
++  const text = readFileSync(DECISIONS, 'utf8');
++  assert.deepEqual(JSON.parse(text), { schemaVersion: 1, target: 'acme/shop', head: git(clone, 'rev-parse', 'HEAD'), kitTag: 'v9.9.9',
++    adoptedAt: '2026-02-01T00:00:00Z', issues: [], files: { 'AGENTS.md': 'keep', 'scripts/verify': 'keep' }, leaveOut: [], typeLabels: {} });
++  await install(clone);
++  assert.equal(readFileSync(DECISIONS, 'utf8'), text);
++  writeFileSync(DECISIONS, text.replace('"AGENTS.md": "keep"', '"AGENTS.md": "keep", "AGENTS\\u002emd": "merge"'));
++  await refuses(install(clone), /has the key "AGENTS\.md" twice/);
++  writeFileSync(DECISIONS, text.replace('"leaveOut"', '"leaveout"'));
++  await refuses(install(clone), /needs exactly the keys/);
++  writeFileSync(DECISIONS, text);
++  commitFiles(clone, {});
++  await refuses(install(clone), /head .* not .*rename/);
++});
++
++test('AC3 the baseline has every issue once, without pull requests and the setup issue', async () => {
++  const clone = scratchClone();
++  const issues = [issue(12, { state: 'closed', body: null }), SETUP, issue(3, { type: { name: 'Bug' } }), issue(4, { pull_request: {} }),
++    issue(5, { labels: [{ name: 'type:bug' }] })];
++  const { baseline, plan } = await decided(clone, { issues });
++  const rows = [[3, 'body 3'], [5, 'body 5'], [12, '']].map(([number, body]) => `    {"number":${number},"bodySha256":"${sha256(body)}"}`);
++  const wanted = `{\n  "schemaVersion": 1,\n  "adoptedAt": "2026-02-01T00:00:00Z",\n  "issues": [\n${rows.join(',\n')}\n  ],\n  "pickedUp": []\n}\n`;
++  assert.equal(baseline, wanted);
++  assert.equal(plan.entries.find((entry) => entry.path === '.github/groundwork/adoption.json').content, wanted);
++  assert.deepEqual([...parseAdoption(baseline).baselined], [3, 5, 12]);
++  const newest = issue(30, { created_at: '2026-03-01T00:00:00Z' });
++  const skewed = await decided(clone, { issues: [SETUP, newest] });
++  assert.equal(adoptionStateOf(parseAdoption(skewed.baseline), newest), 'baselined');
++});
++
++test('AC3 a baseline above 1 MB refuses', async () => {
++  rmSync(DECISIONS, { force: true });
++  const issues = [SETUP, ...Array.from({ length: 12000 }, (_, index) => issue(index + 10, { state: 'closed' }))];
++  await refuses(install(scratchClone(), { issues }), /baseline .*1 MB/);
++  assert.ok(!existsSync(DECISIONS));
++});
++
++test('AC6 sends only GET, leaves the clone byte for byte alone and runs no filter or hook of it', async () => {
++  const clone = scratchClone({ '.gitattributes': '*.txt filter=spy\n', 'a.txt': 'a\n' });
++  const mark = path.join(TEMP, 'ran').replaceAll('\\', '/');
++  for (const [key, value] of [['filter.spy.clean', `touch '${mark}'; cat`], ['core.fsmonitor', `touch '${mark}'; false`]]) git(clone, 'config', key, value);
++  // Same bytes at a new time, so git has to read the file again.
++  utimesSync(path.join(clone, 'a.txt'), NOW, NOW);
++  rmSync(DECISIONS, { force: true });
++  const before = bytesOf(clone);
++  const { client, calls } = world(clone);
++  for (let turn = 0; turn < 2; turn += 1) await previewInstall({ target: 'acme/shop', clone, issue: 9 }, { client, root: KIT, now: NOW });
++  assert.deepEqual(bytesOf(clone), before);
++  assert.ok(!existsSync(mark));
++  assert.deepEqual([...new Set(calls)], ['GET']);
++});

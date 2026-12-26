@@ -1,0 +1,183 @@
+diff --git a/.github/groundwork/config.json b/.github/groundwork/config.json
+index da9340a..36534a8 100644
+--- a/.github/groundwork/config.json
++++ b/.github/groundwork/config.json
+@@ -9,7 +9,7 @@
+   "apps": {
+     "admin": "wimdotgg-admin",
+     "agent": "wimdotgg-agent",
+-    "release": "wimdotgg-release"
++    "release": "github-actions"
+   },
+   "trustedAuthors": [
+     { "actor": "owner", "scope": "any" },
+diff --git a/.github/groundwork/rulesets/epic-branches.json b/.github/groundwork/rulesets/epic-branches.json
+index 78a51db..5a4293c 100644
+--- a/.github/groundwork/rulesets/epic-branches.json
++++ b/.github/groundwork/rulesets/epic-branches.json
+@@ -27,7 +27,7 @@
+         "strict_required_status_checks_policy": true,
+         "do_not_enforce_on_create": true,
+         "required_status_checks": [
+-          { "context": "Gate (epic)", "integration_id": 5796650 }
++          { "context": "Gate (epic)", "integration_id": 15368 }
+         ]
+       }
+     }
+diff --git a/.github/groundwork/rulesets/main.json b/.github/groundwork/rulesets/main.json
+index 0e61ffa..d336f58 100644
+--- a/.github/groundwork/rulesets/main.json
++++ b/.github/groundwork/rulesets/main.json
+@@ -23,7 +23,7 @@
+         "strict_required_status_checks_policy": false,
+         "do_not_enforce_on_create": false,
+         "required_status_checks": [
+-          { "context": "Gate", "integration_id": 5796650 }
++          { "context": "Gate", "integration_id": 15368 }
+         ]
+     } },
+     { "type": "merge_queue", "parameters": {
+diff --git a/.github/workflows/gate-sweep-pr.yml b/.github/workflows/gate-sweep-pr.yml
+index f6fce9d..d14ed6d 100644
+--- a/.github/workflows/gate-sweep-pr.yml
++++ b/.github/workflows/gate-sweep-pr.yml
+@@ -6,8 +6,6 @@ on:
+     inputs:
+       head_sha: { type: string, required: true }
+       mode: { type: string, required: true }
+-    secrets:
+-      KEEPER_APP_KEY: { required: true }
+ 
+ permissions: {}
+ 
+@@ -44,9 +42,10 @@ jobs:
+     if: always() && needs.judge.outputs.verdict != 'none'
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+-    environment: main
+     permissions:
++      checks: write
+       contents: read
++      pull-requests: write
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -56,16 +55,9 @@ jobs:
+         with:
+           node-version: 24
+           package-manager-cache: false
+-      - id: keeper
+-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+-        with:
+-          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
+-          private-key: ${{ secrets.KEEPER_APP_KEY }}
+-          permission-checks: write
+-          permission-pull-requests: write
+       - name: Post the result
+         env:
+-          KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}
++          KEEPER_TOKEN: ${{ github.token }}
+           VERDICT: ${{ needs.judge.outputs.verdict }}
+           GATE_MODE: ${{ inputs.mode }}
+           HEAD_SHA: ${{ inputs.head_sha }}
+diff --git a/.github/workflows/gate-sweep.yml b/.github/workflows/gate-sweep.yml
+index 824d769..7387293 100644
+--- a/.github/workflows/gate-sweep.yml
++++ b/.github/workflows/gate-sweep.yml
+@@ -1,8 +1,6 @@
+ name: gate-sweep
+ 
+ on:
+-  schedule:
+-    - cron: '17 * * * *'
+   workflow_dispatch:
+ 
+ permissions: {}
+@@ -10,7 +8,7 @@ permissions: {}
+ jobs:
+   # With GATE_MODE unset no job starts, so nothing is read. A scheduled run always takes the default branch.
+   plan:
+-    if: vars.GATE_MODE != '' && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch)
++    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+     permissions:
+@@ -31,7 +29,7 @@ jobs:
+       - id: plan
+         env:
+           GITHUB_TOKEN: ${{ github.token }}
+-          GATE_MODE: ${{ vars.GATE_MODE }}
++          GATE_MODE: shadow
+         run: node scripts/gate/sweep.mjs plan
+ 
+   # A called workflow, because judge and post are separate jobs that need one concurrency group per head: the group
+@@ -50,14 +48,11 @@ jobs:
+       cancel-in-progress: false
+     permissions:
+       actions: read
+-      checks: read
+       contents: read
+       issues: read
+-      pull-requests: read
++      pull-requests: write
++      checks: write
+     uses: ./.github/workflows/gate-sweep-pr.yml # zizmor: ignore[self-repository] called at the commit of this file, as in ci.yml
+     with:
+       head_sha: ${{ matrix.head.sha }}
+       mode: ${{ needs.plan.outputs.mode }}
+-    # Empty here: only post, which names the environment, gets the value. Without this line it would be empty there too.
+-    secrets:
+-      KEEPER_APP_KEY: ${{ secrets.KEEPER_APP_KEY }}
+diff --git a/.github/workflows/gate.yml b/.github/workflows/gate.yml
+index 8222693..7e32380 100644
+--- a/.github/workflows/gate.yml
++++ b/.github/workflows/gate.yml
+@@ -24,7 +24,7 @@ jobs:
+     steps:
+       - id: mode
+         env:
+-          GATE_MODE: ${{ vars.GATE_MODE }}
++          GATE_MODE: shadow
+         run: |
+           case "${GATE_MODE}" in
+             '') echo "Gate is off."; echo "on=false" >> "${GITHUB_OUTPUT}" ;;
+@@ -58,7 +58,7 @@ jobs:
+       - id: judge
+         env:
+           GITHUB_TOKEN: ${{ github.token }}
+-          GATE_MODE: ${{ vars.GATE_MODE }}
++          GATE_MODE: shadow
+         run: node scripts/gate/main.mjs
+ 
+   # always(): a judge that failed or was cancelled must end in a refusal, not in silence. The only job with the key.
+@@ -69,9 +69,10 @@ jobs:
+       contains(fromJSON('["pull_request","pull_request_review","merge_group"]'), github.event.workflow_run.event)
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+-    environment: main
+     permissions:
++      checks: write
+       contents: read
++      pull-requests: write
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -81,16 +82,9 @@ jobs:
+         with:
+           node-version: 24
+           package-manager-cache: false
+-      - id: keeper
+-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+-        with:
+-          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
+-          private-key: ${{ secrets.KEEPER_APP_KEY }}
+-          permission-checks: write
+-          permission-pull-requests: write
+       - name: Post the result
+         env:
+-          KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}
++          KEEPER_TOKEN: ${{ github.token }}
+           VERDICT: ${{ needs.judge.outputs.verdict }}
+-          GATE_MODE: ${{ vars.GATE_MODE }}
++          GATE_MODE: shadow
+         run: node scripts/gate/post.mjs
