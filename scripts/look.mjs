@@ -6,6 +6,7 @@ import { loadDesiredState } from './lib/settings.mjs';
 import { normalizeLabel, normalizeLogin } from './lib/trust.mjs';
 import { inOrder, readField, readOnly } from './look-read.mjs';
 import { compare, failureText, notRead, quote, renderReport } from './look-report.mjs';
+import { inspectRules } from './look-rules.mjs';
 
 const TARGET_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const DOT_SEGMENT = /(?:^|\/)\.\.?(?:\/|$)/;
@@ -23,8 +24,7 @@ function notInstalled(field, reason, decisions) {
 
 // Each part takes { read, target, config, desired, typeLabels, repo, lists } and returns { findings, unreadable, sections, decisions? }.
 export const PARTS = [
-  notInstalled('rules', 'this version does not check visibility, the default branch, the dependency graph, App installation, issue types, '
-    + 'the merge queue or merge settings'),
+  inspectRules,
   notInstalled('lists', 'this version does not list issues, pull requests, labels, rulesets, workflows or tags, or compare their names',
     { rows: [], complete: false }),
   notInstalled('files', 'this version does not read workflow contents or the release path'),
