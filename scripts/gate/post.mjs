@@ -96,9 +96,18 @@ async function readPull({ client, repo }, number) {
   return data;
 }
 
+// A refusal of several PRs on one head is out of date once none of them is there; one that cannot be read may still be.
+async function haveAllMoved(github, { commentOn, headSha }, event) {
+  // The judge cuts the list at MAX_COMMENTS, so a full one may leave out a PR that is still open here.
+  if (event === MERGE_GROUP || commentOn.length === 0 || commentOn.length === MAX_COMMENTS) return false;
+  const pulls = await Promise.all(commentOn.map((number) => readPull(github, number).catch(() => null)));
+  return pulls.every((live) => live !== null && (live.state !== 'open' || live.head.sha !== headSha));
+}
+
 async function lookAgain(github, verdict, event) {
   const { pull } = verdict;
   const judged = { ...verdict, names: checkNames({ ...verdict, event }) };
+  if (pull === null && await haveAllMoved(github, verdict, event)) return { report: null, reason: 'pull-moved' };
   if (pull === null) return { report: judged, reason: 'judged' };
   const refused = (kind, what, why) => ({ report: refuse(verdict, event, { kind, what, why }), reason: kind });
   const live = await readPull(github, pull.number).catch((error) => ({ error }));
