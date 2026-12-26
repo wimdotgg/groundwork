@@ -20,6 +20,10 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 | An undeclared `GATE_MODE` is not reported as settings drift (limit 8) | #425 |
 | No script reads `activeWorkers`, `reviewRounds`, `sameFailureAttempts` or `ciReruns`; keep the Gate keys | #423 |
 | Older than RESUME.md, which wins (2026-12-26). `findCleanUpdates` stops at a merge of `sync/E`, so the owner has to approve again | no task yet; before #426 (`../RESUME.md`, decision 2) |
+| `scripts/agent/token.mjs` follows `GITHUB_API_URL` for every agent script, so a foreign address in the environment receives the App's token; the install refuses it since #415 (D-120) | none |
+| Long texts are slow in `scripts/gate/visibility.mjs`: about 3 seconds for a PR text, up to about 45 for 3,000 very long file names, only on the PR that holds them. Repair: count a line over 10,000 characters as hidden (D-125) | with the next change to that file |
+| `scripts/owner/steps.test.mjs` takes 7 to 8 minutes and sets the length of every full suite | none |
+| Gate judged Dependabot's PR 1 in the practice repository rightly: that repository lacks the label `dependencies`, which an agent creates at the reseed (D-121) | #396 |
 | Until #426 the repository check compares files with `main`, but rulesets and labels with its own checkout | #415 pins one version for both |
 
 ## Texts and steps that are still owed

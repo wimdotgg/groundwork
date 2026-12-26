@@ -12,25 +12,19 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 |---|---|---|
 | `handover/` | one file per line of work | current |
 | `shared/` | rules, decisions, open points, owner steps | current, except the files its README calls history |
-| `issue-388` | Gate workflows | reviewed |
-| `issue-390` | closing stage 4A | review done, PR not written |
-| `issue-392` | keeper setup, shadow sweep | reviewed, two small changes not read |
 | `issue-393`, `issue-559` | missing results; inbox | reviewed; #559 needs a rebuild |
 | `issue-395` | rulesets | reviewed |
 | `issue-399` | Gate in the kit | reviewed |
 | `issue-404` | sweep finishes work | contract only |
-| `issue-552` | install: command and preview | reviewed, one conflict |
-| `issue-576`, `issue-415` | install: commit; push and PR | review failed, not repaired |
 | `issue-564`, `issue-578` | Gate rules in projects | reviewed; last change of #564 not read |
-| `issue-570` | bot PRs | reviewed |
-| `issue-571` | Epic facts | not reviewed |
-| `issue-572`, `issue-575` | wrong refusals; next steps | no code, facts collected |
+| `issue-575` | next steps | no code, facts collected |
+| `issue-406` | release lane, first-push scan | reviewed |
 
 In each: `README.md` first; `criteria.md` is a copy of the live issue's criteria from 2026-12-26 about 10:00Z.
 
 ## History, because the task has merged
 
-`issue-379`, `issue-380`, `issue-381`, `issue-382`, `issue-383`, `issue-384`, `issue-385`, `issue-387`, `issue-410`, `issue-421`, `issue-424`, `issue-481`, `issue-484`, `issue-485` and `gate-series`. The drafts of #550, #558 and #563 were in `issue-415` and are taken out, because they have merged.
+`issue-379`, `issue-380`, `issue-381`, `issue-382`, `issue-383`, `issue-384`, `issue-385`, `issue-387`, `issue-388`, `issue-390`, `issue-392`, `issue-410`, `issue-415`, `issue-421`, `issue-424`, `issue-481`, `issue-484`, `issue-485`, `issue-552`, `issue-570`, `issue-571`, `issue-572`, `issue-576` and `gate-series`. The drafts of #550, #558 and #563 were in `issue-415` and are taken out, because they have merged.
 
 ## How the files got here
 

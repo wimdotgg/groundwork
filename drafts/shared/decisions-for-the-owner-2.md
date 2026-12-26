@@ -1,16 +1,16 @@
-# Decisions made for you on epic #334 (D-43 to D-114)
+# Decisions made for you on epic #334 (D-43 to D-129)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
 - Nothing here was switched on, no setting was changed, and your login was not used.
-- State on 2026-12-26 about 10:00Z: the work is paused on your word. Gate's rules are merged into the epic's branch and switched off. You gave the three approvals in the practice repository at 07:17Z. The next step only you can do is one approval there, after #392.
+- State on 2026-12-26T15:41Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26. The next step only you can do is the rehearsal of the switch (#396).
 
 ## Worth a second look
 
-- Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106.
+- Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125.
 - Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109.
-- One review round more than the limit: D-57, D-63, D-82, D-95, D-103.
+- One review round more than the limit: D-57, D-63, D-82, D-95, D-103, D-116, D-126.
 
 ## Tasks cut into smaller ones
 
@@ -29,6 +29,11 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 
 - D-101: "Gate rules only where Gate works" became two tasks (#564, #578).
 - D-108: the hourly sweep (#404) was too large. The part that brings `main` into a waiting epic became its own task (#590). It took the place of a task that was no longer planned (#407).
+- D-115 and D-119: the sweep was still too large and became three tasks. The first names the pull request it would merge and why it skips the others, and writes nothing (#594). The second merges (#404). The third brings a pull request up to date that has fallen behind, and carries the rule change that takes away the merge queue (#598). Finished epics and stages are merged by #590. One known limit: if somebody changes the target of a pull request in the moment between the last look and the merge, the sweep notices it only afterwards and stops. `main` stays safe, because it asks for a check that such a pull request never has.
+- D-122: the repair of misleading next steps (#575) became two tasks. #575 repairs every step that leads nowhere; #600 gives all refusals one wording. With that, every stage of the epic is full. A further cut has to fit into a task that still has room, or wait for your word on the limit of 12.
+- D-124: a planned task that only wrote a 40-line record (#391) was dropped, and the record with all its criteria moved into the rehearsal (#396). The place it freed went to the first part of #590, which was too large as well: #601 names the step a waiting epic or stage needs, #590 carries it out.
+- D-127, first part: a task with two probes (#420) moved into #401, because both need the same visit from you. The step that switches groundwork on in an existing project (#416) keeps its rules, and its drill becomes tasks of its own.
+- D-129: that drill was too large for one task and has two parts, the second after the first and after #399. Until both have proven everything, the drill says that it is not passed. To make room, the 40-line record that opens stage 6D (#433) moved into #397, the task that deletes the old checks. The record comes first there, and nothing is deleted before every one of its conditions is met.
 
 ## How Gate judges
 
@@ -59,6 +64,9 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
   - an update with a commit that is not, or no longer, on `main`.
 
   As before, a merge without a conflict can still change how the code behaves; the tests on the new version are there for that. Another vendor's reviewer attacked the repair with 16 made-up histories and found no hole. The task took the place of one that was no longer planned (#378) and merges before the rehearsal (#396) and the landing (#426).
+- D-123: another vendor read Gate's rules as one piece, not only part by part. Nothing passes that should not. One later part (#572) merged during that reading and is not covered by it; it had four readings of its own. Two correct pull requests would be refused or overlooked: when GitHub fails to answer one question (repaired in #588), and an update by Dependabot that was brought up to date (repaired in #405).
+- D-125: somebody from outside can make Gate slow, but only on their own pull request: about 3 seconds with a long text, up to about 45 with thousands of very long file names. That is accepted for now.
+- D-128: a pull request that repairs the settings Gate itself reads is refused by Gate, because Gate cannot judge with broken settings. You then merge it by hand: with your bypass, or, in a project without one, by switching the rule off for that one pull request. A pull request into an unknown branch is refused for that reason alone.
 
 ## Reviews and dependency updates
 
@@ -68,6 +76,8 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-81: that list merged first without the rule of D-52; a small task (#542) added it afterwards. It is merged.
 - D-82: one part of the status command got a fourth, narrow review of a one-line repair. It passed.
 - D-103: the coordinating session allowed one fourth review round each for #388 and #552. In #388, judge and post could have run in different modes; in #552, a silent failure gave no reason and a test that ships to projects needed the installer, which does not ship. Both were new findings with small repairs. Three rounds stay the rule.
+- D-116, first part: the install (#415) got a fourth round, because the third had found four real faults, two of them about security, and the command writes into other people's repositories.
+- D-126: #598 and #572 each got one fourth reading, for the repair of a single finding.
 
 - D-98: today's live check has a hole for dependency updates too. Until its repair (#570) is on `main` with #426, no agent touches such a pull request, #333 included. There is no urgent separate fix, because only our own agents could use the hole, and #333 needs you anyway.
 
@@ -98,6 +108,10 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-95: if you keep a file under which someone else owns the protected paths, the install warns with the line instead of stopping, because you chose it. The task (#558) got a fourth, narrow review for this.
 - D-86: the instruction for sorting outside reports is corrected earlier than planned (#408).
 - D-106: three choices for the install in an existing project, each the one that never destroys or changes something of somebody else. A folder left over from an earlier install that stands on another branch is refused, and nothing in it is deleted (#576). An install pull request that is already open is never changed; the command that adds its missing labels is printed instead (#415). If somebody creates the same branch in the seconds before the push, that branch moves forward; a commit of theirs makes the push fail, so no work is lost.
+- D-116, second part: the install now reports success only when this very run opened its pull request with the right labels. If it finds one that is already open, it always ends as not done and says what to do.
+- D-120: the fourth round found two more faults in the install, both only with a wrongly prepared computer: the App's key could have gone to another address, or the push could have used another login. Both are repaired. Whoever can prepare your computer like that can already do anything there, so further cases of this kind are named as limits, not repaired one by one.
+- D-127, second part: when a project switches groundwork on, pull requests that were already open may keep their branch name; an issue, evidence and a review are still needed. Rules are imported under names of their own that begin with `groundwork-`. The project's main branch gets no way around the rules; if Gate breaks, you switch the rule off. Missing labels are added, existing ones are never changed. Gate runs the project's own checks once, not twice, and may post results shortly before the rules are imported, right before the drill.
+- D-127, third part, for you to decide, at the visit for #419 at the latest and before #430: both Apps are private to the organization, so they cannot be installed on your personal account, where winzelle-projects lives. Recommended: make them public. That shares no key and gives nobody access to your repositories; it only allows others to install them on their own.
 
 ## Order of the work
 
@@ -107,6 +121,9 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-76: approved plans decide what is next (#398) without waiting for a task that needs you (#393). That freed three more tasks.
 - D-104: refreshing the drill repository for #392 and #396 needs two things that a real project does not: its copy changes the expected values in the tests that compare the keeper's name, App and workflows (nothing deleted or skipped, named in the evidence), and the owner adds `size-exception` before approving, because the refresh is about 18,000 lines. An agent creates that label in the drill and never applies it.
 - D-107: the rehearsal (#396) cannot show a pull request by the real release App, because the practice repository has no key of that App before the visit for #401. The rehearsal replays it from saved examples and says so; the visit for #401 shows it for real. Three of your steps leave the list for the switch-on (#389): the App's permission to post checks moves to the visit for #401, the environment and its key to the landing (#426).
+- D-117: the draft of the hourly release step (#406) is accepted. It runs at minute 47 and merges a release only when the release notes are complete. If GitHub refuses the merge, you see a red run but get no alert. Existing projects do not get this step automatically.
+- D-118: the tidying of old settings (#423) waited for two tasks it did not need. It went first, and three others followed it.
+- D-121: the drill of #392 worked. Gate judged a Dependabot pull request there as an ordinary one, and rightly: a label is missing in the practice repository, and an agent adds it. Before the landing (#426) the finished work goes through GitHub's security scan once in the practice repository, so that nothing new shows up at your approval.
 - D-110: the hourly sweep does not merge the parts of an epic, because closing a part needs a step the App cannot do. The visit for #401 answers three more questions: whether the App needs the right to change workflow files, what GitHub writes when a merge has no text, and whether your approval survives an update by the App. A fourth is answered by GitHub's documentation: the setting that asks for an extra approval does nothing while a rule requires no approval, as ours do. If the App needs that right, giving it is your choice at the switch-on (#389).
 - D-111: in the visit for #401 and #420 you import the rules as files instead of editing them on the page. The pull request that looks like a dependency update is written by our agent App, so Dependabot's own stays untouched. The environment, the key and the permissions stay in place until #408, with a list for taking them back. The practice epics stay open, because only you close an epic.
 - D-112: the last parts of Gate merge in the order #395, #564, #578, #399, and #404 after them. Both orders gave the same files; this one waits less and sooner closes a gap in which a project could get rules it cannot meet. No release may carry the first without the other three.
@@ -128,4 +145,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-115.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-130.

@@ -134,7 +134,7 @@ After part B, in this order. **Owner:** approves F1, F5 and the landings X and Y
 | 8.8 | F5, behind, changes a workflow: keeper update (**question 1a**) | Open | pending |
 | 8.9 | F5: keeper merge after a green Gate (**1b**) | Open | pending |
 | 8.10 | F3: arm it, then keeper update. `main` now brings a workflow change into a branch that has none (**1c**) | Open. After the update and Gate, auto-merge merges it: armed, behind | pending |
-| 8.11 | Landing X: keeper update on the landing PR | Refused: `epic-branches` takes changes through a PR only. If GitHub accepts it, record it as a finding for #404 | pending |
+| 8.11 | Landing X: keeper update on the landing PR | Refused: `epic-branches` takes changes through a PR only. If GitHub accepts it, record it as a finding for #404, #598 and #590 | pending |
 | 8.12 | Sync X, commands below; keeper merge of the sync PR with `-f method=merge` | A merge commit on `epic/X`; the landing is current; the approval of part B is still `APPROVED`, and Gate passes with it and with the old second-agent review (#572) | pending |
 | 8.13 | After part C: landing X, `W gh pr merge PR --repo $D --auto --squash --subject "TITLE (#PR)" --body ""` | Armed: merges alone, one squash commit; R1 is now behind | pending |
 | 8.14 | After 10.5: landing Y, sync as 8.12, green Gate, keeper merge with `-f message="TEXT"`, the text under Release notes | Unarmed Epic, no new approval: HTTP 200, one squash commit, body is the Release notes | pending |
@@ -159,7 +159,7 @@ W gh pr create --repo $D --base epic/E --head sync/E --title "chore(probes): syn
 
 **Pass:** 8.1, 8.3, 8.5 to 8.7, 8.13 to 8.16 and 10.3 as expected. The dispatch by the agent stands in for the schedule: nobody arms or merges F1, and the owner may approve from a phone with no session open.
 
-**Fallback:** the sweep only reports, `main` keeps its merge queue, strict updates stay off; #404 carries it in its criteria. If only 8.8 to 8.10 are refused, A8 passes, Workflows write becomes the owner's choice at #389, and the sweep skips PRs whose own change or whose update holds a file under `.github/workflows/`, and says so.
+**Fallback:** the sweep only reports, `main` keeps its merge queue, strict updates stay off; #404, #598 and #590 carry it. If only 8.8 to 8.10 are refused, A8 passes, Workflows write becomes the owner's choice at #389, and the sweep skips PRs whose own change or whose update holds a file under `.github/workflows/`, and says so.
 
 **The longer way, when #572 is not merged or 8.12 shows that Gate drops the evidence:** then neither the owner's approval nor the second-agent review covers the synced head. Keep the finished sync, do not repeat it. For each landing: a session with another id posts a new comment review on the synced head, nobody pushes for 15 minutes, then the owner approves. X goes with R1 in part C. Y follows its own sync after 10.5, in an extra visit before part D. Record it as a finding for #572 and #404. It does not fail A8.
 

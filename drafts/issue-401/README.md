@@ -14,7 +14,8 @@ State: drafts, passed by Kimi after three rounds. No probe has run and nothing w
 | `a15/` | two workflows for the probe branch of #420 |
 
 - Rebuild `drill/setup.diff` on the real `main` of the practice repository after #396 and run the full suite there.
-- A15 needs only the claim of #420: no owner, no merge, no sitting.
+- **#420 is folded into #401 (D-127):** where these files give it its own session, PR or claim, read #401. A15 needs only the claim: no owner, no merge, no sitting.
+- Both records together have 380 lines: summarize raw output before a line is dropped.
 - **Where these files name #572 as the repair that keeps an approval across a sync, read #588** (D-109).
 - For #404: a merge with an empty message can still carry `Co-authored-by` lines, so its read-back must allow them.
 - For #389: if GitHub does not take the App as the source of a check, Commit statuses is the next permission to try. Step 0.4 shows it.

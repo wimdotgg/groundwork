@@ -26,6 +26,7 @@ Read your handover file, the live issue, the draft folder, then the spec clauses
 - No new task and no cut without asking: all open stages are full (12 sub-issues each), and #336, #337 and #338 have no place left.
 
 ## Building
+- Apply a saved patch with `git apply --index` and commit through `token.mjs exec`. Never `git am`: a patch made with `git format-patch` carries the local author, name and private address included. Before every push, check author AND committer of every new commit.
 - Base and target are `epic/334`. Merge it in, never rebase.
 - At least two commits: the failing tests, then the change. Show the failing run in the PR.
 - No test is deleted or weakened. Lines that quote suppression names (`eslint-disable` and similar) stay as they are, or `test-integrity` fails.
