@@ -2,17 +2,19 @@ import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { IssueTypeError, REQUIRED_HEADINGS, STANDALONE_TYPES, TITLE_TYPES, loadIssueFacts, normalizeIssueBody,
+import { ISSUE_TYPES, IssueTypeError, REQUIRED_HEADINGS, STANDALONE_TYPES, TITLE_TYPES, loadIssueFacts, normalizeIssueBody,
   parseConventionalTitle, resolveIssueType, validateIssueSyntax } from './lib/issue-model.mjs';
 import { adoptionStateOf, baselineRefusal, loadAdoption } from './lib/adoption.mjs';
 import { parseSections, templatePlaceholders } from './lib/markdown.mjs';
 import { GitHubError, apiPath, createClient, currentRepo, repoFromEnv } from './lib/github.mjs';
 import { loadConfig, repoRoot } from './lib/config.mjs';
 import { unmetReadiness } from './agent/next.mjs';
+import { pickUp } from './agent/pick-up.mjs';
 import { collectStatus, formatStatus, outageOf, unreachableStatus } from './human/status.mjs';
 import './agent/token.mjs';
 
-const USAGE = 'usage: gw.mjs start (--issue N [--type T] | --type T --size S|M --title TITLE --body-file PATH) | status [--json]';
+const PICK_UP_USAGE = 'usage: gw.mjs pick-up --issue N [--type T] [--size S|M] [--sections FILE] [--write --seen FINGERPRINT]';
+const USAGE = 'usage: gw.mjs start (--issue N [--type T] | --type T --size S|M --title TITLE --body-file PATH) | status [--json] | pick-up --issue N';
 const STATUS_USAGE = 'usage: gw.mjs status [--json]';
 const CHECK_USAGE = 'usage: gw.mjs check-issue --issue N [--type T]';
 const SETUP = 'see docs/setup.md';
@@ -237,12 +239,47 @@ async function status(argv, context) {
   return print(await unreachableStatus({ reason: `${reason}${setupHint(reason)}`, ...local }));
 }
 
+async function pickUpMain(argv, context) {
+  let values;
+  try {
+    const options = Object.fromEntries(['issue', 'type', 'size', 'sections', 'seen'].map((name) => [name, { type: 'string' }]));
+    values = parseArgs({ args: argv.slice(1), strict: true, allowPositionals: false, options: { ...options, write: { type: 'boolean' } } }).values;
+  } catch (error) {
+    return refuse(context, `${firstLine(error.message)} ${PICK_UP_USAGE}`);
+  }
+  const errors = [
+    !/^[1-9]\d*$/.test(values.issue ?? '') && '--issue must be a plain positive integer',
+    values.type && !ISSUE_TYPES.includes(values.type) && `type must be one of ${ISSUE_TYPES.join(', ')}`,
+    values.size && !['S', 'M'].includes(values.size) && 'size must be S or M',
+    values.write && !values.seen && '--write needs --seen with the fingerprint of the preview',
+  ].filter(Boolean);
+  if (errors.length > 0) return refuse(context, [...errors, PICK_UP_USAGE].join('\n'));
+  if (!context.env.GH_TOKEN) {
+    // The wrapped run starts in the repository root, so a relative file is resolved here.
+    const forwarded = values.sections ? [...argv, '--sections', path.resolve(values.sections)] : argv;
+    const result = await runWithToken(forwarded, context);
+    context.writeOut(redact(result.stdout, context.env));
+    const reason = redact(result.stderr, context.env);
+    context.writeErr(setupHint(reason) ? `${firstLine(reason)}${setupHint(reason)}\n` : reason);
+    return result.code;
+  }
+  const sectionsText = values.sections ? await readFile(values.sections, 'utf8') : undefined;
+  const request = { ...values, number: Number(values.issue), sectionsFile: values.sections, sectionsText };
+  const client = context.client ?? createClient({ env: context.env });
+  const repo = context.repo ?? await currentRepo(context.env);
+  const config = context.config ?? await loadConfig({ root: context.root });
+  const { code, text } = await pickUp(request, { client, repo, config, checkBody: observableErrors, claimCommand });
+  (code === 0 ? context.writeOut : context.writeErr)(`${redact(text, context.env)}\n`);
+  return code;
+}
+
 export async function main(options) {
   const { argv, env = process.env, root = repoRoot(import.meta.url) } = options;
   const context = { ...options, env, root, runWrapped: options.runWrapped ?? ((args) => runProcess(args, { env, root })),
     writeOut: options.stdout ?? ((text) => process.stdout.write(text)), writeErr: options.stderr ?? ((text) => process.stderr.write(text)) };
   if (['start', 'check-issue'].includes(argv[0])) return start(argv, context);
   if (argv[0] === 'status') return status(argv, context);
+  if (argv[0] === 'pick-up') return pickUpMain(argv, context);
   return refuse(context, USAGE);
 }
 
