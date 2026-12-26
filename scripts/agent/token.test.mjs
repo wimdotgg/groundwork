@@ -150,6 +150,7 @@ test('resolveRepository: accepts github.com origins and refuses the rest without
       'https://github.com/acme/repo', 'https://GitHub.com/acme/repo.git', 'https://github.com/acme/repo/',
       'https://user:s3cret@github.com/acme/repo.git/', 'git@github.com:acme/repo', 'git@github.com:acme/repo.git',
       'ssh://git@github.com/acme/repo', 'ssh://git@github.com:22/acme/repo.git', 'ssh://git@ssh.github.com:443/acme/repo.git',
+      'https://github.com:443/acme/repo.git', 'git@github.com:acme/repo.git/', 'ssh://git@github.com/acme/repo.git/', 'ssh://git@ssh.github.com:443/acme/repo/',
     ];
     for (const url of accepted) {
       git(checkout.root, 'config', 'remote.origin.url', url);
@@ -160,6 +161,7 @@ test('resolveRepository: accepts github.com origins and refuses the rest without
       'https://user:s3cret@gitlab.com/acme/repo', 'https://github.com/acme', 'https://github.com/acme/repo/extra', 'https://github.com/acme/repo?x=1',
       'https://github.com/acme/repo#x', 'https://github.com/acme/..', 'https://github.com/ac_me/repo', 'git@evil.test:acme/repo', 'git@github.com:/acme/repo',
       'ssh://git@ssh.github.com/acme/repo', 'ssh://git@github.com:443/acme/repo', 'ssh://s3cret@github.com/acme/repo',
+      'https://github.com:8443/acme/repo', 'https://github.com:443@evil.test/acme/repo', 'git@github.com:acme/repo//', 'ssh://git@github.com/acme/repo.git/extra',
     ];
     for (const url of refused) {
       git(checkout.root, 'config', 'remote.origin.url', url);
