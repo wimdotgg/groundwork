@@ -9,9 +9,9 @@ Owner gates are the dark boxes.
 ```mermaid
 flowchart TD
   G([Owner delegates a goal]):::gate --> P[Planner opens epic, sub-issues and plan PR]
-  P --> PM[Squash plan/E into epic/E]
-  PM --> A{{Owner reads merged plan and applies accepted}}:::gate
-  A --> L[Planner opens draft epic/E landing PR]
+  P --> A{{Owner approves the plan/E PR}}:::gate
+  A --> PM[Squash plan/E into epic/E]
+  PM --> L[Planner opens draft epic/E landing PR]
   L --> N[Workers: next.mjs, then claim.mjs]
   N --> D[Draft PR on issue/N]
   D --> C[Checkpoints, checks and advisory review]
@@ -82,7 +82,7 @@ Sections: planning [6.2](spec.md), worker loop [6.3](spec.md), PR contract [7](s
 
 ## Your touchpoints
 
-- Accept epics: read the merged `plan/E` PR, then apply the `accepted` label once the plan reads right. This authorizes their children; standalone tasks need no accepted Epic.
+- Approve Epic plans: read the open `plan/E` PR and approve it once it reads right. Its merge authorizes the children; standalone tasks need no plan. Until #389, also apply the `accepted` label to the Epic, because `PR metadata` still asks for it.
 - Answer `needs-decision` issues. The agent stops and waits (6.6).
 - Approve PRs to `main` that touch protected paths (CODEOWNERS, 9.4), and review those changes at each Epic landing.
 - Approve admin runs in the browser or the GitHub mobile app (section 12).

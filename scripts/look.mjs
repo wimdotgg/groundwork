@@ -61,6 +61,20 @@ async function readData(read, target) {
   return { releases, issues, pulls, secrets };
 }
 
+// A mapping for a label that the target does not have would hide that its issue type is missing.
+async function requireLabels(read, target, typeLabels) {
+  const given = Object.keys(typeLabels);
+  if (!given.length) return;
+  const labels = await readList('labels', read.list(`/repos/${target}/labels`), (label) => typeof label?.name === 'string');
+  // The lists part reports a denied label list.
+  if (labels.denied) return;
+  const names = new Set(labels.data.map(({ name }) => normalizeLabel(name)));
+  const missing = given.find((label) => !names.has(normalizeLabel(label)));
+  if (missing === undefined) return;
+  throw usageError('type-label', `the target has no label ${quote(missing)}`,
+    `use a label that exists at https://github.com/${target}/labels, or create it first`);
+}
+
 function inspectCore(target, { releases, issues, pulls, secrets }) {
   const web = `https://github.com/${target}`;
   const moveSecrets = `open ${web}/settings/secrets/actions and move every secret there to an environment restricted to main`;
@@ -100,6 +114,7 @@ const factRows = (repo, { releases, issues, pulls }) => [
 export async function look({ client, target, config, desired, typeLabels = {}, parts = PARTS }) {
   const read = readOnly(client);
   const repo = await readRepository(read, target);
+  await requireLabels(read, target, typeLabels);
   const data = await readData(read, target);
   const context = { read, target, config, desired, typeLabels, repo, lists: { issues: data.issues, pulls: data.pulls } };
   const results = [inspectCore(target, data), ...await inOrder(parts.map((part) => part(context)))];
