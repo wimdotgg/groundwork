@@ -5,6 +5,7 @@ const SINGLE_LINE_BREAK = /[\r\n\u2028\u2029]/;
 const INVISIBLE_CONTROLS = /[\p{Cf}\p{Bidi_Control}]/gu;
 const UNSAFE_WHITESPACE = /[\s\u0000-\u001f\u007f-\u009f]+/g;
 const FAILURE_FIELDS = ['kind', 'what', 'why', 'next', 'item'];
+const SENTENCES = ['what', 'why', 'next'];
 const MAIN_FAULT_NEXT = 'Report this Gate fault in an issue; the fix belongs in scripts/gate/main.mjs.';
 // Nobody listens to the re-run button of a check that an App posts, so every module asks for this instead.
 export const RERUN_STEP = 'Re-run Gate with the command it prints under its result, or re-run the gate-signal job from the Checks tab of this PR.';
@@ -63,7 +64,7 @@ export function createFailure(fields) {
     if (typeof value !== 'string' || value.trim() === '' || SINGLE_LINE_BREAK.test(value)) {
       throw new TypeError(`Failure ${field} must be a non-empty single-line string`);
     }
-    failure[field] = value;
+    failure[field] = SENTENCES.includes(field) && !/[.!?]$/.test(value) ? `${value}.` : value;
   }
   return Object.freeze(failure);
 }

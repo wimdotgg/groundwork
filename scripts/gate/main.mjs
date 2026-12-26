@@ -22,8 +22,8 @@ const RUN_ID = /^\d+$/;
 export function parseMode(value) {
   if ((value ?? '') === '') return 'off';
   if (MODES.includes(value)) return value;
-  const refusal = { what: `GATE_MODE holds the unknown value ${quote(value)}`, why: 'Gate runs only in a known mode.',
-    next: thenRerun(`Ask the owner to set the repository variable GATE_MODE to ${MODES.join(' or ')}, or to delete it to turn Gate off.`) };
+  const refusal = { what: `\`GATE_MODE\` holds the unknown value ${quote(value)}`, why: 'Gate runs only in a known mode.',
+    next: thenRerun(`Ask the owner to set the repository variable \`GATE_MODE\` to ${MODES.map(quote).join(' or ')}, or to delete it to turn Gate off.`) };
   throw Object.assign(new Error(`WHAT: ${refusal.what}. WHY: ${refusal.why} NEXT: ${refusal.next}`), { refusal });
 }
 

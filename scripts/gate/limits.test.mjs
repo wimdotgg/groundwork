@@ -165,7 +165,7 @@ test('deleted lines of a guarded file whose patch GitHub omitted cannot be verif
       const file = { ...lost, patch, ...change };
       const { failures } = judge(file);
       assert.equal(failures.length, 1, JSON.stringify(file));
-      assert.equal(failures[0].what, `Test integrity: \`${file.filename}: patch omitted by GitHub, cannot verify (+${file.additions} -${file.deletions}).\``);
+      assert.equal(failures[0].what, `Test integrity: \`${file.filename}: patch omitted by GitHub, cannot verify (+${file.additions} -${file.deletions}).\`.`);
       assert.match(failures[0].next, /^Split the change so that GitHub shows the patch/);
     }
     assert.equal(judge({ ...lost, patch }, { ...fixtures.exception, items: [lost.filename] }).conclusion, 'pass');

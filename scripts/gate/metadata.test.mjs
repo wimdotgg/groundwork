@@ -15,6 +15,8 @@ import { recordedExceptions } from './requirements.mjs';
 const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
 const cases = JSON.parse(await readFile(new URL('../ci/fixtures/pr-metadata.json', import.meta.url), 'utf8'));
 const config = await loadConfig({ root: configRoot });
+// Gate closes the texts of the old check with a full stop.
+const sentences = (errors) => errors.map((error) => (/[.!?]$/.test(error) ? error : `${error}.`));
 
 function epicNumbers(facts) {
   const numbers = new Set(facts.issue?.ancestors.filter((ancestor) => ancestor.type === 'Epic').map((ancestor) => ancestor.number));
@@ -62,7 +64,7 @@ test('AC1, AC6: all fixtures and BASES pairs match legacy and every error has a 
     assert.equal(gate.conclusion, legacy.conclusion, entry.description);
     const expectedErrors = entry.description === 'standalone: sub-issues -> fail'
       ? [...legacy.errors, 'Issue #5 has 1 sub-issues; grouping issues cannot be closed by a PR'] : legacy.errors;
-    assert.deepEqual(gate.failures.map((failure) => failure.what), expectedErrors, entry.description);
+    assert.deepEqual(gate.failures.map((failure) => failure.what), sentences(expectedErrors), entry.description);
     assert.deepEqual(gate.warnings, legacy.warnings, entry.description);
     assert.equal(gate.details, legacy.details, entry.description);
     assert.deepEqual(gate.actions, legacy.actions, entry.description);
@@ -74,7 +76,7 @@ test('AC1: errorToFailure fails closed without a PR URL and keeps unmatched erro
   const facts = withGate(structuredClone(BASES.standalone.facts));
   const failure = errorToFailure('Unmatched synthetic check failure', facts);
   assert.equal(failure.kind, 'metadata-error');
-  assert.equal(failure.what, 'Unmatched synthetic check failure');
+  assert.equal(failure.what, 'Unmatched synthetic check failure.');
   const fork = { ...facts, pr: { ...facts.pr, headRepo: 'fork/groundwork' } };
   assert.match(errorToFailure('`no-issue` must be re-applied after new commits or a reopen', fork).next, /that closes an issue with `Closes #N`/);
   assert.equal(errorToFailure('Issue #5 is not open', facts).item, facts.gate.issueUrl);
@@ -107,7 +109,7 @@ test('AC5: both evaluators judge every trailer case alike', () => {
     const legacy = evaluate(facts, config);
     const gate = evaluateMetadata(withGate(facts), config);
     assert.deepEqual([legacy.conclusion, gate.conclusion], [conclusion, conclusion], description);
-    assert.deepEqual(gate.failures.map((failure) => failure.what), legacy.errors, description);
+    assert.deepEqual(gate.failures.map((failure) => failure.what), sentences(legacy.errors), description);
     assert.equal(gate.details, legacy.details, description);
   }
 });
@@ -146,7 +148,7 @@ test('AC4: NEXT gives the acceptance repair for an Epic child and a parentless t
 // [error, kind, distinctive part of NEXT]
 const ERROR_CASES = [
   ['Repository ref could not be read', 'unreadable-fact', RERUN_STEP],
-  ['The event carries no pull request', 'missing-pr', 'pull_request event'],
+  ['The event carries no PR', 'missing-pr', '`pull_request` event'],
   ['no-issue does not apply to PRs from another repository', 'no-issue', 'from a branch in this repository that closes an issue'],
   ['`no-issue` must be re-applied after new commits or a reopen', 'no-issue', 'owner to re-apply'],
   ['no-issue predates the head commit; the owner must re-apply it after the latest push', 'no-issue', 'owner to re-apply'],
@@ -325,7 +327,7 @@ test('AC1: an open plan PR holds back children and the landing, never a sync', (
 
 test('AC1: a child of a closed Epic is told about the Epic', () => {
   const [failure] = evaluateMetadata(childFacts({ gate: { epicState: 'closed' } }), listed).failures;
-  assert.equal(failure.what, 'Epic #3 is not open');
+  assert.equal(failure.what, 'Epic #3 is not open.');
   assert.equal(failure.why, 'A closed Epic cannot accept work on its child issues.');
   assert.equal(failure.next, `Ask the owner to reopen Epic #3. ${RERUN_STEP}`);
   assert.equal(failure.item, 'https://github.com/wimdotgg/groundwork/issues/5');
@@ -345,7 +347,7 @@ test('AC2: lands epic/E needs a listed Epic and both owner exceptions', () => {
   for (const [granted, missing] of [['integrity', 'size'], ['size', 'integrity']]) {
     const result = evaluateMetadata(landingChild({ ownerExceptions: [granted] }), listed);
     assert.deepEqual(kinds(result), ['owner-exceptions'], missing);
-    assert.ok(result.failures[0].what.endsWith(`: ${missing}`), result.failures[0].what);
+    assert.ok(result.failures[0].what.endsWith(`: ${missing}.`), result.failures[0].what);
   }
 });
 

@@ -28,19 +28,27 @@ function unreadable(subject, item, next = RERUN_STEP) {
   return createFailure({
     kind: 'landing-unreadable',
     what: `Could not read ${subject}`,
-    why: 'a landing rule cannot pass on a fact that was not read',
+    why: 'A landing rule cannot pass on a fact that was not read.',
     next,
     item,
   });
 }
 
 const withoutTargets = (line) => line.replace(/\]\([^)]*\)/g, ']');
-/** What a SEEN line shows, without marks; '' for one with an autolink or a number that marks split, which gives no reason. */
-const plainText = (line) => (/<https?:|[#\d][[\]*_~`]+\d/i.test(withoutTargets(line)) ? '' : withoutTargets(line).replace(/[[\]*_~`]/g, ''));
+const AUTOLINK = /<(https?:\/\/[^\s<>]+)>/i;
+const MARKED_URL = new RegExp(AUTOLINK, 'gi');
+/** What a SEEN line shows, without marks; '' for one with a number that marks split, which gives no reason. A URL in <> has no marks. */
+function plainText(line) {
+  const parts = withoutTargets(line).split(AUTOLINK).map((text, index) => ({ text, isUrl: index % 2 === 1 }));
+  if (parts.some(({ text, isUrl }) => !isUrl && /<https?:|[#\d][[\]*_~`]+\d/i.test(text))) return '';
+  return parts.map(({ text, isUrl }) => (isUrl ? text : text.replace(/[[\]*_~`]/g, ''))).join('');
+}
 
 /** The Decisions lines as plan-lint reads them, each with `seen`: the same line of the body when a reader surely sees it, else ''. */
 function readDecisions(epicBody) {
-  const views = viewLines(normalizeIssueBody('Epic', epicBody));
+  // The views take a mark in a URL for markup. They also decide which exception lines of the owner count, so the marks go here.
+  const body = normalizeIssueBody('Epic', epicBody).replace(MARKED_URL, (url) => url.replace(/[*()@!]/g, '_'));
+  const views = viewLines(body);
   const headingUnseen = views.some(({ line, view }) => /^##[ \t]+Decisions\b/.test(line) && view !== SEEN && view !== CODE);
   const isTagged = ({ line, view }) => !headingUnseen && view === SEEN && /#\d/.test(line) && !NEXT_HEADING.test(line);
   const tagged = views.map((view, index) => view.line.replaceAll('\0', '') + (isTagged(view) ? `\0${index}` : ''));
@@ -65,7 +73,7 @@ function unsettledTaskFailure(task, { epic, decisions }) {
   return createFailure({
     kind: 'landing-open-task',
     what: `Task #${task.number} ${quote(task.title)} is ${status}`,
-    why: `main must never hold half of Epic #${epic}`,
+    why: `The main branch must never hold half of Epic #${epic}`,
     next: closed
       ? thenRerun(`Add ${reasonLine}.`)
       : thenRerun(thenPushed(`Finish #${task.number} and merge it into epic/${epic}, or close it as not planned and add ${reasonLine}.`)),
@@ -85,7 +93,7 @@ function issueFailures(issue, { epic, decisions }) {
 }
 
 function planFailure({ epic, next, ...fields }) {
-  const why = `the owner approved the plan, and the sub-issue links of #${epic} can change without the owner`;
+  const why = `The owner approved the plan, and the sub-issue links of #${epic} can change without the owner`;
   return createFailure({ kind: 'landing-plan-tasks', why, next: thenRerun(thenPushed(`${next}.`)), ...fields });
 }
 
@@ -154,7 +162,7 @@ function sectionFailure({ index, line, view, inSection, isHeading }, prUrl) {
   return createFailure({
     kind: 'landing-hidden-text',
     what: `Line ${index + 1} of the PR body ${problem}: ${quote(line)}`,
-    why: 'the squash commit on main must hold exactly what a reader of the rendered PR sees',
+    why: 'The squash commit on main must hold exactly what a reader of the rendered PR sees',
     next: `Edit line ${index + 1} of the PR body: ${fix}`,
     item: prUrl,
   });
@@ -166,7 +174,7 @@ function releaseNotesFailures({ pr, prUrl, template }) {
   const heading = views.findIndex(({ line }) => RAW_HEADING.test(line));
   const live = parseSections(pr.body).byName[RELEASE_NOTES] !== undefined;
   if (heading === -1 && !live) return [];
-  if (typeof template !== 'string') return [unreadable('the pull request template', prUrl)];
+  if (typeof template !== 'string') return [unreadable('the PR template', prUrl)];
   const { index, inSection } = findHiddenLine(views, new Set(template.split('\n').map((line) => line.trim()).filter(isCommentLine)));
   if (index === -1 && live && inSection) return [];
   const at = index === -1 ? heading : index;
