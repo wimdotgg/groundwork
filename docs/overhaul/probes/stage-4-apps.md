@@ -1,6 +1,6 @@
 # Stage 4A event-path probes
 
-**Status:** prepared; readings marked "pending" wait for one owner visit with three approvals. Times are UTC.
+**Status:** complete. A6 passed at the first try, A12 rests on evidence from the live release App, A17 on GitHub's documentation. Two points go to #401. The owner approved on 2026-12-26 from 07:15Z to 07:17Z; the probes ran from 07:19Z to 07:59Z. Times are UTC.
 
 This record belongs to #380 (A6, A12, A17). The approval probes A7 and A9 of #381 use the same visit and have their own record. An earlier plan with a test App, its key, a drill environment and a rules import was dropped on 2026-12-25 by the coordinating session under the owner's delegation.
 
@@ -139,11 +139,11 @@ Safety stop: if a page asks for anything else, or a check other than `PR metadat
 2. Fixture: `gh pr merge 53 --repo $REPO --auto --squash`, then `git -C "$DRILL" fetch origin` after the merge.
 3. Epic base: merge `origin/main` into `probe/380-gate-epic`, push, `gh pr create --repo $REPO --base epic/21 --head probe/380-gate-epic`. Missing signal: branch `probe/380-no-signal` from `origin/main`, `git rm .github/workflows/signal.yml`, push, `gh pr create --repo $REPO --base main --head probe/380-no-signal`. Neither is merged.
 4. Review event: `gh pr review 55 --repo $REPO --comment --body TEXT`; read `Gate` on the head.
-5. #381 on #55: `gh pr edit 55 --repo $REPO --base probe/380-base`, read, `--base main`, read. #55 is not merged: its approval, if it survives, is the spare for the last probe.
+5. #381 on #55, base change: `gh pr edit 55 --repo $REPO --base probe/380-base`, read, `--base main`, read. #55 is not merged: its approval, if it survives, is the spare for the last probe.
 6. #381 on #57: merge `origin/main` into `probe/380-update`, push, read. The push also shows `Gate` for `pull_request` on `main`.
 7. Merge group: `gh pr merge 66 --repo $REPO --auto --squash`; read signal and `Gate` on the group commit with `gh api repos/$REPO/commits/SHA/check-runs`.
-8. #381 on #57: branch `probe/380-sync` from its head, merge the new `origin/main`, push, PR into `probe/380-update`, `gh pr merge PR --repo $REPO --merge`, read. Then `gh pr merge 71 --repo $REPO --auto --squash`, the base change as in step 5, and last a pushed merge of `main` with a hidden edit; the record of #381 gives the order.
-9. Read steps 3's two PRs: `Gate` on the epic PR; no signal run and no `Gate` after 5 minutes on the other.
+8. #381 on #57: branch `probe/380-sync` from its head, merge the new `origin/main`, push, PR into `probe/380-update`, `gh pr merge PR --repo $REPO --merge`, read. Then `gh pr merge 71 --repo $REPO --auto --squash`, the base change as in step 5, and a pushed merge of `main` with a hidden edit; the record of #381 gives the order.
+9. Read the two PRs of step 3: `Gate` on the epic PR; no signal run and no `Gate` after 5 minutes on the other.
 10. Cleanup: `gh pr close` for every unmerged fixture PR, `gh issue close` for its issue. The judge stays on drill `main` until the #396 reseed removes it.
 
 ## A6: signal and judge
@@ -155,13 +155,19 @@ Safety stop: if a page asks for anything else, or a check other than `PR metadat
 | Signal on `pull_request`, base `epic/*` | Run on the PR head | Yes: run 51851407351 on `db0b09b2` (#64 into `epic/21`, closed unmerged), 21:35Z |
 | `GITHUB_TOKEN` with `checks: write` may post a named check | Check run by GitHub Actions | Yes: `Gate-rehearsal`, check run 160305922797 on `b23ea3c9`, from a push on a probe branch. It shows the write, not the judge path |
 | The PR copy gets no rights | Empty permissions | Yes: the log of run 51851302322 shows only `Metadata: read`. No secret exists in the drill for it to reach |
-| `Gate` after `pull_request`, base `main` | On the PR head, from the judge on `main` | pending |
-| `Gate` after `pull_request_review` | On the PR head | pending |
-| `Gate` after `merge_group` | On the merge group commit | pending |
-| `Gate` for a PR into `epic/*` | On the PR head | pending |
-| Signal file deleted | No signal run, no `Gate`, absence visible in the API | pending |
+| `Gate` after `pull_request`, base `main` | On the PR head, from the judge on `main` | Yes: check 160513425392 on `682f332c` (#57), signal 51916439198, judge 51916459104, 07:37Z. Again on `4742e1cd` and `75e10274` |
+| `Gate` after `pull_request_review` | On the PR head | Yes: check 160510095340 on `94c00b7f` (#55), signal 51915391720, judge 51915411016, 07:26Z. A dismissed review starts it too: check 160511214665, signal 51915704192, 07:30Z |
+| `Gate` after `merge_group` | On the merge group commit | Yes: check 160514051828 on `46783d9d` (#66), signal 51916630374, judge 51916649470, 07:38:55Z, before the merge at 07:39:24Z |
+| `Gate` for a PR into `epic/*` | On the PR head | Yes: check 160508571203 on `e1266ffb` (#72 into `epic/21`), signal 51914918438, judge 51914942076, 07:22Z |
+| Signal file deleted | No signal run, no `Gate`, absence visible in the API | Yes: #73 at `e3862e40`, opened 07:25Z; at 07:58Z the head had 15 checks, no signal run and no `Gate` |
 
-**Fallback:** if no signal starts, the owner allows `pull_request_target` for `signal.yml` once (**Settings -> Actions -> Policies**: policy `signal-target`, only `.github/workflows/signal.yml`, events `pull_request_target`, `pull_request_review`, `merge_group`) and the fallback version replaces the file. A second failure parks every dependent stage named in Context part 07. With the fallback in use, the missing signal is unproven and goes to #393. The readings above make the fallback unlikely.
+Every judge run started from drill `main` and wrote to the commit that `workflow_run.head_sha` named: the PR head, or the merge group commit.
+
+**A signal can be missing without a deletion.** `pull_request_review` runs the workflow from the PR's merge commit (`refs/pull/N/merge`). After #53 brought signal to `main`, GitHub had rebuilt that commit for #55 but not for #57, whose merge commit still had parent `86e7b1e1`. A comment review on #57 at 07:31Z therefore started no signal; the next push did. A PR that is open when the signal file reaches `main` can stay without `Gate` until it is updated. #388, #389 and #393 have to expect that.
+
+**Limit:** the judge was a stand-in with `GITHUB_TOKEN` that always passes. It proves the event path, not the keeper App and not a verdict.
+
+**Fallback, not used:** if no signal starts, the owner allows `pull_request_target` for `signal.yml` once (**Settings -> Actions -> Policies**: policy `signal-target`, only `.github/workflows/signal.yml`, events `pull_request_target`, `pull_request_review`, `merge_group`) and the fallback version replaces the file. A second failure parks every dependent stage named in Context part 07. With the fallback in use, the missing signal is unproven and goes to #393.
 
 ## A12: App and environment
 
@@ -191,4 +197,4 @@ Stop when an owner identity appears in agent hands, a secret appears in a log, a
 
 ## Cleanup state
 
-Closed unmerged: #58, #64, #68, #69. Merged into a probe branch only: #67. Open: #53, #55, #57, #66, #71 and issues #52, #54, #56, #65, #70. pending: the rest after the probes.
+Closed unmerged: #55, #57, #58, #64, #68, #69, #72 and #73, with issues #54 and #56. Merged into drill `main`: #53 (`66079c95`), #66 (`46783d9d`) and #71 (`24701b9e`), which closed issues #52, #65 and #70. Merged into a probe branch only: #67 and #74. The signal and the stand-in judge stay on drill `main`: the judge until the #396 reseed deletes it, the signal until later ordinary work. No App, key, environment or rule was created or changed for these probes.
