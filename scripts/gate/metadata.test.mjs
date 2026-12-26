@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../lib/config.mjs';
-import { evaluate } from '../ci/pr-metadata.mjs';
+import { LEGACY_POLICY, evaluate, evaluateWithPolicy } from '../ci/pr-metadata.mjs';
 import { BASES, factsFor, merge, quotedMajorCase, shaOnlyCase, trailerCases, withDefaults } from '../ci/pr-metadata.test.mjs';
 import { ERROR_ROWS, errorToFailure, evaluateMetadata, matchErrorRow } from './metadata.mjs';
 import { RERUN_STEP } from './guidance.mjs';
@@ -12,12 +12,35 @@ const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.
 const cases = JSON.parse(await readFile(new URL('../ci/fixtures/pr-metadata.json', import.meta.url), 'utf8'));
 const config = await loadConfig({ root: configRoot });
 
+function epicNumbers(facts) {
+  const numbers = new Set(facts.issue?.ancestors.filter((ancestor) => ancestor.type === 'Epic').map((ancestor) => ancestor.number));
+  if (facts.pair?.epic) numbers.add(facts.pair.epic);
+  const match = /^epic\/([1-9]\d*)$/.exec(facts.pr?.baseRef ?? '');
+  if (match) numbers.add(Number(match[1]));
+  return [...numbers];
+}
+
 function withGate(facts) {
   const repo = facts.repo || 'wimdotgg/groundwork';
-  return { ...facts, gate: {
+  const issue = facts.issue && facts.issue.subIssueCount == null ? { ...facts.issue, subIssueCount: 0 } : facts.issue;
+  return { ...facts, issue, gate: {
     prUrl: `https://github.com/${repo}/pull/${facts.pr?.number ?? 7}`,
     issueUrl: facts.issue ? `https://github.com/${repo}/issues/${facts.issue.number}` : null,
+    epicState: 'open', epicPlan: null, openEpicPrs: facts.pr?.baseRef?.startsWith('epic/') ? [99] : null,
+    epicBranchExists: facts.expectedBase?.startsWith('epic/') ?? false, ownerExceptions: [],
   } };
+}
+
+function childFacts({ ancestors = [{ number: 3, type: 'Epic', validLabels: ['accepted'], criterionIds: ['E1'] }],
+  baseRef = 'epic/3', touches = 'src', blockedBy = [], subIssueCount = 0, gate = {} } = {}) {
+  const facts = structuredClone(BASES.child.facts);
+  Object.assign(facts.pr, { baseRef, headRef: 'issue/5' });
+  Object.assign(facts.issue, { blockedBy, subIssueCount, ancestors });
+  facts.issue.body = facts.issue.body.replace('## Touches\nsrc', `## Touches\n${touches}`);
+  facts.expectedBase = baseRef;
+  return { ...facts, gate: { prUrl: 'https://github.com/wimdotgg/groundwork/pull/7',
+    issueUrl: 'https://github.com/wimdotgg/groundwork/issues/5', epicState: 'open', epicPlan: null,
+    openEpicPrs: null, epicBranchExists: true, ownerExceptions: [], ...gate } };
 }
 
 test('AC1, AC6: all fixtures and BASES pairs match legacy and every error has a row', async () => {
@@ -29,14 +52,16 @@ test('AC1, AC6: all fixtures and BASES pairs match legacy and every error has a 
     const entry = raw.base ? merge(structuredClone(BASES[raw.base]), { ...raw.overrides, description: raw.description }) : raw;
     const facts = await factsFor(structuredClone(entry));
     const legacy = evaluate(facts, config);
-    const gate = evaluateMetadata(withGate(facts), config);
+    const gate = evaluateMetadata(withGate(facts), { ...config, legacyEpics: epicNumbers(facts) });
     assert.equal(gate.name, 'metadata', entry.description);
     assert.equal(gate.conclusion, legacy.conclusion, entry.description);
-    assert.deepEqual(gate.failures.map((failure) => failure.what), legacy.errors, entry.description);
+    const expectedErrors = entry.description === 'standalone: sub-issues -> fail'
+      ? [...legacy.errors, 'Issue #5 has 1 sub-issues; grouping issues cannot be closed by a PR'] : legacy.errors;
+    assert.deepEqual(gate.failures.map((failure) => failure.what), expectedErrors, entry.description);
     assert.deepEqual(gate.warnings, legacy.warnings, entry.description);
     assert.equal(gate.details, legacy.details, entry.description);
     assert.deepEqual(gate.actions, legacy.actions, entry.description);
-    for (const error of legacy.errors) assert.ok(matchErrorRow(error), `unmatched error in ${entry.description}: ${error}`);
+    for (const error of expectedErrors) assert.ok(matchErrorRow(error), `unmatched error in ${entry.description}: ${error}`);
   }
 });
 
@@ -85,7 +110,7 @@ test('AC5: both evaluators judge every trailer case alike', () => {
 test('AC4: NEXT gives the acceptance repair for an Epic child and a parentless task', async () => {
   const child = await factsFor(structuredClone(BASES.child));
   child.issue.ancestors[0].validLabels = [];
-  const childFailure = evaluateMetadata(withGate(child), config).failures.find((failure) => failure.kind === 'issue-acceptance');
+  const childFailure = evaluateMetadata(withGate(child), { ...config, legacyEpics: [3] }).failures.find((failure) => failure.kind === 'issue-acceptance');
   assert.match(childFailure.next, /owner to apply the accepted label to Epic #3/);
 
   const standalone = await factsFor(structuredClone(BASES.standalone));
@@ -165,16 +190,165 @@ const ERROR_CASES = [
   ['Epic #3 was authored by `x`', 'epic-author', 'recreate the Epic'],
   ['Epic #3 needs its own valid accepted label, applied by the owner', 'epic-acceptance', 'accepted label to Epic #3'],
   ['Epic #3 body is invalid: `x`', 'epic-body', 'Edit Epic #3'],
+  ['Epic #3 is not open', 'epic-closed', 'reopen Epic #3'],
+  ['Epic #3 has no owner-approved plan', 'epic-plan', 'approve and merge plan/3'],
+  ['Epic #3 has open plan PR #12', 'epic-plan', "Finish plan PR #12: get the owner's approval and merge it into epic/3. Re-run"],
+  ['Base epic/3 has no open epic/3 or plan/3 PR', 'open-epic-prs', 'draft landing or plan PR'],
+  ['Landing PR #7 is missing recorded owner exceptions: size', 'owner-exceptions', 'the line `size-exception: LINES/FILES` and a line `integrity-exception: PATH` for every refused file; the size and integrity refusals of the same Gate result give the exact values'],
+  ['Issue #5 has 2 sub-issues; grouping issues cannot be closed by a PR', 'grouping-issue', 'one leaf sub-issue'],
 ];
 
 test('AC4: every error form reaches its own kind and repair', () => {
   for (const [error, kind, next] of ERROR_CASES) {
     const facts = withGate(structuredClone(BASES.standalone.facts));
     facts.pair = { kind: 'plan', epic: 3 };
+    facts.gate.epicPlan = { epic: 3, approved: true, openPlanPr: 12 };
     if (kind === 'base-branch') delete facts.pair;
     const failure = errorToFailure(error, facts);
     assert.equal(failure.kind, kind, error);
     assert.ok(failure.next.includes(next), `${error}: ${failure.next}`);
   }
   assert.equal(new Set(ERROR_CASES.map(([error]) => matchErrorRow(error))).size, ERROR_ROWS.length);
+});
+
+test('AC1: Epic state fails closed; listed Epics use accepted', () => {
+  assert.equal(evaluateMetadata(childFacts(), listed).conclusion, 'pass');
+  for (const epicState of [null, undefined]) {
+    const result = evaluateMetadata(childFacts({ gate: { epicState } }), listed);
+    assert.equal(result.conclusion, 'fail', String(epicState));
+    assert.equal(result.failures[0].next, RERUN_STEP);
+  }
+  assert.equal(evaluateMetadata(childFacts({ ancestors: [{ number: 3, type: 'Epic', validLabels: [], criterionIds: ['E1'] }] }), listed).conclusion, 'fail');
+});
+
+test('AC2: legacy branch bases and the visible lands epic/E exception produce landing', () => {
+  assert.equal(evaluateMetadata(childFacts({ baseRef: 'main', gate: { epicBranchExists: false } }), listed).conclusion, 'pass');
+  const wrongBase = evaluateMetadata(childFacts({ baseRef: 'main' }), listed);
+  assert.match(wrongBase.failures.find((failure) => failure.kind === 'base-branch').next, /--base epic\/3/);
+
+  const landingFacts = childFacts({ baseRef: 'main', touches: '- docs/x.md\n- lands epic/3',
+    ancestors: [{ number: 4, type: 'Feature', validLabels: [] }, { number: 3, type: 'Epic', validLabels: ['accepted'], criterionIds: ['E1'] }],
+    gate: { ownerExceptions: ['size', 'integrity'] } });
+  const landing = evaluateMetadata(landingFacts, listed);
+  assert.equal(landing.conclusion, 'pass');
+  assert.deepEqual(landing.landing, { epic: 3, task: 5 });
+  const hidden = evaluateMetadata(childFacts({ baseRef: 'main', touches: '<!-- lands epic/3 -->', gate: { ownerExceptions: ['size', 'integrity'] } }), listed);
+  assert.equal(hidden.landing, null);
+});
+
+test('AC3: only an unlisted Epic base needs an open epic or plan PR', () => {
+  assert.equal(evaluateMetadata(childFacts({ gate: { openEpicPrs: [] } }), listed).conclusion, 'pass');
+  assert.deepEqual(kinds(evaluateMetadata(planned({ openEpicPrs: [] }), unlisted)), ['open-epic-prs']);
+  assert.equal(evaluateMetadata(planned({ openEpicPrs: [12] }), unlisted).conclusion, 'pass');
+  const planPr = pairWithPlan('plan');
+  planPr.gate.openEpicPrs = [];
+  assert.deepEqual(kinds(evaluateMetadata(planPr, unlisted)), []);
+});
+
+test('AC4: grouping issues and unread sub-issue counts are refused', () => {
+  assert.deepEqual(kinds(evaluateMetadata(childFacts({ subIssueCount: 2 }), listed)), ['grouping-issue']);
+  for (const subIssueCount of [null, -1]) {
+    assert.deepEqual(kinds(evaluateMetadata(childFacts({ subIssueCount }), listed)), ['unreadable-fact'], String(subIssueCount));
+  }
+  const otherHead = childFacts({ subIssueCount: 2 });
+  otherHead.pr.headRef = 'feature';
+  assert.deepEqual(kinds(evaluateMetadata(otherHead, listed)), ['branch-name']);
+});
+
+const listed = { ...config, legacyEpics: [3] };
+const unlisted = { ...config, legacyEpics: [] };
+const plan = (overrides) => ({ epic: 3, approved: true, openPlanPr: null, ...overrides });
+const planned = (gate) => childFacts({ gate: { epicPlan: plan(), openEpicPrs: [10], ...gate } });
+const pairWithPlan = (kind, overrides) => {
+  const facts = withGate(structuredClone(BASES[kind].facts));
+  facts.gate.epicPlan = plan(overrides);
+  return facts;
+};
+const landingChild = (gate, touches = '- lands epic/3') => childFacts({ baseRef: 'main', touches, gate });
+const kinds = (result) => result.failures.map((failure) => failure.kind);
+
+test('AC1: every unread or unapproved fact refuses', () => {
+  const unread = ['unreadable-fact'];
+  for (const [description, facts, rules, expected] of [
+    ['sync without an approved plan', pairWithPlan('sync', { approved: false }), unlisted, ['epic-plan']],
+    ['epic head without an approved plan', pairWithPlan('landing', { approved: false }), unlisted, ['epic-plan']],
+    ['unread epicBranchExists', childFacts({ gate: { epicBranchExists: null } }), listed, unread],
+    ['unread openEpicPrs', planned({ openEpicPrs: null }), unlisted, unread],
+    ['zero in openEpicPrs', planned({ openEpicPrs: [10, 0] }), unlisted, unread],
+    ['text in openEpicPrs', planned({ openEpicPrs: ['10'] }), unlisted, unread],
+    ['unread approved', planned({ epicPlan: plan({ approved: null }) }), unlisted, unread],
+    ['plan of another Epic', planned({ epicPlan: plan({ epic: 4 }) }), unlisted, unread],
+    ['text openPlanPr', planned({ epicPlan: plan({ openPlanPr: '12' }) }), unlisted, unread],
+    ['zero openPlanPr', planned({ epicPlan: plan({ openPlanPr: 0 }) }), unlisted, unread],
+    ['unread ownerExceptions', landingChild({ ownerExceptions: null }), listed, unread],
+  ]) {
+    const result = evaluateMetadata(facts, rules);
+    assert.equal(result.conclusion, 'fail', description);
+    assert.deepEqual(kinds(result), expected, description);
+  }
+});
+
+test('AC1: an open plan PR holds back children and the landing, never a sync', () => {
+  for (const [overrides, expected] of [
+    [{ openPlanPr: 12 }, { child: 'fail', landing: 'fail', sync: 'pass' }],
+    [{ approved: false }, { child: 'fail', landing: 'fail', sync: 'fail' }],
+  ]) {
+    const results = {
+      child: evaluateMetadata(planned({ epicPlan: plan(overrides) }), unlisted),
+      landing: evaluateMetadata(pairWithPlan('landing', overrides), unlisted),
+      sync: evaluateMetadata(pairWithPlan('sync', overrides), unlisted),
+    };
+    for (const [kind, result] of Object.entries(results)) {
+      assert.deepEqual(kinds(result), expected[kind] === 'fail' ? ['epic-plan'] : [], kind);
+    }
+  }
+});
+
+test('AC1: a child of a closed Epic is told about the Epic', () => {
+  const [failure] = evaluateMetadata(childFacts({ gate: { epicState: 'closed' } }), listed).failures;
+  assert.equal(failure.what, 'Epic #3 is not open');
+  assert.equal(failure.why, 'A closed Epic cannot accept work on its child issues.');
+  assert.equal(failure.next, `Ask the owner to reopen Epic #3. ${RERUN_STEP}`);
+  assert.equal(failure.item, 'https://github.com/wimdotgg/groundwork/issues/5');
+});
+
+test('AC1: a label by the wrong actor does not count, and a nested ancestor does', () => {
+  const epicAncestor = { number: 3, type: 'Epic', labels: ['accepted'], validLabels: [], criterionIds: ['E1'] };
+  assert.deepEqual(kinds(evaluateMetadata(childFacts({ ancestors: [epicAncestor] }), listed)), ['issue-acceptance']);
+  const nested = [{ number: 4, type: 'Feature', validLabels: [] }, { ...epicAncestor, validLabels: ['accepted'] }];
+  assert.equal(evaluateMetadata(childFacts({ ancestors: nested }), listed).conclusion, 'pass');
+});
+
+test('AC2: lands epic/E needs a listed Epic and both owner exceptions', () => {
+  const both = { epicPlan: plan(), ownerExceptions: ['size', 'integrity'] };
+  const refused = evaluateMetadata(landingChild(both), unlisted);
+  assert.deepEqual([kinds(refused), refused.landing], [['base-branch'], null]);
+  for (const [granted, missing] of [['integrity', 'size'], ['size', 'integrity']]) {
+    const result = evaluateMetadata(landingChild({ ownerExceptions: [granted] }), listed);
+    assert.deepEqual(kinds(result), ['owner-exceptions'], missing);
+    assert.ok(result.failures[0].what.endsWith(`: ${missing}`), result.failures[0].what);
+  }
+});
+
+test('AC2: only base main and head issue/L give a landing, also for a blocked or closed L', () => {
+  for (const [part, change, expected, landing] of [
+    ['issue', { blockedBy: [{ number: 9, state: 'open' }] }, ['issue-blocked'], { epic: 3, task: 5 }],
+    ['issue', { state: 'closed' }, ['issue-closed'], { epic: 3, task: 5 }],
+    ['pr', { baseRef: 'dev' }, ['base-branch'], null],
+    ['pr', { baseRef: 'epic/3' }, [], null],
+    ['pr', { headRef: 'issue/6' }, ['base-branch', 'branch-name'], null],
+  ]) {
+    const facts = landingChild({ ownerExceptions: ['size', 'integrity'] });
+    Object.assign(facts[part], change);
+    const result = evaluateMetadata(facts, listed);
+    assert.deepEqual([kinds(result), result.landing], [expected, landing], JSON.stringify(change));
+  }
+});
+
+test('AC5: the old check keeps its policy, and no caller gets it by default', () => {
+  const facts = structuredClone(BASES.standalone.facts);
+  for (const input of [facts, { eventName: 'merge_group' }]) {
+    assert.throws(() => evaluateWithPolicy(input, config), TypeError);
+  }
+  assert.deepEqual(evaluateWithPolicy(facts, config, LEGACY_POLICY), evaluate(facts, config));
 });
