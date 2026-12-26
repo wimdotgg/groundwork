@@ -198,8 +198,8 @@ const ERROR_CASES = [
   ['Base epic/3 has no open epic/3 or plan/3 PR', 'open-epic-prs', 'draft landing or plan PR'],
   ['Landing PR #7 is missing recorded owner exceptions: size', 'owner-exceptions', 'the line `size-exception: LINES/FILES` and a line `integrity-exception: PATH` for every refused file; the size and integrity refusals of the same Gate result give the exact values'],
   ['Issue #5 has 2 sub-issues; grouping issues cannot be closed by a PR', 'grouping-issue', 'one leaf sub-issue'],
-  ['Issue #5 is in the adoption baseline', 'issue-baselined', '"pickedUp"'],
-  ['Epic #3 is in the adoption baseline', 'epic-baselined', '"pickedUp"'],
+  ['Issue #5 is in the adoption baseline', 'issue-baselined', 'pick-up --issue'],
+  ['Epic #3 is in the adoption baseline', 'epic-baselined', 'pick-up --issue'],
 ];
 
 test('AC4: every error form reaches its own kind and repair', () => {
@@ -389,10 +389,11 @@ test('#537 AC5: a baselined issue or Epic approves nothing, exempt or not, and o
 });
 
 const ok = (data) => ({ status: 200, data });
-function taskRoutes(parent) {
+const MARKED = () => `<!-- groundwork:picked-up -->\n${BASES.standalone.facts.issue.body}`;
+function taskRoutes(parent, overrides = {}) {
   const base = '/repos/wimdotgg/groundwork', own = `${base}/issues/5`, absent = { status: 404, data: {} };
-  const task = { number: 5, created_at: '2026-01-01T00:00:00Z', type: { name: 'Feature' }, state: 'open', user: { login: 'wianvdm' }, body: BASES.standalone.facts.issue.body,
-    labels: [{ name: 'size:L' }], sub_issues_summary: { total: 0 } };
+  const task = { number: 5, created_at: '2026-01-01T00:00:00Z', type: { name: 'Feature' }, state: 'open', user: { login: 'wianvdm' }, body: MARKED(),
+    labels: [{ name: 'size:L' }], sub_issues_summary: { total: 0 }, ...overrides };
   return {
     [`GET ${own}`]: ok(task), [`GET ${own}/timeline?per_page=100`]: ok([]), [`GET ${own}/dependencies/blocked_by?per_page=100`]: ok([]),
     [`GET ${own}/parent`]: parent ? ok({ ...parent, repository_url: `https://api.github.com${base}` }) : absent,
@@ -403,15 +404,19 @@ function taskRoutes(parent) {
 }
 
 test('#537 AC4: a picked-up task with a parent fails exactly as the same parentless task does', async () => {
-  const judge = async (parent, adoption) => {
+  const judge = async (parent, adoption, overrides) => {
     const target = { owner: 'wimdotgg', repo: 'groundwork', number: 5 };
-    const issue = await loadIssueFacts(createFixtureClient(taskRoutes(parent)), target, { config, adoption });
+    const issue = await loadIssueFacts(createFixtureClient(taskRoutes(parent, overrides)), target, { config, adoption });
     const facts = withGate(structuredClone(BASES.standalone.facts));
     facts.pr.body = facts.pr.body.replace('## Evidence', '## Removed');
     return evaluateMetadata({ ...facts, issue }, config).failures;
   };
-  const adoption = { adopted: true, adoptedAt: Date.parse('2026-02-01T00:00:00Z'), baselined: new Set([4]), pickedUp: new Set([5]) };
+  const adoption = { adopted: true, adoptedAt: Date.parse('2026-02-01T00:00:00Z'), baselined: new Set([4, 5]) };
   const picked = await judge({ number: 4, type: { name: 'Feature' } }, adoption);
   assert.deepEqual(picked, await judge(null));
   assert.deepEqual(['evidence', 'issue-acceptance'].filter((kind) => !picked.some((failure) => failure.kind === kind)), []);
+  const unmarked = await judge(null, adoption, { body: BASES.standalone.facts.issue.body });
+  assert.match(unmarked.find((failure) => failure.kind === 'issue-baselined').next, /pick-up --issue/);
+  const broken = await judge(null, adoption, { body: `<!-- groundwork:picked-up -->\nold text`, user: { login: 'stranger' } });
+  assert.deepEqual(['issue-body', 'issue-author'].filter((kind) => !broken.some((failure) => failure.kind === kind)), []);
 });

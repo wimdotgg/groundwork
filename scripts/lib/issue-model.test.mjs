@@ -1040,9 +1040,9 @@ test('#398 AC2: the nearest Epic decides, by label when listed and by plan when 
   assert.deepEqual([status(own), status({ ...own, ...plan(8) })], ['proposed', 'ready']);
 });
 
-const adoptionOf = (baselined, pickedUp = [], adoptedAt = '2026-02-01T00:00:00Z') => (
-  { adopted: true, adoptedAt: Date.parse(adoptedAt), baselined: new Set(baselined), pickedUp: new Set(pickedUp) }
-);
+const adoptionOf = (baselined, adoptedAt = '2026-02-01T00:00:00Z') => ({ adopted: true, adoptedAt: Date.parse(adoptedAt), baselined: new Set(baselined) });
+const MARK = '<!-- groundwork:picked-up -->';
+const marked = { [`GET ${REPO}/issues/5`]: found(issueData({ body: `${MARK}\nbody` })) };
 const parentRoutes = (type, labels = []) => ({
   [`GET ${REPO}/issues/5/parent`]: found(issueData({ number: 1, type: { name: type }, labels: labels.map((name) => ({ name })) })),
   [`GET ${REPO}/issues/1/timeline?per_page=100`]: found(labels.map((name) => labeledBy(name, 'Owner1'))),
@@ -1053,22 +1053,24 @@ const loadAdopted = (adoption, overrides, config = loadConfig) => loadIssueFacts
 );
 
 test('#537 AC3, AC4, AC5: loading gives a picked-up issue its standalone chain, and asks no repair of a baselined one', async () => {
-  const picked = await loadAdopted(adoptionOf([1], [5]), parentRoutes('Feature'));
+  const picked = await loadAdopted(adoptionOf([1, 5]), { ...parentRoutes('Feature'), ...marked });
   assert.deepEqual([picked.adoption, picked.ancestors], ['picked-up', []]);
   assert.deepEqual(picked.retainedAncestors.map((ancestor) => [ancestor.number, ancestor.baselined]), [[1, true]]);
   const plain = await loadAdopted(adoptionOf([]), parentRoutes('Feature'));
   assert.deepEqual([plain.ancestors.length, 'adoption' in plain, 'retainedAncestors' in plain], [1, false, false]);
-  const underEpic = await loadAdopted(adoptionOf([], [5]), parentRoutes('Epic'));
+  const unlisted = await loadAdopted(adoptionOf([1]), { ...parentRoutes('Feature'), ...marked });
+  assert.deepEqual(['adoption' in unlisted, unlisted.ancestors.length], [false, 1]);
+  const underEpic = await loadAdopted(adoptionOf([5]), { ...parentRoutes('Epic'), ...marked });
   assert.deepEqual([underEpic.ancestors.map((ancestor) => ancestor.number), 'retainedAncestors' in underEpic], [[1], false]);
   assert.deepEqual(deriveStatus(underEpic, { config, now: NOW }), { status: 'proposed', reason: 'no accepted ancestor' });
   const early = '2025-12-01T00:00:00Z';
-  for (const adoption of [adoptionOf([5, 1], [], early), adoptionOf([1], [5], early)]) {
-    const loaded = await loadAdopted(adoption, parentRoutes('Feature'));
+  for (const overrides of [{}, marked]) {
+    const loaded = await loadAdopted(adoptionOf([5, 1], early), { ...parentRoutes('Feature'), ...overrides });
     assert.deepEqual(['adoption' in loaded, loaded.ancestors.map((ancestor) => [ancestor.number, 'baselined' in ancestor])], [false, [[1, false]]]);
   }
   // No plan route is served: a plan read would fail the load.
-  const unlisted = await loadAdopted(adoptionOf([1]), parentRoutes('Epic', ['accepted']), { ...loadConfig, legacyEpics: [] });
-  assert.equal('epicPlan' in unlisted, false);
+  const unplanned = await loadAdopted(adoptionOf([1]), parentRoutes('Epic', ['accepted']), { ...loadConfig, legacyEpics: [] });
+  assert.equal('epicPlan' in unplanned, false);
   const mapped = { ...loadConfig, issueTypeLabels: { 'type:feature': 'Feature' } };
   const task = { [`GET ${REPO}/issues/5`]: found(issueData({ type: { name: 'Task' } })) };
   const loaded = await loadAdopted(adoptionOf([5]), task, mapped);
@@ -1078,10 +1080,10 @@ test('#537 AC3, AC4, AC5: loading gives a picked-up issue its standalone chain, 
 
 test('#414 AC2: a baselined issue or Epic is never accepted', async () => {
   const under = await loadAdopted(adoptionOf([1]), parentRoutes('Epic', ['accepted']));
-  assert.match(deriveStatus(under, { config, now: NOW }).reason, /^Epic #1 is in the adoption baseline.*"pickedUp"/);
+  assert.match(deriveStatus(under, { config, now: NOW }).reason, /^Epic #1 is in the adoption baseline.*pick-up --issue N/);
   const own = deriveStatus(await loadAdopted(adoptionOf([5]), {}), { config, now: NOW });
   assert.equal(own.status, 'proposed');
-  assert.match(own.reason, /adoption baseline.*"pickedUp"/);
+  assert.match(own.reason, /adoption baseline.*pick-up --issue N/);
 });
 
 const FILLED = {
@@ -1103,15 +1105,42 @@ test('#414 AC5: wrapping keeps the original as the end and shows every required 
     const wrapped = wrapOriginalBody({ type, original, sections: FILLED });
     assert.ok(wrapped.endsWith(original), `${type}: ${name}`);
     const above = wrapped.slice(0, wrapped.length - original.length).trimEnd();
-    assert.ok(wrapped === original || above.endsWith('## Original text'), `${type}: ${name}`);
+    assert.ok(wrapped.startsWith(MARK) && (above === MARK || above.endsWith('## Original text')), `${type}: ${name}`);
     assert.deepEqual(validateIssueSyntax({ type, body: wrapped }), { ok: true, errors: [] }, `${type}: ${name}`);
     const shown = new Set(parseSections(wrapOriginalBody({ type, original })).sections.map((section) => section.name));
     assert.deepEqual(REQUIRED_HEADINGS[type].filter((heading) => !shown.has(heading)), [], `${type}: ${name}`);
   }
 });
 
-test('#414 AC5: complete form output is unchanged, and a CRLF body stays CRLF', () => {
+test('#414 AC5: complete form output only gets the marker, a marked body nothing, and a CRLF body stays CRLF', () => {
   const form = REQUIRED_HEADINGS.Feature.map((heading) => `### ${heading}\n\n${FILLED[heading]}\n`).join('\n');
-  assert.equal(wrapOriginalBody({ type: 'Feature', original: form }), form);
+  assert.equal(wrapOriginalBody({ type: 'Feature', original: form }), `${MARK}\n${form}`);
+  assert.equal(wrapOriginalBody({ type: 'Feature', original: `${MARK}\nx` }), `${MARK}\nx`);
   assert.doesNotMatch(wrapOriginalBody({ type: 'Feature', original: ORIGINALS.CRLF, sections: { Scope: 'a\nb' } }), /(?<!\r)\n/);
+});
+
+const OLD_TEXTS = {
+  'a required heading': '## Scope\nold\n', 'a heading twice': '## Scope\na\n\n## Scope\nb\n', 'criteria without ids': '## Acceptance criteria\n- [ ] it works\n',
+  'an open comment': 'text\n<!-- todo\n', 'an open fence': '```sh\nnpm test\n', 'its own Original text': '## Original text\nearlier\n',
+  CRLF: '## Scope\r\nold\r\n\r\n## Original text\r\n', 'headings below its own Original text': `## Original text\n\n${Object.entries(FILLED).map(([name, value]) => `## ${name}\n${value}\n`).join('')}`,
+};
+
+test('#573 AC4: whatever the old text holds, the wrapped body is valid for every type and ends with it', () => {
+  const pairs = Object.keys(REQUIRED_HEADINGS).flatMap((type) => Object.entries(OLD_TEXTS).map(([name, original]) => ({ type, name, original })));
+  for (const { type, name, original } of pairs) {
+    const wrapped = wrapOriginalBody({ type, original, sections: FILLED });
+    assert.deepEqual(validateIssueSyntax({ type, body: wrapped }), { ok: true, errors: [] }, `${type}: ${name}`);
+    assert.ok(wrapped.startsWith(MARK) && wrapped.endsWith(original), `${type}: ${name}`);
+  }
+});
+
+test('#573 AC4: only the text above ## Original text counts, and only in a marked body', () => {
+  const wrapped = wrapOriginalBody({ type: 'Feature', original: '## Touches\nold/path\n', sections: FILLED });
+  assert.equal(parseSections(model.normalizeIssueBody('Feature', wrapped)).byName.Touches, 't');
+  const unmarked = '## Scope\na\n## Original text\n## Scope\nb\n';
+  assert.equal(model.normalizeIssueBody('Feature', unmarked), unmarked);
+  const cut = model.normalizeIssueBody('Feature', `${MARK}\r\n## Scope\r\na\r\n## Original text\r\n## Scope\r\nb`);
+  assert.equal(cut, `${MARK}\r\n## Scope\r\na\r\n`);
+  const stricter = wrapOriginalBody({ type: 'Feature', original: 'x', passes: () => true });
+  assert.equal(stricter, `${MARK}\nx`);
 });

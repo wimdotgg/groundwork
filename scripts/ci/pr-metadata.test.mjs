@@ -555,7 +555,7 @@ test('#537 AC2, AC5: collect reads the baseline from its own checkout, refuses a
   t.after(() => rm(at, { recursive: true, force: true }));
   await cp(path.join(root, '.github', 'groundwork'), path.join(at, '.github', 'groundwork'), { recursive: true });
   const manifest = path.join(at, '.github', 'groundwork', 'adoption.json');
-  const listing = (number) => writeFile(manifest, `{"schemaVersion":1,"adoptedAt":"2026-02-01T00:00:00Z","issues":[{"number":${number}}],"pickedUp":[]}`);
+  const listing = (number) => writeFile(manifest, `{"schemaVersion":1,"adoptedAt":"2026-02-01T00:00:00Z","issues":[{"number":${number}}]}`);
   await listing(3);
   assert.equal((await pairCollect('plan', 'same', {}, at)).facts.pair.issue.adoption, 'baselined');
   // Two closing references load no issue, so an exempt PR is judged on the listed numbers.

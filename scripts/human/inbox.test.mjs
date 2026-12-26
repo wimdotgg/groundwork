@@ -34,6 +34,7 @@ const alertTitle = (number) => `\`\`\`untrusted github-actions[bot]\n#${number} 
 function inboxClient(overrides = {}, options = {}) {
   const ok = (data) => ({ status: 200, data });
   return createFixtureClient({
+    [`GET ${BASE}/contents/.github%2Fgroundwork%2Fadoption.json`]: { status: 404, data: {} },
     [`GET ${BASE}/issues?per_page=100&state=open`]: ok([]),
     [`GET ${BASE}/pulls?per_page=100&state=open`]: ok([]),
     [`GET ${BASE}/actions/runs?per_page=100&status=waiting`]: ok({ total_count: 0, workflow_runs: [] }),
@@ -204,6 +205,7 @@ function orphanClient(openPulls = [], options = {}) {
       number: 960, state: 'closed', draft: true, head: { ref: 'issue/60', repo: { full_name: 'wimdotgg/groundwork' } }, created_at: LONG_AGO, body: '',
     }] },
     [`GET ${BASE}/issues/960/comments?per_page=100`]: { status: 200, data: [] },
+    ...options.routes,
   };
   for (const openPull of openPulls) {
     routes[`GET ${BASE}/pulls/${openPull.number}/files?per_page=100`] = { status: 200, data: [] };
@@ -508,4 +510,28 @@ test('#398 AC5: an unlisted Epic is listed with its plan step, a listed one by i
     if (step) assert.match(items[1].detail, step);
     assert.ok(others.every((section) => section.items.length === 0 && !section.unreadable));
   }
+});
+
+test('#573 AC3: a baselined Epic waits for nobody, and the branch of a baselined issue is not listed for deletion', async () => {
+  const manifest = JSON.stringify({ schemaVersion: 1, adoptedAt: '2026-02-01T00:00:00Z', issues: [{ number: 60 }, { number: 70 }] });
+  const contents = { status: 200, data: { encoding: 'base64', content: Buffer.from(manifest).toString('base64') } };
+  const baseline = { [`GET ${BASE}/contents/.github%2Fgroundwork%2Fadoption.json`]: contents };
+  const orphans = sectionOf(await collect(orphanClient([], { routes: baseline })), 'orphaned-claims');
+  assert.deepEqual(orphans.items, []);
+  const epics = { [`GET ${BASE}/issues?per_page=100&state=open`]: { status: 200, data: [issue(70, { type: { name: 'Epic' } })] }, ...baseline };
+  assert.deepEqual(sectionOf(await collect(inboxClient(epics)), 'proposed-epics').items, []);
+});
+
+test('#573 AC3: a baseline the token cannot read marks its section unreadable, and an outage stays a GitHubError', async () => {
+  const contents = (status) => ({ [`GET ${BASE}/contents/.github%2Fgroundwork%2Fadoption.json`]: { status, data: {} } });
+  const forbidden = sectionOf(await collect(orphanClient([], { routes: contents(403) })), 'orphaned-claims');
+  assert.match(forbidden.unreadable, /adoption\.json could not be read from the default branch/);
+  await assert.rejects(collect(orphanClient([], { routes: contents(500) })),
+    (error) => error instanceof GitHubError && error.name === 'AdoptionError' && error.status === 500 && error.method === 'GET');
+});
+
+test('#573 AC4: a Reported in line in the old text of a picked-up task does not link', async () => {
+  const body = '<!-- groundwork:picked-up -->\n## Scope\nx\n\n## Original text\n## Context\n- Reported in #150\n';
+  const sections = await collect(reportsClient([report(150)], { 150: [mention({ number: 903, body })] }));
+  assert.deepEqual(reportTitles(sections), [reportTitle(150)]);
 });

@@ -1,4 +1,4 @@
-import { PICK_UP_STEP, UNADOPTED, adoptionStateOf } from './adoption.mjs';
+import { PICKED_UP_MARKER, PICK_UP_STEP, UNADOPTED, adoptionStateOf, hasPickUpMarker } from './adoption.mjs';
 import { ISSUE_TYPES } from './config.mjs';
 import { loadEpicPlan } from './epic-plan.mjs';
 import { GitHubError, apiPath } from './github.mjs';
@@ -67,32 +67,36 @@ export function parseConventionalTitle(title) {
   return { type: match[1], scope: match[2] ?? null, breaking: match[3] === '!', summary: match[4].trim() };
 }
 
+const ORIGINAL_HEADING = 'Original text';
+const ORIGINAL_LINE = new RegExp(`^## ${ORIGINAL_HEADING}[ \\t]*$`, 'm');
+
+/** In a picked-up body the old text, from its \`## Original text\` line on, counts for nothing. */
+export function countedBody(body) {
+  const text = String(body ?? '');
+  const old = hasPickUpMarker(text) ? text.search(ORIGINAL_LINE) : -1;
+  return old === -1 ? text : text.slice(0, old);
+}
+
 // Web forms render answers as `### <label>`. A body with no `## <required heading>` is form output:
 // promote only the required `###` headings, so answer text keeps its own headings.
 export function normalizeIssueBody(type, body) {
   const required = REQUIRED_HEADINGS[type];
-  const text = String(body ?? '');
+  const text = countedBody(body);
   const hasLevelTwo = required.some((heading) => new RegExp(`^##[ \\t]+${heading}[ \\t]*$`, 'm').test(text));
   if (hasLevelTwo) return text;
   return text.replace(/^###([ \t]+)(.+?)[ \t]*$/gm, (line, space, name) => (required.includes(name) ? `##${space}${name}` : line));
 }
 
-const ORIGINAL_HEADING = 'Original text';
-const sectionNames = (body) => new Set(parseSections(body).sections.map((section) => section.name));
-
-/** The first pick-up: required headings go above the original, which stays the end of the body byte for byte,
- * so an unclosed comment, fence or HTML block in it can hide none of them. */
-export function wrapOriginalBody({ type, original, sections = {} }) {
-  const required = REQUIRED_HEADINGS[type];
-  const complete = sectionNames(normalizeIssueBody(type, original));
-  if (required.every((heading) => complete.has(heading))) return original;
-  // One added `##` heading stops the `###` promotion, so only `##` headings count from here.
-  const shown = sectionNames(original);
-  // The last heading keeps the original out of every required section.
-  const added = [...required.filter((heading) => !shown.has(heading)), ORIGINAL_HEADING];
-  const block = (heading) => [`## ${heading}`, '', ...(sections[heading] ? [sections[heading], ''] : [])].join('\n');
+/** The pick-up: the marker goes first, and unless the original passes as it is, every required heading goes above it.
+ * The original stays the end of the body byte for byte. \`passes\` judges the marked original, as readers will see it. */
+export function wrapOriginalBody({ type, original, sections = {}, passes = (body) => validateIssueSyntax({ type, body }).ok }) {
+  if (hasPickUpMarker(original)) return original;
   const eol = original.includes('\r\n') ? '\r\n' : '\n';
-  return `${added.map(block).join('\n')}\n`.replace(/\r?\n/g, eol) + original;
+  const marked = `${PICKED_UP_MARKER}${eol}${original}`;
+  if (passes(marked)) return marked;
+  const added = [...REQUIRED_HEADINGS[type], ORIGINAL_HEADING];
+  const block = (heading) => [`## ${heading}`, '', ...(sections[heading] ? [sections[heading], ''] : [])].join('\n');
+  return `${PICKED_UP_MARKER}\n${added.map(block).join('\n')}\n`.replace(/\r?\n/g, eol) + original;
 }
 
 function sectionContent(byName, name) {
@@ -551,7 +555,8 @@ export async function resolveBase(client, repoRef, epic) {
   return { name: DEFAULT_BASE, sha: response.data.object.sha };
 }
 
-async function loadAncestors(client, repoRef, issue, { config, adoption }) {
+/** The parent chain, nearest first; GET requests only. */
+export async function loadAncestors(client, repoRef, issue, { config, adoption }) {
   const ancestors = [];
   const seen = new Set([issue.number]);
   let child = issue;

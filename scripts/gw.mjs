@@ -127,6 +127,12 @@ async function refusalReason({ client, repo, config, number, type, now = new Dat
   return unmet ? `#${number} is not ready (${unmet.code}): ${unmet.reason.replace(/\.$/, '')}; resolve it or choose another issue` : null;
 }
 
+/** Runs this script again with the bot token, which the reads and writes need. */
+function runWithToken(argv, context) {
+  const command = [process.execPath, path.join(context.root, 'scripts/gw.mjs'), ...argv];
+  return context.runWrapped([path.join(context.root, 'scripts/agent/token.mjs'), 'exec', '--', ...command]);
+}
+
 async function checkMain(values, context) {
   const number = Number(values.issue);
   const client = context.client ?? createClient({ env: context.env });
@@ -139,9 +145,7 @@ async function checkMain(values, context) {
 }
 
 async function startReuse(values, context) {
-  const args = [path.join(context.root, 'scripts/agent/token.mjs'), 'exec', '--', process.execPath, path.join(context.root, 'scripts/gw.mjs'),
-    'check-issue', '--issue', values.issue, ...(values.type ? ['--type', values.type] : [])];
-  const result = await context.runWrapped(args);
+  const result = await runWithToken(['check-issue', '--issue', values.issue, ...(values.type ? ['--type', values.type] : [])], context);
   if (result.code === 0) {
     context.writeOut(result.stdout);
     return 0;
@@ -224,8 +228,7 @@ async function status(argv, context) {
     return outageOf(report) ? 1 : 0;
   };
   if (context.env.GH_TOKEN) return print(await readStatus(context, local));
-  const command = [process.execPath, path.join(context.root, 'scripts/gw.mjs'), ...argv];
-  const result = await context.runWrapped([path.join(context.root, 'scripts/agent/token.mjs'), 'exec', '--', ...command]);
+  const result = await runWithToken(argv, context);
   if (result.stdout.trim() !== '') {
     context.writeOut(redact(result.stdout, context.env));
     return result.code;

@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { adoptionStateOf, loadAdoption } from '../lib/adoption.mjs';
 import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.mjs';
 import { loadConfig, repoRoot } from '../lib/config.mjs';
-import { IssueTypeError, deriveStatus, epicPlanOf, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
+import { IssueTypeError, countedBody, deriveStatus, epicPlanOf, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
 import { parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
 import { isTrustedAuthor, normalizeLabel, sameLogin, untrustedBlock, validLabels } from '../lib/trust.mjs';
 import '../agent/token.mjs'; // exits on an unsupported Node before the script runs
@@ -78,9 +79,12 @@ function epicCandidates(issue, config) {
   }
 }
 
-async function proposedEpics({ openIssues, client, repoRef, config }) {
+async function proposedEpics({ openIssues, client, repoRef, config, adoption }) {
   const items = [];
-  for (const { epic, conflict } of (await openIssues()).flatMap((issue) => epicCandidates(issue, config))) {
+  const found = (await openIssues()).flatMap((issue) => epicCandidates(issue, config));
+  const baseline = found.length > 0 ? await adoption() : null;
+  // A baselined Epic waits for nobody until it is picked up.
+  for (const { epic, conflict } of found.filter((candidate) => adoptionStateOf(baseline, candidate.epic) !== 'baselined')) {
     const plan = conflict ? null : await epicPlanOf(client, repoRef, epic.number, { config });
     if (plan) {
       const detail = plan.next ?? plan.reviewStep;
@@ -154,9 +158,9 @@ async function alertIssues({ openIssues, config }) {
   return alerts.map((issue) => itemFor(issue, { kind: 'issue', config }));
 }
 
-async function orphanDetail(number, { client, repoRef, config, now }) {
+async function orphanDetail(number, { client, repoRef, config, now, adoption }) {
   try {
-    const facts = await loadIssueFacts(client, { ...repoRef, number }, { config });
+    const facts = await loadIssueFacts(client, { ...repoRef, number }, { config, adoption: await adoption() });
     return deriveStatus(facts, { config, now }).status === 'orphaned' ? `delete branch issue/${number}` : null;
   } catch (error) {
     if (!(error instanceof IssueTypeError)) throw error;
@@ -164,7 +168,7 @@ async function orphanDetail(number, { client, repoRef, config, now }) {
   }
 }
 
-async function orphanedClaims({ openIssues, openPulls, client, repoRef, config, now }) {
+async function orphanedClaims({ openIssues, openPulls, client, repoRef, config, now, adoption }) {
   const refs = await client.paginate(apiPath(`${REPO_PATH}/git/matching-refs/heads/issue/`, repoRef));
   const issuesByNumber = new Map((await openIssues()).map((issue) => [issue.number, issue]));
   const withOpenPull = new Set((await openPulls())
@@ -174,7 +178,7 @@ async function orphanedClaims({ openIssues, openPulls, client, repoRef, config, 
     .filter((number) => issuesByNumber.has(number) && !withOpenPull.has(`issue/${number}`));
   const items = [];
   for (const number of claimed) {
-    const detail = await orphanDetail(number, { client, repoRef, config, now });
+    const detail = await orphanDetail(number, { client, repoRef, config, now, adoption });
     if (detail) items.push({ ...itemFor(issuesByNumber.get(number), { kind: 'issue', config }), detail });
   }
   return items;
@@ -191,7 +195,7 @@ function contextSection(body) {
   return lines.slice(start + 1, length === -1 ? undefined : start + 1 + length).join('\n');
 }
 
-const namesReport = (body, number) => new RegExp(`Reported in #${number}(?!\\d)`).test(contextSection(String(body ?? '')));
+const namesReport = (body, number) => new RegExp(`Reported in #${number}(?!\\d)`).test(contextSection(countedBody(body)));
 
 function isLinkedTask(source, { number, repoRef, config }) {
   if (source.pull_request || !sameRepository(source.repository?.full_name, repoRef)) return false;
@@ -256,7 +260,8 @@ export const openIssueReader = (source) => memoize(async () => (await listOpen(s
  */
 export async function collectInbox({ client, repoRef, config, root, now = new Date(), openIssues = openIssueReader({ client, repoRef }) }) {
   const openPulls = memoize(() => listOpen({ client, repoRef }, 'pulls'));
-  const context = { client, repoRef, config, root, now, openIssues, openPulls };
+  const adoption = memoize(() => loadAdoption(client, repoRef));
+  const context = { client, repoRef, config, root, now, openIssues, openPulls, adoption };
   // Waits for every section, so that the reported failure does not depend on which request ended first.
   const loads = await Promise.allSettled(SECTIONS.map((section) => loadSection(section, context)));
   const failure = loads.find(({ status }) => status === 'rejected');

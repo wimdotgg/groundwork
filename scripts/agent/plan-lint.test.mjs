@@ -611,11 +611,11 @@ test('#504 AC1: plan-lint.yml also runs for a labelled issue without a native ty
 });
 
 test('#414 AC3: with --skip-non-epic a baselined Epic is skipped after its own read and without a write; a manual run lints', async () => {
-  const adoption = { adopted: true, adoptedAt: Date.parse('2026-02-01T00:00:00Z'), baselined: new Set([EPIC]), pickedUp: new Set() };
+  const adoption = { adopted: true, adoptedAt: Date.parse('2026-02-01T00:00:00Z'), baselined: new Set([EPIC]) };
   // Only the Epic is served: another read, or a write, would end the run with exit 1.
   const { exitCode, out, err } = await runMain(SKIP_ARGV, rootOnly({ name: 'Epic' }), config, adoption);
   assert.deepEqual([exitCode, err], [0, []]);
-  assert.match(JSON.parse(out[0]).skipped, /^#500 is in the adoption baseline.*"pickedUp"/);
+  assert.match(JSON.parse(out[0]).skipped, /^#500 is in the adoption baseline.*pick-up --issue 500/);
   assert.equal((await runMain([String(EPIC)], planRoutes(healthyPlan()), config, adoption)).exitCode, 0);
 });
 
