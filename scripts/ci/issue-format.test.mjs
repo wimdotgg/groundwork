@@ -92,3 +92,54 @@ for (const [name, { type, labels = [], used = labelConfig, action = 'opened' }, 
     assert.deepEqual(evaluate(facts).actions, expected);
   });
 }
+
+const COMMENTS_ROUTE = 'GET /repos/wimdotgg/groundwork/issues/353/comments?per_page=100';
+const issueWith = (labels, type = null) => ({ number: 353, user: { login: 'owner' }, type, body: inlineBody('Feature'), labels: labels.map((name) => ({ name })) });
+
+async function runEvent({ issue, action = 'labeled', label, used = labelConfig }) {
+  const calls = [];
+  const client = createFixtureClient({ [COMMENTS_ROUTE]: { status: 200, data: [] } }, { onCall: ({ method, path }) => calls.push(`${method} ${path}`) });
+  const payload = { action, issue, label: label && { name: label } };
+  const facts = await collect({ eventName: 'issues', payload, repo: REPO, client, config: used, root });
+  return { ...evaluate(facts), calls };
+}
+
+const JUDGED = [
+  ['a type label added', { issue: issueWith(['type:feature']), label: 'type:feature' }, CLEARED],
+  ['a type label removed', { issue: issueWith([]), action: 'unlabeled', label: 'type:feature' }, flagged('Issue type is missing')],
+  ['a conflict solved by removing one label', { issue: issueWith(['type:feature']), action: 'unlabeled', label: 'type:bug' }, CLEARED],
+  ['size:S added to a typeless issue', { issue: issueWith(['size:S']), label: 'size:S' }, flagged('Issue type is missing')],
+  ['size:S removed without a mapping', { issue: issueWith([]), action: 'unlabeled', label: 'size:S', used: config }, flagged('Issue type is missing')],
+];
+
+for (const [name, event, expected] of JUDGED) {
+  test(`#504 AC2: issue-format checks ${name}`, async () => {
+    const { actions, calls } = await runEvent(event);
+    assert.deepEqual([actions, calls], [expected, [COMMENTS_ROUTE]]);
+  });
+}
+
+const SKIPPED = [
+  ['AC2: a needs-format event', { issue: issueWith(['needs-format']), label: 'needs-format' }],
+  ['AC4: a type label event on a native type', { issue: issueWith(['type:bug'], { name: 'Feature' }), label: 'type:bug' }],
+  ['AC4: a size:S removal on a native type', { issue: issueWith([], { name: 'Feature' }), action: 'unlabeled', label: 'size:S' }],
+];
+
+for (const [name, event] of SKIPPED) {
+  test(`#504 ${name} is skipped with no API call`, async () => {
+    const { conclusion, actions, calls } = await runEvent(event);
+    assert.deepEqual([conclusion, actions, calls], ['skip', [], []]);
+  });
+}
+
+test('#504 AC4: a native type makes the same call on opened as before', async () => {
+  const { actions, calls } = await runEvent({ issue: issueWith([], { name: 'Feature' }), action: 'opened' });
+  assert.deepEqual([actions, calls], [CLEARED, [COMMENTS_ROUTE]]);
+});
+
+test('#504 AC2: issue-format.yml runs on label changes, and ignored label events leave the shared group', async () => {
+  const workflow = await readFile(new URL('../../.github/workflows/issue-format.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /types: \[opened, edited, reopened, typed, untyped, labeled, unlabeled\]/);
+  assert.match(workflow, /if: >-\s+!github\.event\.label \|\| \(!github\.event\.issue\.type && github\.event\.label\.name != 'needs-format'\)\r?\n/);
+  assert.match(workflow, /group: issue-format-\$\{\{ github\.event\.issue\.number \}\}\$\{\{ github\.event\.label && \(github\.event\.issue\.type \|\| github\.event\.label\.name == 'needs-format'\) && '-ignored' \|\| '' \}\}\r?\n\s+cancel-in-progress: false/);
+});
