@@ -7,34 +7,36 @@ A click is a press on a button, menu entry, link inside a page, list entry or fi
 
 | | Before | After |
 |---|---|---|
-| Visit 1 (old steps 1, 2, 3, 4, 6) | 46 | 48, or 51 when repositories are picked one by one. 15 of them are the environment `release`, which the old page did not have |
+| Visit 1 (old steps 1, 2, 3, 4, 6) | 46 | 66, or 69 when repositories are picked one by one: A 9 or 12, B 29, C 19, D 9. New against the old page: 15 for the environment `release`, 15 for `main` in `groundwork` (ADR-118), 3 to open the environments again in C |
 | Visit 2 (old steps 5, 8, 9) | 44; 50 when names stand twice; 54 when GitHub refuses them, which the old page left out | 33; 39; 43 |
 | Visit 3 (old part D) | 4 | 6, 3 of them `GROUNDWORK_READY`, also new |
 | Old part C, a visit of its own | 4 | 0: its approval is in visit 2 |
-| **Together** | **98 to 104 (108 with refused names), four visits** | **87 to 96 (100), three visits**; without the 18 new clicks 69 to 78 (82) |
-| Taking everything back | about 33, without the approval | 36; 42; 46, with the approval and the two new things |
+| **Together** | **98 to 104 (108 with refused names), four visits** | **105 to 114 (118), three visits**; without the 36 new clicks 69 to 78 (82) |
+| Taking everything back | about 33, without the approval | 38; 44; 48, with the approval and the new things |
 
-What stays is 9 approvals (27 clicks), 4 imports (18, plus 6 if names stand twice or 10 if refused) the App with its key in `main` (24 to 27), and the release setup for this task and #408 (18).
+What stays is 9 approvals (27 clicks), 4 imports (18, plus 6 if names stand twice or 10 if refused), the App with its key in `main` (24 to 27), the release setup for this task and #408 (18), the place in `groundwork` for #426 (15), and 3 for the split.
 
 ## Click by click
 
 | Old step | Clicks | Kind | Now | Clicks |
 |---|---|---|---|---|
-| 1 Actions read, Checks write, save | 6 | O: only an owner or manager of the App changes it | 1.1 | 6 |
-| 2 Configure, review, accept | 4 | O: the account that installed the App has to accept | 1.2 | 3: **Configure**, **Review request**, **Accept**. The App's row in the list is no click; the old page counted it |
-| 2 add the drill, save | 4 | O when needed. Spec 2.1 and `docs/setup.md` say the App is installed on **All repositories**; then there is nothing to add | 1.2 | 0 or 3 |
-| 3 environment, one branch rule | 7 | O: Administration write | 1.3 | 7 |
-| 4 make the key | 1 | O | 1.4 | 1 |
-| 4 store the key as a secret | 4 | O: AC6 and `AGENTS.md`, secret values are owner-only | 1.4 | 4 |
-| 4 open the file, delete it for good | 2 | O | 1.4 | 3: opening it was not counted before |
+| 1 Actions read, Checks write, save | 6 | O: only an owner or manager of the App changes it | A1 | 6 |
+| 2 Configure, review, accept | 4 | O: the account that installed the App has to accept | A2 | 3: **Configure**, **Review request**, **Accept**. The App's row in the list is no click; the old page counted it |
+| 2 add the drill, save | 4 | O when needed. Spec 2.1 and `docs/setup.md` say the App is installed on **All repositories**; then there is nothing to add | A2 | 0 or 3 |
+| 3 environment, one branch rule | 7 | O: Administration write | B1 | 7 |
+| 4 make the key | 1 | O | C1 | 1 |
+| 4 store the key as a secret | 4 | O: AC6 and `AGENTS.md`, secret values are owner-only | C2 | 4 |
+| 4 open the file, delete it for good | 2 | O | C1, C3 | 3: opening it was not counted before |
 | 4 variable `KEEPER_APP_CLIENT_ID` | 3 | **A**: a line in three Gate files and three probe files of S | runbook, setup change S | 0 |
 | 4 variable `GATE_MODE` | 3 | **A**: the mode stays in the drill's copy, as #396 left it | runbook, setup change S | 0 |
-| new: environment `release` with one branch rule | | O: Administration write | 1.3 | 7 |
-| new: the same key as `RELEASE_APP_KEY` | | O: secret value | 1.4 | 4 |
-| new: variable `RELEASE_APP_CLIENT_ID` | | O: Environments write. Not a line in the file: it has to outlast the next refresh of the drill | 1.4 | 4 |
+| new: environment `release` with one branch rule | | O: Administration write | B2 | 7 |
+| new: the same key as `RELEASE_APP_KEY` | | O: secret value | C2 | 4 |
+| new: variable `RELEASE_APP_CLIENT_ID` | | O: Environments write. Not a line in the file: it has to outlast the next refresh of the drill | B2 | 4 |
+| new: environment `main` in `groundwork`, its key and variable (ADR-118) | | O: Administration and Environments write, secret value | B3, C2 | 15 |
+| new: open each environment from the list in C, so that C stands alone | | O; falls away for whoever goes straight on with the pages still open | C2 | 3 |
 | new: `GROUNDWORK_READY` | | O: Variables write | 3.1 | 3 |
 | 5 two tag rules | 14 | O: Administration write | 2.1 | 8 |
-| 6 three approvals | 12 | O; **N**: "Files changed", the link opens it | 1.5 | 9 |
+| 6 three approvals | 12 | O; **N**: "Files changed", the link opens it | D | 9 |
 | 8 two rules | 14; 20; 24 | O; **N**: the folder is opened once for all four files, not four times | 2.1 | 10; 16; 20 |
 | 9 four approvals | 16 | O; **N** as in 6 | 2.2 | 12 |
 | C approval of the first release | 4 | O; **N** as in 6. The visit is gone | 2.2 | 3 |
@@ -67,6 +69,12 @@ The agent App has Contents, Pull requests, Issues, Workflows and Actions write, 
 The plan holds without it: `probe-release.yml` is a workflow of its own, runs from the environment `main` and asks for no variable. S does not change `release-please.yml`. Set earlier, the variable would let every merge update the first release PR, which ends its approval test, and tag on its own. In visit 3 only the second release is left, so its publication also proves the real workflow. From then on every merged PR from this repository into `main` starts it: it opens or updates a release PR and publishes a merged one. `deploy` stays off (`DEPLOY_ENABLED` is not set).
 
 **Open for #408:** the release lane drafted for #406 also reads `GATE_MODE` and `GATE_SWEEP_LANES` as repository variables. This plan sets neither, so #408 needs them from the owner, together about 6 clicks.
+
+## Visit 1 in four parts
+
+Yes, it can be split, with one key. What forces things together is only the key file, so everything that does not need it moved out of its part: the environments, branch rules and variables (B) come before the key exists, the approvals (D) can be done on the phone. After A the App can post checks and nobody asks it to. After B three environments are empty. After C the keys lie where no merged workflow uses them. After D alone the setup PR is approved and waits. The agent merges S only when all four are done. C cannot be cut again: the key would lie on the disk between the halves, or a second key would be needed.
+
+**Wrong repository:** each step names the address; the agent compares both lists before the key is made; the three pages differ in what they show (one secret alone, or with one of two variables); the file is deleted only when all three fit; the owner sends the names. In `groundwork` the page keeps away from `admin` and `release`.
 
 ## Looked at and not taken
 

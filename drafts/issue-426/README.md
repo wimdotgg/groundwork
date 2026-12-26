@@ -1,6 +1,6 @@
 # #426, #613, #389, #427: the landing, the switch and the release
 
-State 2026-12-26T22:14Z: papers ready, no claim, nothing written to `main` or to the practice repository. **Start with `order.md`.** The claim of #426 comes after #419 and #425; then #613, #389 and #427, one after the other.
+State 2026-12-26T22:18Z: papers ready, no claim, nothing written to `main` or to the practice repository. **Start with `order.md`.** The claim of #426 comes after #419 and #425; then #613, #389 and #427, one after the other.
 
 - Paths that begin with `shared/` or `drafts/` are on this branch; `shared/` lies beside this folder.
 - The issue texts stand on GitHub since 2026-12-26 (D-146), with a few words added there; the issues win.
@@ -13,7 +13,7 @@ State 2026-12-26T22:14Z: papers ready, no claim, nothing written to `main` or to
 | `trial-landing.md` | the trial of 2026-12-26 at `epic/334` db512a5: checks, findings, the way back |
 | `426/` | `runbook.md` of the agent, notes for the claim, the text for the issues #426, #389 and #613 |
 | `389/`, `427/`, `613/` | notes for each claim; the text for #427 |
-| `401-block.md` | the steps for `groundwork` in visit 1 of #401 |
+| `401-block.md` | why and how `groundwork` is prepared in visit 1 of #401; the steps are in `../issue-401/sitting.md` now |
 | `tools/`, `evidence/` | read-only checks and their output. `format.mjs` needs a copy of #613 as `read/613.json` and two trees under `scratch/` |
 | `../shared/owner-steps/426-landing.md`, `389-switch-on.md`, `427-release.md` | the pages for the owner |
 

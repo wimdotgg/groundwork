@@ -2,7 +2,7 @@
 
 **Status:** runbook ready, nothing has run. Record of [#401](https://github.com/wimdotgg/groundwork/issues/401). A15 and A18 belong to the same task and have [their own record](stage-6.md). Times are UTC.
 
-Repository: `wimdotgg/groundwork-drill` only (public, GitHub Free). Keeper: the release App `wimdotgg-release`, App ID 5796650. No test App. Starts after #396: Gate alone decides in the drill, posted by GitHub Actions (15368) until visit 1. The owner has three visits: two at a computer, one approval from the phone.
+Repository: `wimdotgg/groundwork-drill` (public, GitHub Free). In `groundwork` the owner makes one environment, `main`, in visit 1; nothing uses it before #426. Keeper: the release App `wimdotgg-release`, App ID 5796650. No test App. Starts after #396: Gate alone decides in the drill, posted by GitHub Actions (15368) until visit 1. The owner has three visits: two at a computer, one approval from the phone.
 
 ## Before the sitting: the PR of #401
 
@@ -75,7 +75,7 @@ The run makes one write and prints its status, the PR, the commit, its parents a
 5. Post the second-agent review of S. All checks of `checks.required` are green on its head. Require: S has only the owner's approval missing, both plan PRs the same.
 6. Put six files into `Downloads\groundwork-visit` on the owner's computer: the four of the visit (`1-main.json`, `2-epic-branches.json`, `3-release-tag-creation.json`, `4-release-tag-immutability.json`) and in its folder `back` the two that #396 left live. Post the owner's page once on #401, with the real links.
 
-**Owner, visit 1:** grants, installation, the environments `main` and `release`, the key in both, approval of S and of both plans. Then the agent reads 0.1 and 0.2; nothing merges before both are right.
+**Owner, visit 1:** parts A to D of the page: grants, installation; the environments `main` and `release` here and `main` in `groundwork`; the key in all three; approval of S and of both plans. After part B read 0.2 at once and answer "B is right", or name the difference; the key is made only then. Nothing merges before A to D are done and 0.1 and 0.2 are right.
 
 7. While GitHub Actions still posts `Gate (epic)`, for X and then Y: merge the plan, build the child from the new Epic branch, open the draft landing, merge the child.
    ```sh
@@ -111,7 +111,7 @@ Dependabot's own PR is not touched. F5 has its shape and its files; the bot as a
 | Step | Command or page | Expected | Observed |
 |---|---|---|---|
 | 0.1 | `W gh api apps/wimdotgg-release --jq '{id,permissions}'` | `checks: write`, `actions: read`, and the old four: contents, issues, pull requests write, metadata read | pending |
-| 0.2 | `W gh api repos/$D/environments --jq '.environments[]\|{name,deployment_branch_policy,rules:[.protection_rules[].type]}'` and `W gh api repos/$D/environments/NAME/deployment-branch-policies` for both | `main` and `release` exist, each with a custom policy and one branch, `main`. Checked **before** S merges: a job that names a missing environment creates it without protection | pending |
+| 0.2 | `W gh api repos/$D/environments --jq '.environments[]\|{name,deployment_branch_policy,rules:[.protection_rules[].type]}'` and `W gh api repos/$D/environments/NAME/deployment-branch-policies` for both. The same two reads on `wimdotgg/groundwork` | Drill: `main` and `release`. `groundwork`: `admin`, `main`, `release`, and nothing new but `main`. Each new one has a custom policy and exactly one entry, `main`, type `branch`. The names of secrets and variables come from the owner's message; the agent cannot read them. A key missing in the drill shows in 0.3 and 10.8, one missing in `groundwork` only in the first shadow sweep (#389). Checked **before** S merges: a job that names a missing environment creates it without protection | pending |
 | 0.3 | The first Gate on F0 to F7 | `Gate` with App 5796650. This proves the grant, its acceptance, the installation and the key together | pending |
 | 0.4 | **Owner, visit 2:** four imports | `W gh api repos/$D/rulesets/ID` for each: one ruleset per name; `Gate` and `Gate (epic)` from 5796650, no `merge_queue`, strict on, the rest as before; both tag rulesets active | pending |
 | 0.5 | F0: `W gh workflow run probe-keeper.yml --repo $D -f action=foreign-gate -f head_sha=SHA`, then a keeper merge | Two `Gate` runs, a failing one from 5796650 and a passing one from 15368. The PR stays `BLOCKED`, the merge gets HTTP 405 | pending |
@@ -182,7 +182,7 @@ W gh pr create --repo $D --base epic/E --head sync/E --title "chore(probes): syn
 | 10.5 | `W gh workflow run probe-keeper.yml --repo $D -f action=foreign-tag`, then `-f action=change-tag -f tag=v0.11.2` | GitHub Actions cannot create `v0.0.0-probe`; the keeper can neither move nor delete `v0.11.2`. A run is green only when each answer is HTTP 422 and names a rule violation, and it stops at the first other answer. `before` and `after` are the same SHA | pending |
 | 10.6 | `W gh run list --repo $D --event release --limit 5`, `--event push`, `--event pull_request` | A `deploy` run for the release, skipped because `DEPLOY_ENABLED` is not set; `ci` on the push to `main`; `release-please` on the closed PR | pending |
 | 10.7 | After 8.14: `probe-release.yml` | R2, `chore(main): release 0.12.0`, notes hold only landing Y. No second-agent review. **Before the approval** a keeper merge gets HTTP 405, and Gate names only the owner. After 15 minutes visit 3, then the keeper merge: HTTP 200 | pending |
-| 10.8 | No dispatch: the merge of R2 starts `release-please.yml` itself, now with `GROUNDWORK_READY`. Read its two runs, then the release | `dispatch-on-main`, then the release job from the environment `release`: release and tag `v0.12.0` by `wimdotgg-release[bot]`. No new release PR. **Skipped:** the variable is missing; the owner sets it, then `W gh workflow run release-please.yml --repo $D --ref main`. **Failed:** record it for #406 and #408, then `probe-release.yml` once | pending |
+| 10.8 | No dispatch: the merge of R2 starts `release-please.yml` itself, now with `GROUNDWORK_READY`. Read its two runs, then the release | `dispatch-on-main`, then the release job from the environment `release`: release and tag `v0.12.0` by `wimdotgg-release[bot]`. No new release PR. **Skipped:** the variable is missing here or was typed in `groundwork`. The owner opens the variables of both repositories, sets it in the drill and deletes nothing in `groundwork`, which releases with its own `GROUNDWORK_READY`. Then `W gh workflow run release-please.yml --repo $D --ref main`. **Failed:** record it for #406 and #408, then `probe-release.yml` once | pending |
 
 ```sh
 W gh release view TAG --repo $D --json tagName,author,isDraft,isPrerelease,targetCommitish,body
@@ -222,6 +222,6 @@ The bypass lists are not readable with the agent's token. The owner reads them o
 ## Cleanup
 
 1. `W gh pr close PR --repo $D` for F0, F6 and F7, `W gh issue close N --repo $D --reason "not planned"` for their issues. Epics X and Y stay open: only the owner closes an Epic. Record them as left open.
-2. **Stay for #408, never torn down here:** the environments `main` and `release` with their secrets, `RELEASE_APP_CLIENT_ID`, `GROUNDWORK_READY`, the grants, the queue-free `main` rules, the tag rules. After visit 3 nobody dispatches `probe-release.yml` beside `release-please.yml`. The three probe workflows leave the drill with its next refresh; that refresh has to keep the two lines of S (mode, client ID) or the owner sets the variables first. If A10 failed before visit 3, `GROUNDWORK_READY` is not set and #408 decides.
+2. **Stay for #408, never torn down here:** the environments `main` and `release` with their secrets, the environment `main` of `groundwork` (for #426), `RELEASE_APP_CLIENT_ID`, `GROUNDWORK_READY`, the grants, the queue-free `main` rules, the tag rules. After visit 3 nobody dispatches `probe-release.yml` beside `release-please.yml`. The three probe workflows leave the drill with its next refresh; that refresh has to keep the two lines of S (mode, client ID) or the owner sets the variables first. If A10 failed before visit 3, `GROUNDWORK_READY` is not set and #408 decides.
 3. After a failed A8 with 0.3 and 0.4 passed, the owner imports `main-with-queue.json`: the `main.json` of `epic/334`, with queue, strict off, and Gate from the keeper. If the keeper cannot post, take the second way of "0.4 fails": the owner imports the two files in `back` first, then S is reverted with `foreign-gate`.
 4. The owner's way back for everything is on the owner's page.

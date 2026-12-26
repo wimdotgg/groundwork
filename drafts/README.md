@@ -15,7 +15,7 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `issue-396` | rehearsal of the switch | claimed, running |
 | `issue-399` | Gate in the kit | rebuilt, reviewed |
 | `issue-400` | closes stage 4B | reviewed, with marked gaps |
-| `issue-401` | keeper probes | rewritten; one repair not read yet |
+| `issue-401` | keeper probes | rewritten; three repaired places not read yet |
 | `issue-594`, `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | reviewed |
 | `issue-405` | dependency updates | reviewed |
 | `issue-406` | release lane, first-push scan | reviewed |

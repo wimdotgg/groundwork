@@ -1,3 +1,5 @@
+> **Worked into the owner's page on 2026-12-26:** `../issue-401/sitting.md`, parts B3 and C, which wins. The step numbers below are those of the older page.
+
 # Block for p401-1: the place and the key in `groundwork`, in visit 1 of #401
 
 Decided by the overseer on 2026-12-26. One key file then serves both repositories, and #426 needs no computer. About 14 clicks and 3 minutes more in visit 1. It is safe before the landing: no workflow on `main` of groundwork uses an environment `main`, and only branch `main` may use it.

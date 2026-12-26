@@ -1,10 +1,10 @@
 # Let the release App work in the practice repository
 
-What this proves: the release App can check, update, merge and release on its own. Everything happens in **groundwork-drill**. Only steps 1.1 and 1.2 touch the App itself, which `groundwork` uses too.
+What this proves: the release App can check, update, merge and release on its own. The tests run in the practice repository **groundwork-drill**. Two things reach further: part A changes the App, which `groundwork` uses too, and parts B and C also prepare one place for the key in **groundwork**. That switches nothing on there, and it saves you a second key and a computer visit at the landing (#426).
 
 | Visit | Where | Your time | Clicks | Then the agent needs |
 |---|---|---|---|---|
-| 1 | **Computer** | about 17 minutes | 48, or 51 if you pick repositories one by one | about 45 minutes |
+| 1 | **Computer** | about 17 minutes in four parts, stop after any | 66, or 69 if you pick repositories one by one | about 45 minutes |
 | 2 | **Computer** | about 10 minutes | 33; 39 if GitHub keeps both copies of a name, 43 if it refuses the names | about 90 minutes |
 | 3 | Phone | 3 minutes | 6 | done |
 
@@ -15,35 +15,65 @@ Use the browser. Every pause is safe, also overnight. The agent writes when a vi
 
 ## Visit 1 (computer): the App and its key
 
-**1.1 Two more permissions.** [The App's permissions](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release/permissions) → **Repository permissions** → **Actions: Read-only** → **Checks: Read and write** → **Save changes**.
+Four parts. Each stands alone: stop after any of them and go on another day. The order is free, only C needs B. The agent merges nothing before all four are done.
+**Two repositories appear here.** `groundwork-drill` is for practice, `groundwork` is the real one. Every link opens the right one; look at the address before you type.
+
+### Part A: two more permissions (about 3 minutes, 9 or 12 clicks)
+
+**A1.** [The App's permissions](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release/permissions) → **Repository permissions** → **Actions: Read-only** → **Checks: Read and write** → **Save changes**.
 You see, before you save: Actions read-only; Checks, Contents, Issues and Pull requests read and write; Metadata read-only; nothing else.
-Undo: set both back to **No access** and save.
 
-**1.2 Accept them.** [Installations](https://github.com/organizations/wimdotgg/settings/installations) → **Configure** beside wimdotgg-release → **Review request** → **Accept new permissions**.
+**A2.** [Installations](https://github.com/organizations/wimdotgg/settings/installations) → **Configure** beside wimdotgg-release → **Review request** → **Accept new permissions**.
 Then look at "Repository access" on the same page. **All repositories**: leave it, done. **Only select repositories**: add **groundwork-drill** → **Save**, and leave the ones that are there.
-You see: no request left, and groundwork-drill covered.
-Undo: take groundwork-drill out of the list and save. If it says "All repositories", leave it.
+You see: no request left, and both groundwork and groundwork-drill covered.
 
-**1.3 Two protected places for the key.** Twice the same steps, once with the name `main` and once with the name `release`:
-[New environment](https://github.com/wimdotgg/groundwork-drill/settings/environments/new) → the name → **Configure environment** → under "Deployment branches and tags" choose **Selected branches and tags** → **Add deployment branch or tag rule** → `main` → **Add rule**. The rule is `main` both times.
-You see on each page: one rule, `main`. No reviewers. Leave both pages open for 1.4.
-Undo: [Environments](https://github.com/wimdotgg/groundwork-drill/settings/environments) → **Delete** at `main` and at `release`.
+Write **"A done"**.
+Undo: take groundwork-drill out of the list if you added it, and save. Then set both permissions of A1 back to **No access** and save.
 
-**1.4 The key.** Never paste it into a chat, a comment or a file. It goes into two fields on GitHub, both named below.
-[The App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release) → Private keys → **Generate a private key**, once. A file downloads. Open it with Notepad and copy everything.
-- On the page of `main`: **Add environment secret** → name `KEEPER_APP_KEY` → paste as value → **Add secret**.
-- On the page of `release`: **Add environment secret** → name `RELEASE_APP_KEY` → paste the same text → **Add secret**. Then **Add environment variable** → name `RELEASE_APP_CLIENT_ID` → value `Iv23liaJleQs0W1ikljd` (not secret) → **Add variable**.
+### Part B: three places for the key, still empty (about 7 minutes, 29 clicks)
 
-Close Notepad and delete the downloaded file for good (Shift+Delete).
-You see: at `main` one secret; at `release` one secret and one variable. On the App's page one key more than before; the old one keeps working.
-Undo: on the App's page delete the **newest** key; both copies are then dead. Never the older one: `groundwork` releases with it.
+The steps are the same three times: open the link → the name → **Configure environment** → under "Deployment branches and tags" choose **Selected branches and tags** → **Add deployment branch or tag rule** → `main` → **Add rule**. The rule is `main` every time, no reviewers. For a variable: **Add environment variable** → name → value → **Add variable**. The value is `Iv23liaJleQs0W1ikljd` both times; it is not secret.
 
-**1.5 Approve three pull requests:** [the setup](https://github.com/wimdotgg/groundwork-drill/pull/<S>/files), [plan X](https://github.com/wimdotgg/groundwork-drill/pull/<PLAN-X>/files), [plan Y](https://github.com/wimdotgg/groundwork-drill/pull/<PLAN-Y>/files). Each: **Review changes** → **Approve** → **Submit review**.
+| | The address says | Name | Then add the variable |
+|---|---|---|---|
+| **B1** | [groundwork-**drill**](https://github.com/wimdotgg/groundwork-drill/settings/environments/new) | `main` | none |
+| **B2** | [groundwork-**drill**](https://github.com/wimdotgg/groundwork-drill/settings/environments/new) | `release` | `RELEASE_APP_CLIENT_ID` |
+| **B3** | [groundwork](https://github.com/wimdotgg/groundwork/settings/environments/new), the real one | `main` | `KEEPER_APP_CLIENT_ID` |
+
+You see: [the drill](https://github.com/wimdotgg/groundwork-drill/settings/environments) lists **main** and **release**; [groundwork](https://github.com/wimdotgg/groundwork/settings/environments) lists **admin**, **main** and **release**. In groundwork you never open **admin** or **release**: they are in use.
+
+Write **"B done"** and go on when the agent answers "B is right": it reads the names and branch rules in both repositories. No answer within a few minutes: stop here, C can wait.
+Undo: on the drill's list **Delete** at `main` and `release`; on groundwork's list **Delete** at `main` only.
+
+### Part C: the key (about 5 minutes, 19 clicks; do this part in one go)
+
+The key file exists only during this part. Never paste its text into a chat, a comment or a file; it goes into the three fields below and nowhere else.
+
+**C1.** [The App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release) → Private keys → **Generate a private key**, once. A file downloads. Open it with Notepad and copy everything.
+
+**C2.** Three times: open the list → the environment → **Add environment secret** → name → paste → **Add secret**.
+
+| The address says | Environment | Name of the secret | Afterwards the page shows |
+|---|---|---|---|
+| [groundwork-**drill**](https://github.com/wimdotgg/groundwork-drill/settings/environments) | `main` | `KEEPER_APP_KEY` | 1 secret, no variable |
+| [groundwork-**drill**](https://github.com/wimdotgg/groundwork-drill/settings/environments) | `release` | `RELEASE_APP_KEY` | 1 secret, and `RELEASE_APP_CLIENT_ID` |
+| [groundwork](https://github.com/wimdotgg/groundwork/settings/environments), the real one | `main` | `KEEPER_APP_KEY` | 1 secret, and `KEEPER_APP_CLIENT_ID` |
+
+A page shows anything else, for example a second secret: you are in the wrong place. Nothing breaks while you look. Delete the secret you just added there and add it in the right place. If you changed a secret that was already there, stop and tell the agent.
+
+**C3. Delete the key file now**, as soon as the three pages look like the table and before you leave the computer: close Notepad, then Shift+Delete on the file. Nobody needs it again; for a later mistake you make a new key.
+
+Write **"C done"** and the names you saw, page by page, for example "drill main: KEEPER_APP_KEY". The agent cannot read them.
+You see on the App's page: one key more than before; the old one keeps working.
+Undo: on the App's page delete the **newest** key; all three copies are then dead. Never the older one: `groundwork` releases with it. After that delete the three secrets, or leave them: they open nothing.
+
+### Part D: three approvals (about 2 minutes, 9 clicks; the phone is fine)
+
+[The setup](https://github.com/wimdotgg/groundwork-drill/pull/<S>/files), [plan X](https://github.com/wimdotgg/groundwork-drill/pull/<PLAN-X>/files), [plan Y](https://github.com/wimdotgg/groundwork-drill/pull/<PLAN-Y>/files), all in groundwork-**drill**. Each: **Review changes** → **Approve** → **Submit review**.
 You see: "approved these changes". Each plan is one new file under `docs/plans/`.
-Undo before the merge: **Review changes** → **Request changes**.
 
-Write **"visit 1 done"**.
-Undo all of visit 1 while the setup is not merged: the undo lines of 1.4, 1.3, 1.2 and 1.1, in this order. Once it is merged, write **"back"** first. The agent sends one PR that puts the old check back. Approve it, wait until the agent writes "old check is back", then the same four lines.
+Write **"D done"**.
+Undo before the merge: **Review changes** → **Request changes**. Once the setup is merged, write **"back"** and follow "Taking everything back".
 
 ## Visit 2 (computer): the rules
 
@@ -81,7 +111,7 @@ Write **"visit 2 done"**. The agent may ask for Epic X or Y once more. Then one 
 
 Start when the agent sends the link.
 
-**3.1 Switch the release workflow on.** [New variable of the repository](https://github.com/wimdotgg/groundwork-drill/settings/variables/actions/new) → name `GROUNDWORK_READY` → value `true` → **Add variable**. The address must say **groundwork-drill**.
+**3.1 Switch the release workflow on.** [New variable of the repository](https://github.com/wimdotgg/groundwork-drill/settings/variables/actions/new) → name `GROUNDWORK_READY` → value `true` → **Add variable**. The address must say **groundwork-drill**. `groundwork` already has a variable of this name and releases with it. If GitHub says the name exists, you are there: change and delete nothing, and open the link again. If GitHub took it in `groundwork`, stop and tell the agent.
 You see: `GROUNDWORK_READY` under repository variables.
 From now on every merge into `main` of the practice repository starts its own release workflow: it opens or updates a release PR, and publishes a release when such a PR was merged. It still merges nothing, and nothing is deployed.
 Undo: [Variables](https://github.com/wimdotgg/groundwork-drill/settings/variables/actions) → `GROUNDWORK_READY` → **Delete**.
@@ -93,8 +123,10 @@ Undo before the merge: **Request changes**. After it nothing needs undoing: it i
 
 ## Taking everything back
 
-Nothing here is part of the plan. **Everything stays** for the lane drills of #408, which use the same setup: both environments, both secrets, the variables, the permissions and the rules. Only if you want it gone earlier (36 clicks; 42 if names stand twice, 46 if GitHub refuses them), at the computer:
-1. If 3.1 is done, do its undo first. Then write **"back"**. The agent sends one PR that puts the old check back. Approve it as in 1.5 and wait until the agent writes "old check is back". Until number 2 is done nothing merges; that is safe.
+Nothing here is part of the plan. **Everything stays** for the lane drills of #408, which use the same setup: the environments, the secrets, the variables, the permissions and the rules. The place in `groundwork` stays for the landing (#426).
+**After #426 has landed, ask the agent before you undo A, B or C:** `groundwork` then depends on the same environment, key and permissions.
+Only if you want it gone earlier (38 clicks; 44 if names stand twice, 48 if GitHub refuses them), at the computer:
+1. If 3.1 is done, do its undo first. Then write **"back"**. The agent sends one PR that puts the old check back. Approve it as in part D and wait until the agent writes "old check is back". Until number 2 is done nothing merges; that is safe.
 2. [Rules](https://github.com/wimdotgg/groundwork-drill/settings/rules): import `1-main.json` and `2-epic-branches.json` from the folder `back` as in 2.1. The agent sends the links <NEW-MAIN> and <NEW-EPIC> of the two rulesets to replace.
 <!-- The agent keeps the same one of three lines as in 2.1. -->
    - Nothing else to do: the import replaces them.
@@ -102,9 +134,9 @@ Nothing here is part of the plan. **Everything stays** for the lane drills of #4
    - GitHub refuses the names: before the import open the two links, add `-new` to each name and save. After the import delete these two.
    You see: one **main**, with a merge queue, and one **epic-branches**, both Active. The agent reads them and writes "old rules are back".
 3. On the same page open **release-tag-creation** → **...** → **Delete ruleset** → confirm. The same with **release-tag-immutability**.
-4. The undo lines of 1.4, 1.3, 1.2 and 1.1, in this order. Without them the App also keeps the two new permissions in `groundwork`.
+4. The undo lines of parts C, B and A, in this order. Without A the App also keeps the two new permissions in `groundwork`.
 
-**If you think anybody saw the key:** do the undo of 1.4 at once, then tell the agent.
+**If you think anybody saw the key:** do the undo of part C at once, then tell the agent. The place in `groundwork` then needs a new key too.
 
 ## Why these permissions
 
@@ -116,4 +148,4 @@ Nothing here is part of the plan. **Everything stays** for the lane drills of #4
 | Metadata: read | Always there | no |
 
 The agent will not ask for any other permission during these visits, also when a test shows that one is missing.
-A permission belongs to the App, not to one repository: after 1.2 the App can also post checks in `groundwork`. No workflow there does so today. The real switch needs the same permission, so it does not come back later. The environment and the key for `groundwork` are part of #426.
+A permission belongs to the App, not to one repository: after part A the App can also post checks in `groundwork`. No workflow there does so today. The real switch needs the same permission, so it does not come back later. The place in `groundwork` is not used by any workflow on its `main` until #426, and only the branch `main` may use it.

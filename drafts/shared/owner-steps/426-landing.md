@@ -9,7 +9,7 @@ Done before, in your first visit for #401: the protected place `main` with the A
 Tell the agent what you see on each page.
 
 **1.1** [Environments](https://github.com/wimdotgg/groundwork/settings/environments) → **main**.
-You see: one branch rule, `main`; the secret `KEEPER_APP_KEY`; the variable `KEEPER_APP_CLIENT_ID`. No `GATE_SWEEP_LANES`. If **main** itself is missing, stop: the agent sends you steps 1.3b and 1.4b from #401. If only a name is missing, stop: the agent sends you 1.4b alone; do not create **main** again.
+You see: one branch rule, `main`; the secret `KEEPER_APP_KEY`; the variable `KEEPER_APP_CLIENT_ID`. No `GATE_SWEEP_LANES`. If **main** itself or one of the names is missing, stop and tell the agent: it sends you only the steps from #401 that are missing. When **main** is there, do not create it again.
 
 **1.2** [The App's permissions](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release/permissions).
 You see: Checks, Contents, Issues and Pull requests **Read and write**; Actions and Metadata **Read-only**. Anything more only if the agent has told you.

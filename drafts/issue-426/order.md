@@ -19,7 +19,7 @@
 
 | Visit | Where | Page | About |
 |---|---|---|---|
-| 0. With #401, visit 1: place and key in `groundwork` | Computer | `401-block.md` | 14 more there |
+| 0. With #401, visit 1: place and key in `groundwork` | Computer | `../issue-401/sitting.md`, B3 and C | 15 more there |
 | 1. The landing | Phone or computer | `shared/owner-steps/426-landing.md` | 15 clicks |
 | 2. Approve #613, trial run on | Phone | `shared/owner-steps/389-switch-on.md` | 10 clicks |
 | 3. Gate answers | Phone | same | 6 clicks |

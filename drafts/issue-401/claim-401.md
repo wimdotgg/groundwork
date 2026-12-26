@@ -2,9 +2,18 @@
 
 `drill/setup.diff` is **out of date on purpose**: base, `F4`, `bootstrap-sha`, the two variables. Do not apply it. `drill/.github/` and `drill/rulesets/` are the current new files.
 
-## First step: the fourth review round
+## Reviews
 
-Granted by the overseer on 2026-12-26, once: Kimi (k-pro) reads the repair in Cleanup 3 of `stage-5.md` (the way back when the keeper cannot post), together with the review of the rebuilt `setup.diff` and of everything about the environment `release` and `GROUNDWORK_READY`: `sitting.md` 1.3, 1.4, visit 3 and "Taking everything back"; `stage-5.md` preparation 2, 0.2, 10.8 and Cleanup 2; `stage-6.md` A18; the sums in `clicks.md`. **Until it has passed, the owner gets no page of this sitting.** The rebuild below comes before it, because both go into one review.
+Fourth round, 2026-12-27: Kimi fail with two MUST. The older finding (Cleanup 3) is repaired. (1) `GROUNDWORK_READY` typed in `groundwork`: repaired, but not in Kimi's words. Kimi has the owner delete it there; `groundwork` releases with that variable (its release job, which needs it, ran on 2026-12-02 in run 46989718862), so deleting it would stop the real releases. The page says: change and delete nothing. (2) The warning about undoing after #426 now names A, B and C, in Kimi's words. **Nobody has read these three places again** (`sitting.md` 3.1 and "Taking everything back", `stage-5.md` 10.8). The overseer has granted that they are read in the `setup.diff` review.
+`setup.diff` is code and gets a review of its own by Kimi at the claim, after the rebuild on the drill's `main` as #396 leaves it. The owner gets no page of this sitting before the papers and `setup.diff` have passed.
+
+**The reviewer's list at the claim** (Kimi, k-pro):
+1. The rebuilt `setup.diff`.
+2. `sitting.md` 3.1: what the owner does when `GROUNDWORK_READY` was typed in `groundwork`.
+3. `sitting.md` "Taking everything back": the warning about parts A, B and C after #426.
+4. `stage-5.md` 10.8: the line "Skipped".
+
+Give the reviewer this reason with 2 and 4: the owner must not delete `GROUNDWORK_READY` in `groundwork`. The release job of `release-please.yml` on its `main` runs only while that variable is `true`, and it ran on 2026-12-02 (run 46989718862). Deleting it stops the real releases.
 
 ## Read again, in this order
 
@@ -23,6 +32,7 @@ Granted by the overseer on 2026-12-26, once: Kimi (k-pro) reads the repair in Cl
 | `version.txt`, manifest, tags, releases | the drill | 0.11.2 and 0.12.0 on the page and in the runbook |
 | `release-please-config.json`, `release-please.yml` | the drill | `bootstrap-sha`; the release job still wants `GROUNDWORK_READY`, the environment `release`, `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_KEY`, and its runs still end skipped. On 2026-12-26 the file equals `epic/334` |
 | Environments of the drill | the drill | None on 2026-12-26; visit 1 creates two |
+| Environments of `groundwork`, and `environment: main` in the workflows of its `main` | `groundwork` | `admin` and `release` only, and no workflow uses `main` (read 2026-12-26). If #426 landed first, part B3 has to be read again: Gate would use the key at once |
 | Is there a branch `release-please--*` already | the drill | Its old heads would count as seen by the owner |
 | `uses:` pins of checkout, setup-node, create-github-app-token, release-please | `epic/334` | The probe files use the same SHAs |
 | `scripts/gate/clean-update.mjs`, `scripts/lib/approval-view.mjs` | `epic/334` | The 15 minutes and the sync rule of the runbook |
@@ -35,6 +45,6 @@ Granted by the overseer on 2026-12-26, once: Kimi (k-pro) reads the repair in Cl
 2. On the new `main`: take the five Gate and rules files, `config.json` and the tests from `epic/334`, then put back `GATE_MODE: active` (`gate.yml`, `gate-sweep.yml`) and the literal client ID (`gate.yml`, `gate-sweep-pr.yml`). In `gate-sweep.yml` the `if` of `plan` loses `vars.GATE_MODE != ''`.
 3. Tests that change with it: in `workflows.test.mjs` the expected client ID, the expected mode line and `count(GATE, 'vars.')` is 0; in `sweep.test.mjs` the `if` of `plan`.
 4. Add `drill/.github/` and `bootstrap-sha`.
-5. Full suite in two groups side by side, `sh scripts/verify`, actionlint, zizmor, size and integrity. Then the fourth review round (above): the diff and Cleanup 3.
+5. Full suite in two groups side by side, `sh scripts/verify`, actionlint, zizmor, size and integrity. Then Kimi reviews the four points of the list above.
 6. Only after that review has passed: fill the links of `sitting.md`, keep one name line, post the note `issue-401-note.md`, then the page.
 7. Both records stay under 400 lines together when filled in: 384 now. Results replace `pending` in place; raw output becomes a link.
