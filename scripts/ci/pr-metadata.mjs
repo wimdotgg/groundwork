@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { adoptionStateOf, readAdoption } from '../lib/adoption.mjs';
 import { runValidator } from '../lib/ci.mjs';
 import { CONFIG_DIR } from '../lib/config.mjs';
 import { GitHubError, apiPath } from '../lib/github.mjs';
@@ -146,7 +147,7 @@ async function loadClosedIssue(ctx, closingRefs) {
   const repoName = `${ctx.repo.owner}/${ctx.repo.repo}`;
   if (closingRefs.length !== 1 || !isSameRepository(closingRefs[0], repoName)) return null;
   try {
-    return await loadIssueFacts(ctx.client, { ...ctx.repo, number: closingRefs[0].number }, { config: ctx.config });
+    return await loadIssueFacts(ctx.client, { ...ctx.repo, number: closingRefs[0].number }, { config: ctx.config, adoption: ctx.adoption });
   } catch (error) {
     // A reference to a missing issue is a content problem for evaluate, not a crash.
     if (error instanceof GitHubError && error.status === NOT_FOUND) return null;
@@ -222,7 +223,7 @@ async function loadMergedChildren(ctx, epic) {
 async function loadPair(ctx, pair, pr, params) {
   let epic = null;
   try {
-    epic = await loadIssueFacts(ctx.client, { ...ctx.repo, number: pair.epic }, { config: ctx.config });
+    epic = await loadIssueFacts(ctx.client, { ...ctx.repo, number: pair.epic }, { config: ctx.config, adoption: ctx.adoption });
   } catch (error) {
     if (!(error instanceof GitHubError && error.status === NOT_FOUND)) throw error;
   }
@@ -284,8 +285,9 @@ export async function collect(ctx) {
   };
   const closingRefs = findClosingRefs(pr.body);
   const pair = pairFor(pr.headRef);
-  const pairFacts = pair ? await loadPair(ctx, pair, pr, params) : null;
-  const issue = pair ? null : await loadClosedIssue(ctx, closingRefs);
+  const adopted = { ...ctx, adoption: await readAdoption({ root: ctx.root }) };
+  const pairFacts = pair ? await loadPair(adopted, pair, pr, params) : null;
+  const issue = pair ? null : await loadClosedIssue(adopted, closingRefs);
   const epicNumber = issue?.ancestors.some((ancestor) => ancestor.type === 'Epic')
     ? await findNearestEpic(ctx.client, ctx.repo, issue, ctx.config) : null;
   const expectedBase = epicNumber === null ? null : (await resolveBase(ctx.client, ctx.repo, epicNumber)).name;
@@ -298,6 +300,9 @@ export async function collect(ctx) {
     repo: `${ctx.repo.owner}/${ctx.repo.repo}`,
     pr,
     closingRefs,
+    // Several references load no issue, yet the merge closes them all. Without a date a listed number counts as baselined.
+    baselinedRefs: closingRefs.filter((ref) => isSameRepository(ref, `${ctx.repo.owner}/${ctx.repo.repo}`) && ref.number !== issue?.number
+      && adoptionStateOf(adopted.adoption, ref) === 'baselined').map((ref) => ref.number),
     issue,
     pair: pairFacts?.pair ?? null,
     expectedBase,
