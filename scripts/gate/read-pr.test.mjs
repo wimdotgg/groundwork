@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { createFixtureClient } from '../lib/github.mjs';
 import { footerState, mergeGroupPull, newestBaseChange, pullsAtHead, readOpenPulls, readPullEvidence } from './read-pr.mjs';
@@ -6,6 +7,7 @@ import { footerState, mergeGroupPull, newestBaseChange, pullsAtHead, readOpenPul
 const REPO = { owner: 'o', repo: 'r' };
 const [HEAD, OTHER, BASE, MERGE_BASE, BLOB] = ['a', 'b', 'c', 'd', 'e'].map((digit) => digit.repeat(40));
 const [BEFORE, OPENED, LATER] = ['2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', '2026-01-03T00:00:00Z'];
+const fixtures = JSON.parse(await readFile(new URL('../ci/fixtures/gate-approvals.json', import.meta.url), 'utf8'));
 const LINE = 'Agent: model/harness · session s-1';
 const HEAD_OF_PULL = { sha: HEAD, ref: 'topic', repo: { full_name: 'o/r', owner: { login: 'o' } } };
 const PULL = { number: 7, head: HEAD_OF_PULL, base: { sha: BASE }, changed_files: 1, created_at: OPENED, body: `Text\n\n---\n${LINE}` };
@@ -13,6 +15,7 @@ const get = (path) => `GET /repos/o/r/${path}?per_page=100`;
 const ROUTE = {
   reviews: get('pulls/7/reviews'), timeline: get('issues/7/timeline'), events: get('issues/7/events'), files: get('pulls/7/files'),
   runs: `GET /repos/o/r/actions/runs?event=pull_request&head_sha=${HEAD}&per_page=100`, jobs: get('actions/runs/1/jobs'),
+  activity: 'GET /repos/o/r/activity?per_page=100&ref=refs/heads/topic',
   closed: 'GET /repos/o/r/pulls?head=o:topic&per_page=100&state=closed', open: 'GET /repos/o/r/pulls?per_page=100&state=open', compare: `GET /repos/o/r/compare/${BASE}...${HEAD}`,
 };
 const ok = (data, link) => ({ status: 200, data, headers: link ? { link } : {} });
@@ -37,7 +40,7 @@ function evidence(changes, pull) {
 
 test('a complete read returns every fact and nothing unread', async () => {
   assert.deepEqual(await evidence(), {
-    reviews: [{ author: 'someone', state: 'COMMENTED', commitId: HEAD, submittedAt: LATER, body: 'fine' }],
+    reviews: [{ author: 'someone', state: 'COMMENTED', commitId: HEAD, submittedAt: LATER, body: 'fine', givenFor: null }],
     baseChangedAt: null, runs: [{ name: 'Check', headSha: HEAD, event: 'pull_request', status: 'completed', conclusion: 'success', url: 'https://github.test/job', startedAt: LATER }],
     files: [{ filename: 'a', previousFilename: null, status: 'modified', additions: 1, deletions: 0, patch: '@@', contentUnchanged: false }],
     changedFiles: 1, footer: 'ok', session: 's-1', unread: [],
@@ -72,7 +75,7 @@ test('a malformed item or PR field leaves its fact unread', async () => {
 
 test('a second page is read, and a short file list comes with the number GitHub states', async () => {
   const result = await evidence({
-    [ROUTE.reviews]: ok([review()], nextPage(ROUTE.reviews)), [`${ROUTE.reviews}&page=2`]: ok([review({ state: 'APPROVED' })]), [ROUTE.runs]: { ...runsOf(workflowRun()), headers: { link: nextPage(ROUTE.runs) } },
+    [ROUTE.activity]: activityOf(['push', HEAD, BEFORE]), [ROUTE.reviews]: ok([review()], nextPage(ROUTE.reviews)), [`${ROUTE.reviews}&page=2`]: ok([review({ state: 'APPROVED' })]), [ROUTE.runs]: { ...runsOf(workflowRun()), headers: { link: nextPage(ROUTE.runs) } },
     [`${ROUTE.runs}&page=2`]: runsOf(workflowRun({ id: 2 })),
     [get('actions/runs/2/jobs')]: jobsOf(job({ name: 'Lint' })), [ROUTE.files]: ok([changed()], nextPage(ROUTE.files)), [`${ROUTE.files}&page=2`]: ok([changed({ filename: 'b' })]),
   }, { changed_files: 2 });
@@ -185,4 +188,57 @@ test('the footer is ok only when it is the single visible one at the end', () =>
   const unreadable = [LINE, `<!--\n---\n${LINE}`, `\`\`\`\n${LINE}\n\`\`\``, `**Agent**: model · s-1`, `<sub>${LINE}</sub>`,
     `---\n${LINE}\n\n---\n${LINE}`, undefined, 7];
   for (const body of unreadable) assert.deepEqual(footerState(body), { footer: 'unreadable', session: null }, String(body));
+});
+
+const activityOf = (...entries) => ok(entries.map(([type, after, timestamp]) => ({ activity_type: type, after, timestamp })));
+const approved = (commitId, submittedAt) => ok([review({ state: 'APPROVED', commit_id: commitId, submitted_at: submittedAt })]);
+
+async function approvalRead({ head, commitId, activity, submittedAt }) {
+  const routes = { [ROUTE.reviews]: approved(commitId, submittedAt), [ROUTE.activity]: activity };
+  const { reviews, unread } = await evidence(routes, { head: { ...HEAD_OF_PULL, sha: head } });
+  return { givenFor: reviews[0].givenFor, unread: unread.map((entry) => entry.fact).filter((fact) => fact === 'reviewActivity') };
+}
+
+test('each row of the table gives the commits that were in view', async () => {
+  const sha = (letter) => letter.repeat(40);
+  const timed = (time) => `2026-12-26T${time}Z`;
+  for (const row of fixtures.viewCases) {
+    const activity = row.activity && activityOf(...row.activity.map(([type, letter, time]) => [type, sha(letter), timed(time)]));
+    const read = await approvalRead({ head: sha(row.head), commitId: sha(row.commitId), activity, submittedAt: timed('07:16:23') });
+    assert.deepEqual(read.givenFor, row.givenFor && row.givenFor.map(sha), row.description);
+  }
+});
+
+test('each reading of drill PR 57 gives the commit that the owner had in view', async () => {
+  const { activity, submittedAt, hiddenEdit } = fixtures.drillPull57;
+  const [approvedSha] = activity[2].slice(1);
+  // Newest first: before the first push, after it, and after the merge that followed.
+  for (const entries of [activity.slice(2), activity.slice(1), activity]) {
+    const head = entries[0][1];
+    const read = await approvalRead({ head, commitId: head, activity: activityOf(...entries), submittedAt });
+    assert.deepEqual(read, { givenFor: [approvedSha], unread: [] }, head);
+  }
+  // The merge with a hidden line: GitHub left commit_id on the last clean merge, which arrived after the approval.
+  const read = await approvalRead({ head: hiddenEdit[1], commitId: activity[0][1], activity: activityOf(hiddenEdit, ...activity), submittedAt });
+  assert.deepEqual(read.givenFor, [approvedSha]);
+});
+
+test('unreadable or lagging activity is unread and names no commit', async () => {
+  const pushed = ['push', HEAD, BEFORE];
+  const cases = [undefined, activityOf(), activityOf(['push', OTHER, LATER], pushed), activityOf(['push', OTHER, BEFORE], pushed),
+    activityOf(pushed, ['push', 'none', BEFORE]), activityOf(pushed, ['push', HEAD, 'soon']), activityOf(pushed, ['branch_deletion', null, BEFORE])];
+  for (const activity of cases) {
+    const read = await approvalRead({ head: HEAD, commitId: HEAD, activity, submittedAt: LATER });
+    assert.deepEqual(read, { givenFor: null, unread: ['reviewActivity'] }, JSON.stringify(activity));
+  }
+});
+
+test('the activity is read from the repository that holds the branch, across pages', async () => {
+  const route = 'GET /repos/fork/r/activity?per_page=100&ref=refs/heads/topic';
+  const result = await evidence({
+    [ROUTE.reviews]: approved(HEAD, LATER), [route]: { ...activityOf(['push', HEAD, OPENED]), headers: { link: nextPage(route) } },
+    [`${route}&page=2`]: activityOf(['push', OTHER, BEFORE]), [ROUTE.activity]: activityOf(['push', HEAD, BEFORE]),
+    'GET /repos/o/r/pulls?head=fork:topic&per_page=100&state=closed': ok([]),
+  }, { head: { ...HEAD_OF_PULL, repo: { full_name: 'fork/r', owner: { login: 'fork' } } } });
+  assert.deepEqual([result.reviews[0].givenFor, result.unread], [[HEAD], []]);
 });

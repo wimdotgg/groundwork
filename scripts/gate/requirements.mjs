@@ -1,5 +1,6 @@
 // Says which rules a PR must pass, which items need the owner and which recorded exceptions count. Pure.
 import { isTrustedAuthor, resolveActor, sameLogin } from '../lib/trust.mjs';
+import { approvalProblem } from './approvals.mjs';
 import { gateResult } from './evaluate.mjs';
 import { isList, isNullOr, isSha, isText, isTime, requirePrUrl } from './facts.mjs';
 import { RERUN_STEP, createFailure, quote } from './guidance.mjs';
@@ -174,13 +175,13 @@ function namedItems(reviews, pattern) {
   return [...new Set(first)].filter((item) => others.every((items) => items.includes(item)));
 }
 
-export function recordedExceptions({ reviews, headSha, number, owner }) {
+export function recordedExceptions({ reviews, headSha, number, owner, cleanBaseUpdateFrom, baseChangedAt }) {
   if (!isSha(headSha) || !Number.isInteger(number) || !isText(owner) || !isList(reviews, isReview)) return null;
   const decisions = newestDecisions(reviews, owner);
   if (!decisions) return null;
-  const approvesHead = decisions.every((review) => review.state === 'APPROVED' && review.commitId === headSha);
+  const countsForHead = decisions.every((review) => approvalProblem(review, { headSha, cleanBaseUpdateFrom, baseChangedAt }) === null);
   const exceptionFor = (pattern) => {
-    const items = approvesHead ? namedItems(decisions, pattern) : [];
+    const items = countsForHead ? namedItems(decisions, pattern) : [];
     return items.length === 0 ? null : { grantedBy: decisions[0].author, commitId: headSha, headSha, prNumber: number, items };
   };
   const size = exceptionFor(EXCEPTION_LINES.size);

@@ -135,8 +135,9 @@ test('a landing already needs the owner, so unread commit authors do not make it
   assert.deepEqual(items({ landing: { epic: 3 }, commitAuthors: ['eve'] }), ['protected Epic landing', 'adoption eve']);
 });
 
-const review = (body, change = {}) => ({ author: owner, state: 'APPROVED', commitId: head, submittedAt: '2026-12-26T10:00:00Z', body, ...change });
-const record = (...reviews) => recordedExceptions({ reviews, headSha: head, number: 7, owner });
+const review = (body, change = {}) => ({ author: owner, state: 'APPROVED', commitId: head, givenFor: [head], submittedAt: '2026-12-26T10:00:00Z', body, ...change });
+const seen = { headSha: head, number: 7, owner, cleanBaseUpdateFrom: [], baseChangedAt: null };
+const record = (...reviews) => recordedExceptions({ reviews, ...seen });
 const lines = 'size-exception: 512/21\r\nintegrity-exception: a b.test.js\nintegrity-exception: old.test.js -> new.test.js';
 
 test('an owner approval of the current head records each exception line', () => {
@@ -155,7 +156,7 @@ test('a hidden, quoted or misspelt line, another author or another commit record
     `<details>\n\n${line}\n\n</details>`, `<blockquote>\n${line}`, `<blockquote>\n\n${line}\n\n</blockquote>`, `<del><!-- x -->\n\n${line}`,
     `> said\nmore\n${line}`, `text <br>\n${line}`, `| ${line} |`, `![\n${line}\n](x.png)`, null,
   ]) assert.deepEqual(record(review(body)), none, String(body));
-  for (const change of [{ author: agent }, { commitId: 'b'.repeat(40) }, { state: 'CHANGES_REQUESTED' }, { state: 'PENDING' }]) {
+  for (const change of [{ author: agent }, { givenFor: ['b'.repeat(40)] }, { givenFor: null }, { state: 'CHANGES_REQUESTED' }, { state: 'PENDING' }]) {
     assert.deepEqual(record(review(line, change)), none, JSON.stringify(change));
   }
 });
@@ -172,7 +173,7 @@ function assertPrintedLinesLift(name, evaluate, facts) {
   const judge = (exception) => evaluate(facts, config, { exception, prUrl: limits.prUrl });
   const body = judge(null).failures.map((failure) => /the line `([^`]+)`/.exec(failure.next)[1]).join('\n');
   const { headSha, number } = facts.pr;
-  const recorded = recordedExceptions({ reviews: [review(body, { commitId: headSha })], headSha, number, owner });
+  const recorded = recordedExceptions({ ...seen, reviews: [review(body, { givenFor: [headSha] })], headSha, number });
   assert.equal(judge(recorded[name]).conclusion, 'pass', body);
   return body;
 }
@@ -196,5 +197,18 @@ test('the newest owner decision replaces earlier ones, and tied ones must all ap
 
 test('unread reviews give no record at all', () => {
   const unread = [undefined, [null], [review(lines, { submittedAt: null })], [review(lines, { state: undefined })], [review(5)]];
-  for (const reviews of unread) assert.equal(recordedExceptions({ reviews, headSha: head, number: 7, owner }), null);
+  for (const reviews of unread) assert.equal(recordedExceptions({ reviews, ...seen }), null);
+});
+
+const approvalFixtures = JSON.parse(readFileSync(new URL('../ci/fixtures/gate-approvals.json', import.meta.url), 'utf8'));
+
+test('an exception line counts under exactly the condition of the approval that holds it', () => {
+  const sha = (letter) => letter.repeat(40);
+  for (const row of approvalFixtures.viewCases) {
+    const holder = review(lines, { commitId: sha(row.commitId), givenFor: row.givenFor && row.givenFor.map(sha), submittedAt: '2026-12-26T07:16:23Z' });
+    const { size } = recordedExceptions({ ...seen, reviews: [holder], headSha: sha(row.head), baseChangedAt: row.baseChangedAt ?? null,
+      cleanBaseUpdateFrom: row.cleanFrom && row.cleanFrom.map(sha) });
+    assert.equal(size?.commitId ?? null, row.why ? null : sha(row.head), row.description);
+  }
+  assert.deepEqual(recordedExceptions({ ...seen, reviews: [review(lines)], baseChangedAt: undefined }).names, []);
 });

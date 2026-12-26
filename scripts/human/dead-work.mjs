@@ -26,10 +26,11 @@ const isAgent = (author, config) => sameLogin(loginOf(author), config.accounts.a
 const isStale = (time, { now, config }) => hoursSince(time, now) >= config.staleHours;
 export { WRAPPER, asksQuestion, claimStep, isStale, resumeStep };
 
-// Gate decides whether an approval still counts. When it does, the newest owner decision is an approval, so that one gives the age.
+// When the approval counts, the newest owner decision is an approval, so that one gives the age.
 function approvedAt({ url, author, headRefOid, reviews }, { accounts: { owner, agent } }) {
-  const decisions = reviews.nodes.map((review) => (
-    { author: loginOf(review.author) || null, state: review.state, commitId: review.commit?.oid ?? null, submittedAt: review.submittedAt }));
+  // This only lists a landing as waiting: Gate decides whether the approval counts, so the commit GitHub names is enough here.
+  const decisions = reviews.nodes.map((review) => ({ author: loginOf(review.author) || null, state: review.state,
+    commitId: review.commit?.oid ?? null, givenFor: review.commit ? [review.commit.oid] : null, submittedAt: review.submittedAt }));
   const { conclusion } = evaluateApprovals({
     needed: [{ kind: 'protected', item: 'landing' }], prUrl: url, headSha: headRefOid, pr: { author: loginOf(author) },
     owner, agent, reviews: decisions, cleanBaseUpdateFrom: [], baseChangedAt: null,

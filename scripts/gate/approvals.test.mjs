@@ -4,6 +4,7 @@ import { RERUN_STEP } from './guidance.mjs';
 import { readFile } from 'node:fs/promises';
 import { evaluateApprovals } from './approvals.mjs';
 
+const sha = (letter) => letter.repeat(40);
 const fixtures = JSON.parse(await readFile(new URL('../ci/fixtures/gate-approvals.json', import.meta.url), 'utf8'));
 const { prUrl, headSha, needed, approval } = fixtures;
 const OLD_SHA = '763238b95b40aad083e43f7d9ad00c2e8faecd52';
@@ -36,28 +37,46 @@ for (const { description, why, ...overrides } of fixtures.approvalCases) {
   });
 }
 
-test('A7 decides whether an approval survives a clean base update', () => {
-  const updated = input({ reviews: [{ commitId: OLD_SHA }], cleanBaseUpdateFrom: [OLD_SHA] });
-  assertRefused(evaluateApprovals(updated), 'needs a new approval');
-  assert.equal(evaluateApprovals(updated, true).conclusion, 'pass');
+for (const row of fixtures.viewCases) {
+  test(row.description, () => {
+    const review = { commitId: sha(row.commitId), givenFor: row.givenFor && row.givenFor.map(sha), submittedAt: '2026-12-26T07:16:23Z' };
+    const result = evaluateApprovals(input({ headSha: sha(row.head), reviews: [review], baseChangedAt: row.baseChangedAt ?? null,
+      cleanBaseUpdateFrom: row.cleanFrom && row.cleanFrom.map(sha) }));
+    if (!row.why) return assert.equal(result.conclusion, 'pass');
+    assertRefused(result, row.why);
+    assert.ok(result.failures.every((failure) => failure.next.includes('Approve')), result.failures[0].next);
+  });
+}
+
+test('drill PR 57 keeps the approval over two clean updates and loses it when the last step is not one', () => {
+  const { activity: [[, merged], [, updated], [, approved]], submittedAt } = fixtures.drillPull57;
+  const reading = (cleanBaseUpdateFrom) => evaluateApprovals(input({ headSha: merged, cleanBaseUpdateFrom, reviews: [{ commitId: merged, givenFor: [approved], submittedAt }] }));
+  assert.equal(reading([updated, approved]).conclusion, 'pass');
+  assertRefused(reading([]), 'Only a clean base update');
 });
 
-test('an own-diff edit voids the approval even when clean updates keep it', () => {
-  const edited = input({ reviews: [{ commitId: OLD_SHA }], cleanBaseUpdateFrom: [OTHER_SHA] });
-  assertRefused(evaluateApprovals(edited, true), 'Only a clean base update');
+test('drill PR 57 after a hidden edit is refused, whether or not GitHub dismissed the approval', () => {
+  const { activity: [[, merged], , [, approved]], hiddenEdit: [, head], submittedAt } = fixtures.drillPull57;
+  const reading = (review) => evaluateApprovals(input({ headSha: head, reviews: [{ commitId: merged, submittedAt, ...review }] }));
+  assertRefused(reading({ state: 'DISMISSED', givenFor: null }), 'DISMISSED');
+  assertRefused(reading({ state: 'APPROVED', givenFor: [approved] }), 'Only a clean base update');
+});
+
+test('commit_id decides nothing', () => {
+  assert.equal(evaluateApprovals(input({ reviews: [{ commitId: OLD_SHA }] })).conclusion, 'pass');
+  assertRefused(evaluateApprovals(input({ reviews: [{ givenFor: null }] })), 'could not be read from the branch activity');
 });
 
 test('A9 decides whether an approval survives a base change', () => {
   const changed = input({ baseChangedAt: approval.submittedAt });
   assertRefused(evaluateApprovals(changed), 'before the base of this PR changed');
-  assert.equal(evaluateApprovals(changed, false, true).conclusion, 'pass');
+  assert.equal(evaluateApprovals(changed, true).conclusion, 'pass');
   assert.equal(evaluateApprovals(input({ baseChangedAt: '2026-12-25T09:00:00Z' })).conclusion, 'pass');
 });
 
 test('only exactly true keeps evidence', () => {
   for (const keeps of ['false', 1]) {
-    assertRefused(evaluateApprovals(input({ reviews: [{ commitId: OLD_SHA }], cleanBaseUpdateFrom: [OLD_SHA] }), keeps), 'needs a new approval');
-    assertRefused(evaluateApprovals(input({ baseChangedAt: approval.submittedAt }), false, keeps), 'before the base of this PR changed');
+    assertRefused(evaluateApprovals(input({ baseChangedAt: approval.submittedAt }), keeps), 'before the base of this PR changed');
   }
 });
 
@@ -72,7 +91,7 @@ const NOT_TIME = [undefined, '', 'soon', 'error 1', 1, [approval.submittedAt], '
 const NOT_LIST = [null, 'a', new Array(1), [null], [[]]];
 const withReview = (change) => ({ reviews: [{ ...approval, ...change }] });
 
-test('every malformed fact is unread, whatever A7 and A9 say', () => {
+test('every malformed fact is unread, whatever A9 says', () => {
   const unread = [
     ...NOT_SHA.map((head) => ({ headSha: head, ...withReview({ commitId: head }) })),
     ...NOT_TEXT.flatMap((value) => [{ owner: value }, { agent: value }, { pr: { author: value } }]), { pr: null },
@@ -82,18 +101,18 @@ test('every malformed fact is unread, whatever A7 and A9 say', () => {
     ...NOT_TIME.map((baseChangedAt) => ({ baseChangedAt })),
   ];
   for (const change of unread) {
-    for (const [keepsUpdate, keepsBase] of [[false, false], [false, true], [true, false], [true, true]]) {
-      const result = evaluateApprovals({ ...input({}), ...change }, keepsUpdate, keepsBase);
+    for (const keepsBase of [false, true]) {
+      const result = evaluateApprovals({ ...input({}), ...change }, keepsBase);
       assertRefused(result, 'could not be read');
       assert.ok(result.failures.every((failure) => failure.next === RERUN_STEP), JSON.stringify(change));
     }
   }
 });
 
-test('retained approvals need every clean base update named', () => {
+test('an approval of an earlier commit needs every clean base update named', () => {
   for (const cleanBaseUpdateFrom of [`${OLD_SHA} ${OTHER_SHA}`, undefined, ...NOT_LIST, [undefined], [''], [' '], [7], [OLD_SHA, 'garbage'], [, OLD_SHA]]) {
-    const updated = input({ reviews: [{ commitId: OLD_SHA }], cleanBaseUpdateFrom });
-    assertRefused(evaluateApprovals(updated, true), 'could not be read');
+    const updated = input({ reviews: [{ givenFor: [OLD_SHA] }], cleanBaseUpdateFrom });
+    assertRefused(evaluateApprovals(updated), 'could not be computed');
   }
 });
 
@@ -115,7 +134,7 @@ test('missing facts fail', () => {
     { owner: undefined }, { agent: undefined }, { baseChangedAt: undefined }, { baseChangedAt: 'soon' }];
   for (const missing of unread) {
     for (const keepsBase of [false, true]) {
-      const result = evaluateApprovals({ ...input({}), ...missing }, false, keepsBase);
+      const result = evaluateApprovals({ ...input({}), ...missing }, keepsBase);
       assertRefused(result, 'could not be read');
       assert.ok(result.failures.every((failure) => failure.next === RERUN_STEP), JSON.stringify(missing));
     }

@@ -1,4 +1,5 @@
 // Every fact about one pull request that Gate reads from GitHub. A fact that cannot be read stays undefined and is named in unread.
+import { commitsInView, readArrivals } from '../lib/approval-view.mjs';
 import { apiPath } from '../lib/github.mjs';
 import { parseFooter } from '../lib/issue-model.mjs';
 import { isList, isNullOr, isSha, isText, isTime } from './facts.mjs';
@@ -171,6 +172,21 @@ async function readFiles(client, repo, pull) {
   return { ...await compareContents(client, repo, { pull, listed }), changedFiles: pull.changed_files };
 }
 
+// The head repository holds the branch: a branch of the same name elsewhere says nothing about this PR.
+function readHeadArrivals(client, pull) {
+  const head = headOf(pull);
+  const [owner, repo] = head.repository.split('/');
+  return readArrivals(client, { owner, repo }, { branch: head.ref, headSha: head.sha });
+}
+
+// Only an approval needs the activity, so a PR without one does not depend on it.
+async function addViews(client, pull, reviews) {
+  const isApproval = (review) => review.state === 'APPROVED';
+  const read = reviews?.some(isApproval) ? await attempt('reviewActivity', () => readHeadArrivals(client, pull)) : {};
+  const viewOf = (review) => (isApproval(review) && read.value ? commitsInView(review, read.value) : null);
+  return { reviews: reviews?.map((review) => ({ ...review, givenFor: viewOf(review) })), unread: 'message' in read ? [read] : [] };
+}
+
 const READS = { reviews: readReviews, baseChangedAt: readBaseChange, runs: readRuns, files: readFiles };
 
 async function attempt(fact, read) {
@@ -184,8 +200,9 @@ async function attempt(fact, read) {
 export async function readPullEvidence(client, repo, pull) {
   const outcomes = await Promise.all(Object.entries(READS).map(([fact, read]) => attempt(fact, () => read(client, repo, pull))));
   const { files: evidence = {}, ...facts } = Object.fromEntries(outcomes.map(({ fact, value }) => [fact, value]));
+  const viewed = await addViews(client, pull, facts.reviews);
   return {
-    ...facts, files: evidence.files, changedFiles: evidence.changedFiles, ...footerState(pull.body),
-    unread: [...outcomes.filter((outcome) => 'message' in outcome), ...(evidence.unread ?? [])],
+    ...facts, reviews: viewed.reviews, files: evidence.files, changedFiles: evidence.changedFiles, ...footerState(pull.body),
+    unread: [...outcomes.filter((outcome) => 'message' in outcome), ...viewed.unread, ...(evidence.unread ?? [])],
   };
 }
