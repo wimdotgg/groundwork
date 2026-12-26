@@ -1,8 +1,8 @@
 import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.mjs';
 import { loadConfig, loadHotspots, repoRoot } from '../lib/config.mjs';
 import {
-  DEFAULT_BASE, STANDALONE_TYPES, deriveStatus, isHotfixLane, leaseState, loadIssueFacts, normalizeIssueBody, resolveBase,
-  validateTaskBody,
+  DEFAULT_BASE, IssueTypeError, STANDALONE_TYPES, deriveStatus, isHotfixLane, leaseState, loadIssueFacts, normalizeIssueBody,
+  resolveBase, resolveIssueType, validateTaskBody,
 } from '../lib/issue-model.mjs';
 import { parseSections } from '../lib/markdown.mjs';
 import { isTrustedAuthor, normalizeLabel, validLabels } from '../lib/trust.mjs';
@@ -23,6 +23,7 @@ const NO_PRIORITY = 4;
 const PRIORITY_LABEL = /^priority:p([0-3])$/;
 const TASK_SIZES = ['size:s', 'size:m'];
 const LOAD_CONCURRENCY = 4;
+const VALIDATION_FAILED = 422;
 const GROUPING_REASON = 'grouping issue; claim one of its sub-issues';
 
 const hasLabel = (labels, name) => labels.some((label) => normalizeLabel(label) === name);
@@ -44,10 +45,26 @@ async function listIssues(client, repoRef, query) {
   return issues.filter((issue) => !issue.pull_request);
 }
 
+// A type conflict costs that one issue a skip entry, never the run.
+function typeSkipEntry(number, error) {
+  if (!(error instanceof IssueTypeError)) throw error;
+  return { number, code: 'type', reason: error.message };
+}
+
+function typeOf(issue, config) {
+  try {
+    return { type: resolveIssueType(issue, config) };
+  } catch (error) {
+    return { typeSkip: typeSkipEntry(issue.number, error) };
+  }
+}
+
 // Epics, untrusted authors and blocked tasks are skipped from the list payload, so their facts are never loaded.
 function candidateFrom(issue, { epic, position, base }, config) {
-  const ineligible = ineligibleReason({ type: issue.type?.name, author: issue.user?.login }, config);
   const candidate = { number: issue.number, epic, position, base };
+  const { type, typeSkip } = typeOf(issue, config);
+  if (typeSkip) return { ...candidate, skipEntry: typeSkip };
+  const ineligible = ineligibleReason({ type, author: issue.user?.login }, config);
   if (ineligible) return { ...candidate, skipEntry: { number: issue.number, ...ineligible } };
   const openBlockers = issue.issue_dependencies_summary?.blocked_by ?? 0;
   if (typeof openBlockers !== 'number' || !(openBlockers > 0)) return candidate;
@@ -61,7 +78,8 @@ async function collectChildren({ client, repoRef, config }, { parent, depth }, s
   const children = await client.paginate(apiPath(`${REPO_PATH}/issues/{number}/sub_issues`, { ...repoRef, number: parent }));
   for (const child of children) {
     if (child.state === 'closed') continue;
-    const isGrouping = child.sub_issues_summary?.total > 0 && child.type?.name !== 'Epic';
+    const { type, typeSkip } = typeOf(child, config);
+    const isGrouping = !typeSkip && child.sub_issues_summary?.total > 0 && type !== 'Epic';
     if (isGrouping && depth + 1 < config.limits.hierarchyDepthWithIntermediate) {
       await collectChildren({ client, repoRef, config }, { parent: child.number, depth: depth + 1 }, state);
       continue;
@@ -82,11 +100,28 @@ async function epicPriority({ client, repoRef, config }, epic) {
   return priorityRank(validLabels({ labels, timeline }, config));
 }
 
-function isOutsideEpicCandidate(issue) {
-  const type = issue.type?.name;
+function isOutsideEpicCandidate(issue, type) {
   const standalone = issue.parent_issue_url == null && STANDALONE_TYPES.includes(type);
   const hotfix = type === 'Bug' && hasLabel((issue.labels ?? []).map(labelName).filter(Boolean), 'priority:p0');
   return standalone || hotfix;
+}
+
+// A repository without native issue types, such as a personal one, answers 422 to the type filter.
+async function listNativeEpics({ client, repoRef, config }) {
+  try {
+    return await listIssues(client, repoRef, { type: 'Epic' });
+  } catch (error) {
+    const mapsEpic = Object.values(config.issueTypeLabels ?? {}).includes('Epic');
+    if (mapsEpic && error instanceof GitHubError && error.status === VALIDATION_FAILED) return [];
+    throw error;
+  }
+}
+
+async function listEpics(context, open) {
+  const native = await listNativeEpics(context);
+  const listed = new Set(native.map((epic) => epic.number));
+  const labelled = open.filter((issue) => !issue.type && !listed.has(issue.number) && typeOf(issue, context.config).type === 'Epic');
+  return [...native, ...labelled];
 }
 
 /** Open sub-issues of every open Epic, then eligible standalone tasks and hotfixes not reached by a walk. */
@@ -95,7 +130,8 @@ async function findCandidates(context) {
   const candidates = [];
   const epicRanks = new Map();
   const bases = [];
-  for (const epic of await listIssues(client, repoRef, { type: 'Epic' })) {
+  const open = await listIssues(client, repoRef, {});
+  for (const epic of await listEpics(context, open)) {
     const base = (await resolveBase(client, repoRef, epic.number)).name;
     bases.push({ epic: epic.number, base });
     epicRanks.set(epic.number, await epicPriority(context, epic));
@@ -104,8 +140,10 @@ async function findCandidates(context) {
     });
   }
   const seen = new Set(candidates.map((candidate) => candidate.number));
-  for (const issue of await listIssues(client, repoRef, {})) {
-    if (seen.has(issue.number) || !isOutsideEpicCandidate(issue)) continue;
+  for (const issue of open) {
+    if (seen.has(issue.number)) continue;
+    const { type, typeSkip } = typeOf(issue, config);
+    if (!typeSkip && !isOutsideEpicCandidate(issue, type)) continue;
     const candidate = candidateFrom(issue, { epic: null, position: issue.number, base: DEFAULT_BASE }, config);
     if (issue.sub_issues_summary?.total > 0 && !candidate.skipEntry) {
       candidate.skipEntry = { number: issue.number, code: 'grouping', reason: GROUPING_REASON };
@@ -255,7 +293,9 @@ export function chooseNext(ranked, skipped, held = []) {
 async function classifyCandidate(context, epicRanks, candidate) {
   if (candidate.skipEntry) return { skipEntry: candidate.skipEntry };
   const { client, repoRef, config } = context;
-  const facts = await loadIssueFacts(client, { ...repoRef, number: candidate.number }, { config });
+  const facts = await loadIssueFacts(client, { ...repoRef, number: candidate.number }, { config })
+    .catch((error) => ({ typeSkip: typeSkipEntry(candidate.number, error) }));
+  if (facts.typeSkip) return { skipEntry: facts.typeSkip };
   const epicRank = candidate.epic === null ? NO_PRIORITY : epicRanks.get(candidate.epic);
   return classify({ facts, epic: candidate.epic, position: candidate.position, epicRank, base: candidate.base }, context);
 }
