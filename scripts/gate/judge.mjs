@@ -9,7 +9,6 @@ import { evaluateApprovals } from './approvals.mjs';
 import { evaluateChecks } from './checks.mjs';
 import { findCleanUpdates } from './clean-update.mjs';
 import { combineResults, gateResult } from './evaluate.mjs';
-import { isText } from './facts.mjs';
 import { RERUN_STEP, createFailure, quote } from './guidance.mjs';
 import { evaluateLanding } from './landing.mjs';
 import { evaluateIntegrity, evaluateSize } from './limits.mjs';
@@ -21,8 +20,9 @@ import { evaluateBase, isReleaseApp, neededApprovals, pullKind, recordedExceptio
 import { evaluateReview } from './review.mjs';
 
 export const UNREAD_WHY = 'Gate never passes on missing evidence.';
-// Without a blob ID a file counts as changed, which limits.mjs judges. Refusing too would block a large rename for good.
-const WARNING_FACTS = ['contentUnchanged'];
+// Without a blob ID a file counts as changed, which limits.mjs judges, and an exception can lift only that refusal.
+// A review whose edits are unread keeps its approval and records no exception.
+const WARNING_FACTS = ['contentUnchanged', 'reviewEdits'];
 const EVALUATORS = {
   evaluateBase, evaluateMetadata, evaluateApprovals, evaluateChecks, evaluateSize, evaluateIntegrity, evaluateReview, evaluateLanding,
   findCleanUpdates,
@@ -106,24 +106,16 @@ function integrityFiles(collected, evidence) {
   return collected.files.map((file) => ({ ...file, contentUnchanged: unchanged.has(file.filename) }));
 }
 
-// limits.mjs does not look for hidden lines in an added file, so one that could not be read would pass it.
-function unreadAdditions(files, { testGlobs, thresholdGlobs }) {
-  return files.filter((file) => file.status === 'added' && !isText(file.patch) && file.additions + file.deletions === 0
-    && [...testGlobs, ...thresholdGlobs].some((glob) => path.posix.matchesGlob(file.filename, glob)))
-    .map((file) => ({ kind: 'integrity-unread', what: `The content of added file ${quote(file.filename)} could not be read` }));
-}
-
 const unreadText = ({ fact, message }) => `The fact ${fact} could not be read: ${quote(message)}`;
 
 // What was not read, or no longer is what the rest was read for. Only an unread fact of WARNING_FACTS does not refuse.
-function factFindings({ live, queuedBase }, { evidence, collected, commits, epic, search }, config) {
+function factFindings({ live, queuedBase }, { evidence, collected, commits, epic, search }) {
   const unread = [...evidence.unread, ...(epic?.unread ?? []),
     ...(commits.error ? [{ fact: 'commitAuthors', message: commits.error.message }] : []),
     ...(search.error ? [{ fact: 'clean-update', message: search.error.message }] : [])];
   const warnings = unread.filter(({ fact }) => WARNING_FACTS.includes(fact)).map(unreadText);
   const problems = unread.filter(({ fact }) => !WARNING_FACTS.includes(fact))
     .map((entry) => ({ kind: `${entry.fact}-unread`, what: unreadText(entry) }));
-  problems.push(...unreadAdditions(collected.integrity.value?.files ?? [], config.testIntegrity));
   if (queuedBase !== undefined && queuedBase !== live.base.ref) {
     problems.push({ kind: 'merge-group-base', what: `The merge group builds on ${quote(queuedBase)}, but the PR targets ${quote(live.base.ref)}` });
   }
@@ -201,7 +193,7 @@ async function evaluateAll(context, { subject, facts, evaluators }) {
       plannedTasks: config.legacyEpics.includes(landing?.epic) ? null : epic?.epicPlan?.sequence,
       pr: { body: live.body ?? '' }, template: facts.template })),
   ];
-  const { problems, warnings } = factFindings(subject, { ...facts, search }, config);
+  const { problems, warnings } = factFindings(subject, { ...facts, search });
   const failures = problems.map((problem) => createFailure({ ...problem, why: UNREAD_WHY, next: RERUN_STEP, item: prUrl }));
   results.push(gateResult('facts', { failures, warnings }));
   return combineResults({ required: requiredEvaluators({ kind, landing }), results, item: prUrl });

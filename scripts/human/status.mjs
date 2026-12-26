@@ -10,6 +10,7 @@ const MAX_ANSWER_LENGTH = 200;
 const NOTHING_WAITS = 'nothing waits: no answered question, dead work or owner wait';
 // In these sections the inbox detail already is the next step.
 const STEP_IN_DETAIL = ['proposed-epics', 'orphaned-claims'];
+const NEW_ANSWER_STEP = 'answer the question again in a new comment on this issue; an edited comment does not count';
 const OWNER_STEPS = {
   'proposed-epics': 'read the Epic and its plan, then apply the accepted label',
   'needs-decision': 'answer the question in a comment on this item',
@@ -26,6 +27,12 @@ function answerText(body) {
   return [...line.replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '').trim()].slice(0, MAX_ANSWER_LENGTH).join('');
 }
 
+// The agent App may edit a comment of the owner, so only an answer that nobody edited is shown and acted on.
+function answerProblem({ lastEditedAt }) {
+  if (lastEditedAt === null) return null;
+  return lastEditedAt ? 'the answer was edited' : 'the edits of the answer could not be read';
+}
+
 function newestLabelEvent(events, type) {
   return newestOf(events.filter((event) => event.__typename === type && asksQuestion([event.label])).map(({ createdAt }) => createdAt));
 }
@@ -39,10 +46,15 @@ function answeredRow(issue, { details, pulls }, { config }) {
   const answer = comments.nodes.filter(isAnswer).at(-1);
   const isLabelled = asksQuestion(issue.labels);
   if (isLabelled ? !answer : !removedAt) return null;
-  const unlabel = isLabelled ? `${WRAPPER} gh issue edit ${number} --remove-label needs-decision && ` : '';
-  return {
+  const row = {
     number, since: answer?.createdAt ?? removedAt, subject: issue, subjectKind: 'issue',
     urls: [issue.html_url, ...pulls.filter(({ lane, task }) => lane === 'issue' && task === number).map(({ url }) => url)],
+  };
+  const problem = answer && answerProblem(answer);
+  if (problem) return { ...row, evidence: `${problem}, so its text is not shown`, next: NEW_ANSWER_STEP, by: 'owner' };
+  const unlabel = isLabelled ? `${WRAPPER} gh issue edit ${number} --remove-label needs-decision && ` : '';
+  return {
+    ...row,
     evidence: answer ? `answer: "${answerText(answer.body)}"` : 'label removed', next: `${unlabel}${claimStep(number)}`,
   };
 }
