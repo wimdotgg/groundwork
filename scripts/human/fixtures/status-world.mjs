@@ -68,6 +68,7 @@ export function fixture({ issues = [], pulls = [], branches = [], details = {}, 
   const queries = [];
   const client = createFixtureClient({
     [`GET ${BASE}/issues?per_page=100&state=open`]: ok(issues),
+    [`GET ${BASE}/contents/.github%2Fgroundwork%2Fadoption.json`]: { status: 404, data: {} },
     [`GET ${BASE}/pulls?per_page=100&state=open`]: ok([]),
     [`GET ${BASE}/actions/runs?per_page=100&status=waiting`]: ok({ workflow_runs: [] }),
     [`GET ${BASE}/git/matching-refs/heads/issue/?per_page=100`]: ok([]),

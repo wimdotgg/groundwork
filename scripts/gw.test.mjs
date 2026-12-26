@@ -17,7 +17,7 @@ const config = await loadConfig({ root: path.join(ROOT, 'scripts/lib/fixtures/co
 const repo = { owner: 'o', repo: 'r' };
 const BASE = '/repos/o/r';
 const CLAIM_5 = 'node scripts/agent/token.mjs exec -- node scripts/agent/claim.mjs 5 --session SESSION_ID --agent MODEL/HARNESS';
-const BASELINE_5 = '{"schemaVersion":1,"adoptedAt":"2026-02-01T00:00:00Z","issues":[{"number":5}],"pickedUp":[]}';
+const BASELINE_5 = '{"schemaVersion":1,"adoptedAt":"2026-02-01T00:00:00Z","issues":[{"number":5}]}';
 let sequence = 0;
 after(() => rm(TEMP, { recursive: true, force: true }));
 
@@ -226,5 +226,5 @@ test('#403: status runs itself once through the wrapper and reports an outage wh
 test('#414 AC7: check-issue names the pick-up step for a baselined issue, before it resolves its type', async () => {
   const used = { ...config, issueTypeLabels: { 'type:feature': 'Feature' } };
   const client = createFixtureClient(issueRoutes({ baselined: true, type: 'Task' }));
-  assert.match(await checkIssue({ client, repo, config: used, number: 5, type: 'Feature', now: NOW }), /^#5 is in the adoption baseline.*"pickedUp"/);
+  assert.match(await checkIssue({ client, repo, config: used, number: 5, type: 'Feature', now: NOW }), /^#5 is in the adoption baseline.*pick-up --issue 5/);
 });
