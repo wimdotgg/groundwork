@@ -1,0 +1,12 @@
+deleted files: 41, of which not in this tree: 0 
+surviving files read: 193
+
+imports of a deleted file (static, import(), new URL): 0
+none
+
+other mentions of a deleted script by name: 5
+.claude/settings.json:14: "Bash(*node*scripts/owner/setup.mjs*)",
+.claude/settings.json:15: "Bash(*node*scripts\\\\owner\\\\setup.mjs*)",
+scripts/groundwork/bootstrap-tree.test.mjs:45: blob('scripts/groundwork/check.mjs', 'control'),
+scripts/groundwork/bootstrap-tree.test.mjs:56: blob('scripts/owner/setup.mjs', 'owner wizard'),
+scripts/kit-update.test.mjs:324: 'scripts/groundwork/check.mjs',

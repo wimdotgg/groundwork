@@ -133,3 +133,16 @@ index 9121a97..96c59a5 100644
    for (const [name, baseRef] of [['main', 'main'], ['epic-branches', 'epic/1']]) {
      const posted = checkNames({ mode: 'active', pull: { baseRef } }).map((context) => ({ context, integration_id: keeper }));
      assert.deepEqual([posted.length, parametersOf(name, 'required_status_checks').required_status_checks], [1, posted]);
+diff --git a/scripts/gate/judge.test.mjs b/scripts/gate/judge.test.mjs
+index 08155e8..af0072f 100644
+--- a/scripts/gate/judge.test.mjs
++++ b/scripts/gate/judge.test.mjs
+@@ -283,7 +283,7 @@ test('a child without an approval is judged without a search for clean updates',
+   assert.deepEqual(kinds(await judged(childRoutes(), { evaluators })), []);
+ });
+ 
+-const [BOT, RELEASER] = ['dependabot[bot]', 'wimdotgg-release[bot]'];
++const [BOT, RELEASER] = ['dependabot[bot]', 'github-actions[bot]'];
+ const labeledBy = (login, name, pull) => ({ [one('issues/7')]: ok({ labels: [{ name }], title: pull.title, body: pull.body }),
+   [list('issues/7/timeline')]: ok([{ event: 'labeled', label: { name }, actor: { login }, created_at: OPENED }]) });
+ const TRAILER = '---\nupdated-dependencies:\n- dependency-name: foo\n  update-type: version-update:semver-minor\n...';

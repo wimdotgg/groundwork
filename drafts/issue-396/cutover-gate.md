@@ -8,7 +8,7 @@
 
 Before step 1, all of this holds:
 - #426 is closed, the sync to `epic/334` is merged, and only the PR of #389 is open into `epic/334`: `W gh pr list --base epic/334 --state open`.
-- [#570](https://github.com/wimdotgg/groundwork/issues/570), [#571](https://github.com/wimdotgg/groundwork/issues/571), [#572](https://github.com/wimdotgg/groundwork/issues/572), [#575](https://github.com/wimdotgg/groundwork/issues/575) and [#564](https://github.com/wimdotgg/groundwork/issues/564) are on `main`.
+- [#564](https://github.com/wimdotgg/groundwork/issues/564) is on `main`; the repairs #570, #571, #572, #575, #588 and #600 landed with #426.
 - The keeper App has Checks read and write (#401), and environment `main` allows only branch `main` and holds `KEEPER_APP_KEY` and `KEEPER_APP_CLIENT_ID` (#426). Create that environment before `GATE_MODE`: GitHub creates a missing one without protection as soon as a job names it.
 - Every PR that was open when #426 landed got one update from its base: `W gh pr update-branch N`. Before that it starts no signal. For Dependabot's #333 the owner comments `@dependabot rebase` in step 2 instead.
 
@@ -65,9 +65,11 @@ The drill repository has no keeper App. A stand-in posts as GitHub Actions with 
 | Edits of the drill copy | FILL link: mode, stand-in, no schedule, App ID, and the expected values of the tests that compare those files. Nothing else differs, apart from the drill's own documents and `signal.yml` |
 | Reseed deletes | `judge.yml` alone; its last run judged the reseed's merge group: FILL |
 | Old rulesets, exported by the owner | `main` 30509851, `epic-branches` 30426354, at FILL |
-| Clean shadow sweep | FILL run |
+| One event judgement on `main`, in shadow | FILL run, on [PR FILL](FILL) |
+| Clean shadow sweep on `main`, after the reseed and before the mode PR | FILL run |
+| Label `dependencies` | Created by an agent at FILL; never applied by one. [PR 1](https://github.com/wimdotgg/groundwork-drill/pull/1) of Dependabot is older than the label and has none, so Gate judges it as an ordinary PR: the exemption needs the label, set by Dependabot itself. A new Dependabot PR that shows the exemption: FILL, or none appeared |
 | Mode `active` | [issue FILL](FILL), [PR FILL](FILL), head FILL, checks FILL, owner approval FILL, merged on the old checks as FILL |
-| Practice Epic | [Epic FILL](FILL), plan [PR FILL](FILL), head FILL, checks FILL, owner approval FILL, merged as FILL; `accepted` by the owner at FILL; Epic closed by the owner at FILL |
+| Practice Epic | [Epic FILL](FILL) with one task, plan [PR FILL](FILL), head FILL, checks FILL, owner approval FILL, merged as FILL; `accepted` by the owner at FILL; Epic closed by the owner at FILL |
 
 ### Order (AC2)
 
@@ -77,7 +79,7 @@ Each PR row gives issue, PR, head, check run with its App, reviews and result.
 |---|---|---|
 | `Gate (epic)` passes on [PR FILL](FILL) while the old checks decide | FILL | FILL |
 | `Gate` posted on [PR FILL](FILL) to `main` while the old checks decide | FILL | FILL |
-| Both rulesets imported and read back, every field compared | FILL | `main`: FILL; `epic-branches`: FILL |
+| Both rulesets imported and read back, every field compared | FILL | `main`: FILL; `epic-branches`: FILL; bypass lists read by the owner, because the agent cannot: FILL |
 | A19, import over an existing name | FILL | FILL: one updated ruleset, two entries, or refused; what was done |
 | Drift warning after A19 | FILL | FILL. With two entries of one name, both apply, so the stricter one blocks: read the list after every import and keep one |
 | The PR into `epic/*` merges on `Gate (epic)` alone | FILL | FILL |
@@ -104,16 +106,16 @@ Each PR row gives issue, PR, head, check run with its App, reviews and result.
 | One own commit after that approval | same | FILL | FILL | dismissed | Refused: FILL |
 | Release PR, forged bot commit | Replayed with the drill's own copy, see below | FILL | n/a | n/a | FILL |
 
-The release PR is replayed from fixtures (`node --test --test-name-pattern "#570" scripts/gate/judge.test.mjs`): the drill has no release App, and its Actions may not open PRs. The replay stands in for issue, PR, reviews and merge. Not proven here: a PR written by the real release App. FILL: link the criterion of [#401](https://github.com/wimdotgg/groundwork/issues/401) that asks for one, refused without the owner and passed with the owner alone, or write "open". The first live one is [#427](https://github.com/wimdotgg/groundwork/issues/427).
+The release PR is replayed from fixtures (`node --test --test-name-pattern "#570" scripts/gate/judge.test.mjs scripts/ci/pr-size.test.mjs scripts/ci/pr-metadata.test.mjs`): the drill has no release App, and its Actions may not open PRs. The replay stands in for issue, PR, reviews and merge. Not proven here: a PR written by the real release App. [#401](https://github.com/wimdotgg/groundwork/issues/401) takes it over: one PR written by the release App itself, refused without the owner and passed with the owner alone (decided on 2026-12-26 by the coordinating session; FILL: link the criterion). The first live one is [#427](https://github.com/wimdotgg/groundwork/issues/427).
 
 ### Owner actions and cleanup
 
 | Action | Time |
 |---|---|
-| Reseed: label `size-exception`, approval | FILL |
-| Mode PR approved; drill Epic's plan approved, `accepted` applied | FILL |
-| Two exports; five imports (both new files, `drill-wrong-app`, the old and again the new `epic-branches`); `drill-wrong-app` deleted | FILL |
-| Landing and exception reviews; drill Epic closed | FILL |
+| Visit 1. Reseed: label `size-exception`, approval | FILL |
+| Visit 2. Mode PR approved; practice Epic's plan approved, `accepted` applied | FILL |
+| Visit 3. Two exports; five imports (both new files, `drill-wrong-app`, the old and again the new `epic-branches`); `drill-wrong-app` deleted | FILL |
+| Visit 3. Two exception reviews; landing approved; practice Epic closed | FILL |
 | Cleanup: unmerged drill PRs closed with their issues, one ruleset per name, no armed or queued PR | FILL |
 
 ## Handover to #389

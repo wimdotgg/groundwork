@@ -1,0 +1,58 @@
+diff --git a/docs/spec.md b/docs/spec.md
+index ea2a49e..7f88c10 100644
+--- a/docs/spec.md
++++ b/docs/spec.md
+@@ -1135,7 +1135,7 @@ Each module under `scripts/groundwork` exports `OP`, `PERMISSIONS`, `TOKEN_SCOPE
+ `scripts/ci/deploy-record.mjs` (8.5; `node:`-only): `previousTag({ releases, tag }) -> string|null` (pure; `releases` is the `GET releases` array; skips drafts and prereleases and tags that are not `vX.Y.Z`; the highest lower than `tag`), `renderRecord({ result, tag, previous, runUrl }) -> string` (the 8.5 block, ending with a newline), `upsertRecord({ notes, record }) -> string` (appends `record` after a blank line, or replaces from the `<!-- groundwork:deploy -->` marker to the end of the block), and a CLI: `previous-tag <tag>` prints the tag or nothing, exit 0; `record --tag <tag> --result <r> --previous <tag|none> --run-url <url>` updates the release notes (`PATCH releases/{id}`), exit 0, 1 on error. Release data comes from the workflow's `GITHUB_TOKEN`.
+ 
+ `scripts/kit-update.mjs` (no npm dependencies, project-side; it imports `scripts/lib/config.mjs` and `github.mjs`; org and control repo come from the project's `config.json`):
+-- Kit paths copied from the tag's tree, overwriting: `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md`, `.github/groundwork/templates/`, `.github/groundwork/rulesets/epic-branches.json` (held back while it requires Gate and the project's own `rulesets/main.json` does not), the workflows `issue-format`, `pr-metadata`, `protected-labels`, `plan-lint`, `release-please`, `failure-alert`, `gate`, `gate-signal`, `gate-sweep` and `gate-sweep-pr` (`.yml`), `scripts/agent/`, `scripts/human/`, `scripts/admin/`, `scripts/ci/`, `scripts/gate/`, `scripts/lib/`, `scripts/kit-update.mjs`, `scripts/gw.mjs`, `scripts/gw.test.mjs`, `.claude/skills/groundwork-*/` except the `[control]` `groundwork-setup/` (`KIT_EXCLUDED_PATHS`, kept in step with `CONTROL_PATHS` by a test in `scripts/groundwork/bootstrap-tree.test.mjs`). A file in the old tag's tree and not in the new one is deleted under the deletion guard below; a file of either tag under `KIT_EXCLUDED_PATHS` is deleted from the project when present, so a copy an older `kit-update` delivered goes. Only the paths the tags list are removed. `ci.yml` is also copied, with its `./.github/workflows/reusable-<name>.yml` references pinned as `bootstrap` does (14.2 step 5); it is overwritten, so a project's edits to it are lost.
++- Kit paths copied from the tag's tree, overwriting: `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md`, `.github/groundwork/templates/`, `.github/groundwork/rulesets/epic-branches.json` (held back while it requires Gate and the project's own `rulesets/main.json` does not), the workflows `issue-format`, `pr-metadata`, `protected-labels`, `plan-lint`, `release-please`, `failure-alert`, `gate`, `gate-signal`, `gate-sweep` and `gate-sweep-pr` (`.yml`), `scripts/agent/`, `scripts/human/`, `scripts/admin/`, `scripts/ci/`, `scripts/gate/`, `scripts/lib/`, `scripts/kit-update.mjs`, `scripts/gw.mjs`, `scripts/gw.test.mjs`, `.claude/skills/groundwork-*/` except the `[control]` `groundwork-setup/` (`KIT_EXCLUDED_PATHS`, kept in step with `CONTROL_PATHS` by a test in `scripts/groundwork/bootstrap-tree.test.mjs`). Workflows are listed one by one, so a new workflow such as `release-sweep.yml` (#406) reaches projects only once it is added to `KIT_PATHS`. A file in the old tag's tree and not in the new one is deleted under the deletion guard below; a file of either tag under `KIT_EXCLUDED_PATHS` is deleted from the project when present, so a copy an older `kit-update` delivered goes. Only the paths the tags list are removed. `ci.yml` is also copied, with its `./.github/workflows/reusable-<name>.yml` references pinned as `bootstrap` does (14.2 step 5); it is overwritten, so a project's edits to it are lost.
+ - Deletion guard: an update that would delete a file under `KIT_PATHS` refuses before any write and lists the files. A tag says nothing about the project, so `--allow-deletions` counts only with a record on the default branch, `.github/groundwork/gate-cutover.json` (`{ "schemaVersion": 1, "issue": <N> }`), whose issue N is a Chore closed as completed. Then only the listed files go, and `deleted` names them. A tracked file the project had edited gets a notice with the command that restores it; an untracked one with other content stays. Kept files and `KIT_EXCLUDED_PATHS` are outside the guard. The label rules stay until their own tasks: `protected-labels` strips labels until #397, and `accepted`, `labelActors` and `validLabels` hold until #440.
+ - Copied only when the project's file equals the old tag's (else listed in `skipped`): `.github/dependabot.yml`, `.claude/settings.json`, `AGENTS.md`, `CLAUDE.md`. A project that edited `dependabot.yml` lands in `skipped` on every update and never gets the `ignore` rule of 8.6; the same holds for `AGENTS.md` and `CLAUDE.md` even when the tags' copies are equal.
+ - Copied only into a project that has none (`CREATE_ONLY_PATHS`): `.github/workflows/deploy.yml`. A project from a template older than the deploy workflow gets it with the `deploy-record` test that reads it; an existing file is never touched. A project that deploys from a workflow with another name keeps a second `release: published` deploy workflow after the copy and deploys twice when `DEPLOY_ENABLED` is `true`: it renames its workflow to `deploy.yml`, so `kit-update` leaves it alone.
+diff --git a/scripts/human/dead-work.mjs b/scripts/human/dead-work.mjs
+index 5b4a526..41d9f7a 100644
+--- a/scripts/human/dead-work.mjs
++++ b/scripts/human/dead-work.mjs
+@@ -1,9 +1,12 @@
+-import { evaluateApprovals } from '../gate/approvals.mjs';
++import { requireGateFolder } from '../lib/gate-folder.mjs';
+ import { leaseState, parseClaimCommit, parseFooter } from '../lib/issue-model.mjs';
+ import { hasMarker, hasMarkerLine } from '../lib/markdown.mjs';
+ import { isTrustedAuthor, normalizeLabel, sameLogin } from '../lib/trust.mjs';
+ import { checksOf, hoursSince, judge, lastPush, loginOf, newestOf, rulesReader } from './work-facts.mjs';
+ 
++requireGateFolder();
++const { evaluateApprovals } = await import('../gate/approvals.mjs');
++
+ /** @typedef {{ number: number, title: string, html_url: string, user: { login: string } }} Subject */
+ /**
+  * `subject.title` is raw GitHub text and not fenced: whoever prints a row fences it first.
+diff --git a/scripts/human/inbox.mjs b/scripts/human/inbox.mjs
+index bf7c869..30bd249 100644
+--- a/scripts/human/inbox.mjs
++++ b/scripts/human/inbox.mjs
+@@ -1,17 +1,20 @@
+ import { readFile } from 'node:fs/promises';
+ import path from 'node:path';
+-import { readGateResult } from '../gate/gate-result.mjs';
+-import { TITLES } from '../gate/post.mjs';
+ import { adoptionStateOf, loadAdoption } from '../lib/adoption.mjs';
+ import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.mjs';
+ import { loadConfig, repoRoot } from '../lib/config.mjs';
+ import { IssueTypeError, countedBody, deriveStatus, epicPlanOf, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
++import { requireGateFolder } from '../lib/gate-folder.mjs';
+ import { parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
+ import { isTrustedAuthor, normalizeLabel, sameLogin, untrustedBlock, validLabels } from '../lib/trust.mjs';
+ import { WRAPPER, isStale } from './dead-work.mjs';
+ import { hoursSince, readOverview } from './work-facts.mjs';
+ import '../agent/token.mjs'; // exits on an unsupported Node before the script runs
+ 
++requireGateFolder();
++const { readGateResult } = await import('../gate/gate-result.mjs');
++const { TITLES } = await import('../gate/post.mjs');
++
+ /** @typedef {{ title: string, url: string, detail?: string }} InboxItem */
+ /** @typedef {{ kind: string, message: string, next: string, by: string }} Notice */
+ /** @typedef {{ key: string, heading: string, items: InboxItem[], unreadable?: string }} Section */

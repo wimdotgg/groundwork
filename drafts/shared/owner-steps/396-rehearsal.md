@@ -1,83 +1,93 @@
 # Rehearse the switch in the practice repository
 
-Practice repository only (`groundwork-drill`); nothing here touches `groundwork`. One sitting at the computer, with a short visit on the phone before and after it. They cannot be one: an approval counts only for a finished version, and some versions exist only after the visit before.
+Only the practice repository `groundwork-drill` changes. Nothing here touches `groundwork`.
 
-| Visit | Where | Your time | Then the agent needs |
-|---|---|---|---|
-| A | Phone | 2 minutes | about 45 minutes |
-| B | **Computer**, because files move | 10 minutes, plus one wait of about 20 minutes in the middle | about 45 minutes |
-| C | Phone | 5 minutes | done |
+| Visit | Where | Your time | Clicks | Then the agent needs |
+|---|---|---|---|---|
+| 1 | Phone | 2 minutes | 8 | about 15 minutes |
+| 2 | Phone | 2 minutes | 12 | about 15 minutes |
+| 3 | **Computer** | about 20 minutes, up to 7 of them waiting | 49, or 61 if GitHub keeps both copies of a name | done |
 
-Use the browser, not the GitHub app. The agent fills in every `<...>` and tells you when a visit can start.
+**Why three:** visit 2 approves a PR that may only be written after a clean test run, and that run needs the code from visit 1 on `main`. Visit 3 needs the result of visit 2: Gate must have passed a PR before a rule may ask for it. Visit 3 also moves files, so it needs a computer.
+Already at the computer? Do visits 1 and 2 there and do something else for the 15 minutes after each.
 
-## Visit A
+Use the browser, not the GitHub app. The agent fills in every `<...>` and writes when a visit can start. Nothing waits for you in between: every pause is safe, also overnight.
 
-**A1.** [Open the PR](https://github.com/wimdotgg/groundwork-drill/pull/<N1>) → **Labels** → tick **size-exception**.
-You see: after a minute **pr-size** is green.
+**Stop and tell the agent** when a page asks for a key or password you did not expect, when a page shows something other than "You see", or when a step names a setting you cannot find. Then click nothing more.
 
-**A2.** [Open its changes](https://github.com/wimdotgg/groundwork-drill/pull/<N1>/files) → **Review changes** → **Approve** → **Submit review**.
-You see: every check green; the agent merges.
-Undo before the merge: remove the label, or Review changes → **Request changes**.
+## Visit 1 (phone)
 
-## Visit B
+**1.1** [Open the PR](https://github.com/wimdotgg/groundwork-drill/pull/84) → **Labels** → tick **size-exception** → close the list.
+You see: the label on the PR, and after a minute **pr-size** is green.
+Undo: untick it.
 
-**B1. Save the old rules.** [Open the rules](https://github.com/wimdotgg/groundwork-drill/settings/rules) → at **main**: **...** → **Export ruleset**. The same at **epic-branches**.
-You see: two files in your downloads. Rename them `old-main.json` and `old-epic-branches.json`. They are your way back.
+**1.2** [Open its changes](https://github.com/wimdotgg/groundwork-drill/pull/84/files) → **Review changes** → **Approve** → **Submit review**.
+You see: "approved these changes". The agent merges.
+Undo before the merge: **Review changes** → **Request changes**. After it: tell the agent "back"; it sends a PR that reverts it.
 
-**B2. Approve two PRs**, each with **Review changes** → **Approve** → **Submit review**:
-[Gate on](https://github.com/wimdotgg/groundwork-drill/pull/<N2>/files) (two lines, `shadow` becomes `active`) and [the plan](https://github.com/wimdotgg/groundwork-drill/pull/<N3>/files) of the practice Epic.
-Then [open the Epic](https://github.com/wimdotgg/groundwork-drill/issues/<N4>) → **Labels** → tick **accepted**.
-You see: both PRs merge, still on the old checks.
-Undo before the merge: **Request changes**, and untick the label.
+## Visit 2 (phone)
 
-**Wait about 20 minutes, until the agent writes "go".** By then Gate has passed a PR while the old checks still decide.
+**2.1** [Gate on](https://github.com/wimdotgg/groundwork-drill/pull/89/files) → **Review changes** → **Approve** → **Submit review**.
+You see: two changed lines, `shadow` becomes `active`. More than two: stop.
+Undo: **Request changes**. After the merge: tell the agent "back"; the old checks still decide.
 
-**B3. Download three files.** Open each, then the download arrow at the top right:
-[main](https://github.com/wimdotgg/groundwork-drill/blob/main/.github/groundwork/rulesets/main.json), [epic-branches](https://github.com/wimdotgg/groundwork-drill/blob/main/.github/groundwork/rulesets/epic-branches.json), [drill-wrong-app](https://github.com/wimdotgg/groundwork-drill/blob/main/docs/drill-396/drill-wrong-app.json).
+**2.2** [The plan](https://github.com/wimdotgg/groundwork-drill/pull/87/files) of the practice Epic → **Review changes** → **Approve** → **Submit review**.
+You see: one new file, `docs/plans/85.md`.
+Undo: **Request changes**.
 
-**B4. Import them.** [Rules](https://github.com/wimdotgg/groundwork-drill/settings/rules) → **New ruleset** → **Import a ruleset** → choose the file → **Create**. Once per file.
-You see: **main** requires **Gate**, **epic-branches** requires **Gate (epic)**, and a third ruleset is called **drill-wrong-app**.
-- A name stands twice: **keep the one you have just imported**. Open the other one → **...** → **Delete ruleset**. Here the other one requires Check, PR metadata and pr-size.
-- GitHub refuses because the name exists: open the old one, rename it, for example to `main-old`, save, import again, then delete `main-old`.
+**2.3** [The Epic](https://github.com/wimdotgg/groundwork-drill/issues/85) → **Labels** → tick **accepted** → close the list.
+Undo: untick it.
 
-Tell the agent which of the two happened, or that neither did. This is one of the questions of the rehearsal.
-Undo: see "If something goes wrong" at the end.
+## Visit 3 (computer)
 
-**B5. Remove the trap.** When the agent writes "refused": open **drill-wrong-app** → **...** → **Delete ruleset**.
-You see: only **main** and **epic-branches** are left.
-Why: it asked for Gate from the wrong App, so a good PR had to stop. Now that PR merges.
+Start when the agent writes "ready". Your files are in `Downloads\drill-396`.
 
-**B6. Practise the way back.** Import `old-epic-branches.json` as in B4.
-If the name stands twice: keep the one that requires **Check, PR metadata and pr-size**, delete the one that requires **Gate (epic)**.
-You see: one **epic-branches**, which requires Check, PR metadata and pr-size. Wait until the agent writes "read".
-Then import the new **epic-branches** from B3 once more. If the name stands twice: this time keep the one that requires **Gate (epic)** and delete the other.
-You see: one **main** (Gate) and one **epic-branches** (Gate (epic)).
+**3.1 Save the old rules.** [Rules](https://github.com/wimdotgg/groundwork-drill/settings/rules) → at **main**: **...** → **Export ruleset**. The same at **epic-branches**.
+You see: two downloads. Leave them where they are; the agent collects them.
 
-## Visit C
+**3.2 Import three files.** On the same page: **New ruleset** → **Import a ruleset** → choose the file → **Create**. Once each for `1-main.json`, `2-epic-branches.json` and `3-drill-wrong-app.json`.
+You see, before **Create**: the bypass list of **main** names the organization admin, the other two lists are empty. The agent cannot read these lists, so tell it if one differs.
+You see, after it: **main** asks for **Gate**, **epic-branches** for **Gate (epic)**.
+- A name now stands twice: delete the old one. [Old main](https://github.com/wimdotgg/groundwork-drill/settings/rules/30509851), [old epic-branches](https://github.com/wimdotgg/groundwork-drill/settings/rules/30426354) → **Delete ruleset** → confirm. If the page shows **Gate**, do not delete it: stop.
+- GitHub refuses the name: open the old one with the link above, add `-old` to its name, save, and import the file again. Then delete the `-old` one with the same link.
 
-For each PR: open it → **Review changes** → paste the lines if there are any → **Approve** → **Submit review**. Paste them exactly. Do not edit a review afterwards, or it no longer counts; submit a new one instead.
+Write **"imported"**, and "twice" or "refused" if one of the two happened. This is one of the questions of the rehearsal.
+Undo: see the end.
 
-**C1.** [The landing](https://github.com/wimdotgg/groundwork-drill/pull/<N5>/files), without text.
-You see: **Gate** turns green and it merges.
+**3.3 Two reviews with text**, while the agent works. Paste the lines exactly and do not edit a review afterwards: the lines in an edited one do not count. A mistake: submit a new review.
 
-**C2.** [A PR that is too large and deletes a test](https://github.com/wimdotgg/groundwork-drill/pull/<N6>/files), with these two lines:
+[Too large, and it deletes a test](https://github.com/wimdotgg/groundwork-drill/pull/97/files) → **Review changes** → paste → **Approve** → **Submit review**:
 ```
-size-exception: <LINES>/<FILES>
+size-exception: 455/2
 integrity-exception: docs/drill-396/keep.test.mjs
 ```
-You see: **Gate** turns green. It does not merge; the agent closes it.
+You see: after a minute or two **Gate** is green. The agent closes the PR later without a merge.
 
-**C3.** [A second one like it](https://github.com/wimdotgg/groundwork-drill/pull/<N7>/files), with the wrong lines on purpose:
+[A second one like it](https://github.com/wimdotgg/groundwork-drill/pull/99/files), with wrong lines on purpose:
 ```
 size-exception: 1/1
 integrity-exception: docs/drill-396/other.test.mjs
 ```
 You see: **Gate** stays **red**. That is right.
 
-**C4.** When C1 has merged and the agent has posted the result: [the Epic](https://github.com/wimdotgg/groundwork-drill/issues/<N4>) → **Close issue**.
+**3.4 Remove the trap**, when the agent writes "refused". Open the link it sends (**drill-wrong-app**) → **Delete ruleset** → confirm.
+Why: it asked for Gate from the wrong App, so a good PR had to stop. Now that PR merges.
+
+**3.5 Practise the way back**, when the agent writes "merged on Gate" (about 5 minutes after 3.2).
+Import `4-old-epic-branches.json` as in 3.2. Write **"old"**. If the name now stands twice, the agent sends the link of the one to delete: it must show **Gate (epic)**. If it shows anything else, do not delete it: stop.
+You see: one **epic-branches**, which asks for Check, PR metadata and pr-size.
+When the agent writes "read", import `2-epic-branches.json` again and write **"new"**. If the name stands twice, delete the one from the agent's link: this time it must show **Check, PR metadata and pr-size**.
+You see: one **main** (Gate) and one **epic-branches** (Gate (epic)).
+If GitHub refuses the name at either import: write "refused name". The agent sends the link of the **epic-branches** that is there now. Open it, add `-old` to its name, save, import the file again, then delete the `-old` one with the same link. The links in 3.2 no longer work here.
+
+**3.6 Approve the landing**, when the agent writes "landing" (about 10 minutes after 3.2). [Open it](https://github.com/wimdotgg/groundwork-drill/pull/<N5>/files) → **Review changes** → **Approve** → **Submit review**.
+You see: **Gate** turns green and it merges.
+Undo before the merge: **Request changes**.
+
+**3.7 Close the Epic**, when the agent writes "landed" (about 5 minutes later; from the phone is fine, on any later day too). [The Epic](https://github.com/wimdotgg/groundwork-drill/issues/85) → **Close issue**.
 Undo: **Reopen issue**.
 
-## If something goes wrong
-- Before B4: tell the agent "back". It opens a PR that sets the mode to `shadow`, which you approve. The old checks still decide.
-- From B4 on: import `old-main.json` and `old-epic-branches.json` as in B4. Then delete every ruleset that requires **Gate** or **Gate (epic)**: the new **main**, the new **epic-branches** and **drill-wrong-app**, as far as they are there. What stays is one **main** and one **epic-branches**, each with Check, PR metadata and pr-size. The old checks decide again.
-- A page asks for a key, or for a setting that is not on this list: stop and tell the agent.
+## If something goes wrong in visit 3
+- Before 3.2: nothing to undo. The old checks still decide.
+- From 3.2 on: write **"back"**. The agent puts `4-old-epic-branches.json` and `5-old-main.json` in the folder. Import both, then delete every ruleset the agent sends a link for. One **main** and one **epic-branches** stay, each with Check, PR metadata and pr-size.
+- The agent is silent for 10 minutes: go away. Whatever is on the page can stay as it is; only practice PRs wait.
