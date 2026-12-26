@@ -1,6 +1,6 @@
 # Stage 4B gate record
 
-Written for [#396](https://github.com/wimdotgg/groundwork/issues/396) on 2026-12-26 at 17:55Z, against `epic/334` 4c963b56; `main` is ea45538. Stage 4B switches this repository and its kit from the old three checks to Gate. This record opens the drill of that switch and changes nothing: no setting, ruleset, App, key or environment was written. Its criteria are AC9 to AC13 of #396; they came from [#391](https://github.com/wimdotgg/groundwork/issues/391), closed as not planned.
+Written for [#396](https://github.com/wimdotgg/groundwork/issues/396) on 2026-12-26 at 18:13Z, against `epic/334` e0a73bfd; the drill takes 4c963b56, the merge of [#395](https://github.com/wimdotgg/groundwork/issues/395); `main` is ea45538. Stage 4B switches this repository and its kit from the old three checks to Gate. This record opens the drill of that switch and changes nothing: no setting, ruleset, App, key or environment was written. Its criteria are AC9 to AC13 of #396; they came from [#391](https://github.com/wimdotgg/groundwork/issues/391), closed as not planned.
 
 ## Entry evidence
 
@@ -10,8 +10,8 @@ Written for [#396](https://github.com/wimdotgg/groundwork/issues/396) on 2026-12
 | [#340](https://github.com/wimdotgg/groundwork/issues/340) closed as completed | 2026-12-26T14:59:36Z |
 | Seven invariant answers for stage 4A | [Closing entry in `log.md`](../log.md#2026-12-26t142935z-stage-4a-closing) |
 | Stage 4A tasks re-read | Table below |
-| `plan-lint 334` | Exit 0, 144 tasks, no failures, 2026-12-26T17:52:11Z |
-| Next task offered | None ready (`next --json`, exit 0, 2026-12-26T17:53:44Z). #396 and #564 are claimed, by #611 and #612 |
+| `plan-lint 334` | Exit 0, 144 tasks, no failures, 2026-12-26T18:10:31Z |
+| Next task offered | None ready (`next --json`, exit 0, 2026-12-26T18:12:25Z). #396 is claimed by #611, #578 by #614 |
 
 **Stage 4A tasks and their repairs**, read again at 2026-12-26T17:38Z: every one is closed as completed, has no open blocker, and every path in its Touches is on `epic/334`. `main` holds none of these changes yet; they reach it in [#426](https://github.com/wimdotgg/groundwork/issues/426). [#386](https://github.com/wimdotgg/groundwork/issues/386) is closed as not planned. [#484](https://github.com/wimdotgg/groundwork/issues/484), [#485](https://github.com/wimdotgg/groundwork/issues/485) and [#496](https://github.com/wimdotgg/groundwork/issues/496) sit under stage 4B, the repairs from [#569](https://github.com/wimdotgg/groundwork/issues/569) on under stage 1A.
 
@@ -42,7 +42,7 @@ Written for [#396](https://github.com/wimdotgg/groundwork/issues/396) on 2026-12
 
 Whether the merged code meets these criteria was judged in each PR and in the review of the stage as one piece ([`log.md`](../log.md#2026-12-26t142935z-stage-4a-closing)); what that review found became #569 to #572, #575, #588, #591 and #600, all merged.
 
-**Stage 4B tasks**, re-read at 2026-12-26T17:38Z. Every bridge is still a criterion of the task named with it.
+**Stage 4B tasks**, re-read at 2026-12-26T18:03Z. Every bridge is still a criterion of the task named with it.
 
 | Task | State | Waits for | Bridges kept as criteria |
 |---|---|---|---|
@@ -50,10 +50,11 @@ Whether the merged code meets these criteria was judged in each PR and in the re
 | [#394](https://github.com/wimdotgg/groundwork/issues/394) reviewer queue, [#398](https://github.com/wimdotgg/groundwork/issues/398) plan-based readiness | Closed as completed on 2026-12-26 | none | none |
 | [#395](https://github.com/wimdotgg/groundwork/issues/395) rulesets require Gate | Closed as completed on 2026-12-26T17:27:01Z, [#608](https://github.com/wimdotgg/groundwork/pull/608) `4c963b56` | none | AC5, AC6 (B20, B10): `GATE_MODE` unset here, old jobs intact |
 | [#396](https://github.com/wimdotgg/groundwork/issues/396) drill of the switch | This task | none | AC2 (B10), AC4 (B14), AC6 (B15, B16), AC7 (B11), AC9 (B21) |
-| [#564](https://github.com/wimdotgg/groundwork/issues/564), [#578](https://github.com/wimdotgg/groundwork/issues/578), [#399](https://github.com/wimdotgg/groundwork/issues/399) Gate in the kit | Open | nothing; #564; #396 and #578 | Rules require Gate only where it has passed a PR |
-| [#400](https://github.com/wimdotgg/groundwork/issues/400) closes the stage | Open | #399, #564, #578 | Links this record |
-| Later stages: [#389](https://github.com/wimdotgg/groundwork/issues/389) switches Gate on here | Open | #426 | AC3, AC4 (B10): a real pass before the rules; AC7: way back without Gate |
-| Later stages: [#397](https://github.com/wimdotgg/groundwork/issues/397) deletes the old jobs | Open | #432, #564 | The old jobs stay until then (B10) |
+| [#564](https://github.com/wimdotgg/groundwork/issues/564) Gate rules only where Gate has passed a PR | Closed as completed on 2026-12-26, [#612](https://github.com/wimdotgg/groundwork/pull/612) `e0a73bfd` | none | The way back needs no result of Gate |
+| [#578](https://github.com/wimdotgg/groundwork/issues/578), [#399](https://github.com/wimdotgg/groundwork/issues/399) Gate in the kit | Open | nothing; #396 and #578 | Rules require Gate only where it has passed a PR |
+| [#400](https://github.com/wimdotgg/groundwork/issues/400) closes the stage | Open | #399, #578 | Links this record |
+| Later stages: [#389](https://github.com/wimdotgg/groundwork/issues/389) switches Gate on here | Open | #426, #613 | AC3, AC4 (B10): a real pass before the rules; AC7: way back without Gate |
+| Later stages: [#397](https://github.com/wimdotgg/groundwork/issues/397) deletes the old jobs | Open | #432 | The old jobs stay until then (B10) |
 
 ## Stand-in evidence and present grants
 
