@@ -1,24 +1,37 @@
+import { fileURLToPath } from 'node:url';
 import { evaluateApprovals } from '../../gate/approvals.mjs';
 import { renderFailure } from '../../gate/guidance.mjs';
+import { loadConfig } from '../../lib/config.mjs';
 import { createFixtureClient } from '../../lib/github.mjs';
 
+export const config = await loadConfig({ root: fileURLToPath(new URL('../../lib/fixtures/config-root/', import.meta.url)) });
 export const repoRef = { owner: 'wimdotgg', repo: 'groundwork' };
 export const BASE = '/repos/wimdotgg/groundwork';
-const HTML = 'https://github.com/wimdotgg/groundwork';
+export const HTML = 'https://github.com/wimdotgg/groundwork';
 export const NOW = new Date('2026-02-01T12:00:00Z');
 export const AGENT = { login: 'wimdotgg-agent', __typename: 'Bot' };
 const OWNER = { login: 'wianvdm', __typename: 'User' };
+export const RELEASED = '<!-- groundwork:released -->';
+export const FLAG = { name: 'needs-decision' };
 
 export const ago = (hours, minutes = 0) => new Date(NOW.getTime() - (hours * 60 + minutes) * 60_000).toISOString();
 export const ok = (data) => ({ status: 200, data });
-const nodes = (...items) => ({ nodes: items });
+export const nodes = (...items) => ({ nodes: items });
 export const page = (items, endCursor = null) => ({ pageInfo: { hasNextPage: endCursor !== null, endCursor }, nodes: items });
 
+export const comment = (hours, body = 'x', author = OWNER) => ({ author, createdAt: ago(hours), body });
+export const issue = (number, extra = {}) => ({
+  number, title: `issue ${number}`, html_url: `${HTML}/issues/${number}`, labels: [], user: { login: OWNER.login }, created_at: ago(200), ...extra,
+});
 export const pull = (number, head, extra = {}) => ({
   number, title: `pull ${number}`, url: `${HTML}/pull/${number}`, isDraft: false, body: `x\n\n---\nAgent: opus/claude-code · session s${number}\n`,
   createdAt: ago(100), headRefName: head, baseRefName: 'main', headRefOid: String(number).padStart(40, '0'), isCrossRepository: false, isInMergeQueue: false,
   author: AGENT, labels: nodes(), timelineItems: nodes(), comments: nodes(), reviews: nodes(), ...extra,
 });
+export const draft = (number, head, extra = {}) => pull(number, head, { isDraft: true, ...extra });
+export const headOf = (number) => pull(number).headRefOid;
+export const review = (state, hours, oid = headOf(19)) => ({ state, submittedAt: ago(hours), author: OWNER, commit: { oid } });
+export const landing = (...reviews) => pull(19, 'epic/9', { reviews: nodes(...reviews) });
 export const branch = (number, hours, message = `chore(claim): #${number} [session b${number}]`) => (
   { name: `issue/${number}`, target: { message, committedDate: ago(hours) } });
 export const check = (conclusion, extra = {}) => ({
@@ -35,7 +48,7 @@ export const checked = (checks, { mergeable = 'MERGEABLE', endCursor, runStates 
   return { mergeable, commits: nodes({ commit: { statusCheckRollup: { contexts } } }) };
 };
 export const behind = { compare: { behindBy: 2 } };
-const question = (comments, ...events) => ({ comments: nodes(...comments), timelineItems: nodes(...events) });
+export const question = (comments, ...events) => ({ comments: nodes(...comments), timelineItems: nodes(...events) });
 const DETAIL_DEFAULTS = { p: checked([check('SUCCESS')]), b: { compare: { behindBy: 0 } }, i: question([]), h: nodes() };
 
 const needed = [{ kind: 'protected', item: 'AGENTS.md' }, { kind: 'size', item: 'size' }];
@@ -45,7 +58,7 @@ export const OWNER_WAIT = evaluateApprovals({
   owner: OWNER.login, agent: `${AGENT.login}[bot]`, cleanBaseUpdateFrom: [], baseChangedAt: null,
 }).failures.map(renderFailure).join('\n\n');
 
-const RULES = ok([{ type: 'deletion' }, { type: 'required_status_checks', parameters: {
+export const RULES = ok([{ type: 'deletion' }, { type: 'required_status_checks', parameters: {
   strict_required_status_checks_policy: true, required_status_checks: [{ context: 'Check', integration_id: 7 }] } }]);
 export const activityOf = (head) => `GET ${BASE}/activity?per_page=1&ref=${encodeURIComponent(`refs/heads/${head}`)}`;
 
@@ -71,3 +84,14 @@ export function fixture({ issues = [], pulls = [], branches = [], details = {}, 
   };
   return { client: { ...client, graphql }, calls, queries };
 }
+
+/** One item of each dead-work kind, given out of order. */
+export const everyKind = () => ({
+  issues: [issue(9), issue(11), issue(12), issue(13), issue(14)],
+  pulls: [
+    landing(review('APPROVED', 30)), pull(114, 'issue/14', { baseRefName: 'epic/9' }), pull(113, 'issue/13'),
+    draft(111, 'issue/11', { comments: nodes(comment(50, 'x', AGENT)) }),
+  ],
+  branches: [branch(12, 40)],
+  details: { p113: checked([check('SUCCESS'), check('FAILURE', { databaseId: 2 })], { mergeable: 'CONFLICTING' }), b113: behind },
+});
