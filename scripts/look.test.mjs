@@ -125,7 +125,8 @@ test('a part gets the reader, the repository, the lists and the parsed labels', 
     seen.push(context);
     return fakePart();
   };
-  await cli([TARGET, '--type-label', 'type:chore=Chore', '--type-label', 'a=b=Bug'], {}, { parts: [record] });
+  const routes = { [`${BASE}/labels?per_page=100`]: ok([{ name: 'type:chore' }, { name: 'a=b' }]) };
+  await cli([TARGET, '--type-label', 'type:chore=Chore', '--type-label', 'a=b=Bug'], { routes }, { parts: [record] });
   const [{ read, repo, lists, typeLabels, ...rest }] = seen;
   assert.deepEqual(typeLabels, { 'type:chore': 'Chore', 'a=b': 'Bug' });
   assert.deepEqual([Object.keys(read), repo.full_name, lists], [['get', 'list'], TARGET, { issues: { data: [] }, pulls: { data: [] } }]);
@@ -198,4 +199,19 @@ test('AC5: bad arguments fail before a client exists; help names the wrapper com
   }
   const out = 'Usage: node scripts/agent/token.mjs exec -- node scripts/look.mjs OWNER/REPO [--type-label LABEL=Type]...\n';
   assert.deepEqual(await cli(['--help']), { code: 0, out, err: '' });
+});
+
+const LABELS = `${BASE}/labels?per_page=100`;
+
+test('a type label that the target does not have is refused by name, without a report', async () => {
+  const options = { routes: { [LABELS]: ok([{ name: 'Type:Chore' }]) } };
+  const err = `look failed\nWHAT type-label\nWHY the target has no label "no-such"\nNEXT use a label that exists at ${WEB}/labels, or create it first\n`;
+  const argv = [TARGET, '--type-label', 'type:chore=Chore', '--type-label', 'no-such=Epic'];
+  assert.deepEqual(await cli(argv, options), { code: 1, out: '', err });
+  assert.equal((await cli(argv.slice(0, 3), options)).code, 0);
+});
+
+test('a label list that is denied refuses no type label', async () => {
+  for (const status of [403, 404])
+    assert.equal((await cli([TARGET, '--type-label', 'x=Bug'], { routes: { [LABELS]: denied(status, 'Forbidden') } })).code, 0, status);
 });
