@@ -299,7 +299,7 @@ async function install(argv, context) {
   if (!context.env.GH_TOKEN) {
     const result = await runWithToken(['install', target, '--clone', clone, '--issue', String(issue), ...labels.map((label) => `--label=${label}`)], context);
     context.writeOut(redact(result.stdout, context.env));
-    const failure = redact(result.stderr, context.env).trimEnd();
+    const failure = redact(result.stderr, context.env).trimEnd() || `install exited ${result.code} without a reason; run the same command again`;
     return result.code === 0 ? 0 : refuse(context, `${failure}${setupHint(failure)}`);
   }
   const { previewInstall, refusalText } = await import(pathToFileURL(installer).href);

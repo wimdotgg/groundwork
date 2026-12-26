@@ -203,6 +203,30 @@ describe('install preview', { concurrency: true }, () => {
     assert.ok(!existsSync(mark));
   });
 
+  // Here and not in gw.test.mjs: that file ships to projects, the installer does not.
+  test('#552 AC6 the command checks its options and runs itself through the wrapper with an absolute clone path', async () => {
+    const invoke = async (argv, { env = {}, result } = {}) => {
+      const [calls, err] = [[], []];
+      const runWrapped = async (args) => { calls.push(args); return result; };
+      const code = await main({ argv, root: KIT, env, client: {}, runWrapped, stdout: () => {}, stderr: (text) => err.push(text) });
+      return { code, calls, err: err.join('') };
+    };
+    const argv = ['install', 'o/r', '--clone', 'x', '--issue', '5', '--label', 'a', '--label=-b'];
+    for (const wrong of [['install'], argv.slice(0, 4), argv.with(5, '0'), argv.with(8, '--label').concat('-b'), [...argv, '--write']]) {
+      const refused = await invoke(wrong);
+      assert.deepEqual([refused.code, refused.calls.length], [1, 0]);
+      assert.match(refused.err, /usage: gw\.mjs install OWNER\/REPO --clone DIR --issue N \[--label NAME\]\.\.\.\n$/);
+    }
+    const passed = await invoke(argv, { result: { code: 1, stdout: '', stderr: 'install refused ghs_abc123\nmore\n' } });
+    assert.deepEqual([passed.code, passed.err], [1, 'install refused [redacted]\nmore\n']);
+    const silent = await invoke(argv, { result: { code: 3, stdout: '', stderr: '' } });
+    assert.deepEqual([silent.code, silent.err], [1, 'install exited 3 without a reason; run the same command again\n']);
+    assert.deepEqual(passed.calls[0].slice(3), [process.execPath, path.join(KIT, 'scripts/gw.mjs'), 'install', 'o/r', '--clone', path.resolve('x'),
+      '--issue', '5', '--label=a', '--label=-b']);
+    const refused = await invoke(['install', 'o', '--clone', 'x', '--issue', '5'], { env: { GH_TOKEN: 'secret-value' } });
+    assert.deepEqual([refused.code, refused.err.split('\n')[0]], [1, 'install refused']);
+  });
+
   test('#552 AC3 a rerun counts the issues opened since, from the second of the baseline on, and refuses an issue that does not fit', async () => {
     const shop = await scratchShop();
     const issues = [issue(12, { state: 'closed' }), SETUP, issue(3), issue(5, { created_at: ADOPTED })];
