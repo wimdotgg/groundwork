@@ -132,18 +132,8 @@ test('a part gets the reader, the repository, the lists and the parsed labels', 
   assert.deepEqual(rest, { target: TARGET, config, desired });
 });
 
-// Installing a part takes its line out of this list.
-const UNDECIDED = { rows: [], complete: false };
-const NOT_INSTALLED = [
-  ['tree', 'this version does not compare files or look for a test command', UNDECIDED],
-];
-
-test('each part that is not installed says what it does not check, and leaves its decisions open', async () => {
-  const missing = PARTS.filter((part) => part.name === 'notInstalledPart');
-  assert.ok(missing.length > 0);
-  const expected = NOT_INSTALLED.map(([field, reason, decisions]) => ({ findings: [], sections: [], decisions,
-    unreadable: [{ field, reason, by: 'agent', next: `check them by hand, or rerun once look-${field} is part of Look` }] }));
-  assert.deepEqual(await Promise.all(missing.map((part) => part())), expected);
+test('AC4: every part is installed, in the order of the report', () => {
+  assert.deepEqual(PARTS.map(({ name }) => name), ['inspectRules', 'inspectLists', 'inspectFiles', 'inspectTree']);
 });
 
 test('a visibility or account kind that is not known prints as unreadable, never as a value', async () => {
