@@ -4,7 +4,7 @@ This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. T
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
 - Nothing here was switched on, no setting was changed, and your login was not used.
-- State on 2026-12-26T22:51Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
+- State on 2026-12-26T23:00Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
 
 ## Worth a second look
 

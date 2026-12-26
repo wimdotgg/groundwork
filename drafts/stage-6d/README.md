@@ -1,6 +1,6 @@
 # Stage 6D, rehearsed (p434-1, 2026-12-26)
 
-A scratch run of #397, #434, #436, #437 and #440, and the list of texts for #438. No deletion is in the real repository. Saved here 2026-12-26T22:51Z; the issue texts stand on GitHub since 2026-12-26 (D-147).
+A scratch run of #397, #434, #436, #437 and #440, and the list of texts for #438. No deletion is in the real repository. Saved here 2026-12-26T23:00Z; the issue texts stand on GitHub since 2026-12-26 (D-147).
 
 | File | What |
 |---|---|
@@ -8,7 +8,7 @@ A scratch run of #397, #434, #436, #437 and #440, and the list of texts for #438
 | `sizes.md` | sizes, exceptions, order, cuts; the suite after each step |
 | `tests-gone.md`, `tests-gone.txt` | tests that go and where the proof stands afterwards; every name |
 | `texts.md` | sentences that become wrong, by task |
-| `issue-edits.txt` | old and new texts for the six issues, posted. #397 and #438 say a little more on GitHub, and #397 already named #431; the issues win |
+| `issue-edits.txt` | old and new texts for the six issues, posted. #397, #434, #437 and #438 differ a little on GitHub, and #397 already named #431; the issues win |
 | `tools/` | the scripts |
 
 ## Decided (D-147)
