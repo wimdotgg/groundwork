@@ -63,6 +63,12 @@ const CONFIG_PATH = `${CONFIG_DIR}/config.json`;
 const KEPT_FILES_PATH = `${CONFIG_DIR}/kept-files.json`;
 const KEPT_FILES_SCHEMA = 1;
 const NEVER_KEPT_PATHS = [KIT_VERSION_PATH, CONFIG_PATH, KEPT_FILES_PATH];
+const MAIN_RULESET_PATH = `${CONFIG_DIR}/rulesets/main.json`;
+const EPIC_RULESET_PATH = `${CONFIG_DIR}/rulesets/epic-branches.json`;
+// The names that scripts/gate/post.mjs posts. Not imported: a project's first update can run this script without it.
+const GATE_CHECK = 'Gate';
+const GATE_EPIC_CHECK = 'Gate (epic)';
+const EPIC_RULESET_HELD = `${EPIC_RULESET_PATH}: not written, because it requires ${GATE_EPIC_CHECK} and this project's rulesets/main.json does not require Gate yet. When Gate has passed a pull request here, take rulesets/main.json from the control repository in a PR; the next update to a newer release then writes this file`;
 const REGULAR_MODE = '100644';
 const EXECUTABLE_MODE = '100755';
 const USAGE = 'usage: kit-update.mjs <vX.Y.Z> [--json]';
@@ -314,6 +320,32 @@ function classify({ filePath, local, oldTree }) {
   return { copy: untouched, skipped: !untouched };
 }
 
+function parseJsonOrNull(content) {
+  try {
+    return JSON.parse(content.toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** A missing file, invalid JSON or another shape requires nothing. */
+function requiresCheck(content, name) {
+  const { rules } = (content && parseJsonOrNull(content)) ?? {};
+  return [rules].flat()
+    .flatMap((rule) => rule?.parameters?.required_status_checks)
+    .some((check) => check?.context === name);
+}
+
+/** Without Gate in the project, a ruleset that requires `Gate (epic)` would block every merge into `epic/*`. */
+async function holdEpicRuleset({ root, writes, skipped, notices }) {
+  const incoming = writes.get(EPIC_RULESET_PATH);
+  if (!incoming || !requiresCheck(incoming.content, GATE_EPIC_CHECK)) return;
+  if (requiresCheck(await readLocal(root, MAIN_RULESET_PATH), GATE_CHECK)) return;
+  writes.delete(EPIC_RULESET_PATH);
+  skipped.push(EPIC_RULESET_PATH);
+  notices.push(EPIC_RULESET_HELD);
+}
+
 async function planFileWrites({ client, control, root, oldTree, newTree }) {
   /** @type {Map<string, FileWrite>} */
   const writes = new Map();
@@ -325,12 +357,14 @@ async function planFileWrites({ client, control, root, oldTree, newTree }) {
     if (!copy || (local.state === 'file' && gitBlobSha(local.content) === entry.sha)) continue;
     writes.set(entry.path, { content: await readBlob(client, control, entry), executable: entry.mode === EXECUTABLE_MODE });
   }
+  const notices = [];
+  await holdEpicRuleset({ root, writes, skipped, notices });
   const removals = [];
   for (const filePath of new Set([...oldTree.keys(), ...newTree.keys()])) {
     const stale = isKitPath(filePath) ? oldTree.has(filePath) && !newTree.has(filePath) : isExcludedPath(filePath);
     if (stale && (await inspectLocal(root, filePath)).state !== 'missing') removals.push(filePath);
   }
-  return { writes, removals, skipped };
+  return { writes, removals, skipped, notices };
 }
 
 async function planConfigMerge({ client, control, root, oldTree, newTree }) {
@@ -618,7 +652,7 @@ export async function run({ root, tag, client, git, publish, repository = () => 
   const keptPaths = await readKeptPaths({ client, repoRef: await repository(), root });
   const [tagSha, currentTagSha] = await Promise.all([tag, currentTag].map((name) => resolveTagCommit(client, control, name)));
   const [newTree, oldTree] = await Promise.all([tagSha, currentTagSha].map((commitSha) => readTree({ client, control, root, commitSha })));
-  const { writes, removals, skipped } = await planFileWrites({ client, control, root, oldTree, newTree });
+  const { writes, removals, skipped, notices: heldNotices } = await planFileWrites({ client, control, root, oldTree, newTree });
   const config = await planConfigMerge({ client, control, root, oldTree, newTree });
   if (config.write) writes.set(CONFIG_PATH, config.write);
   const pinTarget = { org, controlRepo, tag, tagSha };
@@ -631,7 +665,7 @@ export async function run({ root, tag, client, git, publish, repository = () => 
   const audit = await auditPlan({ root, git, writes, removals: dueRemovals, trees: { baselines, newTree } });
   await commitPlan({ root, git, publish, plan: { writes, ...audit }, message: `chore(kit): update to ${tag}` });
   const removed = await deleteUntracked({ root, removals: audit.untrackedRemovals });
-  const notices = [...config.notices, ...audit.notices, ...removed.notices].sort();
+  const notices = [...(kept.includes(EPIC_RULESET_PATH) ? [] : heldNotices), ...config.notices, ...audit.notices, ...removed.notices].sort();
   await pushUpdate({ publish, branch, notices });
   const changed = [...writes.keys(), ...audit.trackedRemovals, ...removed.deleted].sort();
   return { ok: true, tag, changed, skipped: [...new Set([...skipped, ...kept])].sort(), notices, ...(kept.length > 0 && { kept }) };
@@ -643,7 +677,9 @@ function report({ json, result }) {
   else if (result.changed.length === 0) console.log(`already on ${result.tag}`);
   else {
     const reason = (file) => (result.kept?.includes(file) ? 'the project keeps its own' : 'the project changed it');
-    const skippedLines = result.skipped.map((file) => `\n  skipped ${file}: ${reason(file)}; compare it with ${result.tag}`).join('');
+    // A held epic ruleset has its own notice, and the project did not change it.
+    const explained = result.skipped.filter((file) => file !== EPIC_RULESET_PATH || result.kept?.includes(file));
+    const skippedLines = explained.map((file) => `\n  skipped ${file}: ${reason(file)}; compare it with ${result.tag}`).join('');
     const noticeLines = result.notices.map((notice) => `\n  ${notice}`).join('');
     console.log(`updated to ${result.tag}: ${result.changed.length} changed, ${result.skipped.length} skipped${skippedLines}${noticeLines}`);
   }
