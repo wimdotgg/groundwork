@@ -149,7 +149,8 @@ test('#504 AC2: issue-format.yml runs on label changes, and ignored label events
 const TEMP = await mkdtemp(path.join(os.tmpdir(), 'issue-format-'));
 after(() => rm(TEMP, { recursive: true, force: true }));
 const EVENTS = ['opened', 'edited', 'reopened', 'typed', 'untyped', 'labeled', 'unlabeled'];
-const manifest = (issues, pickedUp = []) => JSON.stringify({ schemaVersion: 1, adoptedAt: '2026-02-01T00:00:00Z', issues, pickedUp });
+const manifest = (issues) => JSON.stringify({ schemaVersion: 1, adoptedAt: '2026-02-01T00:00:00Z', issues });
+const MARK = '<!-- groundwork:picked-up -->';
 
 async function adoptedRoot(text) {
   const at = await mkdtemp(path.join(TEMP, 'root-'));
@@ -169,11 +170,13 @@ test('#414 AC3, AC6: no event touches a baselined issue, typed, label-mapped, ty
 });
 
 test('#414 AC3: a picked-up issue gets the ordinary check, and a broken manifest fails the run', async () => {
-  const at = await adoptedRoot(manifest([], [{ number: 353 }]));
-  const check = (body, action = 'edited') => runEvent({ issue: { ...issueWith(['type:feature']), body }, action, at });
+  const at = await adoptedRoot(manifest([{ number: 353 }]));
+  const run = (body, action) => runEvent({ issue: { ...issueWith(['type:feature']), body }, action, at });
+  const check = (body, action = 'edited') => run(`${MARK}\n${body}`, action);
+  assert.equal((await run(inlineBody('Feature'), 'edited')).conclusion, 'skip');
   assert.deepEqual((await check('Please add this.')).actions[0], { kind: 'add-label', number: 353, label: 'needs-format' });
   assert.deepEqual((await check(`${inlineBody('Feature')}\nPlease add this.`)).actions, CLEARED);
-  assert.equal((await check('Please add this.', 'reopened')).actions[0].kind, 'add-label');
+  for (const action of ['reopened', 'labeled']) assert.equal((await check('Please add this.', action)).actions[0].kind, 'add-label', action);
   const broken = await adoptedRoot('{');
   const calls = [];
   const client = createFixtureClient({}, { onCall: (call) => calls.push(call) });
@@ -184,14 +187,15 @@ test('#414 AC3: a picked-up issue gets the ordinary check, and a broken manifest
 
 test('#414 AC3: an issue opened after adoption is judged normally although the baseline lists its number', async () => {
   const late = { ...issueWith(['type:feature']), created_at: '2026-03-01T00:00:00Z' };
-  for (const text of [manifest([{ number: 353 }]), manifest([], [{ number: 353 }])]) {
-    const { actions, calls } = await runEvent({ issue: late, action: 'edited', at: await adoptedRoot(text) });
+  const at = await adoptedRoot(manifest([{ number: 353 }]));
+  for (const body of [late.body, `${MARK}\n${late.body}`]) {
+    const { actions, calls } = await runEvent({ issue: { ...late, body }, action: 'edited', at });
     assert.deepEqual([actions, calls], [CLEARED, [COMMENTS_ROUTE]]);
   }
 });
 
 test('#414 AC5: an export differs only in the picked-up issue, and its siblings get no action on any event', async () => {
-  const at = await adoptedRoot(manifest([{ number: 1 }, { number: 3 }], [{ number: 353 }]));
+  const at = await adoptedRoot(manifest([{ number: 1 }, { number: 353 }, { number: 3 }]));
   const before = [1, 353, 3].map((number) => ({ ...issueWith(['type:feature']), number, body: `body ${number}\r\n` }));
   const sections = { ...INLINE_CONTENT, Serves: '' };
   const pickUp = (issue) => ({ ...issue, body: wrapOriginalBody({ type: 'Feature', original: issue.body, sections }) });
