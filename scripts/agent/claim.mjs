@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { UNADOPTED, adoptionStateOf, baselineRefusal, loadAdoption } from '../lib/adoption.mjs';
 import { GitHubError, apiPath, createClient, currentRepo, repoFromEnv } from '../lib/github.mjs';
 import { loadConfig, repoRoot } from '../lib/config.mjs';
 import { sameLogin } from '../lib/trust.mjs';
@@ -17,7 +18,8 @@ import './token.mjs'; // exits on an unsupported Node before the script runs
 /** @typedef {{ claimComment: string, pullRequest: string }} Templates */
 /** @typedef {{ client: GitHubClient, repo: { owner: string, repo: string }, config: any, number: number,
  *   session: string, agent: string, templates: Templates, now: Date,
- *   findUnmetReadiness: (number: number) => Promise<{ code: string, reason: string }|null> }} ClaimContext */
+ *   findUnmetReadiness: (number: number) => Promise<{ code: string, reason: string }|null>,
+ *   adoption?: import('../lib/adoption.mjs').Adoption }} ClaimContext */
 /** @typedef {{ exitCode: number, reason?: string, pr?: number, mode?: 'claim'|'takeover' }} ClaimOutcome */
 
 export const EXIT_CLAIMED = 0;
@@ -359,7 +361,7 @@ export async function runClaim(context) {
 }
 
 async function claimIssue(context) {
-  const { client, repo, config, number, session } = context;
+  const { client, repo, config, number, session, adoption = UNADOPTED } = context;
   const held = await findHeldDrafts(context);
   if (held.length >= config.limits.tasksPerWorker) {
     const [draft] = held;
@@ -367,6 +369,8 @@ async function claimIssue(context) {
     return { exitCode: EXIT_ERROR, reason: reason.filter(Boolean).join('; ') };
   }
   const issue = (await client.request('GET', apiPath(`${REPO_PATH}/issues/{number}`, repoParams(repo, { number })))).data;
+  // Ahead of the takeover path, which does not check readiness.
+  if (adoptionStateOf(adoption, issue) === 'baselined') return { exitCode: EXIT_HELD, reason: baselineRefusal(number) };
   const prefix = issue.pull_request || issue.state === 'closed' ? null : titlePrefix(resolveIssueType(issue, config));
   if (!prefix) return { exitCode: EXIT_HELD, reason: notClaimable(number) };
   const posts = renderPosts(context, issue, prefix);
@@ -427,6 +431,7 @@ async function main(argv, env) {
   const repo = env.GITHUB_REPOSITORY ? repoFromEnv(env) : await currentRepo();
   const config = await loadConfig({ root });
   const now = new Date();
+  const adoption = await loadAdoption(client, repo);
   const context = {
     client,
     repo,
@@ -439,7 +444,8 @@ async function main(argv, env) {
       pullRequest: await readFile(path.join(templatesDir, 'pull_request_template.md'), 'utf8'),
     },
     now,
-    findUnmetReadiness: async (number) => unmetReadiness(await loadIssueFacts(client, { ...repo, number }, { config }), { config, now }),
+    adoption,
+    findUnmetReadiness: async (number) => unmetReadiness(await loadIssueFacts(client, { ...repo, number }, { config, adoption }), { config, now }),
   };
   const outcome = await runClaim(context);
   report(cli, outcome);

@@ -10,6 +10,7 @@ import { apiPath } from './github.mjs';
 
 export const ADOPTION_FILE = '.github/groundwork/adoption.json';
 export const PICK_UP_STEP = `Merge a PR into the default branch that moves the issue's entry from "issues" to "pickedUp" in ${ADOPTION_FILE}, then wrap its text in the required headings.`;
+export const baselineRefusal = (number) => `#${number} is in the adoption baseline. ${PICK_UP_STEP}`;
 /** @type {Adoption} */
 export const UNADOPTED = Object.freeze({ adopted: false, adoptedAt: null, baselined: new Set(), pickedUp: new Set() });
 

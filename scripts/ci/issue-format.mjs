@@ -1,4 +1,5 @@
 import { pathToFileURL } from 'node:url';
+import { adoptionStateOf, readAdoption } from '../lib/adoption.mjs';
 import { runValidator } from '../lib/ci.mjs';
 import { apiPath } from '../lib/github.mjs';
 import { IssueTypeError, resolveIssueType, validateIssueSyntax } from '../lib/issue-model.mjs';
@@ -8,7 +9,7 @@ import { sameLogin } from '../lib/trust.mjs';
 /** @typedef {import('../lib/ci.mjs').ValidatorContext} ValidatorContext */
 /** @typedef {import('../lib/ci.mjs').ValidatorResult} ValidatorResult */
 /** @typedef {{ eventName: string, action: string, issue: { number: number|null, author: string, type: string|null, body: string, labels: string[], typeConflict?: string },
- *   markerCommentExists: boolean, checkedLabelEvent?: boolean }} IssueFormatFacts   markerCommentExists is false without a read for skipped events */
+ *   markerCommentExists: boolean, checkedLabelEvent?: boolean, baselined?: true }} IssueFormatFacts   markerCommentExists is false without a read for skipped events */
 
 export const name = 'issue-format';
 
@@ -60,6 +61,7 @@ export async function collect(ctx) {
   const facts = { eventName: ctx.eventName, action, issue, markerCommentExists: false, checkedLabelEvent: isCheckedLabelEvent(ctx.payload ?? {}) };
   if (isSkipped(facts)) return facts;
   if (!Number.isInteger(issue.number)) throw new Error('issues payload has no issue.number');
+  if (adoptionStateOf(await readAdoption({ root: ctx.root }), raw) === 'baselined') return { ...facts, baselined: true };
   const comments = await ctx.client.paginate(apiPath(COMMENTS_PATH, { ...ctx.repo, number: issue.number }));
   facts.markerCommentExists = comments.some((comment) => sameLogin(comment.user?.login, BOT_LOGIN) && hasMarker(comment.body ?? '', MARKER));
   return facts;
@@ -99,6 +101,7 @@ export function evaluate(facts) {
   if (isSkipped(facts)) {
     return result('skip', `Nothing to check for ${facts.eventName} ${facts.action}.`);
   }
+  if (facts.baselined) return result('skip', `Issue ${issue.number} is in the adoption baseline.`);
   const validation = issue.typeConflict ? { ok: false, errors: [issue.typeConflict] } : validateIssueSyntax({ type: issue.type, body: issue.body });
   if (!validation.ok) return invalidResult(issue.number, validation.errors);
   // Always clear: the payload labels can be stale, and applyActions tolerates a missing label (404).

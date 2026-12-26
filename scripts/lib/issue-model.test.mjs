@@ -22,7 +22,9 @@ import {
   validateIssueSyntax,
   validateServesAncestry,
   validateTaskBody,
+  wrapOriginalBody,
 } from './issue-model.mjs';
+import { parseSections } from './markdown.mjs';
 
 const config = { limits: { draftLeaseMinutes: 240, claimWithoutPrMinutes: 30 }, legacyEpics: [1, 2, 5] };
 const NOW = new Date('2026-01-01T12:00:00Z');
@@ -1072,4 +1074,44 @@ test('#537 AC3, AC4, AC5: loading gives a picked-up issue its standalone chain, 
   const loaded = await loadAdopted(adoptionOf([5]), task, mapped);
   assert.deepEqual([loaded.type, loaded.adoption], [null, 'baselined']);
   await assert.rejects(loadAdopted(adoptionOf([6]), task, mapped), model.IssueTypeError);
+});
+
+test('#414 AC2: a baselined issue or Epic is never accepted', async () => {
+  const under = await loadAdopted(adoptionOf([1]), parentRoutes('Epic', ['accepted']));
+  assert.match(deriveStatus(under, { config, now: NOW }).reason, /^Epic #1 is in the adoption baseline.*"pickedUp"/);
+  const own = deriveStatus(await loadAdopted(adoptionOf([5]), {}), { config, now: NOW });
+  assert.equal(own.status, 'proposed');
+  assert.match(own.reason, /adoption baseline.*"pickedUp"/);
+});
+
+const FILLED = {
+  Outcome: 'o', Serves: 'E1', Scope: 's', Touches: 't', 'Acceptance criteria': '- [ ] AC1 done', 'Verification plan': 'v', Risk: 'low',
+  Context: 'c', Reproduction: 'r', 'Expected vs actual': 'e', Goal: 'g', 'Success criteria': '- [ ] E1 x', Constraints: 'c', Plan: 'p',
+  Decisions: 'd', 'Open questions': 'q', Question: 'q', Timebox: '2h', Output: 'o',
+};
+const ORIGINALS = {
+  'a checklist': '- [x] shipped\n- [ ] docs\n', 'a fence that holds a heading': 'Example:\n\n```md\n## Scope\n```\n',
+  HTML: '<details><summary>log</summary>\n\nboom\n</details>\n', 'an unclosed comment': 'text\n<!-- todo\n## Scope\n',
+  'an unclosed fence': '```sh\nnpm test\n', CRLF: 'line one\r\nline two\r\n', 'a Parent line': 'Parent: #3\n\nFix it.\n',
+  'its own Context': '## Context\nwhy\n', 'partial form output': '### Scope\n\ns\n', nothing: '',
+  'only Serves is missing': `intro\n\n${Object.keys(FILLED).filter((name) => name !== 'Serves').map((name) => `## ${name}\n\n${FILLED[name]}\n`).join('\n')}`,
+};
+
+test('#414 AC5: wrapping keeps the original as the end and shows every required heading', () => {
+  const pairs = Object.keys(REQUIRED_HEADINGS).flatMap((type) => Object.entries(ORIGINALS).map(([name, original]) => ({ type, name, original })));
+  for (const { type, name, original } of pairs) {
+    const wrapped = wrapOriginalBody({ type, original, sections: FILLED });
+    assert.ok(wrapped.endsWith(original), `${type}: ${name}`);
+    const above = wrapped.slice(0, wrapped.length - original.length).trimEnd();
+    assert.ok(wrapped === original || above.endsWith('## Original text'), `${type}: ${name}`);
+    assert.deepEqual(validateIssueSyntax({ type, body: wrapped }), { ok: true, errors: [] }, `${type}: ${name}`);
+    const shown = new Set(parseSections(wrapOriginalBody({ type, original })).sections.map((section) => section.name));
+    assert.deepEqual(REQUIRED_HEADINGS[type].filter((heading) => !shown.has(heading)), [], `${type}: ${name}`);
+  }
+});
+
+test('#414 AC5: complete form output is unchanged, and a CRLF body stays CRLF', () => {
+  const form = REQUIRED_HEADINGS.Feature.map((heading) => `### ${heading}\n\n${FILLED[heading]}\n`).join('\n');
+  assert.equal(wrapOriginalBody({ type: 'Feature', original: form }), form);
+  assert.doesNotMatch(wrapOriginalBody({ type: 'Feature', original: ORIGINALS.CRLF, sections: { Scope: 'a\nb' } }), /(?<!\r)\n/);
 });
