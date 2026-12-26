@@ -1,6 +1,8 @@
 # Resume epic #334
 
-State of 2026-12-26, about 10:00Z. **The owner has paused the work. Only the owner lifts the pause.** Until then: no claim, no build, no review, no merge.
+**The owner lifted the pause on 2026-12-26 at about 10:50Z ("The pause is lifted."). Work runs again**, in fast mode, with at most 4 claimed tasks. One coordinating session grants the claims; read the live claims from GitHub.
+
+The rest of this file is the state of 2026-12-26, about 10:00Z, saved during the pause.
 
 Read this file, then one handover file per line of work. A thread reads its handover, then its issue, then the draft folders named there. Nothing else is needed to start. Where texts differ: live GitHub and the code first, then the issue, then these files.
 

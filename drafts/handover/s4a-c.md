@@ -1,6 +1,6 @@
 # Handover s4a-c: #570, #571, #575, then #390
 
-Paused by the owner on 2026-12-26. Start nothing before the pause is lifted, and claim only when the coordinating session (overseer) says so. Read this file, then the issue, then the folders named here. Rules: `../shared/how-to-work.md`.
+Claim only when the coordinating session (overseer) says so. Read this file, then the issue, then the folders named here. Rules: `../shared/how-to-work.md`.
 No claim is held.
 
 ## Done

@@ -1,6 +1,6 @@
 # Drafts and records of epic #334
 
-**Start with [RESUME.md](RESUME.md).** The work is paused by the owner since 2026-12-26; only the owner lifts the pause.
+**Start with [RESUME.md](RESUME.md).** Work runs again since 2026-12-26, about 10:50Z, when the owner lifted the pause; one coordinating session grants the claims.
 
 This branch keeps drafts, handovers and records of [epic #334](https://github.com/wimdotgg/groundwork/issues/334). It is never merged and has no PR. Only `drafts/` differs from its first commit. Delete it after #440. Live issues and the live `epic/334` win over every file here.
 
@@ -48,7 +48,7 @@ The issues win over every file here, and the live `epic/334` wins over both. **N
 
 ## Get a draft
 
-Everything here is on hold: claim nothing until the owner has lifted the hold ("Where things stand" in #334). Then, from the root of your worktree, after the claim, with your task number:
+Claim only when the coordinating session (overseer) says so. Then, from the root of your worktree, after the claim, with your task number:
 
 ```bash
 git fetch origin drafts/334 && mkdir -p .artifacts && git archive FETCH_HEAD drafts/issue-379 | tar -x -C .artifacts
