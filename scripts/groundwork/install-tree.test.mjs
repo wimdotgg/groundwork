@@ -5,7 +5,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildBootstrapTree, contentPaths } from './bootstrap-tree.mjs';
 import { collisionsOf } from '../look-tree.mjs';
-import { BESIDE_ROOT, InstallPlanError, KEPT_FILES_PATH, planInstall } from './install-tree.mjs';
+import { BESIDE_ROOT, InstallPlanError, KEPT_FILES_PATH, installCollisions, planInstall } from './install-tree.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const CONFIG = '.github/groundwork/config.json';
@@ -25,15 +25,18 @@ const read = (path) => readFileSync(new URL(path, new URL('../../', import.meta.
 const textsOf = (paths) => Object.fromEntries(paths.map((path) => [path, read(path)]));
 const kit = buildBootstrapTree({ entries: release, contents: textsOf(contentPaths(release)),
   org: 'acme', controlRepo: 'groundwork', repo: 'shop', description: 'Shop', tag: 'v9.9.9', tagSha: 'ab12'.repeat(10) });
-const kitTexts = textsOf([SETTINGS]);
+const kitTexts = textsOf([SETTINGS, CODEOWNERS, '.gitignore', 'AGENTS.md', 'CLAUDE.md']);
 const kitEntry = (path) => kit.find((entry) => entry.path === path);
 
 const blob = (path, mode = '100644') => ({ path, type: 'blob', mode, sha: 'f'.repeat(40) });
 const folder = (path) => ({ path, type: 'tree', mode: '040000', sha: 'd'.repeat(40) });
 
-function plan({ entries = [], tags = [], labels = [], ...decisions } = {}) {
-  return planInstall({ kit, kitTexts, target: { entries, tags, labels }, decisions: { files: {}, leaveOut: [], typeLabels: {}, ...decisions } });
+function optionsOf({ entries = [], texts = {}, tags = [], labels = [], ...decisions } = {}) {
+  const buffers = Object.fromEntries(Object.entries(texts).map(([path, text]) => [path, Buffer.from(text)]));
+  return { kit, kitTexts, target: { entries, texts: buffers, tags, labels }, decisions: { files: {}, leaveOut: [], typeLabels: {}, ...decisions } };
 }
+
+const plan = (options) => planInstall(optionsOf(options));
 
 const entryOf = ({ entries }, path) => entries.find((entry) => entry.path === path);
 const paths = ({ entries }) => entries.map(({ path }) => path);
@@ -58,7 +61,7 @@ test('AC1 missing, unknown and superfluous rows refuse together, with path and a
   const files = { 'AGENTS.md': 'replace', '.gitattributes': 'merge', 'release.config.js': 'add-beside', 'mine.txt': 'keep' };
   assertProblems({ entries, files, leaveOut: ['nope.txt', CONFIG], typeLabels: { ghost: 'Bug' } }, [
     /^"nope\.txt".*not a kit file/, /^".github\/groundwork\/config\.json".*cannot be left out/, /^label "ghost"/,
-    /^"\.gitattributes".*"merge".*use keep or add-beside$/, /^"AGENTS\.md".*"replace".*use keep or add-beside$/,
+    /^"\.gitattributes".*"merge".*use keep or add-beside$/, /^"AGENTS\.md".*"replace".*use keep, merge or add-beside$/,
     /^"SECURITY\.md".*no decision.*use keep or add-beside$/, /^"release\.config\.js".*"add-beside".*use keep$/, /^"mine\.txt".*no collision.*remove the row$/,
   ]);
 });
@@ -87,13 +90,61 @@ test('AC2 a folder of theirs in the way of config.json refuses instead of instal
 });
 
 test('AC2 add-beside gives our file under the beside folder and refuses a taken place', () => {
-  const options = { entries: [blob('scripts/verify')], files: { 'scripts/verify': 'add-beside' } };
+  const options = { entries: [blob('scripts/verify')], files: { 'scripts/verify': 'add-beside', 'scripts/verify.cmd': 'keep' } };
   const result = plan(options);
   assert.deepEqual(entryOf(result, `${BESIDE_ROOT}scripts/verify`), { ...kitEntry('scripts/verify'), path: `${BESIDE_ROOT}scripts/verify` });
   assert.equal(entryOf(result, 'scripts/verify'), undefined);
   for (const taken of [blob('.groundwork/groundwork/Scripts/VERIFY'), blob('.groundwork'), blob('.groundwork/groundwork', '120000')]) {
     assertProblems({ ...options, entries: [...options.entries, taken] }, [/^"scripts\/verify".*is taken.*use keep$/]);
   }
+});
+
+test('#558 AC1 merge changes only their entry, keeps its mode and leaves the path out of the kept list', () => {
+  const [begin, end] = ['<!-- groundwork:begin -->\n', '<!-- groundwork:end -->\n'];
+  const ours = (path) => kitEntry(path).content ?? kitTexts[path];
+  for (const [path, text, wanted] of [
+    ['.gitignore', 'a/\r\n!b é', `${ours('.gitignore')}a/\r\n!b é`],
+    [CODEOWNERS, '* @other', `${ours(CODEOWNERS)}* @other`],
+    ['AGENTS.md', '\uFEFF# Mine\r\n', `\uFEFF# Mine\r\n${begin}${ours('AGENTS.md')}${end}`],
+    ['CLAUDE.md', 'mine', `mine\n${begin}${ours('CLAUDE.md')}${end}`],
+  ]) {
+    const merged = (theirs) => plan({ entries: [blob(path, '100755')], texts: { [path]: theirs }, files: { [path]: 'merge' } });
+    const first = merged(text);
+    assert.deepEqual(entryOf(first, path), { path, mode: '100755', content: wanted });
+    assert.ok(!first.kept.includes(path));
+    const second = merged(wanted);
+    assert.equal(entryOf(second, path), undefined);
+    assert.ok(!second.kept.includes(path));
+    assert.match(second.table[0].result, /already holds/);
+  }
+});
+
+test('#558 AC1 merge refuses other files, links, folders, a missing or broken text, and names the words that remain', () => {
+  const refuse = (entries, texts, pattern) => assertProblems({ entries, texts, files: { [entries[0].path]: 'merge' } }, [pattern]);
+  refuse([blob('SECURITY.md')], { 'SECURITY.md': '' }, /"merge" is not possible; use keep or add-beside$/);
+  refuse([blob('AGENTS.md', '120000')], { 'AGENTS.md': '' }, /symlink.*use keep or add-beside$/);
+  refuse([folder('AGENTS.md')], {}, /directory.*use keep or add-beside$/);
+  refuse([{ ...blob('AGENTS.md', '160000'), type: 'commit' }], {}, /use keep or add-beside$/);
+  refuse([blob('AGENTS.md'), blob('agents.md')], { 'AGENTS.md': '' }, /case-variant.*use keep or add-beside$/);
+  refuse([blob('AGENTS.md')], {}, /was not read; use keep or add-beside$/);
+  refuse([blob('AGENTS.md')], { 'AGENTS.md': [0x61, 0xff] }, /not UTF-8; use keep or add-beside$/);
+  assertProblems({ entries: [blob('AGENTS.md'), blob('.groundwork')], files: { 'AGENTS.md': 'add-beside' } }, [/is taken; use keep or merge$/]);
+  const sameJob = { entries: [blob('CODEOWNERS')], texts: { [CODEOWNERS]: '' }, files: { CODEOWNERS: 'keep', [CODEOWNERS]: 'merge' } };
+  assertProblems(sameJob, [/same job.*"merge" is not possible; use keep or add-beside$/]);
+});
+
+test('#558 AC3 installCollisions lists every path to decide with its valid words, as the plan asks for them', () => {
+  const entries = [blob('AGENTS.md'), blob('CODEOWNERS'), blob(SETTINGS), blob(CONFIG), blob('scripts/verify'), blob('version.txt')];
+  const beside = ['keep', 'add-beside'];
+  assert.deepEqual(installCollisions(optionsOf({ entries })).map(({ path, allowed }) => [path, allowed]), [
+    [CODEOWNERS, beside], [CONFIG, []], [SETTINGS, beside], ['AGENTS.md', ['keep', 'merge', 'add-beside']],
+    ['CODEOWNERS', ['keep']], ['scripts/verify', beside], ['scripts/verify.cmd', beside], ['version.txt', ['keep']],
+  ]);
+  const options = optionsOf({ entries: entries.filter(({ path }) => path !== CONFIG) });
+  const collisions = installCollisions(options);
+  const files = Object.fromEntries(collisions.map(({ path }) => [path, 'keep']));
+  const { table } = planInstall({ ...options, decisions: { ...options.decisions, files } });
+  assert.deepEqual(table.map(({ path, state }) => [path, state]), collisions.map(({ path, state }) => [path, state]));
 });
 
 test('AC3 an empty project gets every kit file but the retired ones, LICENSE and .gitattributes, and settings without the event policy', () => {
@@ -115,8 +166,9 @@ test('AC3 a readme, a release file or a v tag leaves out only that group, and sa
     assert.deepEqual(all.filter((path) => !paths(result).includes(path) && !result.leftOut.some((row) => row.path === path)), []);
     return result.leftOut.filter(({ path }) => all.includes(path) && path !== SETTINGS);
   };
-  const readmes = ['Readme.rst', '.github/readme', 'docs/README.txt'].map((name) => missing({ entries: [blob(name)] }).map(({ path }) => path));
-  assert.deepEqual(readmes, Array(3).fill(['README.md']));
+  const readmes = ['Readme.rst', '.github/readme'].map((name) => missing({ entries: [blob(name)] }).map(({ path }) => path));
+  assert.deepEqual(readmes, Array(2).fill(['README.md']));
+  assert.ok(plan({ entries: [blob('docs/README.txt')], files: { 'docs/README.md': 'keep' } }).leftOut.some(({ path }) => path === 'README.md'));
   for (const options of [{ tags: ['v0.4.0'] }, { entries: [blob('.github/workflows/Release-Please.YAML')] },
     { entries: [blob('version.txt')], files: { 'version.txt': 'keep' } }]) {
     const rows = missing(options);
@@ -168,6 +220,20 @@ test('AC3 a file of theirs that does the job of ours from another place is a col
   assert.equal(entryOf(leftOut, 'SECURITY.md'), undefined);
 });
 
+test('#558 AC3 a file of theirs with our name and another extension is a collision, once, unless they also have ours', () => {
+  const rowsOf = (...places) => installCollisions(optionsOf({ entries: places.map((place) => blob(place)) }))
+    .filter(({ state }) => state !== 'existing asset').map(({ path, state, allowed }) => [path, state, allowed]);
+  const row = (ours, theirs) => [ours, `theirs in "${theirs}" has the same name apart from the extension`, ['keep', 'add-beside']];
+  const [bug, bugMarkdown] = ['.github/ISSUE_TEMPLATE/bug.yml', '.github/issue_template/Bug.md'];
+  assert.deepEqual(rowsOf(bugMarkdown), [row(bug, bugMarkdown)]);
+  assert.deepEqual(rowsOf('scripts/verify.sh'), ['scripts/verify', 'scripts/verify.cmd'].map((path) => row(path, 'scripts/verify.sh')));
+  assert.deepEqual(rowsOf('AGENTS.txt'), [row('AGENTS.md', 'AGENTS.txt')]);
+  assert.deepEqual(rowsOf('scripts/verify.cmd'), [row('scripts/verify', 'scripts/verify.cmd'), ['scripts/verify.cmd', 'differs', ['keep', 'add-beside']]]);
+  assert.deepEqual(rowsOf(bugMarkdown, bug).map(([path, state]) => [path, state]), [[bug, 'differs']]);
+  assert.match(rowsOf('.github/workflows/ci.yaml').map(([, state]) => state).join(), /^theirs in "[^"]*" does the same job, and GitHub runs both$/);
+  assert.deepEqual(rowsOf('LICENSE.md', 'readme.rst', '.eslintrc.json', '.github/workflows/pr-metadata.json'), []);
+});
+
 test('AC4 config.json has none of our own keys, and type labels must exist exactly, one per type', () => {
   const own = JSON.parse(entryOf(plan(), CONFIG).content);
   for (const key of ['issueTypeLabels', 'legacyEpics', 'checks']) assert.ok(!Object.hasOwn(own, key));
@@ -180,11 +246,11 @@ test('AC4 config.json has none of our own keys, and type labels must exist exact
 
 test('AC5 kept-files.json lists kept, left-out and beside paths sorted, in the same bytes for the same input', () => {
   const entries = [blob('scripts/verify'), blob('AGENTS.md'), blob('.gitignore')];
-  const files = { 'scripts/verify': 'add-beside', 'AGENTS.md': 'keep', '.gitignore': 'keep' };
+  const files = { 'scripts/verify': 'add-beside', 'scripts/verify.cmd': 'keep', 'AGENTS.md': 'keep', '.gitignore': 'keep' };
   const deploy = '.github/workflows/deploy.yml';
   const options = { entries, files, leaveOut: [deploy], labels: ['a', 'b'], typeLabels: { a: 'Bug', b: 'Chore' } };
   const result = plan(options);
-  assert.deepEqual(result.kept, [...ALWAYS_OUT, deploy, '.gitignore', 'AGENTS.md', 'scripts/verify'].sort());
+  assert.deepEqual(result.kept, [...ALWAYS_OUT, deploy, '.gitignore', 'AGENTS.md', 'scripts/verify', 'scripts/verify.cmd'].sort());
   assert.equal(entryOf(result, KEPT_FILES_PATH).content, `${JSON.stringify({ schemaVersion: 1, kept: result.kept }, null, 2)}\n`);
   assert.equal(entryOf(result, deploy), undefined);
   const reversedFiles = Object.fromEntries(Object.entries(files).reverse());
