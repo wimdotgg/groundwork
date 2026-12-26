@@ -1,4 +1,4 @@
-# Decisions made for you on epic #334 (D-43 to D-101)
+# Decisions made for you on epic #334 (D-43 to D-102)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
@@ -78,6 +78,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-83: a project's first update from release 0.11.1 must use the new update script, because the old one leaves files out and can overwrite others. The release notes and the setup guide will say so.
 - D-85, second part: when groundwork is installed in an existing project, every issue that exists then is left alone, closed ones too. Files you decide to keep stay kept in later updates. A project with its own releases gets none of our release files. If a project's rule would take the protected files of groundwork away from you, the install stops and shows it (changed by D-95).
 - D-90: setting up or updating a project must not give it rules that require Gate while Gate does not run there, because then nothing could merge. A new task (#564) sees to that before the release.
+- D-102: whether Gate has passed a pull request in a project is read from the 30 most recently updated ones (#564 AC2 and AC7). A miss only holds the Gate rules back; it never lets them in too early. The text of #564 is changed at its claim.
 - D-93: picking up an old issue after a conversion gets its own command (#566).
 - D-94: that pick-up is recorded in the issue itself, if a check shows that this opens no hole. Then it needs neither a pull request nor your approval.
 - D-95: if you keep a file under which someone else owns the protected paths, the install warns with the line instead of stopping, because you chose it. The task (#558) got a fourth, narrow review for this.
@@ -105,4 +106,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points wait for a decision. They stand with recommendations in `../RESUME.md`. Continue the numbers at D-102.
+Eight points wait for a decision. They stand with recommendations in `../RESUME.md`. Continue the numbers at D-103.
