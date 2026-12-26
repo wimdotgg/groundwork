@@ -9,11 +9,13 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { createFixtureClient } from './lib/github.mjs';
-import { repoRoot } from './lib/config.mjs';
+import { repoRoot, withoutGroundworkOnlyKeys } from './lib/config.mjs';
 import { KIT_PATHS, UNMODIFIED_ONLY_PATHS, isKitPath, main, mergeConfig, rewritePins, run } from './kit-update.mjs';
 
 const execFileAsync = promisify(execFile);
-const realConfigText = await readFile(path.join(repoRoot(import.meta.url), '.github/groundwork/config.json'), 'utf8');
+const controlConfig = JSON.parse(await readFile(path.join(repoRoot(import.meta.url), '.github/groundwork/config.json'), 'utf8'));
+// A project starts without groundwork's own keys, and so do the releases before them.
+const realConfigText = `${JSON.stringify(withoutGroundworkOnlyKeys(controlConfig), null, 2)}\n`;
 const realConfig = JSON.parse(realConfigText);
 const CONTROL_API = `/repos/${realConfig.org}/${realConfig.controlRepo}`;
 const OLD_TAG = 'v1.0.0';
