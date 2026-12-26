@@ -135,17 +135,19 @@ async function evaluateAll(context, { subject, facts, evaluators }) {
   const kind = pullKind({ author: live.user?.login, headRef: live.head.ref, headRepo: live.head.repo?.full_name,
     baseRef: live.base.ref, repo: `${repo.owner}/${repo.repo}` }, config);
   const [owner, agent] = [resolveActor('owner', config), resolveActor('agent', config)];
-  const exceptions = recordedExceptions({ reviews: evidence.reviews, headSha, number: live.number, owner });
+  const reviewed = requiredEvaluators({ kind, landing: null }).includes('review');
+  const approved = evidence.reviews?.some((review) => review.state === 'APPROVED');
+  const search = reviewed || approved ? await attempt(() => evaluators.findCleanUpdates({ remoteUrl: `${context.repoUrl}.git`, headSha,
+    baseRef: live.base.ref, token: env.GITHUB_TOKEN })) : {};
+  const clean = search.error ? { from: null, stop: { commit: headSha, reason: search.error.message } } : search.value ?? {};
+  const exceptions = recordedExceptions({ reviews: evidence.reviews, headSha, number: live.number, owner,
+    cleanBaseUpdateFrom: clean.from, baseChangedAt: evidence.baseChangedAt });
   const metadata = safely('metadata', () => evaluators.evaluateMetadata(
     withGate(context, { prUrl, facts: valueOf(collected.metadata), epic, exceptions }), config));
   const landing = metadata?.landing;
   const pair = collected.metadata.value?.pair;
   // A list GitHub cut short is no list: base and approvals would miss the files that are not on it.
   const files = evidence.files?.length === evidence.changedFiles ? evidence.files : undefined;
-  const reviewed = requiredEvaluators({ kind, landing: null }).includes('review');
-  const search = reviewed ? await attempt(() => evaluators.findCleanUpdates({ remoteUrl: `${context.repoUrl}.git`, headSha,
-    baseRef: live.base.ref, token: env.GITHUB_TOKEN })) : {};
-  const clean = search.error ? { from: null, stop: { commit: headSha, reason: search.error.message } } : search.value ?? {};
   const below = landing ? await readDescendants(client, repo, landing.epic) : {};
   const shared = { prUrl, headSha, baseChangedAt: evidence.baseChangedAt };
   const reviews = { ...shared, reviews: evidence.reviews, agent, cleanBaseUpdateFrom: clean.from };

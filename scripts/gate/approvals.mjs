@@ -1,19 +1,23 @@
+import { viewGap } from '../lib/approval-view.mjs';
 import { sameLogin } from '../lib/trust.mjs';
 import { gateResult } from './evaluate.mjs';
 import { isList, isNullOr, isSha, isText, isTime, requirePrUrl } from './facts.mjs';
 import { RERUN_STEP, createFailure, quote } from './guidance.mjs';
 
 const NAME = 'approvals';
-// Probe-dependent (A7): not observed yet whether an approval may survive a clean base update, so none does.
-const CLEAN_BASE_UPDATE_KEEPS_EVIDENCE = false;
 // Probe-dependent (A9): not observed yet whether an approval may survive a base change, so none does.
 const BASE_CHANGE_KEEPS_EVIDENCE = false;
 const UNDECIDED_STATES = ['COMMENTED', 'PENDING'];
 const UNREAD = {
-  why: 'The reviews, head, accounts, author, base updates or last base change could not be read, and Gate never passes on missing evidence.',
+  why: 'The reviews, head, accounts, author or last base change could not be read, and Gate never passes on missing evidence.',
   next: RERUN_STEP,
 };
 
+const VIEW_PROBLEMS = {
+  unread: (sha, commitId) => `Which commits the owner had in view could not be read from the branch activity; GitHub names ${quote(commitId)}.`,
+  uncomputed: (sha) => `The owner had ${quote(sha)} in view, and whether only clean base updates lead from it to the head could not be computed.`,
+  unkept: (sha) => `The owner had ${quote(sha)} in view, not the current head. Only a clean base update keeps an approval.`,
+};
 const NEEDED_KINDS = ['protected', 'adoption', 'major-update', 'size', 'integrity'];
 const isNeeded = (entry) => NEEDED_KINDS.includes(entry?.kind) && isText(entry.item);
 const isReview = (review) => ['author', 'state', 'commitId'].every((key) => isNullOr(review?.[key], isText));
@@ -31,23 +35,25 @@ function approveStep(prUrl, headSha) {
   return `Owner: open ${prUrl}/files and submit Review changes, Approve, on head ${quote(headSha)}.`;
 }
 
-function decisionProblem(decision, { headSha, cleanBaseUpdateFrom, baseChangedAt }, keeps) {
+/** Why an owner decision does not count for the head, or null when it does. Exception lines count under the same condition. */
+export function approvalProblem(decision, facts, keepsBaseChange = BASE_CHANGE_KEEPS_EVIDENCE) {
+  const { baseChangedAt } = facts;
   if (decision.state !== 'APPROVED') return `The newest owner review is ${quote(decision.state)}, which voids any earlier approval.`;
-  if (!keeps.baseChange && baseChangedAt !== null && Date.parse(decision.submittedAt) <= Date.parse(baseChangedAt)) {
+  // An unread base change compares as false, so it voids too.
+  if (!keepsBaseChange && baseChangedAt !== null && !(Date.parse(decision.submittedAt) > Date.parse(baseChangedAt))) {
     return `The owner approved before the base of this PR changed at ${quote(baseChangedAt)}.`;
   }
-  const keptShas = keeps.cleanBaseUpdate ? cleanBaseUpdateFrom : [];
-  if (decision.commitId === headSha || keptShas.includes(decision.commitId)) return null;
-  const rule = keeps.cleanBaseUpdate ? 'Only a clean base update keeps an approval.' : 'Every update, a clean base update included, needs a new approval.';
-  return `The owner approved ${quote(decision.commitId)}, not the current head. ${rule}`;
+  // GitHub's commit_id decides nothing here: it moves with a push. givenFor holds what the owner had in view.
+  const gap = viewGap(decision.givenFor, facts);
+  return gap && VIEW_PROBLEMS[gap.problem](gap.sha, decision.commitId);
 }
 
 // An approval covers the whole PR, so one reason applies to every needed item.
-function refusal(input, keeps) {
-  const { pr, prUrl, headSha, reviews, owner, agent, cleanBaseUpdateFrom, baseChangedAt } = input;
+function refusal(input, keepsBaseChange) {
+  const { pr, prUrl, headSha, reviews, owner, agent, baseChangedAt } = input;
   if (!isSha(headSha) || ![pr?.author, owner, agent].every(isText) || !isList(reviews, isReview)) return UNREAD;
   // A null base change says the base never changed.
-  if (!isNullOr(baseChangedAt, isTime) || (keeps.cleanBaseUpdate && !isList(cleanBaseUpdateFrom, isSha))) return UNREAD;
+  if (!isNullOr(baseChangedAt, isTime)) return UNREAD;
   if (sameLogin(owner, agent)) {
     return {
       why: 'The owner and agent accounts are the same login, so the agent could approve itself.',
@@ -61,18 +67,18 @@ function refusal(input, keeps) {
   if (!decisions) return UNREAD;
   const next = approveStep(prUrl, headSha);
   if (decisions.length === 0) return { why: 'No approval by the owner is recorded; reviews by other accounts do not count.', next };
-  const why = decisions.map((decision) => decisionProblem(decision, input, keeps)).find(Boolean);
+  const why = decisions.map((decision) => approvalProblem(decision, input, keepsBaseChange)).find(Boolean);
   return why ? { why, next } : null;
 }
 
-export function evaluateApprovals(input, cleanBaseUpdateKeepsEvidence = CLEAN_BASE_UPDATE_KEEPS_EVIDENCE, baseChangeKeepsEvidence = BASE_CHANGE_KEEPS_EVIDENCE) {
+export function evaluateApprovals(input, baseChangeKeepsEvidence = BASE_CHANGE_KEEPS_EVIDENCE) {
   const { needed, prUrl } = input;
   requirePrUrl(prUrl, 'evaluateApprovals');
   if (!isList(needed, isNeeded)) {
     const what = 'The items that need owner approval are unknown';
     return gateResult(NAME, { failures: [createFailure({ kind: 'approval-unread', what, ...UNREAD, item: prUrl })] });
   }
-  const reason = refusal(input, { cleanBaseUpdate: cleanBaseUpdateKeepsEvidence === true, baseChange: baseChangeKeepsEvidence === true });
+  const reason = refusal(input, baseChangeKeepsEvidence === true);
   const failures = reason ? needed.map(({ kind, item }) => createFailure({
     kind: `approval-${kind}`, what: `No current owner approval for ${kind} ${quote(item)}`, ...reason, item: prUrl,
   })) : [];
