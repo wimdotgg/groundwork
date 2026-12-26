@@ -4,7 +4,7 @@ This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. T
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
 - Nothing here was switched on, no setting was changed, and your login was not used.
-- State on 2026-12-26T22:18Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
+- State on 2026-12-26T22:23Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
 
 ## Worth a second look
 
@@ -148,7 +148,8 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-146: how the new system gets onto `main` (#426), decided after a trial in a copy of the repository. The trial had no conflict, and taking everything out again worked there too.
   - The title of that pull request is `feat(gate)!: add Gate and its sweep, Epic branches, Look and the additive install`. GitHub takes only the title into the release text, so it has to say what is new.
   - What a project must do before its first update goes into `docs/setup.md` with #427. An agent adds the same words to the published release; that changes neither the version nor the files. If GitHub refuses the agent, you paste them.
-  - Your visits change. In visit 1 of #401 you also prepare `groundwork` itself for the App's key, 15 clicks more, because the key file is open then. That visit has four parts now, and you may stop after any of them; the three visits for #401 have 105 to 114 clicks together. The landing then takes about 6 minutes and also works from the phone. You approve the small clean-up #613 in the same visit in which you start the trial run of Gate.
+  - Your visits change. In visit 1 of #401 you also prepare `groundwork` itself for the App's key, 15 clicks more, because the key file is open then. That visit has four parts now, and you may stop after any of them; the three visits for #401 take 105 to 114 clicks, or 118 if GitHub refuses the ruleset names. The landing then takes about 6 minutes and also works from the phone. You approve the small clean-up #613 in the same visit in which you start the trial run of Gate.
+  - At the landing, the Gate log proves that `GATE_MODE` is unset; you read `GATE_SWEEP_LANES` again when #389 starts.
   - The switch in #389 needs two approvals of runs, not one: the first run only compares and shows you what will change.
   - The hourly release step is switched on last, after the new version is out (#427). If its test in the practice repository failed, it stays off and you go on merging releases by hand.
   - If the landing is ever taken back, that step back must never be copied into the epic's branch, because it would delete the work there. The texts say so.

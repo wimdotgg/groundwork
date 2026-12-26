@@ -2,7 +2,7 @@
 
 **Work runs again since 2026-12-26, about 19:58Z**, when the owner lifted the stop on new work of 18:05Z that day (D-138): in fast mode, with at most 4 claimed tasks. One coordinating session grants the claims; read the live claims from GitHub. Where another file here still speaks of a pause, this line wins.
 
-State of 2026-12-26T22:18Z. Where texts differ: live GitHub and the code first, then the issue, then this file, then the handovers and the READMEs of the drafts. Many of those were saved at about 10:00Z, during the first pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
+State of 2026-12-26T22:23Z. Where texts differ: live GitHub and the code first, then the issue, then this file, then the handovers and the READMEs of the drafts. Many of those were saved at about 10:00Z, during the first pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
 
 Read this file, then one handover file per line of work. A thread reads its handover, then its issue, then the draft folders named there. Nothing else is needed to start.
 
@@ -23,7 +23,7 @@ Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archiv
 | p400-1 | #400 | written and reviewed, with marked gaps | `handover/p400-1.md` | #399 |
 | s5-3 | #594, #404, #598, #601, #590 | all written and reviewed | `handover/s5-3.md` | #594: #399. #404: #401, #594. Then one after the other |
 | p396-1 | #396 | claimed, PR #611; gate record written, visits 1 and 2 done | `issue-396/README.md` | the owner: visit 3, given to them on 2026-12-26 at about 20:50Z |
-| p401-1 | #401, with the probes of the former #420 | papers rewritten, three visits, 105 to 114 clicks; three repaired places are read at the claim, with the rebuilt `setup.diff` | `issue-401/handover.md` | #396 |
+| p401-1 | #401, with the probes of the former #420 | papers rewritten, three visits, 105 to 114 clicks, or 118 if GitHub refuses the ruleset names; three repaired places are read at the claim, with the rebuilt `setup.diff` | `issue-401/handover.md` | #396 |
 | p405-1 | #405, #613 | both written and reviewed | `issue-405/handover.md` | #405: #400, #590. #613: #426 |
 | none yet | #406 | reviewed draft | `issue-406/README.md` | #405; the release lane also needs #401 |
 | p408-1 | #408 | first draft with marked gaps; one repair in the runbook waits for a fourth review at the claim | `handover/p408-1.md` | #406 |
@@ -71,7 +71,7 @@ Now: visit 3 of the rehearsal #396, at the computer. The owner has it with its l
 | When | Step | List |
 |---|---|---|
 | #396, now | visit 3: computer, about 20 minutes | `shared/owner-steps/396-rehearsal.md` |
-| #401, only after the review at its claim | let the release App work in the practice repository: two visits at the computer, one from the phone, 105 to 114 clicks. Visit 1 has four parts and also creates the environment `main` of `groundwork` with the key (D-146) | `issue-401/sitting.md` |
+| #401, only after the review at its claim | let the release App work in the practice repository: two visits at the computer, one from the phone, 105 to 114 clicks, or 118 if GitHub refuses the ruleset names. Visit 1 has four parts and also creates the environment `main` of `groundwork` with the key (D-146) | `issue-401/sitting.md` |
 | #408, only after the fourth review of its papers | try each lane in the practice repository: at most eight short visits, the first perhaps at the computer | `issue-408/sitting.md` |
 | #419 | a small public project of the owner's own: four visits, the first and third at the computer | `issue-419/sitting.md` |
 | #426, after a practice PR with the final tree has passed CodeQL (D-121) | the landing of `epic/334` on `main`, one visit: read four pages, labels `size-exception` and `integrity-exception`, approve (D-114) | `shared/owner-steps/426-landing.md` |

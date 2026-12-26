@@ -1,4 +1,4 @@
-> Saved 2026-12-26T22:18Z from the worktree of the thread. On this branch the files of `out/` lie here in `issue-401/` itself. `.artifacts/scratch/` exists only in that worktree. In `check.mjs` a session id became `{{SESSION_ID}}`. What `issue-401-note.md` says stands in #401 since 2026-12-26.
+> Saved 2026-12-26T22:23Z from the worktree of the thread. On this branch the files of `out/` lie here in `issue-401/` itself. `.artifacts/scratch/` exists only in that worktree. In `check.mjs` a session id became `{{SESSION_ID}}`. What `issue-401-note.md` says stands in #401 since 2026-12-26.
 
 # Handover p401-1 (#401 with the probes of the former #420; papers only, no claim)
 

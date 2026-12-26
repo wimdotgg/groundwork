@@ -1,6 +1,6 @@
 # #426, #613, #389, #427: the landing, the switch and the release
 
-State 2026-12-26T22:18Z: papers ready, no claim, nothing written to `main` or to the practice repository. **Start with `order.md`.** The claim of #426 comes after #419 and #425; then #613, #389 and #427, one after the other.
+State 2026-12-26T22:23Z: papers ready, no claim, nothing written to `main` or to the practice repository. **Start with `order.md`.** The claim of #426 comes after #419 and #425; then #613, #389 and #427, one after the other.
 
 - Paths that begin with `shared/` or `drafts/` are on this branch; `shared/` lies beside this folder.
 - The issue texts stand on GitHub since 2026-12-26 (D-146), with a few words added there; the issues win.
