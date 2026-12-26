@@ -229,7 +229,7 @@ export async function loadDesiredState({ root }) {
   return { settings, labels: labelsJson.labels, rulesets };
 }
 
-async function lookupAppId(key, { client, config }) {
+export async function lookupAppId(key, { client, config }) {
   if (!Object.hasOwn(config.apps, key)) throw new SettingsError(`placeholder {{app-id:${key}}}: unknown app key "${key}"`);
   const slug = config.apps[key];
   let response;
