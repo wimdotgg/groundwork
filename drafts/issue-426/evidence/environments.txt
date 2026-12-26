@@ -1,0 +1,1 @@
+Read with the agent App on 2026-12-26: GET environments listed admin and release with their protection rules; GET environments/admin/deployment-branch-policies returned one policy, branch main. Secret and variable names were not read.

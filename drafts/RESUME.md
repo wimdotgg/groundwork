@@ -2,7 +2,7 @@
 
 **Work runs again since 2026-12-26, about 19:58Z**, when the owner lifted the stop on new work of 18:05Z that day (D-138): in fast mode, with at most 4 claimed tasks. One coordinating session grants the claims; read the live claims from GitHub. Where another file here still speaks of a pause, this line wins.
 
-State of 2026-12-26T21:42Z. Where texts differ: live GitHub and the code first, then the issue, then this file, then the handovers and the READMEs of the drafts. Many of those were saved at about 10:00Z, during the first pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
+State of 2026-12-26T22:14Z. Where texts differ: live GitHub and the code first, then the issue, then this file, then the handovers and the READMEs of the drafts. Many of those were saved at about 10:00Z, during the first pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
 
 Read this file, then one handover file per line of work. A thread reads its handover, then its issue, then the draft folders named there. Nothing else is needed to start.
 
@@ -11,7 +11,7 @@ Read this file, then one handover file per line of work. A thread reads its hand
 - Dependabot's PR #333 is open too. Nobody touches it before #570 is on `main` with #426 (D-98).
 - Gate, the new single merge check, is merged in parts and switched off. The old three checks decide.
 - Stages 0 to 4A are closed. Stages 4B, 5 and 6A to 6D are open.
-- Being written, not on this branch yet: the papers for #426, #389 and #427 (p426-1), and the first drafts of stage 6D (p434-1).
+- Being written, not on this branch yet: the first drafts of stage 6D (p434-1), and the new page of #401 (p401-1).
 
 Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archive FETCH_HEAD drafts | tar -x -C .artifacts`
 
@@ -31,6 +31,7 @@ Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archiv
 | p416-1 | #416, #604, #605, #609, #615 | all written, reviewed and tested | `issue-416/handover.md`; for #609 and #615 `issue-609/handover.md` | #416: #404, #598. Then one after the other; #609 also needs #399 and #409 |
 | p419-1 | #419 | written and reviewed, with marked gaps | `handover/p419-1.md` | #409, #416, #615 |
 | p425-1 | #425 | written and reviewed | `issue-425/handover.md` | #401, #404; and #405, because it was tested on top of it |
+| p426-1 | #426, #613, #389, #427 | papers ready: runbook, trial landing, notes for each claim, three pages for the owner | `handover/p426-1.md`, then `issue-426/order.md` | #426: #419, #425. Then #613, #389, #427 |
 
 ## Order
 
@@ -39,6 +40,7 @@ Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archiv
 3. #594 after #399. Then #404 (also after #401), #598, #601 and #590, in that order.
 4. #405 (also after #400), #406, then #408 and #409. #416 after #598, then #604 and #605; #609 after #605, #399 and #409, then #615.
 5. #425 after #405.
+6. After #419 and #425: #426, #613, #389 and #427, one after the other, with a sync after #426 and after #613 (`issue-426/order.md`).
 
 The rest of #416: #604 (the subcommand `gw on`), then #605 (the first drill), then #609 (`gw drill`, also after #399) and #615 (the forbidden merges, the first possible "passed") (D-127, D-129, D-131, D-143). #434 deletes both first parts of the admin runner; #435 is folded into it (D-131).
 
@@ -69,19 +71,19 @@ Now: visit 3 of the rehearsal #396, at the computer. The owner has it with its l
 | When | Step | List |
 |---|---|---|
 | #396, now | visit 3: computer, about 20 minutes | `shared/owner-steps/396-rehearsal.md` |
-| #401, only after the fourth review of its papers | let the release App work in the practice repository: two visits at the computer, one from the phone | `issue-401/sitting.md` |
+| #401, only after the fourth review of its papers | let the release App work in the practice repository: two visits at the computer, one from the phone. Visit 1 also creates the environment `main` of `groundwork` with the key (D-146) | `issue-401/sitting.md`, and `issue-426/401-block.md` until the page has it |
 | #408, only after the fourth review of its papers | try each lane in the practice repository: at most eight short visits, the first perhaps at the computer | `issue-408/sitting.md` |
 | #419 | a small public project of the owner's own: four visits, the first and third at the computer | `issue-419/sitting.md` |
-| before #426 | environment `main` and its key, two steps | end of `shared/owner-steps/389-switch-on.md` |
-| #426, after a practice PR with the final tree has passed CodeQL (D-121) | the landing of `epic/334` on `main`: labels `size-exception` and `integrity-exception`, approve (D-114) | end of `shared/owner-steps/389-switch-on.md`, then the PR |
-| #389 | switch Gate on, 7 steps | `shared/owner-steps/389-switch-on.md` |
+| #426, after a practice PR with the final tree has passed CodeQL (D-121) | the landing of `epic/334` on `main`, one visit: read four pages, labels `size-exception` and `integrity-exception`, approve (D-114) | `shared/owner-steps/426-landing.md` |
+| #613 and #389 | switch Gate on, four short visits: approve #613 and set `shadow`; `active`; the switch; the helpers one by one | `shared/owner-steps/389-switch-on.md` |
+| #427 | let the release go, one visit; then one minute for the lane `release` | `shared/owner-steps/427-release.md` |
 
 Later owner steps (the conversion in stage 6C) stand in the issues; the older list `shared/owner-steps.md` helps to find them, but parts of it are out of date.
 
 ## What is proven, and what is not
 
 - Every draft needs, after its claim: a rebuild on the live epic, the full suite, and an outside reading of what changed.
-- The handovers of s4b-6, s4b-11, s5-3, p400-1, p401-1, p405-1, p408-1, p416-1, p419-1 and p425-1 are from after the first pause; the other three in `handover/` are from that pause.
+- The handovers of s4b-6, s4b-11, s5-3, p400-1, p401-1, p405-1, p408-1, p416-1, p419-1, p425-1 and p426-1 are from after the first pause; the other three in `handover/` are from that pause.
 
 Finished drafts, base and what the claim still needs:
 
@@ -135,12 +137,13 @@ Conflicts known in that order, for the folders here:
 | `issue-419/` | the draft of #419: patch, owner page, runbook, and the documents of #409 with their conflict solved |
 | `issue-609/` | the drafts of #609 and #615 with the six patches before them. Start with `handover.md` |
 | `issue-425/` | the draft of #425: tests, change, contract, notes for the PR. Start with `handover.md` |
+| `issue-426/` | the papers of the landing #426, of #613, #389 and #427. Start with `order.md` |
 | `issue-575/part-b.patch` | an older draft of #600, merged with PR #610 |
 | `issue-594/`, `issue-598/`, `issue-601/`, `issue-590/` | the drafts of the sweep, with `issue-404/`; base and order in the table above |
 
 ## Also worth knowing
 
 - `shared/how-to-work.md`: how threads work, report, review and merge.
-- `shared/decisions-for-the-owner-2.md`: D-43 to D-145 in plain words, for the summary at the end. New ones continue at D-146.
+- `shared/decisions-for-the-owner-2.md`: D-43 to D-146 in plain words, for the summary at the end. New ones continue at D-147.
 - `shared/open-points.md`: small gaps without a task, and texts that are still owed. Its row about `findCleanUpdates` and `sync/E` is repaired by #588, merged.
 - `README.md`: which folders are live and which are history.

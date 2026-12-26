@@ -3,6 +3,7 @@
 State 2026-12-26T20:54Z: papers rewritten for three visits of the owner. No probe has run and nothing was written to the practice repository. **Start with `handover.md`, at the claim with `claim-401.md`.** The claim comes after #396.
 
 - Kimi read them three times. The third reading failed on one point (Cleanup 3 of `stage-5.md`); it is repaired and not read again. The fourth reading comes at the claim. **Until it has passed, the owner gets no page of this sitting.**
+- Not in these files yet: visit 1 also creates the environment `main` of `groundwork` and stores the App's key there (D-146). The steps are in `../issue-426/401-block.md`; the line at the end of `sitting.md` that gives them to #426 is out of date.
 - `drill/setup.diff` is out of date on purpose. Rebuild it at the claim; do not apply it.
 
 | File | For |

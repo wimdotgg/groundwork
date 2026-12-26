@@ -1,0 +1,44 @@
+
+## pr-size, labels []
+fail
+errors 2
+- 30616 changed lines exceed the limit of 400
+- 197 files exceed the limit of 20
+warnings 0
+
+30616 changed lines across 197 files (excluding lockfiles, snapshots and generated files).
+
+## pr-size, labels [size-exception]
+pass
+errors 0
+
+warnings 1
+- size-exception applied: 30616 changed lines exceed the limit of 400; 197 files exceed the limit of 20
+30616 changed lines across 197 files (excluding lockfiles, snapshots and generated files).
+
+## test-integrity, complete patches
+pass
+errors 0
+
+warnings 0
+
+197 files checked.
+
+## test-integrity, spec.md patch omitted
+fail
+errors 1
+- docs/spec.md: patch omitted by GitHub, cannot verify (+266 -104). GitHub leaves the diff out when a file's change or the whole PR is too large, so the check cannot see which lines changed. Split the change over smaller PRs until GitHub shows the diff, or ask the owner for the integrity-exception label.
+warnings 0
+
+
+
+## test-integrity, spec.md omitted, integrity-exception
+pass
+errors 0
+
+warnings 1
+- docs/spec.md: patch omitted by GitHub, cannot verify (+266 -104). GitHub leaves the diff out when a file's change or the whole PR is too large, so the check cannot see which lines changed. Split the change over smaller PRs until GitHub shows the diff, or ask the owner for the integrity-exception label.
+integrity-exception label applied: failures reported as warnings.
+
+## settings loader of the checker on the landing tree
+ok

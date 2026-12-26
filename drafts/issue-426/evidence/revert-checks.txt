@@ -1,0 +1,277 @@
+
+## pr-size, labels []
+fail
+errors 2
+- 30616 changed lines exceed the limit of 400
+- 197 files exceed the limit of 20
+warnings 0
+
+30616 changed lines across 197 files (excluding lockfiles, snapshots and generated files).
+
+## pr-size, labels [size-exception]
+pass
+errors 0
+
+warnings 1
+- size-exception applied: 30616 changed lines exceed the limit of 400; 197 files exceed the limit of 20
+30616 changed lines across 197 files (excluding lockfiles, snapshots and generated files).
+
+## test-integrity, complete patches
+fail
+errors 78
+- scripts/agent/checkpoint.test.mjs: test declarations dropped (11 removed, 0 added)
+- scripts/agent/claim.test.mjs: test declarations dropped (23 removed, 0 added)
+- scripts/agent/edit-guard.test.mjs: test file deleted
+- scripts/agent/next.test.mjs: test declarations dropped (34 removed, 0 added)
+- scripts/agent/pick-up.test.mjs: test file deleted
+- scripts/agent/plan-lint.test.mjs: test declarations dropped (9 removed, 0 added)
+- scripts/agent/release.test.mjs: test declarations dropped (28 removed, 3 added)
+- scripts/agent/resolve-thread.test.mjs: test declarations dropped (7 removed, 0 added)
+- scripts/agent/resume.test.mjs: test declarations dropped (5 removed, 0 added)
+- scripts/agent/review-queue.test.mjs: test declarations dropped (18 removed, 1 added)
+- scripts/agent/token.test.mjs: test declarations dropped (14 removed, 1 added)
+- scripts/ci/fixtures/gate-approvals.json: test file deleted
+- scripts/ci/fixtures/gate-limits.json: test file deleted
+- scripts/ci/fixtures/gate-sweep.json: test file deleted
+- scripts/ci/fixtures/gate.json: test file deleted
+- scripts/ci/fixtures/pr-metadata.json: test declarations dropped (56 removed, 1 added)
+- scripts/ci/issue-format.test.mjs: test declarations dropped (11 removed, 0 added)
+- scripts/ci/pr-metadata.test.mjs: test declarations dropped (33 removed, 0 added)
+- scripts/ci/pr-size.test.mjs: test declarations dropped (14 removed, 0 added)
+- scripts/ci/settings-plan.test.mjs: test declarations dropped (3 removed, 0 added)
+- scripts/ci/test-integrity.test.mjs: test declarations dropped (75 removed, 0 added)
+- scripts/gate/approvals.test.mjs: test file deleted
+- scripts/gate/checks.test.mjs: test file deleted
+- scripts/gate/clean-update.test.mjs: test file deleted
+- scripts/gate/evaluate.test.mjs: test file deleted
+- scripts/gate/facts.test.mjs: test file deleted
+- scripts/gate/guidance.test.mjs: test file deleted
+- scripts/gate/judge.test.mjs: test file deleted
+- scripts/gate/landing.test.mjs: test file deleted
+- scripts/gate/limits.test.mjs: test file deleted
+- scripts/gate/main.test.mjs: test file deleted
+- scripts/gate/metadata.test.mjs: test file deleted
+- scripts/gate/post.test.mjs: test file deleted
+- scripts/gate/read-epic.test.mjs: test file deleted
+- scripts/gate/read-pr.test.mjs: test file deleted
+- scripts/gate/requirements.test.mjs: test file deleted
+- scripts/gate/review.test.mjs: test file deleted
+- scripts/gate/sweep.test.mjs: test file deleted
+- scripts/gate/visibility.test.mjs: test file deleted
+- scripts/gate/workflows.test.mjs: test file deleted
+- scripts/groundwork/admin-run.test.mjs: test declarations dropped (1 removed, 0 added)
+- scripts/groundwork/apply-settings.test.mjs: test declarations dropped (6 removed, 0 added)
+- scripts/groundwork/bootstrap-repo.test.mjs: test declarations dropped (4 removed, 0 added)
+- scripts/groundwork/bootstrap-tree.test.mjs: test declarations dropped (1 removed, 0 added)
+- scripts/groundwork/bootstrap.test.mjs: test declarations dropped (1 removed, 0 added)
+- scripts/groundwork/check.test.mjs: test declarations dropped (10 removed, 0 added)
+- scripts/groundwork/deny-rules.test.mjs: test file deleted
+- scripts/groundwork/gate-rules.test.mjs: test file deleted
+- scripts/groundwork/install-merge.test.mjs: test file deleted
+- scripts/groundwork/install-preview.test.mjs: test file deleted
+- scripts/groundwork/install-tree.test.mjs: test file deleted
+- scripts/groundwork/install-write.test.mjs: test file deleted
+- scripts/gw.test.mjs: test file deleted
+- scripts/human/dead-work.test.mjs: test file deleted
+- scripts/human/fixtures/status-world.mjs: test file deleted
+- scripts/human/inbox.test.mjs: test declarations dropped (19 removed, 1 added)
+- scripts/human/status.test.mjs: test file deleted
+- scripts/human/work-facts.test.mjs: test file deleted
+- scripts/kit-update.test.mjs: test declarations dropped (32 removed, 0 added)
+- scripts/lib/adoption.test.mjs: test file deleted
+- scripts/lib/approval-view.test.mjs: test file deleted
+- scripts/lib/ci.test.mjs: test declarations dropped (7 removed, 0 added)
+- scripts/lib/config.test.mjs: test declarations dropped (36 removed, 0 added)
+- scripts/lib/epic-plan.test.mjs: test file deleted
+- scripts/lib/issue-model.test.mjs: test declarations dropped (35 removed, 0 added)
+- scripts/lib/markdown.test.mjs: test declarations dropped (12 removed, 1 added)
+- scripts/lib/plan-text.test.mjs: test file deleted
+- scripts/lib/settings.test.mjs: test declarations dropped (27 removed, 0 added)
+- scripts/lib/templates.test.mjs: test declarations dropped (5 removed, 0 added)
+- scripts/look-files.test.mjs: test file deleted
+- scripts/look-lists.test.mjs: test file deleted
+- scripts/look-read.test.mjs: test file deleted
+- scripts/look-report.test.mjs: test file deleted
+- scripts/look-rules.test.mjs: test file deleted
+- scripts/look-tree.test.mjs: test file deleted
+- scripts/look.test.mjs: test file deleted
+- scripts/owner/setup.test.mjs: test declarations dropped (2 removed, 0 added)
+- scripts/owner/steps.test.mjs: test declarations dropped (3 removed, 0 added)
+warnings 0
+
+
+
+## test-integrity, spec.md patch omitted
+fail
+errors 79
+- docs/spec.md: patch omitted by GitHub, cannot verify (+104 -266). GitHub leaves the diff out when a file's change or the whole PR is too large, so the check cannot see which lines changed. Split the change over smaller PRs until GitHub shows the diff, or ask the owner for the integrity-exception label.
+- scripts/agent/checkpoint.test.mjs: test declarations dropped (11 removed, 0 added)
+- scripts/agent/claim.test.mjs: test declarations dropped (23 removed, 0 added)
+- scripts/agent/edit-guard.test.mjs: test file deleted
+- scripts/agent/next.test.mjs: test declarations dropped (34 removed, 0 added)
+- scripts/agent/pick-up.test.mjs: test file deleted
+- scripts/agent/plan-lint.test.mjs: test declarations dropped (9 removed, 0 added)
+- scripts/agent/release.test.mjs: test declarations dropped (28 removed, 3 added)
+- scripts/agent/resolve-thread.test.mjs: test declarations dropped (7 removed, 0 added)
+- scripts/agent/resume.test.mjs: test declarations dropped (5 removed, 0 added)
+- scripts/agent/review-queue.test.mjs: test declarations dropped (18 removed, 1 added)
+- scripts/agent/token.test.mjs: test declarations dropped (14 removed, 1 added)
+- scripts/ci/fixtures/gate-approvals.json: test file deleted
+- scripts/ci/fixtures/gate-limits.json: test file deleted
+- scripts/ci/fixtures/gate-sweep.json: test file deleted
+- scripts/ci/fixtures/gate.json: test file deleted
+- scripts/ci/fixtures/pr-metadata.json: test declarations dropped (56 removed, 1 added)
+- scripts/ci/issue-format.test.mjs: test declarations dropped (11 removed, 0 added)
+- scripts/ci/pr-metadata.test.mjs: test declarations dropped (33 removed, 0 added)
+- scripts/ci/pr-size.test.mjs: test declarations dropped (14 removed, 0 added)
+- scripts/ci/settings-plan.test.mjs: test declarations dropped (3 removed, 0 added)
+- scripts/ci/test-integrity.test.mjs: test declarations dropped (75 removed, 0 added)
+- scripts/gate/approvals.test.mjs: test file deleted
+- scripts/gate/checks.test.mjs: test file deleted
+- scripts/gate/clean-update.test.mjs: test file deleted
+- scripts/gate/evaluate.test.mjs: test file deleted
+- scripts/gate/facts.test.mjs: test file deleted
+- scripts/gate/guidance.test.mjs: test file deleted
+- scripts/gate/judge.test.mjs: test file deleted
+- scripts/gate/landing.test.mjs: test file deleted
+- scripts/gate/limits.test.mjs: test file deleted
+- scripts/gate/main.test.mjs: test file deleted
+- scripts/gate/metadata.test.mjs: test file deleted
+- scripts/gate/post.test.mjs: test file deleted
+- scripts/gate/read-epic.test.mjs: test file deleted
+- scripts/gate/read-pr.test.mjs: test file deleted
+- scripts/gate/requirements.test.mjs: test file deleted
+- scripts/gate/review.test.mjs: test file deleted
+- scripts/gate/sweep.test.mjs: test file deleted
+- scripts/gate/visibility.test.mjs: test file deleted
+- scripts/gate/workflows.test.mjs: test file deleted
+- scripts/groundwork/admin-run.test.mjs: test declarations dropped (1 removed, 0 added)
+- scripts/groundwork/apply-settings.test.mjs: test declarations dropped (6 removed, 0 added)
+- scripts/groundwork/bootstrap-repo.test.mjs: test declarations dropped (4 removed, 0 added)
+- scripts/groundwork/bootstrap-tree.test.mjs: test declarations dropped (1 removed, 0 added)
+- scripts/groundwork/bootstrap.test.mjs: test declarations dropped (1 removed, 0 added)
+- scripts/groundwork/check.test.mjs: test declarations dropped (10 removed, 0 added)
+- scripts/groundwork/deny-rules.test.mjs: test file deleted
+- scripts/groundwork/gate-rules.test.mjs: test file deleted
+- scripts/groundwork/install-merge.test.mjs: test file deleted
+- scripts/groundwork/install-preview.test.mjs: test file deleted
+- scripts/groundwork/install-tree.test.mjs: test file deleted
+- scripts/groundwork/install-write.test.mjs: test file deleted
+- scripts/gw.test.mjs: test file deleted
+- scripts/human/dead-work.test.mjs: test file deleted
+- scripts/human/fixtures/status-world.mjs: test file deleted
+- scripts/human/inbox.test.mjs: test declarations dropped (19 removed, 1 added)
+- scripts/human/status.test.mjs: test file deleted
+- scripts/human/work-facts.test.mjs: test file deleted
+- scripts/kit-update.test.mjs: test declarations dropped (32 removed, 0 added)
+- scripts/lib/adoption.test.mjs: test file deleted
+- scripts/lib/approval-view.test.mjs: test file deleted
+- scripts/lib/ci.test.mjs: test declarations dropped (7 removed, 0 added)
+- scripts/lib/config.test.mjs: test declarations dropped (36 removed, 0 added)
+- scripts/lib/epic-plan.test.mjs: test file deleted
+- scripts/lib/issue-model.test.mjs: test declarations dropped (35 removed, 0 added)
+- scripts/lib/markdown.test.mjs: test declarations dropped (12 removed, 1 added)
+- scripts/lib/plan-text.test.mjs: test file deleted
+- scripts/lib/settings.test.mjs: test declarations dropped (27 removed, 0 added)
+- scripts/lib/templates.test.mjs: test declarations dropped (5 removed, 0 added)
+- scripts/look-files.test.mjs: test file deleted
+- scripts/look-lists.test.mjs: test file deleted
+- scripts/look-read.test.mjs: test file deleted
+- scripts/look-report.test.mjs: test file deleted
+- scripts/look-rules.test.mjs: test file deleted
+- scripts/look-tree.test.mjs: test file deleted
+- scripts/look.test.mjs: test file deleted
+- scripts/owner/setup.test.mjs: test declarations dropped (2 removed, 0 added)
+- scripts/owner/steps.test.mjs: test declarations dropped (3 removed, 0 added)
+warnings 0
+
+
+
+## test-integrity, spec.md omitted, integrity-exception
+pass
+errors 0
+
+warnings 79
+- docs/spec.md: patch omitted by GitHub, cannot verify (+104 -266). GitHub leaves the diff out when a file's change or the whole PR is too large, so the check cannot see which lines changed. Split the change over smaller PRs until GitHub shows the diff, or ask the owner for the integrity-exception label.
+- scripts/agent/checkpoint.test.mjs: test declarations dropped (11 removed, 0 added)
+- scripts/agent/claim.test.mjs: test declarations dropped (23 removed, 0 added)
+- scripts/agent/edit-guard.test.mjs: test file deleted
+- scripts/agent/next.test.mjs: test declarations dropped (34 removed, 0 added)
+- scripts/agent/pick-up.test.mjs: test file deleted
+- scripts/agent/plan-lint.test.mjs: test declarations dropped (9 removed, 0 added)
+- scripts/agent/release.test.mjs: test declarations dropped (28 removed, 3 added)
+- scripts/agent/resolve-thread.test.mjs: test declarations dropped (7 removed, 0 added)
+- scripts/agent/resume.test.mjs: test declarations dropped (5 removed, 0 added)
+- scripts/agent/review-queue.test.mjs: test declarations dropped (18 removed, 1 added)
+- scripts/agent/token.test.mjs: test declarations dropped (14 removed, 1 added)
+- scripts/ci/fixtures/gate-approvals.json: test file deleted
+- scripts/ci/fixtures/gate-limits.json: test file deleted
+- scripts/ci/fixtures/gate-sweep.json: test file deleted
+- scripts/ci/fixtures/gate.json: test file deleted
+- scripts/ci/fixtures/pr-metadata.json: test declarations dropped (56 removed, 1 added)
+- scripts/ci/issue-format.test.mjs: test declarations dropped (11 removed, 0 added)
+- scripts/ci/pr-metadata.test.mjs: test declarations dropped (33 removed, 0 added)
+- scripts/ci/pr-size.test.mjs: test declarations dropped (14 removed, 0 added)
+- scripts/ci/settings-plan.test.mjs: test declarations dropped (3 removed, 0 added)
+- scripts/ci/test-integrity.test.mjs: test declarations dropped (75 removed, 0 added)
+- scripts/gate/approvals.test.mjs: test file deleted
+- scripts/gate/checks.test.mjs: test file deleted
+- scripts/gate/clean-update.test.mjs: test file deleted
+- scripts/gate/evaluate.test.mjs: test file deleted
+- scripts/gate/facts.test.mjs: test file deleted
+- scripts/gate/guidance.test.mjs: test file deleted
+- scripts/gate/judge.test.mjs: test file deleted
+- scripts/gate/landing.test.mjs: test file deleted
+- scripts/gate/limits.test.mjs: test file deleted
+- scripts/gate/main.test.mjs: test file deleted
+- scripts/gate/metadata.test.mjs: test file deleted
+- scripts/gate/post.test.mjs: test file deleted
+- scripts/gate/read-epic.test.mjs: test file deleted
+- scripts/gate/read-pr.test.mjs: test file deleted
+- scripts/gate/requirements.test.mjs: test file deleted
+- scripts/gate/review.test.mjs: test file deleted
+- scripts/gate/sweep.test.mjs: test file deleted
+- scripts/gate/visibility.test.mjs: test file deleted
+- scripts/gate/workflows.test.mjs: test file deleted
+- scripts/groundwork/admin-run.test.mjs: test declarations dropped (1 removed, 0 added)
+- scripts/groundwork/apply-settings.test.mjs: test declarations dropped (6 removed, 0 added)
+- scripts/groundwork/bootstrap-repo.test.mjs: test declarations dropped (4 removed, 0 added)
+- scripts/groundwork/bootstrap-tree.test.mjs: test declarations dropped (1 removed, 0 added)
+- scripts/groundwork/bootstrap.test.mjs: test declarations dropped (1 removed, 0 added)
+- scripts/groundwork/check.test.mjs: test declarations dropped (10 removed, 0 added)
+- scripts/groundwork/deny-rules.test.mjs: test file deleted
+- scripts/groundwork/gate-rules.test.mjs: test file deleted
+- scripts/groundwork/install-merge.test.mjs: test file deleted
+- scripts/groundwork/install-preview.test.mjs: test file deleted
+- scripts/groundwork/install-tree.test.mjs: test file deleted
+- scripts/groundwork/install-write.test.mjs: test file deleted
+- scripts/gw.test.mjs: test file deleted
+- scripts/human/dead-work.test.mjs: test file deleted
+- scripts/human/fixtures/status-world.mjs: test file deleted
+- scripts/human/inbox.test.mjs: test declarations dropped (19 removed, 1 added)
+- scripts/human/status.test.mjs: test file deleted
+- scripts/human/work-facts.test.mjs: test file deleted
+- scripts/kit-update.test.mjs: test declarations dropped (32 removed, 0 added)
+- scripts/lib/adoption.test.mjs: test file deleted
+- scripts/lib/approval-view.test.mjs: test file deleted
+- scripts/lib/ci.test.mjs: test declarations dropped (7 removed, 0 added)
+- scripts/lib/config.test.mjs: test declarations dropped (36 removed, 0 added)
+- scripts/lib/epic-plan.test.mjs: test file deleted
+- scripts/lib/issue-model.test.mjs: test declarations dropped (35 removed, 0 added)
+- scripts/lib/markdown.test.mjs: test declarations dropped (12 removed, 1 added)
+- scripts/lib/plan-text.test.mjs: test file deleted
+- scripts/lib/settings.test.mjs: test declarations dropped (27 removed, 0 added)
+- scripts/lib/templates.test.mjs: test declarations dropped (5 removed, 0 added)
+- scripts/look-files.test.mjs: test file deleted
+- scripts/look-lists.test.mjs: test file deleted
+- scripts/look-read.test.mjs: test file deleted
+- scripts/look-report.test.mjs: test file deleted
+- scripts/look-rules.test.mjs: test file deleted
+- scripts/look-tree.test.mjs: test file deleted
+- scripts/look.test.mjs: test file deleted
+- scripts/owner/setup.test.mjs: test declarations dropped (2 removed, 0 added)
+- scripts/owner/steps.test.mjs: test declarations dropped (3 removed, 0 added)
+integrity-exception label applied: failures reported as warnings.
+
+## settings loader of the checker on the landing tree
+ok

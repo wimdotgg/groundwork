@@ -1,15 +1,15 @@
-# Decisions made for you on epic #334 (D-43 to D-145)
+# Decisions made for you on epic #334 (D-43 to D-146)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
 - Nothing here was switched on, no setting was changed, and your login was not used.
-- State on 2026-12-26T21:42Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
+- State on 2026-12-26T22:14Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
 
 ## Worth a second look
 
 - Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125, D-133, D-134, D-136, D-144.
-- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144.
+- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146.
 - One review round more than the limit: D-57, D-63, D-82, D-95, D-103, D-116, D-126.
 
 ## Tasks cut into smaller ones
@@ -136,7 +136,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-71: labels in place of issue types (#412) did not wait for the first real run of the repository check.
 - D-76: approved plans decide what is next (#398) without waiting for a task that needs you (#393). That freed three more tasks.
 - D-104: refreshing the drill repository for #392 and #396 needs two things that a real project does not: its copy changes the expected values in the tests that compare the keeper's name, App and workflows (nothing deleted or skipped, named in the evidence), and the owner adds `size-exception` before approving, because the refresh is about 18,000 lines. An agent creates that label in the drill and never applies it.
-- D-107: the rehearsal (#396) cannot show a pull request by the real release App, because the practice repository has no key of that App before the visit for #401. The rehearsal replays it from saved examples and says so; the visit for #401 shows it for real. Three of your steps leave the list for the switch-on (#389): the App's permission to post checks moves to the visit for #401, the environment and its key to the landing (#426).
+- D-107: the rehearsal (#396) cannot show a pull request by the real release App, because the practice repository has no key of that App before the visit for #401. The rehearsal replays it from saved examples and says so; the visit for #401 shows it for real. Three of your steps leave the list for the switch-on (#389): the App's permission to post checks moves to the visit for #401, the environment and its key to the landing (#426; since D-146 to visit 1 of #401).
 - D-132: the trial run of the sweep with the new rules (#395) started from a side branch of the practice repository, so that you did not have to approve another refresh. A side branch cannot show everything. Therefore the rehearsal (#396) shows two things right after the practice repository is refreshed, both on its `main`: one run of the sweep, and one judgement that starts by itself because something happens on a pull request. The hourly start by itself and the App's own key are shown only at the real switch-on (#389).
 - D-141: the sentences in the specification about how an approved plan makes tasks ready were planned for a task after stage 4B (#408). The closing task of stage 4B (#400) has to show that the documents agree, so it writes them for sections 1 to 7. The technical tables in sections 13 and 13.1 stay with #408.
 - D-144: four answers for trying each part of the hourly sweep in the practice repository (#408):
@@ -145,6 +145,13 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
   - If the rules there still equal the files on the epic's branch, you do not import them a second time. You only confirm who may go around them, because our App cannot read that list.
   - The step list goes as comments on #408, where you can follow it, not into a pull request.
 - D-145: the hourly release step (#406) also gets one entry in the list of files an update carries, because existing projects would otherwise never receive it (see D-117). Two texts were put right as well: #400 corrects some of its criteria when it starts, and the open tasks of stage 5 got the right sizes, files and order. The size of #408 followed with its draft: about 300 lines in 9 files. No criterion was dropped.
+- D-146: how the new system gets onto `main` (#426), decided after a trial in a copy of the repository. The trial had no conflict, and taking everything out again worked there too.
+  - The title of that pull request is `feat(gate)!: add Gate and its sweep, Epic branches, Look and the additive install`. GitHub takes only the title into the release text, so it has to say what is new.
+  - What a project must do before its first update goes into `docs/setup.md` with #427. An agent adds the same words to the published release; that changes neither the version nor the files. If GitHub refuses the agent, you paste them.
+  - Your visits change. In visit 1 of #401 you also prepare `groundwork` itself for the App's key, about 14 clicks more, because the key file is open then. The landing then takes about 6 minutes and also works from the phone. You approve the small clean-up #613 in the same visit in which you start the trial run of Gate.
+  - The switch in #389 needs two approvals of runs, not one: the first run only compares and shows you what will change.
+  - The hourly release step is switched on last, after the new version is out (#427). If its test in the practice repository failed, it stays off and you go on merging releases by hand.
+  - If the landing is ever taken back, that step back must never be copied into the epic's branch, because it would delete the work there. The texts say so.
 - D-117: the draft of the hourly release step (#406) is accepted. It runs at minute 47 and merges a release only when the release notes are complete. If GitHub refuses the merge, you see a red run but get no alert. Existing projects do not get this step automatically.
 - D-118: the tidying of old settings (#423) waited for two tasks it did not need. It went first, and three others followed it.
 - D-121: the drill of #392 worked. Gate judged a Dependabot pull request there as an ordinary one, and rightly: a label is missing in the practice repository, and an agent adds it. Before the landing (#426) the finished work goes through GitHub's security scan once in the practice repository, so that nothing new shows up at your approval.
@@ -172,4 +179,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-146.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-147.

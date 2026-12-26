@@ -1,0 +1,26 @@
+settings-plan pass
+missing repository security_and_analysis.secret_scanning.status
+missing repository security_and_analysis.secret_scanning_push_protection.status
+unreadable security private_vulnerability_reporting
+unreadable security vulnerability_alerts
+unreadable security automated_security_fixes
+unreadable security code_scanning_default_setup.state
+unreadable actions permissions.enabled
+unreadable actions permissions.allowed_actions
+unreadable actions permissions.sha_pinning_required
+unreadable actions workflow.default_workflow_permissions
+unreadable actions workflow.can_approve_pull_request_reviews
+unreadable actions fork_pr_contributor_approval.approval_policy
+unreadable actions eventPolicies
+unreadable variables GROUNDWORK_READY
+unreadable variables DEPLOY_ENABLED
+unreadable environments release
+unreadable environments admin
+unreadable environments main
+unreadable rulesets epic-branches.bypass_actors
+differ rulesets epic-branches.rules.required_status_checks
+unreadable rulesets issue-branches.bypass_actors
+unreadable rulesets main.bypass_actors
+differ rulesets main.rules.required_status_checks
+unreadable rulesets release-tag-creation.bypass_actors
+unreadable rulesets release-tag-immutability.bypass_actors

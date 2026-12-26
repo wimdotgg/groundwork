@@ -1,0 +1,10 @@
+range origin/main..db512a580ae6e93710189588c253236ca1eee690, commits 111
+11:39PM INF 111 commits scanned.
+11:39PM INF scanned ~2446576 bytes (2.45 MB) in 3.63s
+11:39PM INF no leaks found
+exit 0
+range origin/main..trial, commits 1
+11:39PM INF 1 commits scanned.
+11:39PM INF scanned ~2230944 bytes (2.23 MB) in 3.74s
+11:39PM INF no leaks found
+exit 0
