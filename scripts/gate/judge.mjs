@@ -20,9 +20,11 @@ import { evaluateBase, isReleaseApp, neededApprovals, pullKind, recordedExceptio
 import { evaluateReview } from './review.mjs';
 
 export const UNREAD_WHY = 'Gate never passes on missing evidence.';
+const UNWEIGHED_WHY = 'The owner recorded an exception for this, but the branch activity could not be read, so Gate cannot tell which commits the owner had in view.';
 // Without a blob ID a file counts as changed, which limits.mjs judges, and an exception can lift only that refusal.
-// A review whose edits are unread keeps its approval and records no exception.
-const WARNING_FACTS = ['contentUnchanged', 'reviewEdits'];
+// A review whose edits are unread keeps its approval and records no exception. Without the activity an approval counts for nothing,
+// so only a rule that needs one refuses.
+const WARNING_FACTS = ['contentUnchanged', 'reviewEdits', 'reviewActivity'];
 const EVALUATORS = {
   evaluateBase, evaluateMetadata, evaluateApprovals, evaluateChecks, evaluateSize, evaluateIntegrity, evaluateReview, evaluateLanding,
   findCleanUpdates,
@@ -137,6 +139,20 @@ function judgedBy(name, prUrl, evaluate) {
   }
 }
 
+// The exceptions that would count if the unread activity showed only the head. They lift nothing.
+// An approval without a commit names none: no activity can tell what the owner had in view.
+function unweighedExceptions(input, unread) {
+  if (!unread.some(({ fact }) => fact === 'reviewActivity')) return null;
+  return recordedExceptions({ ...input, reviews: input.reviews?.map((review) => ({ ...review, givenFor: review.commitId === null ? null : [input.headSha] })) });
+}
+
+// Asking again for an exception that the owner has given leads nowhere, so a refusal that rests on it asks for a new run.
+function judgedLimit(evaluate, { exception, unweighed }) {
+  const result = evaluate(exception);
+  if (result.conclusion !== 'fail' || !unweighed || evaluate(unweighed).conclusion !== 'pass') return result;
+  return gateResult(result.name, { ...result, failures: result.failures.map((failure) => createFailure({ ...failure, why: UNWEIGHED_WHY, next: RERUN_STEP })) });
+}
+
 async function evaluateAll(context, { subject, facts, evaluators }) {
   const { client, repo, config, env } = context;
   const { live } = subject;
@@ -155,8 +171,9 @@ async function evaluateAll(context, { subject, facts, evaluators }) {
   const updates = kind === 'dependabot' && clean.from ? [headSha, ...clean.from].slice(0, -1) : [];
   const { commitAuthors, commitMessages } = withoutUpdates(commits.value, updates) ?? {};
   const isDependabotWork = kind === 'dependabot' && prMetadata.dependabotCommitsAreTrusted(commitAuthors ?? [], config);
-  const exceptions = recordedExceptions({ reviews: evidence.reviews, headSha, number: live.number, owner,
-    cleanBaseUpdateFrom: clean.from, baseChangedAt: evidence.baseChangedAt });
+  const given = { reviews: evidence.reviews, headSha, number: live.number, owner, cleanBaseUpdateFrom: clean.from, baseChangedAt: evidence.baseChangedAt };
+  const exceptions = recordedExceptions(given);
+  const unweighed = unweighedExceptions(given, evidence.unread);
   const metadataFacts = () => withGate(context, { prUrl, facts: withoutUpdates(valueOf(collected.metadata), updates), epic, exceptions });
   const judgeMetadata = (judged) => evaluators.evaluateMetadata(judged, config);
   const metadata = safely('metadata', () => judgeMetadata(metadataFacts()));
@@ -184,9 +201,10 @@ async function evaluateAll(context, { subject, facts, evaluators }) {
       needed: neededApprovals({ kind, pair, landing, files, changedFiles: evidence.changedFiles,
         codeowners: facts.codeowners, commitAuthors, updateType }, config) })),
     safely('checks', () => evaluators.evaluateChecks({ ...shared, runs: evidence.runs, config })),
-    safely('size', () => evaluators.evaluateSize(sizeFacts(), config, { exception: exceptions?.size, prUrl })),
-    safely('integrity', () => evaluators.evaluateIntegrity(integrityFacts(), config,
-      { exception: exceptions?.integrity, prUrl })),
+    safely('size', () => judgedLimit((exception) => evaluators.evaluateSize(sizeFacts(), config, { exception, prUrl }),
+      { exception: exceptions?.size, unweighed: unweighed?.size })),
+    safely('integrity', () => judgedLimit((exception) => evaluators.evaluateIntegrity(integrityFacts(), config, { exception, prUrl }),
+      { exception: exceptions?.integrity, unweighed: unweighed?.integrity })),
     safely('review', () => evaluators.evaluateReview({ ...reviews, prKind: kind === 'dependabot' && !isDependabotWork ? 'main' : kind, footer: evidence.footer, session: evidence.session,
       cleanUpdateStop: clean.stop })),
     safely('landing', () => evaluators.evaluateLanding({ ...below, landing, prUrl, epicBody: epic?.epicBody,

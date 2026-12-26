@@ -211,6 +211,36 @@ test('waiting project checks give pending only when nothing else is refused', as
 });
 
 
+test('#588 AC6: unread branch activity refuses only a PR that needs an approval or exception of the owner', async () => {
+  const withApproval = (login, change) => judged({ ...mainRoutes(), [REVIEWS]: ok([reviewed, review(login, 'APPROVED', 'size-exception: 500/1')]), [FILES]: ok([file(change)]) });
+  for (const login of ['stranger', 'wianvdm']) {
+    const plain = await withApproval(login, {});
+    assert.deepEqual([plain.result, plain.failures], ['pass', []], login);
+    assert.match(plain.warnings.join('\n'), /reviewActivity could not be read/);
+  }
+  const guarded = await withApproval('wianvdm', { filename: 'AGENTS.md' });
+  assert.deepEqual(kinds(guarded), ['approval-protected']);
+  assert.match(guarded.failures[0].why, /could not be read from the branch activity/);
+});
+
+test('#588 AC6: a refusal that rests on an exception nobody could weigh asks for a new run, not for the exception again', async () => {
+  const guarded = (login, line, change, extra) => judged({ ...mainRoutes(), [REVIEWS]: ok([reviewed, { ...review(login, 'APPROVED', line), ...extra }]), [FILES]: ok([file(change)]) });
+  const large = { additions: 500 };
+  const hidden = { status: 'modified', additions: 0, patch: undefined };
+  const { filename } = file(hidden);
+  for (const [line, change, kind] of [['size-exception: 500/1', large, 'size'], [`integrity-exception: ${filename}`, hidden, 'integrity']]) {
+    const { failures: [failure, ...rest] } = await guarded('wianvdm', line, change);
+    assert.deepEqual([failure.kind, rest], [kind, []]);
+    assert.match(failure.why, /branch activity could not be read/);
+    assert.match(failure.next, /^Re-run Gate/);
+  }
+  // An exception of a stranger, for other numbers or from an approval without a commit is none, so the ordinary step stands.
+  for (const [login, line, extra] of [['stranger', 'size-exception: 500/1'], ['wianvdm', 'size-exception: 500/1', { commit_id: null }], ['wianvdm', 'size-exception: 499/1'], ['wianvdm', '']]) {
+    const { failures: [failure] } = await guarded(login, line, large, extra);
+    assert.match(failure.next, /^Split the PR/, `${login} ${line}`);
+  }
+});
+
 // The approval was given on OTHER; GitHub has since moved its commit_id to HEAD.
 function movedApproval(routes) {
   const [pushed, submitted] = ['2026-01-04T00:00:00Z', '2026-01-03T12:00:00Z'];
