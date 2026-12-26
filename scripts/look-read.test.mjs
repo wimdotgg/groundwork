@@ -97,6 +97,9 @@ test('a 403 is a rate limit by message or by header, any other 403 is a denial',
   const listed = (answer) => reader({ '/x?name=y&per_page=100': answer }).list('/x', { query: { name: 'y' } });
   for (const [message, headers] of limited) await assert.rejects(listed(denied(403, message, headers)), /rate limited/);
   await assert.rejects(listed([denied(403, 'Forbidden'), ok([])]), { status: 403, message: /Forbidden/ });
+  const next = { link: '<https://api.github.com/x?page=2&per_page=100>; rel="next"' };
+  const paged = reader({ '/x?per_page=100': { ...ok([1]), headers: next }, '/x?page=2&per_page=100': denied(403, 'Forbidden', { 'retry-after': '60' }) });
+  await assert.rejects(paged.list('/x'), /rate limited/);
 });
 
 test('a counted list is complete, denied or an error', async () => {

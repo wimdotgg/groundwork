@@ -59,6 +59,7 @@ const FAILURES = [
   [{ status: 500, path: '/x' }, '/x', LATER],
   [{ field: 'releases', status: 0, path: '/r', message: 'fetch failed: offline' }, 'releases', LATER],
   [{ field: 'releases', status: 0, path: '/r', message: 'GET /r: expected an array' }, 'releases', TELL],
+  [{ field: 'secrets', status: 0, path: '/s', message: 'GET /s: expected an array at secrets' }, 'secrets', TELL],
   [{ field: 'repository', status: 0, message: 'cannot run gh: spawn gh ENOENT' }, 'repository',
     'install the GitHub CLI (gh) or put it on PATH, then rerun Look'],
   [{ field: 'issue types', status: 0 }, 'issue types', TELL],

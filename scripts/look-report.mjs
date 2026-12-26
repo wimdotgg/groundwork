@@ -54,7 +54,7 @@ export function renderReport({ target, facts, findings, unreadable, sections, de
 function nextStep({ status, message, path }) {
   if (message.startsWith('cannot run gh')) return 'install the GitHub CLI (gh) or put it on PATH, then rerun Look';
   // A page that is not a list has status 0 and a path, like a request that got no answer.
-  if (message.endsWith('expected an array')) return REPORT_IT;
+  if (message.includes(': expected an array')) return REPORT_IT;
   if (status === 401) return 'check the agent App key, then rerun Look';
   if (status === 429 || /rate limit/i.test(message)) return 'wait for the rate limit to reset, then rerun Look';
   // Status 0 with a path is a request that got no answer.

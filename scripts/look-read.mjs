@@ -52,8 +52,8 @@ export function readOnly(client) {
       return { data };
     } catch (error) {
       if (![403, 404].includes(error.status)) throw error;
-      // paginate hides the headers that mark a rate limit, so get asks for the first page again and judges that answer.
-      const again = await get(path, { query: { ...query, per_page: 100 } });
+      // paginate hides the headers that mark a rate limit, so get asks for the refused page again and judges that answer.
+      const again = await get(error.path);
       if (again.denied) return again;
       throw error;
     }
