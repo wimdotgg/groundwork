@@ -23,7 +23,7 @@
 | 1. The landing | Phone or computer | `shared/owner-steps/426-landing.md` | 15 clicks |
 | 2. Approve #613, trial run on | Phone | `shared/owner-steps/389-switch-on.md` | 10 clicks |
 | 3. Gate answers | Phone | same | 6 clicks |
-| 4. The switch | Computer or phone browser | same | 21 clicks, with a wait after the first three |
+| 4. The switch | Computer or phone browser | same | 23 clicks, with a wait after the first three and one before the last two |
 | 5. Helpers, up to four short stops | Phone | same | 5 clicks each |
 | 6. Release | Phone | `shared/owner-steps/427-release.md` | 6 clicks, and 4 for the release lane once the version is out |
 

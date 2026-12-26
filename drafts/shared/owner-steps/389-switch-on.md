@@ -24,6 +24,7 @@ Undo: delete `GATE_MODE`.
 ## Visit 2 (phone): Gate answers, the old checks still decide
 
 **2.1** [The same page](https://github.com/wimdotgg/groundwork/settings/variables/actions) → pencil at `GATE_MODE` → `active` → **Update variable**.
+You see, after the next hourly run: an issue **Settings drift**. Leave it open and follow none of its steps. The switch in visit 3 repairs what it lists.
 Undo: delete `GATE_MODE`. No rule has changed yet.
 
 **2.2** [PR 333](https://github.com/wimdotgg/groundwork/pull/333) → comment exactly `@dependabot rebase`. Do not press "Update branch".
@@ -55,6 +56,10 @@ Undo before the merge: **Request changes**.
 | release-tag-creation | only wimdotgg-release |
 | release-tag-immutability | nobody |
 
+**3.4** `<LINK ISSUE "Settings drift">`, when the agent writes that the sweep has read the new rules. → **Close issue**.
+You see: closed. You need not compare its rows marked `unreadable`: the check at the end of 3.1 read those settings, and you read the bypass lists in 3.3. It opens again only for something new. If the agent names a row that is still `differ`, `missing` or `extra`, leave it open.
+Undo: **Reopen issue**.
+
 ## Visit 4 (phone), up to four times: the helpers
 
 [Environments](https://github.com/wimdotgg/groundwork/settings/environments) → **main** → variable `GATE_SWEEP_LANES` (the first time: **Add environment variable**) → this value:
@@ -74,3 +79,4 @@ Undo: put the previous value back. All off: delete the variable.
 - Before 3.1: delete `GATE_MODE`. Nothing else has changed.
 - After 3.1: tell the agent "back", and approve the run it sends, with `"requiredChecks": "old"` under **Args** and the same **Ref** as in 3.1. When that run is green, delete `GATE_SWEEP_LANES` first and `GATE_MODE` second.
 - If that run is red: [Rules](https://github.com/wimdotgg/groundwork/settings/rules) → in **main** and in **epic-branches** replace the required check by **Check**, **PR metadata** and **pr-size**, each with source **GitHub Actions** → **Save changes**. Then the two deletions.
+- The issue **Settings drift** opens again after a way back: that is right, because the old checks are not what the files say. Do not follow its import steps. After you have deleted `GATE_MODE`, close it.

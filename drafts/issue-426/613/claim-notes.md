@@ -1,6 +1,6 @@
 # #613: at the claim
 
-Two patches: `drafts/issue-405/7a-405-leftover-tests.diff`, then `7b-405-leftover-change.diff` on `drafts/334` (at 93688d6), written on top of the draft of #405.
+Two patches: `drafts/issue-405/7a-405-leftover-tests.diff`, then `7b-405-leftover-change.diff` on `drafts/334` (at 93688d6), written on top of the older draft of #405. On the rebuilt one three files conflict, once each, and the test helper has to check only comments with the marker `gate-lanes` (D-149): `drafts/issue-405/changes-for-613.md`.
 
 ## Read again
 - #405 as merged: both patches rest on its draft. If they do not apply, port them by hand and have them reviewed again.

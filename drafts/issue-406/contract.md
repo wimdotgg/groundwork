@@ -1,3 +1,5 @@
+> First version, from before the rebuild. Newer and right where they differ: `claim-notes.md` (an armed release PR, WHAT, WHY and NEXT in red runs, the entry in `KIT_PATHS`, #598 for the ruleset).
+
 # Contract #406 (draft, base 854c73a)
 
 Parts are separate commits and patches. Each applies without the later ones.

@@ -39,6 +39,6 @@ Before the owner's merge: nothing is out; correct through a PR. After it: tags a
 - **[GAP]** The first real release PR under Gate: refused without the owner and passed with the owner alone. #401 proves it in the drill.
 - **[GAP]** The merge button after #389.
 - **[GAP]** An edit of a release text by the agent App has not been tried. Permission and rules allow it.
-- **[GAP]** The release lane: #406 is a draft. Workflow, minute 47, job names and conditions above come from `drafts/issue-406/patches/0004` and must be read again on `main`. A10 and the drill have not run.
+- **[GAP]** The release lane: #406 is a draft. Workflow, minute 47, job names and conditions above come from `drafts/issue-406/b2-change.diff` and must be read again on `main`. A10 and the drill have not run.
 - **[GAP]** Whether AC9 holds the closing of #427 back when A10 failed: by its text it does not, "off with the reason" is enough.
 - **[GAP]** The evidence for AC1 to AC5 comes from tasks that are still open; none of it is written here.

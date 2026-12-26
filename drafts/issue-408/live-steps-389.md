@@ -1,4 +1,6 @@
 > Corrected 2026-12-26T22:23Z (D-146): steps 1, 2, 5 and 6, the environment and the list of lanes.
+>
+> Added 2026-12-26T23:48Z: the issue "Settings drift" of #425 in steps 4 and 8.
 
 # The live steps that #389 follows
 
@@ -9,11 +11,11 @@ For `docs/setup.md` ("Sweep lanes, one at a time" and "On `groundwork`") and as 
 | 1 | A | #426 is closed, the sync into `epic/334` is merged, no other PR is open into it. Every other open PR is updated once from its base, so that it starts the signal | read back. After step 2 the same again for #613: merged, synced, then #389 is claimed |
 | 2 | O | Reads that `GATE_SWEEP_LANES` is absent, approves the PR of #613, sets `GATE_MODE` = `shadow`: one visit, may come before the claim of #389. The grants, environment `main` and its key are there since visit 1 of #401 | A reads the environment back |
 | 3 | A | Sweep by hand; repair what it names; sweep again | one clean run (AC2) |
-| 4 | O | `GATE_MODE` = `active`; on PR #333 the comment `@dependabot rebase` | `Gate (epic)` passed on the PR of #389 and a `Gate` verdict on #333, both from 5796650 (AC3) |
+| 4 | O | `GATE_MODE` = `active`; on PR #333 the comment `@dependabot rebase` | `Gate (epic)` passed on the PR of #389 and a `Gate` verdict on #333, both from 5796650 (AC3). The issue "Settings drift" appears with the next sweep; nobody acts on it before step 6 |
 | 5 | A, O | A saves both live rulesets and starts `check`. O approves that run, because it runs in the environment `admin`; it changes nothing | drift explained, and the owner has seen what the switch will change |
 | 6 | O | Approve the second run, one `apply-settings` at the commit of #426 | A reads every field back (AC4). **[GAP: `main` without a queue and with strict updates (A8 passed), or with both as today (A8 failed)]** |
 | 7 | A | Merge the PR of #389 on `Gate (epic)`; prove `main` with #333, or a small Chore | AC4, AC5 |
-| 8 | O | Read every bypass list | AC8 |
+| 8 | O | Read every bypass list; close "Settings drift" when only `unreadable` rows are left | AC8 |
 | 9 | O, A | Lanes, one after the other, the next only after a clean run of the last: `merge`, `update`, `sync`, `dependency` | each run is linked (AC6); **[GAP: only lanes that passed their drill]** |
 | 10 | O | `release` is added in #427, not here: the release hold runs until #427 has merged | |
 

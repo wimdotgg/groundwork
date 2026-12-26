@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/gate-sweep.yml b/.github/workflows/gate-sweep.yml
-index ce48a8a..f2d2bb5 100644
+index ce48a8a..84dd22e 100644
 --- a/.github/workflows/gate-sweep.yml
 +++ b/.github/workflows/gate-sweep.yml
 @@ -39,6 +39,39 @@ jobs:
@@ -42,6 +42,15 @@ index ce48a8a..f2d2bb5 100644
    # A called workflow, because judge and post are separate jobs that need one concurrency group per head: the group
    # of gate.yml, so that the sweep and an event never judge one head side by side.
    sweep:
+@@ -99,7 +132,7 @@ jobs:
+           GATE_SWEEP_LANES: ${{ vars.GATE_SWEEP_LANES }}
+         run: node scripts/gate/lanes.mjs choose
+ 
+-  # The only job here with the key: it repeats every read before a write, and reads with the built-in token.
++  # The only job here whose key writes: it repeats every read before a write, and reads with the built-in token.
+   # Without !cancelled() a failed or skipped sweep job would skip this one too.
+   act:
+     needs: [plan, choose]
 diff --git a/scripts/ci/settings-plan.mjs b/scripts/ci/settings-plan.mjs
 index c904b68..5580499 100644
 --- a/scripts/ci/settings-plan.mjs

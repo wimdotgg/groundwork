@@ -1,7 +1,7 @@
 # Lines for the PR text of #405
 
-- Until the separate Chore (drafts/7-issue.md) is merged, the issue of a closed or replaced update stays open; the inbox lists it, and a person may close it.
-- Touches at the claim: `scripts/gate/dependency-lane.mjs` (new), `lanes.mjs`, `lanes.test.mjs`, `judge.mjs`, `judge.test.mjs`, `scripts/ci/pr-metadata.mjs`, `scripts/agent/review-queue.mjs` and its test, `scripts/human/inbox.mjs` and its test, `scripts/groundwork/check.test.mjs`, `.github/workflows/gate-sweep.yml`, `docs/spec.md`, `AGENTS.md`, `.claude/skills/groundwork-worker/SKILL.md`; `main.mjs` and its test fall away.
+- Until #613 is merged, the issue of a closed or replaced update stays open; the inbox lists it, and a person may close it.
+- Touches: the 15 files that #405 names since its correction of 2026-12-26. The diff touches exactly those.
 
 Known limits:
 - A session can still enqueue a reviewed minor update that has no issue, because Gate exempts it; the lane itself merges linked ones only.
@@ -11,3 +11,5 @@ Known limits:
 - After the keeper updated a branch, Dependabot does not rebuild it by itself; the owner comments `@dependabot recreate`.
 - Unproven until #401: whether the keeper may update or merge a PR with workflow files. Every GitHub Actions update waits for that.
 - When a person or an agent edits the link away after the keeper updated the branch, the lane does not link again; somebody adds `Closes #N` by hand.
+- The keeper's comment on a conflict names `@dependabot recreate` in backticks. Whether Dependabot takes that mention by an App as a command is not proven; the drill in #408 shows it.
+- A conflict that shows up only when GitHub refuses the update still ends in the general stop text, with `say: continue #N`.

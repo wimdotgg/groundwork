@@ -173,10 +173,10 @@ index 0000000..70e2428
 +  assert.deepEqual([/^2 .* 1 /.test(summary.what), summary.next.startsWith('Ask the owner to ')], [true, true]);
 +});
 diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
-index 51f2274..4ae3fe7 100644
+index 49f9545..bfe12a1 100644
 --- a/scripts/gate/sweep.test.mjs
 +++ b/scripts/gate/sweep.test.mjs
-@@ -305,5 +305,5 @@ test('judge and post are those of gate.yml apart from the listed replacements, a
+@@ -311,5 +311,5 @@ test('judge and post are those of gate.yml apart from the listed replacements, a
    for (const header of Object.keys(replacements)) assert.equal(below(CALLED, header), replaced(header));
    assert.deepEqual(CALLED.split('\njobs:\n')[1].match(/^ {2}\w+:$/gm), Object.keys(replacements));
    const scripts = [...`${SWEEP}${CALLED}`.matchAll(/\brun: *(.*)$/gm)].map((match) => match[1]).join();

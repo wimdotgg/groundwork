@@ -84,4 +84,6 @@ Not changed: D2, V1, V6, V10, V20, 4.4 `queued`, section 21 and `AGENTS.md`: the
 ## Not from these five
 
 - #405 changes 8.3, 10.2 and the `review-queue` row itself, #406 changes 8.2, 8.5 and 11 itself. #408 adds nothing there.
-- #425 has two sentences (7.2 "Settings drift", 8.2 `settings-plan`). Copy them only if it has merged by then; they stand in its PR notes.
+- #425 has two sentences. Copy them only if it has merged by then; otherwise they go into the next PR that changes the spec:
+  - Section 7.2, after "Sweep": "**Settings drift.** Each sweep also compares the settings files on `main` with the live repository, with a keeper token that can only read. It writes the result to the job summary and, in `active`, to one issue by `github-actions[bot]` that changes only when the state changes. A field the keeper may not read is `unreadable` and the owner checks it; a name groundwork does not declare is `not ours`. The report changes no setting and blocks no merge."
+  - Section 8.2, `settings-plan`: "Labels, rulesets, environments, variables and teams that groundwork does not declare read `not ours`, by name alone. A second name that differs only in case is `differ`."

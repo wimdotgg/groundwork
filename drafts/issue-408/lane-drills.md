@@ -99,7 +99,7 @@ R0 to R3 are open and behind or current; run one sweep while `update` is named a
 
 | # | Command or event | Must be seen |
 |---|---|---|
-| 3.1 | Read P1 before V3 | Gate refuses and names only the owner's approval, no second-agent review |
+| 3.1 | Read P1 before V3. Nobody arms P1: the release lane leaves an armed PR that is `CLEAN` to GitHub | Gate refuses and names only the owner's approval, no second-agent review |
 | 3.2 | **V3:** the owner approves P1 and L, sets the repository variable `GATE_MODE` = `active`, then the lane to `release` | A run of `release-sweep` before V3 is skipped |
 | 3.3 | S2 merges one docs PR | P1 is `BEHIND`; its notes do not change |
 | 3.4 | When `release-please.yml` has finished: `W gh workflow run release-sweep.yml --repo $D` | P1 updated by the keeper, not merged in this run; approval still counts |
@@ -109,7 +109,7 @@ R0 to R3 are open and behind or current; run one sweep while `update` is named a
 
 If the hourly run (minute 47) merges P1 before 3.3, the update is shown with P2 in lane 6. That nobody can move or delete a tag was proven in A10 (#401, 10.5); it is linked, not repeated.
 
-**If A10 failed:** `release-sweep.yml` does not exist and lane `release` is never named. V3 has no lane for it: the owner approves P1 and merges it on its page; today's path makes tag and release. Record: owner-published releases stay.
+**If A10 failed:** `release-sweep.yml` does not exist and lane `release` is never named. V3 has no lane for it: the owner approves P1 and merges it on its page; today's path makes tag and release. Record: owner-published releases stay. `lanes.mjs` then still says that a release PR waits for lane `release` (#406); correct that line in the PR of #408.
 
 **Undo:** the owner empties the variable. An unwanted release: the owner deletes the release; the tag stays, because the tag rules forbid its deletion.
 
@@ -151,7 +151,7 @@ If the hourly run (minute 47) merges P1 before 3.3, the update is shown with P2 
 | 6.2 | Three sweeps | One Chore issue per run, by the keeper, `Closes #N` on top of each PR body; the approval of DC still counts, because no head moved |
 | 6.3 | One more sweep | No fourth issue: `W gh issue list --repo $D --state all --search "in:title take the update of PR" --json number,title,author` |
 | 6.4 | Sweeps, one after each Gate | DA merged; DB behind, updated. No merge without a review of the current head |
-| 6.5 | S2 merges a PR that changes DB's version line | DB in conflict after the keeper's update, so Dependabot does not rebuild it: one comment with the cause |
+| 6.5 | S2 merges a PR that changes DB's version line | DB in conflict after the keeper's update, so Dependabot does not rebuild it: one comment with its own WHY and NEXT (D-149): wait for Dependabot, or the owner comments `@dependabot recreate`. Record whether Dependabot already obeys the command in this comment |
 | 6.6 | Sweeps | DC updated, approval kept, merged |
 | 6.7 | `W node scripts/agent/review-queue.mjs --session ID` for S3 | Release PR P2 is not listed |
 

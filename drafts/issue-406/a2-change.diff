@@ -12,10 +12,10 @@ index e42e024..10fc4c2 100644
                  range_args=("${PUSH_BEFORE_SHA}..${PUSH_AFTER_SHA}")
                fi
 diff --git a/docs/spec.md b/docs/spec.md
-index 748364e..700579b 100644
+index 9786d70..a240cd6 100644
 --- a/docs/spec.md
 +++ b/docs/spec.md
-@@ -639,7 +639,7 @@ Concurrency: `ci-${{ github.event.pull_request.number || github.sha }}`, `cancel
+@@ -647,7 +647,7 @@ Concurrency: `ci-${{ github.event.pull_request.number || github.sha }}`, `cancel
  | Job | Calls | Does |
  |---|---|---|
  | `verify` | `reusable-verify.yml@<tag>` | Runs `scripts/verify` (format, lint, typecheck, test, build as the project defines). While `scripts/verify` still contains the stub marker `GROUNDWORK_STUB`, emits a warning and passes; `bootstrap-pass2` refuses to run while the marker is present. |

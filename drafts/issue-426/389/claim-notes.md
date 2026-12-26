@@ -14,6 +14,11 @@ The runbook is `docs/overhaul/cutover-gate.md` of #396 (its draft: `drafts/issue
 ## Visit 1 comes before the claim
 The owner reads `GATE_SWEEP_LANES` as absent, approves #613 and sets `shadow` in one visit. Then: #613 merges, the sync merges, #389 is claimed, and only then the sweep that counts for AC2. The hourly sweep may post `Gate (shadow)` before that; it blocks nothing. If a push to #613 voids the approval, the owner approves it again.
 
+## The issue "Settings drift" (#425)
+- `shadow`: the first sweep of visit 1 runs the job `drift` for the first time with the real key. Red at the token step: the App lacks one of the three read permissions; switch the state (`issue-425/claim-notes.md`, "A18").
+- Send the link of 3.4 only when (a) the check at the end of the 3.1 run shows no difference in any row that the issue calls `unreadable`, and (b) the issue lists no `differ`, `missing` or `extra`. If (a) cannot be read from the log, the owner compares those rows on the linked pages.
+- `main` and `epic-branches` are listed as drift from visit 1 (in the summary) until 3.1. With #598 merged that includes the merge queue and strict updates.
+
 ## Read again
 - The merged `cutover-gate.md`: its FILL marks and "Differences the drill found".
 - Results of A8 and A10 (#401), and the lanes that passed their drill (#408). A lane without a drill stays off; shorten the table in `shared/owner-steps/389-switch-on.md`.

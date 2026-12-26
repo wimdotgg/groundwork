@@ -1,15 +1,15 @@
-# Decisions made for you on epic #334 (D-43 to D-148)
+# Decisions made for you on epic #334 (D-43 to D-149)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
 - Nothing here was switched on, no setting was changed, and your login was not used.
-- State on 2026-12-26T23:09Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
+- State on 2026-12-26T23:48Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
 
 ## Worth a second look
 
 - Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125, D-133, D-134, D-136, D-144.
-- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146, D-148.
+- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146, D-148, D-149.
 - One review round more than the limit: D-57, D-63, D-82, D-95, D-103, D-116, D-126.
 
 ## Tasks cut into smaller ones
@@ -91,6 +91,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-116, first part: the install (#415) got a fourth round, because the third had found four real faults, two of them about security, and the command writes into other people's repositories.
 - D-126: #598 and #572 each got one fourth reading, for the repair of a single finding.
 - D-135: **you may choose otherwise here.** Dependency updates arrive when nobody is working, and each needs a second agent's review. From #405 on, any working session reviews the waiting updates before it takes a new task. You can also open a session for it yourself. With no session open, an update waits, a security update too. Two other ways were rejected: an agent on a schedule costs money, needs a new secret, and nobody watches it read texts of strangers; no review at all goes against your answer of 2026-12-22. Changing this later means changing one sentence in the rules. Two limits belong to it: only an update proven to come from Dependabot gets its issue automatically, and an update that changes workflow files gets its issue but is neither updated nor merged by the sweep until the visit for #401 has shown that the App may do that.
+- D-149: when a dependency update is in conflict, the sweep writes one comment that says: wait for Dependabot, or you comment `@dependabot recreate` on it. No agent repairs such a branch, because it belongs to Dependabot. The comment that closes a leftover issue (#613) is only a notice, so the test for refusals leaves it out.
 
 - D-98: today's live check has a hole for dependency updates too. Until its repair (#570) is on `main` with #426, no agent touches such a pull request, #333 included. There is no urgent separate fix, because only our own agents could use the hole, and #333 needs you anyway.
 
@@ -158,7 +159,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-147: how the last stage takes the old parts out, after every deletion was tried in a copy. The order stays #397, #434, #436, #437, #438, #440.
   - Taking out the old checks (#397) stays one pull request, and you are asked once for both labels: the stage has no place for a second task, and a cut would cost you another visit. Before anything goes, eight tests of files that stay move to a new place, so that no proof is lost. One test that would have become weaker is made strict again.
   - Rewriting the guides (#438) is one pull request too, about 900 lines, most of them deleted, with a size exception. The guides then also say who switches on releases in a new project (the variable `GROUNDWORK_READY`): you do, because the program that did it goes away.
-  - The repository check has to learn the new lines of our own hourly run (#409). Otherwise it takes that run for one that deploys, and no project could switch groundwork on.
+  - The repository check has to learn the new lines of our own hourly run (#409). Otherwise it takes that run for one that deploys, and a project could not switch groundwork on when a workflow that a push starts there calls that run, starts it by name, or starts others without naming them.
   - What you will be asked for, always with a list of what goes and where it is proven afterwards: in #397, #434 and #436 an exception for the size and one for deleted tests; in #437 one for two test files; in #438 one for the size; in the last landing #440 both, and your approval.
 - D-118: the tidying of old settings (#423) waited for two tasks it did not need. It went first, and three others followed it.
 - D-121: the drill of #392 worked. Gate judged a Dependabot pull request there as an ordinary one, and rightly: a label is missing in the practice repository, and an agent adds it. Before the landing (#426) the finished work goes through GitHub's security scan once in the practice repository, so that nothing new shows up at your approval.
@@ -186,4 +187,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-149.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-150.

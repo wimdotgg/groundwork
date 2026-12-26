@@ -1,19 +1,26 @@
 # #406: the release lane, and the scan of a first push
 
-State: written by Claude, passed by Kimi in the second round, waits for its claim (after #405). Base 854c73a, 377 changed lines in 4 files. Full suite 3,156 of 3,156 before the last patch, which changes one spec sentence.
+State 2026-12-26T23:48Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #405; the lane also needs probe A10 (#401).
 
-- `contract.md`: what was built and why.
-- `claim-notes.md`: the issue text to change, the PR text, the owner's steps, what is not proven.
-- `patches/`: in number order.
+- **Applies on** `epic/334` db512a5 with `issue-399/399-rebuilt.diff`, the five sweep drafts and #405 on it: tree `cdb18f15`. In the order below the trees are `30e2c7bd`, `df11244a`, `25533463` and `5893f233`. Applied again when saved here, with the same trees. It also applies without #405, on `cf69077d`; `claim-notes.md` has those trees. Use `git apply --index`, never `git am`.
+- 399 changed lines in 6 files, one free. Full suite without #405 under it: 3,321 of 3,321. With #405 only the tests of the touched and shared files ran: 217 of 217. Kimi, round 1: pass, no findings.
+- These patches replace the five in `patches/`, which are in commit 59ba574 of this branch.
 
-| Patches | What | Needs |
+| Patch, in this order | What | Needs |
 |---|---|---|
-| 0001, 0002 | the first push of a branch scans every commit reachable from the pushed one | nothing |
-| 0003 to 0005 | the release lane, off by default, in the new `release-sweep.yml` | probe A10 (#401). If it fails, leave these out and add the sentence in `claim-notes.md` |
+| `a1-tests.diff`, `a2-change.diff` | the first push of a branch scans every commit reachable from the pushed one | nothing |
+| `b1-tests.diff`, `b2-change.diff` | the release lane, off by default, in the new `release-sweep.yml` | A10 passed |
+| `fallback-if-a10-fails.diff` | in the place of both b patches, on top of `a2`: the spec says that the owner publishes releases | A10 failed |
 
-## Apply
-`git apply --index patches/NNNN-....diff`, one commit each through `scripts/agent/token.mjs exec`. The mail headers of the patches are taken out on purpose, so `git am` does not work: the wrapper has to set the author.
+Decided: one file of its own, hourly at minute 47; it writes only when `release-please.yml` has finished for the head of `main`; a refused write shows as a red run without an alert (D-113, D-117). An update carries the file to existing projects (D-145). If A10 fails, the issue loses AC8 and three files and becomes a Bug (note in #406).
 
-Decided (D-113, D-117): one file of its own, hourly at minute 47; it writes only when `release-please.yml` has finished for the head of `main`; a refused write shows as a red run without an alert; the kit does not list the file.
-Do not name `release` in `GATE_SWEEP_LANES` before `main` has no merge queue and strict updates are on (#598, #389), and in groundwork not before #427 has merged. The texts here name #404 for the ruleset; it moved to #598.
-Left out: logs, scratch clones and tools.
+## Only the owner's login (none for the claim or the merge into `epic/334`)
+1. Before A10: the grants, environment, key and rulesets of the owner's page of #401.
+2. Lane on, in the drill for #408 and later in groundwork with #389, only after `main` has no merge queue and strict updates are on:
+   a. Settings → Secrets and variables → Actions → Variables: repository variable GATE_MODE = active.
+   b. Settings → Environments → main → Environment variables: GATE_SWEEP_LANES = release (or add `release` to the comma-separated list).
+   c. In groundwork not before #427 has merged.
+   d. Off again: remove `release` from that variable.
+3. Approve each release PR. A run, at minute 47 or dispatched by an agent, merges it only when its state is CLEAN, Gate is green and release-please.yml has finished for the head of `main`. If the PR is BEHIND, that run updates it and does not merge.
+
+Left out: logs, clones, tools and the difference to the older draft.

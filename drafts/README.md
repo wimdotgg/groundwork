@@ -17,14 +17,14 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `issue-400` | closes stage 4B | reviewed, with marked gaps |
 | `issue-401` | keeper probes | rewritten; three repaired places not read yet |
 | `issue-594`, `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | rebuilt with #399, reviewed |
-| `issue-405` | dependency updates | reviewed |
-| `issue-406` | release lane, first-push scan | reviewed |
+| `issue-405` | dependency updates | rebuilt on the sweep drafts, reviewed; the part for #613 rests on the older one |
+| `issue-406` | release lane, first-push scan | rebuilt on the sweep drafts, reviewed |
 | `issue-408` | lane drills, closes stage 5 | first draft; one repair not read yet |
-| `issue-409` | contract of Look, install and On | reviewed |
+| `issue-409` | contract of Look, install and On | reviewed; a rebuilt version follows |
 | `issue-416`, `issue-604`, `issue-605` | rules and command of On, first drill | reviewed |
 | `issue-609` | second and third part of the drill of On: #609 and #615 | reviewed |
 | `issue-419` | evidence of On, closes stage 6A | reviewed, with marked gaps |
-| `issue-425` | settings drift report | reviewed |
+| `issue-425` | settings drift report | rebuilt on #405, reviewed |
 | `issue-426` | landing, switch and release: #426, #613, #389, #427 | papers ready |
 | `stage-6d` | clean-up: #397, #434, #436, #437, #438, #440 | rehearsed; scripts are drafts, texts only listed |
 
