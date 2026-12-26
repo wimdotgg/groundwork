@@ -735,6 +735,8 @@ There is no separate control CI workflow. `groundwork` runs the same `ci.yml` as
 
 Stored as JSON in `.github/groundwork/rulesets/`; applied by bootstrap and `apply-settings`; compared against live by `check`.
 
+**Gate only where it works.** The files require Gate. All three runs use one decision (`gate-rules.mjs`): a repository gets that rule only when a live ruleset there already requires Gate from the keeper App, or the keeper has passed one of its 30 most recently updated pull requests. Until then the same rulesets are applied with `Check`, `PR metadata` and `pr-size` from GitHub Actions, and the output names the next step. A file that names another App than the keeper stops the run before a ruleset is written. The way back is one approved `apply-settings` run with `{"requiredChecks":"old"}`: it writes only the rulesets whose file requires Gate, with the old checks, and touches or deletes nothing else. It asks neither the keeper nor Gate, needs no pull request, and its `check` compares only those rulesets. A later run without the argument decides as above, so it requires Gate again once the keeper has a pass among those 30 pull requests.
+
 ### 9.1 `main`
 
 ```json
