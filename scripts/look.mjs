@@ -8,6 +8,7 @@ import { inOrder, readField, readOnly } from './look-read.mjs';
 import { compare, failureText, notRead, quote, renderReport } from './look-report.mjs';
 import { inspectRules } from './look-rules.mjs';
 import { inspectLists } from './look-lists.mjs';
+import { inspectFiles } from './look-files.mjs';
 
 const TARGET_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const DOT_SEGMENT = /(?:^|\/)\.\.?(?:\/|$)/;
@@ -27,7 +28,7 @@ function notInstalled(field, reason, decisions) {
 export const PARTS = [
   inspectRules,
   inspectLists,
-  notInstalled('files', 'this version does not read workflow contents or the release path'),
+  inspectFiles,
   notInstalled('tree', 'this version does not compare files or look for a test command', { rows: [], complete: false }),
 ];
 
