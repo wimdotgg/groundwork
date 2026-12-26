@@ -1,0 +1,2 @@
+#366 AC1-AC3: the real branch rulesets declare their contracts
+#395 AC3-AC4: each branch class requires only the check that Gate posts for it, from one App, and main keeps its other rules

@@ -1,15 +1,15 @@
-# Decisions made for you on epic #334 (D-43 to D-95)
+# Decisions made for you on epic #334 (D-43 to D-101)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
 - Nothing here was switched on, no setting was changed, and your login was not used.
-- State: Gate's rules are merged into the epic's branch and switched off. The next step only you can do is the three approvals in the practice repository (about 3 minutes).
+- State on 2026-12-26 about 10:00Z: the work is paused on your word. Gate's rules are merged into the epic's branch and switched off. You gave the three approvals in the practice repository at 07:17Z. The next step only you can do is one approval there, after #392.
 
 ## Worth a second look
 
-- Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95.
-- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94.
+- Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99.
+- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100.
 - One review round more than the limit: D-57, D-63, D-82, D-95.
 
 ## Tasks cut into smaller ones
@@ -23,9 +23,11 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-70, first part: reading an approved plan became its own small task (#517) before #398.
 - D-75: the status command became three tasks (#533, #534, #403). All are merged.
 - D-77: leaving existing issues alone became two tasks (#537, #414).
-- D-85, first part, and D-87: installing groundwork in an existing project became five tasks (#550, #551, #552, #558, #415).
+- D-85, first part, and D-87: installing groundwork in an existing project became five tasks (#550, #551, #552, #558, #415). Later cuts made it seven, with #563 and #576.
 - D-89: the preview of such an install became two tasks (#563, #552).
 - D-88: finding missing Gate results became two tasks (#393, #559). When Gate is first switched on, open pull requests have no result yet; the first sweep names each one with the command to run.
+
+- D-101: "Gate rules only where Gate works" became two tasks (#564, #578).
 
 ## How Gate judges
 
@@ -40,6 +42,10 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-72: the rule for which of your approvals count also merged before the practice tests. If GitHub turns out to keep your approval after a hidden change, that rule is repaired before Gate can be switched on.
 - D-80: if two plan changes with the same text merge in the same second and only one was approved, the plan counts as approved. The text is then exactly the one you approved.
 - D-92: Gate is switched on in this order: a clean trial run, then Gate goes active and passes a real pull request while the old checks still decide, and only then the rules require it. So there is no moment in which nothing can merge.
+- D-96: the practice tests showed that GitHub moves your approval to a newer version by itself. So Gate does not trust the version an approval names. Your approval counts only for a version that was there when you gave it, or after updates from the base branch that Gate has recomputed. Repaired and merged (#569).
+- D-97: a second look at Gate as a whole found four holes and two wrong refusals. They became #570, #571 and #572. All three must be in before the practice switch-on (#396) and the real one (#389).
+- D-99: the label `no-issue` no longer lets a pull request through Gate; every change needs an issue. Dependency updates and releases stay exempt, by proven identity. Messages whose next step leads nowhere get their own task (#575). 30 known limits are accepted; one of them goes to #425, one into #572.
+- D-100: GitHub lets our own App edit the text of your review, though not the approval itself. So an exception line counts only in a review that was never edited (#572). A page counts as "in view" for 15 minutes, so you need not approve twice when `main` moves shortly after an ordinary push.
 
 ## Reviews and dependency updates
 
@@ -48,6 +54,8 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-69: the reviewer's list now includes dependency updates and marks one for merging only after a second agent has reviewed it.
 - D-81: that list merged first without the rule of D-52; a small task (#542) added it afterwards. It is merged.
 - D-82: one part of the status command got a fourth, narrow review of a one-line repair. It passed.
+
+- D-98: today's live check has a hole for dependency updates too. Until its repair (#570) is on `main` with #426, no agent touches such a pull request, #333 included. There is no urgent separate fix, because only our own agents could use the hole, and #333 needs you anyway.
 
 ## Gaps found and repaired
 
@@ -82,3 +90,19 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-71: labels in place of issue types (#412) did not wait for the first real run of the repository check.
 - D-76: approved plans decide what is next (#398) without waiting for a task that needs you (#393). That freed three more tasks.
 - D-91: the newer drafts and this list are saved on the branch `drafts/334`, as you asked on 2026-12-25 for the drafts then. The small address fault of D-46 got its own repair after all (#565).
+
+## How the work was run
+
+The numbers with ADR are choices about the way of working. Earlier ones are not listed.
+
+- ADR-68: the hold was lifted on 2026-12-25 at 21:27Z, and up to eight threads worked side by side.
+- ADR-69: when no place for a helper is free, a thread writes small texts itself; another vendor still reads every line.
+- ADR-70: the first drafts of the repository check were written by Kimi and rewritten by Claude, so a third vendor (Gemini) gave the review that counts.
+- ADR-71: a task that only waits for you does not use one of the 4 places.
+- ADR-72: threads are restarted from a handover file before they reach their context limit, because one stopped without a word.
+- ADR-73: you paused the work on 2026-12-26 at about 09:00Z. Running tasks were finished, nothing new was started.
+- ADR-74: you ordered this saving of the state during the pause.
+
+## Open when the work was paused
+
+Eight points wait for a decision. They stand with recommendations in `../RESUME.md`. Continue the numbers at D-102.

@@ -1,0 +1,5 @@
+#393 AC4: a failed overview or sweep read keeps the rows of the PRs in gw status and is still an outage
+#393 AC4: the inbox and gw status show the same Gate state and next step for a PR, and only read
+#393 AC4: the notices lead the sections, and a notice is never beside an empty inbox
+#393 AC4: without GitHub the command prints the outage notice and exits 1; a usage error is not an outage
+#403 AC3: a missing, failed or stale sweep names the workflow, and a healthy or absent one is silent

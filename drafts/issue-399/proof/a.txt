@@ -1,0 +1,14 @@
+{
+  changed: 129,
+  skipped: [ '.github/groundwork/rulesets/epic-branches.json' ],
+  notices: [
+    ".github/CODEOWNERS: add a line with the owner for /scripts/gate/, /scripts/agent/token*, /docs/plans/ in this pull request; the kit's tests and Gate expect them",
+    ".github/groundwork/config.json: checks was left out because it holds groundwork's own values; copy it by hand if your project needs it",
+    ".github/groundwork/config.json: issueTypeLabels was left out because it holds groundwork's own values; copy it by hand if your project needs it",
+    ".github/groundwork/config.json: legacyEpics was left out because it holds groundwork's own values; copy it by hand if your project needs it",
+    ".github/groundwork/rulesets/epic-branches.json: not written, because it requires Gate (epic) and this project's rulesets/main.json does not require Gate yet. When Gate has passed a pull request here, take rulesets/main.json from the control repository in a PR; the next update to a newer release then writes this file",
+    `.github/workflows/gate.yml: Gate arrived switched off; the owner's steps to switch it on are under "Gate in a project" in docs/setup.md of the control repository`
+  ],
+  gate: true
+}
+.github/CODEOWNERS: add a line with the owner for /scripts/gate/, /scripts/agent/token*, /docs/plans/ in this pull request; the kit's tests and Gate expect them

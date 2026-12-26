@@ -1,0 +1,230 @@
+diff --git a/scripts/kit-update.test.mjs b/scripts/kit-update.test.mjs
+index d7db884..49650f9 100644
+--- a/scripts/kit-update.test.mjs
++++ b/scripts/kit-update.test.mjs
+@@ -26,6 +26,9 @@ const KEPT_PATH = '.github/groundwork/kept-files.json';
+ // Without a ref GitHub answers from the default branch.
+ const KEPT_ROUTE = `GET /repos/acme/shop/contents/${KEPT_PATH}`;
+ const REPOSITORY_ROUTE = 'GET /repos/acme/shop';
++const CUTOVER_PATH = '.github/groundwork/gate-cutover.json';
++const CUTOVER_ROUTE = `GET /repos/acme/shop/contents/${CUTOVER_PATH}`;
++const CHORE_ROUTE = 'GET /repos/acme/shop/issues/12';
+ const NO_NETWORK_CLIENT = createFixtureClient({});
+ // main builds its client from env; createClient refuses outside Actions without the GH_TOKEN that token.mjs exec sets.
+ const AGENT_ENV = { GH_TOKEN: 'test-token' };
+@@ -45,6 +48,8 @@ function tagRoutes(tag, files) {
+   const routes = {
+     [KEPT_ROUTE]: reply(404, { message: 'Not Found' }),
+     [REPOSITORY_ROUTE]: reply(200, { full_name: 'acme/shop' }),
++    ...cutover('{"schemaVersion":1,"issue":12}'),
++    [CHORE_ROUTE]: reply(200, { state: 'closed', state_reason: 'completed' }),
+     [`GET ${CONTROL_API}/git/ref/tags/${tag}`]: reply(200, { object: { type: 'commit', sha: COMMITS[tag] } }),
+     [`GET ${CONTROL_API}/git/trees/${COMMITS[tag]}?recursive=1`]: reply(200, {
+       truncated: false,
+@@ -61,7 +66,9 @@ function releasesClient(oldFiles, newFiles, extraRoutes = {}) {
+   return createFixtureClient({ ...tagRoutes(OLD_TAG, oldFiles), ...tagRoutes(NEW_TAG, newFiles), ...extraRoutes });
+ }
+ 
+-const keptFile = (bytes) => ({ [KEPT_ROUTE]: reply(200, { type: 'file', encoding: 'base64', content: Buffer.from(bytes).toString('base64') }) });
++const fileReply = (bytes) => reply(200, { type: 'file', encoding: 'base64', content: Buffer.from(bytes).toString('base64') });
++const keptFile = (bytes) => ({ [KEPT_ROUTE]: fileReply(bytes) });
++const cutover = (bytes) => ({ [CUTOVER_ROUTE]: fileReply(bytes) });
+ const keptList = (kept) => keptFile(JSON.stringify({ schemaVersion: 1, kept }));
+ 
+ async function createProject(files, { branch = 'issue/5', kitVersion = OLD_TAG } = {}) {
+@@ -106,13 +113,15 @@ async function withProject(files, options, body) {
+ }
+ 
+ const readProject = (project, filePath) => readFile(path.join(project.root, filePath), 'utf8');
+-const execute = (project, client, tag = NEW_TAG) => run({
++// Most fixtures drop a kit file, which only a project after its Gate cutover may do.
++const execute = (project, client, tag = NEW_TAG, allowDeletions = true) => run({
+   root: project.root,
+   tag,
+   client,
+   git: project.git,
+   publish: (args) => project.publish(args),
+   repository: projectRepository,
++  allowDeletions,
+ });
+ 
+ const OLD_TREE = {
+@@ -280,11 +289,14 @@ test('mergeConfig keeps a project change to an array and a project deletion', ()
+   assert.deepEqual(mergeConfig({ base, ours: { list: [1, 2] }, theirs: { list: [3], dropped: 2 } }), { list: [1, 2] });
+ });
+ 
++const GATE_WORKFLOWS = ['gate', 'gate-signal', 'gate-sweep', 'gate-sweep-pr'].map((name) => `.github/workflows/${name}.yml`);
++
+ test('KIT_PATHS match the kit and never the project, stub or deploy paths', () => {
+   const kitFiles = [
+     'scripts/agent/next.mjs',
+     '.claude/skills/groundwork-worker/SKILL.md',
+     '.github/workflows/plan-lint.yml',
++    ...GATE_WORKFLOWS,
+     '.github/groundwork/rulesets/epic-branches.json',
+     'scripts/kit-update.mjs',
+   ];
+@@ -296,6 +308,8 @@ test('KIT_PATHS match the kit and never the project, stub or deploy paths', () =
+     'scripts/stubs/deploy/deploy',
+     '.github/workflows/deploy.yml',
+     '.github/workflows/ci.yml',
++    '.github/workflows/admin-run.yml',
++    '.github/workflows/reusable-verify.yml',
+     '.claude/skills/mine/SKILL.md',
+     '.github/groundwork/rulesets/main.json',
+     '.github/groundwork/settings.json',
+@@ -933,7 +947,7 @@ for (const [flags, check] of NOTICE_OUTPUTS) {
+       const log = t.mock.method(console, 'log', () => {});
+       const env = { GITHUB_ACTIONS: 'true', GITHUB_TOKEN: 'test-token', GITHUB_REPOSITORY: 'acme/shop' };
+       failKitFileDeletion(t);
+-      assert.equal(await main({ argv: [NEW_TAG, ...flags], env, scriptUrl }), 0);
++      assert.equal(await main({ argv: [NEW_TAG, '--allow-deletions', ...flags], env, scriptUrl }), 0);
+       check(log.mock.calls.map((call) => call.arguments[0]).join('\n'));
+     });
+   });
+@@ -1089,3 +1103,121 @@ test('#551 AC4 auditPlan and commitPlan put a plan without tag trees into a clon
+     assert.equal(await git(['status', '--porcelain']), '');
+   });
+ });
++
++const GONE = 'scripts/lib/gone.mjs';
++const REFUSED_DELETIONS = {
++  'without the flag': [false, {}, /--allow-deletions was not given/],
++  'without a record': [true, { [CUTOVER_ROUTE]: reply(404) }, /gate-cutover\.json is not on the default branch/],
++  'with a record that names no issue': [true, cutover('{"schemaVersion":1,"issue":"12"}'), /gate-cutover\.json on the default branch cannot be used/],
++  'with an open Chore': [true, { [CHORE_ROUTE]: reply(200, { state: 'open' }) }, /#12 is not closed as completed/],
++  'with a Chore closed as not planned': [true, { [CHORE_ROUTE]: reply(200, { state: 'closed', state_reason: 'not_planned' }) }, /#12 is not closed as completed/],
++  'with a pull request in place of the Chore': [true, { [CHORE_ROUTE]: reply(200, { state: 'closed', state_reason: 'completed', pull_request: {} }) }, /#12 is not closed as completed/],
++};
++for (const [name, [allowDeletions, routes, reason]] of Object.entries(REFUSED_DELETIONS)) {
++  test(`#399 AC5 a kit deletion is refused before any write ${name}`, async () => {
++    const untracked = 'scripts/lib/untracked.mjs';
++    const oldTree = { ...OLD_TREE, [untracked]: 'kit\n' };
++    // The record on the branch counts for nothing: only the default branch is read.
++    const files = { ...PROJECT_FILES, '.gitignore': 'untracked.mjs\n', [CUTOVER_PATH]: '{"schemaVersion":1,"issue":12}\n' };
++    await withProject(files, {}, async (project) => {
++      await writeAll(project, { [untracked]: 'kit\n' });
++      const before = await snapshot(project.root);
++      const error = await execute(project, releasesClient(oldTree, NEW_TREE, routes), NEW_TAG, allowDeletions).catch((thrown) => thrown);
++      assert.match(error.message, reason);
++      assert.match(error.message, /\n {2}scripts\/lib\/gone\.mjs\n {2}scripts\/lib\/untracked\.mjs\n.*Chore.*"Gate in a project"/);
++      assert.deepEqual([await snapshot(project.root), project.published], [before, []]);
++    });
++  });
++}
++
++test('#399 AC5 AC6 after the cutover only the files the kit dropped go, each with a line, and a rerun changes nothing', async () => {
++  const oldTree = { ...OLD_TREE, 'scripts/lib/edited.mjs': 'kit\n', 'scripts/lib/loose.mjs': 'kit\n' };
++  const files = { ...PROJECT_FILES, 'scripts/lib/edited.mjs': 'mine\n', '.gitignore': 'loose.mjs\n' };
++  await withProject(files, {}, async (project) => {
++    await writeAll(project, { 'scripts/lib/loose.mjs': 'mine\n' });
++    const client = releasesClient(oldTree, NEW_TREE);
++    const result = await execute(project, client);
++    assert.deepEqual(result.deleted, ['scripts/lib/edited.mjs', GONE]);
++    assert.equal(await readProject(project, 'scripts/lib/project-only.mjs'), 'mine\n');
++    assert.equal(await readProject(project, 'scripts/lib/loose.mjs'), 'mine\n');
++    assert.equal(await project.git(['show', 'HEAD~1:scripts/lib/edited.mjs']), 'mine\n');
++    assert.match(result.notices.join('\n'), /edited\.mjs: you had changed it.*removed it.*\n.*loose\.mjs: untracked.*left in place/);
++    const before = await snapshot(project.root);
++    assert.deepEqual((await execute(project, client, NEW_TAG, false)).changed, []);
++    assert.deepEqual(await snapshot(project.root), before);
++  });
++});
++
++test('#399 AC5 an update without a kit deletion needs neither the flag nor a record', async () => {
++  const setup = SETUP + '/SKILL.md';
++  const cases = [
++    [{}, keptList([GONE]), 'gone\n'],
++    // The control-only skill is not a kit path, so the guard leaves its removal alone.
++    [{ [setup]: 'setup\n', '.gitignore': SKILLS_TRACKED }, { ...keptList([GONE]) }, 'gone\n'],
++  ];
++  for (const [extra, routes, text] of cases) {
++    await withProject({ ...PROJECT_FILES, ...extra }, {}, async (project) => {
++      const client = releasesClient({ ...OLD_TREE, [setup]: 'setup\n' }, NEW_TREE, { ...routes, [CUTOVER_ROUTE]: reply(404) });
++      const result = await execute(project, client, NEW_TAG, false);
++      assert.equal(await readProject(project, GONE), text);
++      assert.deepEqual(result.deleted, extra[setup] && [setup]);
++    });
++  }
++});
++
++test('#399 AC4 an update brings the Gate workflows unchanged but for pins, and says where the owner switches Gate on', async () => {
++  const text = `jobs:\n  a:\n    uses: ${REUSABLE}/reusable-verify.yml@${OLD_SHA} # ${OLD_TAG}\n  b:\n    uses: ./.github/workflows/gate-sweep-pr.yml\n`;
++  const gate = Object.fromEntries(GATE_WORKFLOWS.map((file) => [file, text]));
++  await withProject(PROJECT_FILES, {}, async (project) => {
++    const result = await execute(project, releasesClient(OLD_TREE, { ...NEW_TREE, ...gate, '.github/workflows/admin-run.yml': text }));
++    for (const file of GATE_WORKFLOWS) {
++      assert.equal(await readProject(project, file), text.replace(`${OLD_SHA} # ${OLD_TAG}`, `${COMMITS[NEW_TAG]} # ${NEW_TAG}`));
++    }
++    await assert.rejects(readProject(project, '.github/workflows/admin-run.yml'), { code: 'ENOENT' });
++    assert.match(result.notices.join('\n'), /Gate arrived switched off.*"Gate in a project"/);
++  });
++});
++
++// KIT_PATHS of v0.11.1 below scripts/: its updater decides what a project's first update brings.
++const V0_11_1_SCRIPTS = ['agent/', 'human/', 'admin/', 'ci/', 'lib/', 'kit-update.mjs'].map((entry) => `scripts/${entry}`);
++const IMPORTED = /(?:^(?:import|export)\b[^;]*?|\bimport\()'(\.{1,2}\/[^']+)'/gm;
++
++/** Every kit file under scripts/ with the repository files it imports, dynamic imports included. */
++async function kitImports() {
++  const root = repoRoot(import.meta.url);
++  const names = (await readdir(path.join(root, 'scripts'), { recursive: true })).map((name) => path.posix.join('scripts', name.replaceAll('\\', '/')));
++  const files = new Map();
++  for (const file of names.filter((name) => name.endsWith('.mjs') && isKitPath(name))) {
++    const source = await readFile(path.join(root, file), 'utf8');
++    const imports = [...source.matchAll(IMPORTED)].map(([, target]) => path.posix.join(path.posix.dirname(file), target));
++    files.set(file, { source, imports });
++  }
++  return files;
++}
++
++function reachesGate(files, file, seen = new Set()) {
++  if (file.startsWith('scripts/gate/')) return true;
++  if (seen.has(file)) return false;
++  seen.add(file);
++  return (files.get(file)?.imports ?? []).some((target) => reachesGate(files, target, seen));
++}
++
++test('#399 AC8 the new updater ships every module that a shipped script or test imports', async () => {
++  const files = await kitImports();
++  const missing = [...files].flatMap(([file, { imports }]) => imports.filter((target) => !isKitPath(target)).map((target) => `${file} -> ${target}`));
++  assert.deepEqual(missing, []);
++});
++
++test('#399 AC8 after an update with the updater of v0.11.1 each script that needs Gate stops with one line', async () => {
++  const files = await kitImports();
++  const shipped = [...files.keys()].filter((file) => V0_11_1_SCRIPTS.some((entry) => file.startsWith(entry)));
++  const commands = shipped.filter((file) => files.get(file).source.includes('import.meta.main') && !file.endsWith('.test.mjs') && reachesGate(files, file));
++  assert.ok(commands.includes('scripts/agent/review-queue.mjs'));
++  await withProject(Object.fromEntries(shipped.map((file) => [file, files.get(file).source])), {}, async ({ root }) => {
++    for (const command of commands) {
++      const { code, stderr } = await execFileAsync(process.execPath, [path.join(root, command)], { cwd: root }).catch((error) => error);
++      assert.equal(code, 1, command);
++      assert.match(stderr, /^scripts\/gate\/ is missing.*scripts\/kit-update\.mjs.*\n$/, command);
++    }
++  });
++});
+diff --git a/scripts/lib/settings.test.mjs b/scripts/lib/settings.test.mjs
+index eb534bd..1c3bf78 100644
+--- a/scripts/lib/settings.test.mjs
++++ b/scripts/lib/settings.test.mjs
+@@ -1265,3 +1265,19 @@ test('C6 keeps a deferred or undecidable default setup under a hidden parent', (
+     assert.equal(find(rows, 'security', 'code_scanning_default_setup.state').result, result);
+   }
+ });
++
++test('#399: a project declares environment main, and its keeper values are due once GATE_MODE is set', async () => {
++  const { settings } = await resolvedDesiredState();
++  assert.equal(settings.environments.main.repos, 'all');
++  const { secrets, variables, ...bare } = { name: 'main', ...settings.environments.main };
++  const resultsWith = (liveVariables) => {
++    const live = { environments: { readable: true, value: [{ ...bare, secrets: [], variables: [] }] }, variables: liveVariables };
++    const rows = compareStates({ settings: { environments: { main: settings.environments.main } }, labels: [], rulesets: [] }, live, {
++      repoKind: 'project', config: CONFIG, signals: {},
++    });
++    return ['secrets.KEEPER_APP_KEY', 'variables.KEEPER_APP_CLIENT_ID'].map((key) => find(rows, 'environments', `main.${key}`).result);
++  };
++  assert.deepEqual(resultsWith({ readable: true, value: [] }), ['deferred', 'deferred']);
++  assert.deepEqual(resultsWith({ readable: true, value: [{ name: 'GATE_MODE', value: 'shadow' }] }), ['missing', 'missing']);
++  assert.deepEqual(resultsWith({ readable: false, reason: 'HTTP 403' }), ['missing', 'missing']);
++});

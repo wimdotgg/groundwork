@@ -1,0 +1,11 @@
+#564 AC1 a new project gets the old required checks, and the summary says why
+#564 AC1-AC2: a control apply writes the old checks until Gate has passed a pull request, then the files
+#564 AC2: a live rule that requires Gate from another App does not count
+#564 AC2: a live rule that requires Gate from another App, or that is not enforced, does not count
+#564 AC3: a keeper with another App ID stops the run before any ruleset write
+#564 AC4: check wants what a plain apply would write, and says when the old checks are in force
+#564: requiredChecks old puts the old checks back over live Gate rules, whatever the keeper is, and a plain run requires Gate again
+#564: the way back creates missing branch rulesets without a deferred rule, and refuses when no file requires Gate
+#564: the way back writes only the two branch rulesets, with keeper and Gate out of reach, and its check is green
+scripts\groundwork\gate-rules.test.mjs
+validateArgs accepts an empty object and rejects unknown keys and non-objects

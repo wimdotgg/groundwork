@@ -1,0 +1,10 @@
+a good PR to main and a good child of an Epic pass, in active mode under the name of their base
+a head without a result gets one failing keeper check that names what is missing, never a pass
+a missing refusal follows its cause and is never judged away, whatever changes on the PR or in the mode
+a result is judged again only when its run was cancelled or is gone, it still waits, or the PR changed after it
+a result under the name of the other mode shows that signal and judge work, so the PR is judged
+a second sweep leaves the result of the first alone, and a rerun of the first judges again
+a whole shadow sweep writes only neutral shadow checks and the one keeper comment
+each cause of a missing result has its own next step, and a judgement that can still come is left alone
+every sweep judges again and writes only a verdict that differs from the posted one
+judge and post are those of gate.yml apart from the listed replacements, and no expression stands in a run

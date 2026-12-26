@@ -1,23 +1,38 @@
 # Small open points
 
-Known gaps that no draft repairs. "Task" is where the point belongs; a point without a task is a candidate for the closing summary of #440, not a reason to widen a running task. Checked against the code at badcc58 by reading only.
+Known gaps that no draft repairs. "Task" is where the point belongs; a point without a task is a candidate for the closing summary of #440, not a reason to widen a running task. The first rows were checked against the code at badcc58 by reading only; what was settled since then was taken out on 2026-12-26. Open decisions stand in `../RESUME.md`.
 
 | Point | Task |
 |---|---|
-| `resolve-thread.mjs:71` compares repository names case-sensitively (finding 20 of the stage 3 review, dropped from #480) | #390 |
-| `claim` rerun on an existing `issue/N` without a PR does not compare the claim commit's parent with the chosen base. If `epic/E` was deleted in between, the PR opens against `main` with epic commits. The ruleset forbids that deletion. | #413, which edits `claim.mjs` and carries the note |
 | `claim` drops the title scope (`feat(docs):` becomes `feat:`); the edit guard's first step does not name the matching template | none |
 | `next.mjs:52` has no guard for a `blocked_by` count that is not a number; if GitHub's count lags after a blocker closes, the task stays hidden until it updates (never tested) | none |
 | Edit guard: `NotebookEdit` and shell writes are not checked; `GIT_*_PATHSPECS` or `GIT_TRACE` make it warn and pass; a deleted file that is both tracked and ignored passes under the wrong letter case | none, accepted |
 | `resolve-thread` trusts the session named in the PR footer; every agent writes under one App identity, so editing the body defeats the check | none, accepted |
 | The wrapper reads `origin` of its own checkout (`GITHUB_REPOSITORY` overrides it), so an old worktree runs an old wrapper; a 403 for a rate limit also prints the install advice | none, accepted |
 | Settings comparison reads undeclared keys nested in a declared value, or under `conditions`, as a match | none |
-| `bootstrap-repo.mjs` counts parentless issues with an empty `Serves` as faulty | repaired in the #421 draft |
 | A new public repository has Dependency graph off, so `dependency-review` and `Check` are red until the owner enables it; Look and setup do not say so | #410, #415, #419 |
-| `kit-update` does not register the edit guard where a project changed `.claude/settings.json`, and does not carry `docs/plans/README.md` or CODEOWNERS | #424 leaves it out on purpose; stage 6 |
 | A project's first update runs its old `kit-update.mjs`; replacement text for `docs/setup.md:225` is in `../issue-424/setup-225.md` | #427 |
 | `review-queue` lists only PRs to the default branch, so hand a PR into `epic/E` to a reviewer by number | none, by design |
 | A trusted session could detach a child from an unaccepted epic and run it as a standalone task; name it in the landing review | #426 |
+| `resolve-thread` compares repository names case-sensitively | accepted (AC6 of #390) |
+| `scripts/lib/markdown.mjs` ends a code span too early at `2.` or a table bar (limit 28 of Gate) | accepted; name it in #390 |
+| `kit-update` does not register the edit guard where a project changed `.claude/settings.json`, and does not carry `docs/plans/README.md` | none; #399 only names missing CODEOWNERS lines |
+| An undeclared `GATE_MODE` is not reported as settings drift (limit 8) | #425 |
+| No script reads `activeWorkers`, `reviewRounds`, `sameFailureAttempts` or `ciReruns`; keep the Gate keys | #423 |
+| `findCleanUpdates` stops at a merge of `sync/E`, so the owner has to approve again | no task yet; before #426 (`../RESUME.md`, decision 2) |
+| Until #426 the repository check compares files with `main`, but rulesets and labels with its own checkout | #415 pins one version for both |
+
+## Texts and steps that are still owed
+
+"Check" means: read the live issue first, it may have been done since.
+
+- #408: spec sentences made outdated by #552, #576 and #415, after each merges. Check that those of #412, #422, #424 and #488 are in.
+- #390: the two notes for known limits in `../issue-390/README.md`; #572: deleted runs.
+- #427 and its release notes: copy the new update script first (D-83), the new CODEOWNERS lines (#399), and the ruleset hold-back (#564, #578).
+- #428 AC6: a pick-up also sets type and size when they are missing. Check.
+- #334: decisions from D-89 on, D-85 corrected by D-95. Check: #334 was being updated at the same time as this file.
+- `apply-settings` must not run on `groundwork` before #426: `main` does not declare `epic-branches`, so the run would delete the live ruleset.
+- #389: the owner reads the bypass lists of both rulesets (step 9 of the list), and the undeclared live setting `require_extra_approval_for_unattributed_changes` has to be settled.
 
 Not run live yet: `claim` takeover, `release --decision` and fork PRs with the new footer rule; a declared sync conflict on a GitHub runner; `resolve-thread` on a landing PR; an explicit squash text with auto-merge armed before the approval; release-please on a real landing; an update of a real project; the wrapper's token on a personal account; anything on macOS by hand.
 

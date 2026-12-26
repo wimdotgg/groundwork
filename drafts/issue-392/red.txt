@@ -1,0 +1,3 @@
+a flood of fork PRs is cut at the 256 heads of one matrix, never pushes out a branch of this repository, and is named
+a refusal of several PRs is not posted once all of them closed or moved, and stays when one cannot be read
+scripts\gate\sweep.test.mjs

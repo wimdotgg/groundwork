@@ -1,0 +1,14 @@
+#571 AC1: a child is refused when the only open PR of its Epic has another base
+#571 AC1: only epic/3 into main and plan/3 into epic/3 count as the open PR of the Epic
+#571 AC2 to AC4: a landing holds exactly the tasks of the approved plan
+#571 AC2, AC3: a grouping issue counts by its tasks, whether the plan names it or not
+#571 AC2, AC3: a task on one side only is refused by name, with both ways out
+#571 AC2: the task numbers of the approved plan are read
+#571 AC4: a plan without a readable task list refuses, and a listed Epic has none
+#571 AC6: the approved plan, not the accepted label, lifts the size limit of a landing and a sync
+#571 AC7: a task PR into main changes no plan file; a landing carries one, and the README is none
+#571 AC7: the approval of the owner does not let a task PR change a plan file on main
+an Epic is read in full, a fork head never counts, and a listed Epic needs no plan
+the plan facts come from the shared plan reader, also when the list of open PRs is unread
+#571 AC7: a task PR into main changes no plan file; a landing carries one, and the README is none
+#571 AC7: the approval of the owner does not let a task PR change a plan file on main

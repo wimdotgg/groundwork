@@ -1,0 +1,676 @@
+diff --git a/docs/plans/README.md b/docs/plans/README.md
+index f6bc51c..76b3b91 100644
+--- a/docs/plans/README.md
++++ b/docs/plans/README.md
+@@ -8,7 +8,7 @@ Checked from #363, used for new Epics from #367 ([spec 7.1](../spec.md#71-epic-b
+ 
+ A plan states:
+ - the goal and the criteria it covers;
+-- the children and their order, as list items or table rows that start with `#N`: `next` follows it;
++- the children and their order, as list items or table rows that start with `#N`: `next` follows it. The plan names every task, not only the grouping issue above it, because the landing compares them;
+ - the risks and the way back.
+ 
+ The owner approves the current head of the `plan/E` PR, then it merges. The children can start when the file on `epic/E` is that approved version. Until #389, `PR metadata` also asks for the owner's `accepted` label on the Epic.
+diff --git a/docs/spec.md b/docs/spec.md
+index 6f200d5..aac93ee 100644
+--- a/docs/spec.md
++++ b/docs/spec.md
+@@ -530,7 +530,7 @@ E is an Epic's issue number and N a task's. The reasons and decision trees are i
+ 2. **Approval:** the branch proves nothing; anyone with write access can create `epic/E`. Only your `accepted` label approves an Epic.
+ 3. **Availability:** every row is usable. An accepted Epic without `epic/E` keeps working on `main`. Overhaul Epic #334 collects on `epic/334`. It predates plan files: its `accepted` label is its plan approval, it has no `docs/plans/334.md`, and it lands twice through tasks #426 and #440 as `issue/426` and `issue/440` PRs to `main`. `main` reaches `epic/334` through the validated `sync/334` PR. Landing tasks #426 and #440 target `main`: #426 uses main's older validator and #440 uses Gate's exception from #384; this validator has none.
+ 4. **Order:** the planner session creates `epic/E` at `main`'s head and opens the ready `plan/E` PR; that PR merges; you read the plan and apply `accepted`; the planner session opens the draft landing PR `epic/E` to `main`; children merge; `sync/E` brings `main` in; the landing is reviewed, approved and squashed. `main` never holds half an Epic. A later plan version goes through a new `plan/E` PR. A change of order needs no new acceptance. A change of goal, children or criteria does: the children it affects wait until you have read the new version, removed `accepted` and applied it again. No script checks this. This holds until readiness comes from the approved `plan/E` PR (#398).
+-5. **Scope:** plan and landing requirements apply only to `plan/E` and `epic/E` heads. An `issue/N` PR never needs a plan file and does not edit one.
++5. **Scope:** plan and landing requirements apply only to `plan/E` and `epic/E` heads. An `issue/N` PR never needs a plan file and does not edit one; Gate refuses `docs/plans/N.md` in it also when you approved, on `main` as on `epic/E`. On `main` it may only remove one, with your approval, so that a landing can be reverted exactly. `docs/plans/README.md` is no plan and may change on `main`.
+ 6. **Closing:** `Closes #N` stays in the body because `PR metadata` needs it, but GitHub ignores it off the default branch. Right after the merge, the session runs `release --merged`. It closes the task as completed and posts the handover. No separate `gh issue close` is needed. Dependents stay blocked until the close. A parent issue never closes by itself.
+ 7. **Epic closing:** a landing links its Epic as `Epic: #E` without a closing keyword; you close E afterwards (4.5). Interim: [part 03](overhaul/03-decision-trees-build.md) lets Gate close it later.
+ 8. **Landing squash:** the validator reads every merged child. The landing title type ranks at least as high as the highest child: `feat`, then `fix`, then the rest. A malformed child title fails. A child `!` without a landing `!` warns. The body is empty unless one deliberate `## Release notes` section supplies bullets only, one per line, each `- ` plus text. Prose, headings, tables, HTML comments, code fences, closing keywords, release-please controls and the PR template's own forms of Evidence, State, checkpoint and review-log lines are refused. The check does not recognise such text in other wording, so the landing reviewer must read the Release notes for it. Declare breaking changes with `!` in the landing title, never in the notes. GitHub's default text drops Release notes, so merge with explicit `--subject "<title> (#<PR>)"` and `--body`. The map is `sync/E` to `epic/E`: merge commit; `plan/E` and `issue/N` to `epic/E`: squash; `epic/E` and `issue/N` to `main`: squash. Nothing on GitHub refuses a wrong method. Where `main` has a merge queue, GitHub drops the explicit body: the squash keeps the PR title and a blank body, so the Release notes stay on the PR only (#370 drill). Put what the release must say in the landing title.
+@@ -575,7 +575,7 @@ Gate is one check that judges a PR against this contract. It is being built besi
+ 
+ | Head | Base | Also needs |
+ |---|---|---|
+-| `issue/N`, exact reverts included | `main`, or N's `epic/E` | Into `epic/E`: the Epic or plan PR open |
++| `issue/N`, exact reverts included | `main`, or N's `epic/E` | Into `epic/E`: the Epic or plan PR open, `epic/E` into `main` or `plan/E` into `epic/E`; the same branch into another base does not count |
+ | `plan/E`, `sync/E` | `epic/E` | A trace to E; the Epic or plan PR open |
+ | `epic/E` | `main` | The whole Epic (7.1) |
+ | Keeper release and configured bot branches | `main` | A trace to their issues |
+@@ -583,9 +583,9 @@ Gate is one check that judges a PR against this contract. It is being built besi
+ 
+ A listed Epic (`legacyEpics`) with a branch `epic/E` needs no open Epic or plan PR for its children, and its `issue/L` may target `main` when L is open, unblocked and its `## Touches` has the line `lands epic/E`; that landing needs the owner's size and integrity exceptions.
+ 
+-**Epic plan.** An Epic that is not listed needs its plan PR merged with the owner's approval and no plan change open for its children and its landing (a sync is not held back), and only `plan/E` edits the plan file.
++**Epic plan.** An Epic that is not listed needs its plan PR merged with the owner's approval and no plan change open for its children and its landing (a sync is not held back), and only `plan/E` edits the plan file. The approval counts when the plan file at every commit the owner can have had in view (below) is the one at the head of that PR; unread activity is no approval, and activity after the merge of that PR is ignored, because a later version may reuse the branch. Its landing holds exactly the tasks of the approved plan: Gate refuses a task that the plan names and that is not below the Epic, a task below the Epic that the plan does not name, and a plan without a readable task list. An issue with sub-issues is no task, so the plan names the tasks under it as well. The way out is the sub-issue link or a new `plan/E` PR. A listed Epic has no plan and skips this. While an Epic is closed, Gate refuses every PR for it, child, plan, sync and landing, until the owner reopens it.
+ 
+-**Owner approval.** Protected paths (the fixed ones, CODEOWNERS and `protected`), adopted outside code, major dependency updates and each exception need the owner, as do plan approvals (above), landings (7.1) and release PRs (9.4). Size and integrity limits stay as in 7.1 and 8. An approval counts for the commits the owner can have had in view, read from the branch activity and never from `commit_id` alone, which GitHub moves with a push: the named commit when it did not arrive later, else every head of the hour before the approval and the one before that hour. Each must be the head or reach it only by clean base updates that Gate recomputes; unread activity, a lagging listing or an uncomputed update needs a fresh approval, and an approval from before a base change never counts. The owner records an exception as lines in an approving review that counts for the current head, one per item, spelled as Gate names it: `size-exception: LINES/FILES` and `integrity-exception: PATH` (`old -> new` for a rename); a later change of the numbers or of the head needs a new line; the labels `size-exception` and `integrity-exception` do not count in Gate, though the old checks use them until #389. A child into `epic/E` merges on checks; its changed checks are listed on the Epic PR and approved at the landing.
++**Owner approval.** Protected paths (the fixed ones, CODEOWNERS and `protected`), adopted outside code, major dependency updates and each exception need the owner, as do plan approvals (above), landings (7.1) and release PRs (9.4). Size and integrity limits stay as in 7.1 and 8; the size cap of a landing and the counting of a sync follow Gate's own judgement of the pair, so an Epic with an approved plan needs no `accepted` label for them, while any other error of the pair brings the ordinary limit back. An approval counts for the commits the owner can have had in view, read from the branch activity and never from `commit_id` alone, which GitHub moves with a push: the named commit when it did not arrive later, else every head of the hour before the approval and the one before that hour. Each must be the head or reach it only by clean base updates that Gate recomputes; unread activity, a lagging listing or an uncomputed update needs a fresh approval, and an approval from before a base change never counts. The owner records an exception as lines in an approving review that counts for the current head, one per item, spelled as Gate names it: `size-exception: LINES/FILES` and `integrity-exception: PATH` (`old -> new` for a rename); a later change of the numbers or of the head needs a new line; the labels `size-exception` and `integrity-exception` do not count in Gate, though the old checks use them until #389. A child into `epic/E` merges on checks; its changed checks are listed on the Epic PR and approved at the landing.
+ 
+ **Bot PRs.** A commit counts as Dependabot's own only when GitHub links its author to `dependabot[bot]`, reports its signature as verified, and the repository activity of the PR branch names `dependabot[bot]` as the actor who pushed it. An e-mail address or a trailer proves nothing, and neither does a signature alone: GitHub signs a squash with the name of whoever opened the PR. A clean base update that Gate has recomputed may stand beside these commits. Any other commit makes the PR an ordinary one: it needs an issue, Evidence, State, the size limit, an agent footer, a review by another session and, while `dependency.majorApproval` is `on`, the owner's approval as an unclassified update; only its branch name stays. A PR of the release App is exempt only from `release-please--*` in this repository into `main`; Gate refuses any other and says to close it. The label `no-issue` does not count in Gate.
+ 
+diff --git a/scripts/agent/next.test.mjs b/scripts/agent/next.test.mjs
+index c198cad..7c4a689 100644
+--- a/scripts/agent/next.test.mjs
++++ b/scripts/agent/next.test.mjs
+@@ -70,10 +70,11 @@ function planRoutes({ number, plan }) {
+   const ok = (data) => ({ status: 200, data });
+   const file = ok({ sha: 'blob', encoding: 'base64', content: Buffer.from(plan ?? '').toString('base64') });
+   const pull = { number: 800 + number, state: 'closed', merged_at: OLD, base: { ref: `epic/${number}` },
+-    head: { ref: `plan/${number}`, sha: `plan${number}`, repo: { full_name: 'wimdotgg/groundwork' } } };
++    head: { ref: `plan/${number}`, sha: `${number}`.padStart(40, '0'), repo: { full_name: 'wimdotgg/groundwork' } } };
+   const contents = `GET ${BASE}/contents/docs%2Fplans%2F${number}.md?ref=`;
+   return {
+     [`GET ${BASE}/pulls?head=wimdotgg:plan/${number}&per_page=100&state=all`]: ok(plan === null ? [] : [pull]),
++    [`GET ${BASE}/activity?per_page=100&ref=refs/heads/plan/${number}`]: ok([{ activity_type: 'push', after: pull.head.sha, timestamp: OLD }]),
+     [`GET ${BASE}/pulls/${pull.number}/reviews?per_page=100`]: ok([{ state: 'APPROVED', commit_id: pull.head.sha, submitted_at: OLD, user: { login: OWNER } }]),
+     [`${contents}${pull.head.sha}`]: file, [`${contents}epic/${number}`]: file,
+   };
+diff --git a/scripts/gate/judge.mjs b/scripts/gate/judge.mjs
+index 1041498..5933742 100644
+--- a/scripts/gate/judge.mjs
++++ b/scripts/gate/judge.mjs
+@@ -89,6 +89,17 @@ function withGate(context, { prUrl, facts, epic, exceptions }) {
+   } };
+ }
+ 
++// The legacy judgement of a pair asks every Epic for the `accepted` label, so Gate judges the pair again for the size rule.
++// As there, no label counts, and what a sync changed is left to the size rule itself.
++function withGatePair(size, { metadataFacts, judgeMetadata }) {
++  if (!size.pair) return size;
++  const metadata = metadataFacts();
++  const { pr, pair } = metadata;
++  const sync = pair.sync && { ...pair.sync, conflicted: [], changed: [] };
++  const { failures } = judgeMetadata({ ...metadata, pr: { ...pr, labels: [], validLabels: [] }, pair: { ...pair, sync } });
++  return { ...size, pair: { ...size.pair, contractErrors: failures.map((failure) => failure.what) } };
++}
++
+ // The legacy collector reads the content of an added file whose patch GitHub leaves out; the evidence compares blob IDs.
+ function integrityFiles(collected, evidence) {
+   const unchanged = new Set(evidence.files?.filter((file) => file.contentUnchanged === true).map((file) => file.filename));
+@@ -154,8 +165,9 @@ async function evaluateAll(context, { subject, facts, evaluators }) {
+   const isDependabotWork = kind === 'dependabot' && prMetadata.dependabotCommitsAreTrusted(commitAuthors ?? [], config);
+   const exceptions = recordedExceptions({ reviews: evidence.reviews, headSha, number: live.number, owner,
+     cleanBaseUpdateFrom: clean.from, baseChangedAt: evidence.baseChangedAt });
+-  const metadata = safely('metadata', () => evaluators.evaluateMetadata(
+-    withGate(context, { prUrl, facts: withoutUpdates(valueOf(collected.metadata), updates), epic, exceptions }), config));
++  const metadataFacts = () => withGate(context, { prUrl, facts: withoutUpdates(valueOf(collected.metadata), updates), epic, exceptions });
++  const judgeMetadata = (judged) => evaluators.evaluateMetadata(judged, config);
++  const metadata = safely('metadata', () => judgeMetadata(metadataFacts()));
+   const landing = metadata?.landing;
+   const pair = collected.metadata.value?.pair;
+   // A list GitHub cut short is no list: base and approvals would miss the files that are not on it.
+@@ -164,7 +176,8 @@ async function evaluateAll(context, { subject, facts, evaluators }) {
+   const shared = { prUrl, headSha, baseChangedAt: evidence.baseChangedAt };
+   const reviews = { ...shared, reviews: evidence.reviews, agent, cleanBaseUpdateFrom: clean.from };
+   const counts = { changedFiles: evidence.changedFiles, pr: { number: live.number, headSha } };
+-  const sizeFacts = () => ({ ...withoutUpdates(valueOf(collected.size), updates), ...counts, files: evidence.files });
++  const sizeFacts = () => ({ ...withGatePair(withoutUpdates(valueOf(collected.size), updates), { metadataFacts, judgeMetadata }),
++    ...counts, files: evidence.files });
+   const integrityFacts = () => {
+     const legacy = valueOf(collected.integrity);
+     return { ...legacy, ...counts, files: integrityFiles(legacy, evidence) };
+@@ -185,6 +198,7 @@ async function evaluateAll(context, { subject, facts, evaluators }) {
+     safely('review', () => evaluators.evaluateReview({ ...reviews, prKind: kind === 'dependabot' && !isDependabotWork ? 'main' : kind, footer: evidence.footer, session: evidence.session,
+       cleanUpdateStop: clean.stop })),
+     safely('landing', () => evaluators.evaluateLanding({ ...below, landing, prUrl, epicBody: epic?.epicBody,
++      plannedTasks: config.legacyEpics.includes(landing?.epic) ? null : epic?.epicPlan?.sequence,
+       pr: { body: live.body ?? '' }, template: facts.template })),
+   ];
+   const { problems, warnings } = factFindings(subject, { ...facts, search }, config);
+diff --git a/scripts/gate/judge.test.mjs b/scripts/gate/judge.test.mjs
+index 93fda63..8c8ad0c 100644
+--- a/scripts/gate/judge.test.mjs
++++ b/scripts/gate/judge.test.mjs
+@@ -1,5 +1,8 @@
+ import assert from 'node:assert/strict';
++import { execFileSync } from 'node:child_process';
++import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+ import os from 'node:os';
++import path from 'node:path';
+ import { test } from 'node:test';
+ import { fileURLToPath } from 'node:url';
+ import { loadConfig } from '../lib/config.mjs';
+@@ -55,6 +58,7 @@ function childRoutes(pull = livePull({ base: { ref: 'epic/3', sha: BASE } })) {
+     ...mainRoutes(pull), [OPEN]: ok([pull, { number: 9, head: headOf('epic/3', OTHER), base: { ref: 'main' } }]),
+     [one('issues/5')]: ok(issue(5, { body: taskBody('E1') })), [one('issues/5/parent')]: ok(epic), [one('issues/3/parent')]: { status: 404 },
+     [list('issues/3/timeline')]: ok([]), [one('git/ref/heads/epic/3')]: ok({ object: { sha: BASE } }), [one('issues/3')]: ok(epic),
++    [list('activity', 'ref=refs/heads/plan/3&')]: ok([{ activity_type: 'push', after: HEAD, timestamp: OPENED }]),
+     [list('pulls', 'head=wimdotgg:plan/3&state=all&')]: ok([plan]), [list('pulls/8/reviews')]: ok([review('wianvdm', 'APPROVED', '')]),
+     [one(`contents/docs%2Fplans%2F3.md?ref=${HEAD}`)]: planFile, [one('contents/docs%2Fplans%2F3.md?ref=epic%2F3')]: planFile,
+   };
+@@ -69,10 +73,10 @@ const landingRoutes = () => ({
+ 
+ const findCleanUpdates = async () => ({ from: [], stop: { commit: HEAD, reason: 'an ordinary commit' } });
+ 
+-async function judged(routes, { queuedBase, evaluators, calls = [], root = ROOT } = {}) {
++async function judged(routes, { queuedBase, evaluators, calls = [], root = ROOT, env = {}, legacyEpics = config.legacyEpics } = {}) {
+   const client = createFixtureClient(routes, { onCall: (call) => calls.push(call) });
+   const live = routes[PULL].data;
+-  const context = { client, repo: { owner: 'wimdotgg', repo: 'groundwork' }, repoUrl: `https://github.com/${REPO}`, config, root, env: {} };
++  const context = { client, repo: { owner: 'wimdotgg', repo: 'groundwork' }, repoUrl: `https://github.com/${REPO}`, config: { ...config, legacyEpics }, root, env };
+   const subject = queuedBase ? { live, queuedBase } : { live, openPulls: routes[OPEN].data };
+   const judgement = await judgePull(context, subject, { findCleanUpdates, ...evaluators });
+   // What post.mjs accepts, once main.mjs has added its own fields.
+@@ -281,3 +285,105 @@ test('#570 AC4: a PR of the release App counts only as a release PR into main',
+     assert.ok(failures.some((failure) => failure.kind === 'closing-ref'));
+   }
+ });
++
++
++const planText = (text) => ok({ type: 'file', sha: BASE, encoding: 'base64', content: Buffer.from(text).toString('base64') });
++const planned = (text) => ({ [one(`contents/docs%2Fplans%2F3.md?ref=${HEAD}`)]: planText(text), [one('contents/docs%2Fplans%2F3.md?ref=epic%2F3')]: planText(text) });
++const approval = { [REVIEWS]: ok([reviewed, review('wianvdm', 'APPROVED', '')]) };
++const pairPull = (ref, base) => livePull({ title: 'chore: Epic 3', body: 'Epic: #3\n\n---\nAgent: model/harness · session s-1', head: headOf(ref), base: { ref: base, sha: BASE } });
++const pairRoutes = (pull) => ({ ...landingRoutes(), ...childRoutes(pull), ...approval,
++  [list('activity', `ref=refs/heads/${pull.head.ref}&`)]: ok([{ activity_type: 'push', after: HEAD, timestamp: OPENED }]) });
++// A whole landing of Epic #3, whose approved plan names #5.
++const wholeLanding = (changes) => ({ ...pairRoutes(pairPull('epic/3', 'main')), ...planned('- #5 task\n'), ...changes });
++const below = (...issues) => ({ [list('issues/3/sub_issues')]: ok(issues), [one('issues/3')]: ok({ ...epic, sub_issues_summary: { total: issues.length } }) });
++const done = (number) => issue(number, { state: 'closed', state_reason: 'completed' });
++const unapproved = { [list('pulls/8/reviews')]: ok([]) };
++
++test('#571 AC1: a child is refused when the only open PR of its Epic has another base', async () => {
++  for (const [ref, base, expected] of [['epic/3', 'main', []], ['epic/3', 'unrelated', ['open-epic-prs']], ['plan/3', 'main', ['open-epic-prs']]]) {
++    const routes = childRoutes();
++    routes[OPEN] = ok([routes[PULL].data, { number: 9, head: headOf(ref, OTHER), base: { ref: base } }]);
++    assert.deepEqual(kinds(await judged(routes)), expected, `${ref} into ${base}`);
++  }
++});
++
++test('#571 AC2 to AC4: a landing holds exactly the tasks of the approved plan', async () => {
++  assert.deepEqual(kinds(await judged(wholeLanding())), []);
++  // #5 is merged and still open, and was moved out of the Epic.
++  const moved = await judged(wholeLanding({ ...planned('- #5 task\n- #6 task\n'), ...below(done(6)) }));
++  assert.deepEqual(kinds(moved), ['landing-plan-tasks']);
++  assert.match(moved.failures[0].what, /#5/);
++  assert.deepEqual(kinds(await judged(wholeLanding(below(done(5), done(6))))), ['landing-plan-tasks']);
++  assert.deepEqual(kinds(await judged(wholeLanding(planned('No list.\n')))), ['landing-plan-tasks']);
++  const label = { name: 'accepted' };
++  const listed = wholeLanding({ ...planned('No list.\n'), [one('issues/3')]: ok({ ...epic, labels: [label] }),
++    [list('issues/3/timeline')]: ok([{ event: 'labeled', label, actor: { login: 'wianvdm' }, created_at: OPENED }]) });
++  assert.deepEqual(kinds(await judged(listed, { legacyEpics: [3] })), []);
++});
++
++const closedEpic = { [one('issues/3')]: ok({ ...epic, state: 'closed' }), [one('issues/5/parent')]: ok({ ...epic, state: 'closed' }) };
++
++/** sync/3 holds a clean merge of 450 new lines from main. The routes name its real head, which Gate measures with Git. */
++async function syncWorld(t) {
++  const root = await mkdtemp(path.join(os.tmpdir(), 'gate-sync-'));
++  t.after(() => rm(root, { recursive: true, force: true }));
++  const dir = path.join(root, `${REPO}.git`);
++  await mkdir(dir, { recursive: true });
++  const git = (...args) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t.invalid', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' }).trim();
++  const commit = async (name, text) => {
++    await writeFile(path.join(dir, name), text);
++    git('add', '-A');
++    git('commit', '-qm', name);
++  };
++  git('init', '-qb', 'main');
++  await commit('a.txt', 'a\n');
++  git('switch', '-qc', 'epic/3');
++  await commit('b.txt', 'b\n');
++  git('switch', '-q', 'main');
++  await commit('c.txt', 'c\n'.repeat(450));
++  git('switch', '-qc', 'sync/3', 'epic/3');
++  git('merge', '-q', '--no-edit', 'main');
++  const headSha = git('rev-parse', 'HEAD');
++  return (changes) => {
++    const routes = { ...pairRoutes(pairPull('sync/3', 'epic/3')), [FILES]: ok([file({ additions: 450 })]), ...changes };
++    const evaluators = { findCleanUpdates: async () => ({ from: [], stop: { commit: headSha, reason: 'an ordinary commit' } }) };
++    return judged(JSON.parse(JSON.stringify(routes).replaceAll(HEAD, headSha)), { env: { GITHUB_SERVER_URL: root }, evaluators });
++  };
++}
++
++test('#571 AC5: every PR of a closed Epic is refused, with the owner step that reopens it', async (t) => {
++  const judgeSync = await syncWorld(t);
++  const judgements = [['child', (changes) => judged({ ...childRoutes(), ...changes })], ['sync', judgeSync],
++    ['plan', (changes) => judged({ ...pairRoutes(pairPull('plan/3', 'epic/3')), ...changes })], ['landing', (changes) => judged(wholeLanding(changes))]];
++  for (const [name, judgeWith] of judgements) {
++    assert.ok(!kinds(await judgeWith({})).includes('epic-closed'), name);
++    const { result, failures } = await judgeWith(closedEpic);
++    assert.equal(result, 'fail', name);
++    assert.match(failures.find((failure) => failure.kind === 'epic-closed').next, /^Ask the owner to reopen Epic #3\./, name);
++  }
++});
++
++test('#571 AC6: the approved plan, not the accepted label, lifts the size limit of a landing and a sync', async (t) => {
++  const judgeSync = await syncWorld(t);
++  const judgeLanding = (changes) => judged(wholeLanding({ [FILES]: ok([file({ additions: 450 })]), ...changes }));
++  for (const judgeWith of [judgeSync, judgeLanding]) {
++    assert.deepEqual(kinds(await judgeWith({})), []);
++    const refused = kinds(await judgeWith(unapproved));
++    assert.ok(refused.includes('size') && refused.includes('epic-plan'), String(refused));
++  }
++  // Any other error of the pair still takes the exemption away.
++  const pull = { ...pairPull('epic/3', 'main'), body: 'No Epic line.' };
++  assert.ok(kinds(await judged({ ...wholeLanding(), ...pairRoutes(pull), ...planned('- #5 task\n'), [FILES]: ok([file({ additions: 450 })]) })).includes('size'));
++});
++
++test('#571 AC7: the approval of the owner does not let a task PR change a plan file on main', async () => {
++  const activity = { [list('activity', 'ref=refs/heads/issue/5&')]: ok([{ activity_type: 'push', after: HEAD, timestamp: OPENED }]) };
++  const withPlan = (filename, change) => judged({ ...mainRoutes(), ...approval, ...activity, [FILES]: ok([file({ filename, ...change })]) });
++  assert.deepEqual(kinds(await withPlan('docs/plans/3.md')), ['base-plan']);
++  assert.deepEqual(kinds(await withPlan('docs/plans/README.md')), []);
++  const removed = { status: 'removed', additions: 0, deletions: 1, patch: '@@ -1 +0,0 @@\n-a' };
++  assert.deepEqual(kinds(await withPlan('docs/plans/3.md', removed)), []);
++  // The path stays protected: without the approval the removal is refused.
++  const unapprovedRemoval = { ...mainRoutes(), [FILES]: ok([file({ filename: 'docs/plans/3.md', ...removed })]) };
++  assert.deepEqual(kinds(await judged(unapprovedRemoval)), ['approval-protected']);
++});
+diff --git a/scripts/gate/landing.mjs b/scripts/gate/landing.mjs
+index 7f1e56e..2344e17 100644
+--- a/scripts/gate/landing.mjs
++++ b/scripts/gate/landing.mjs
+@@ -1,8 +1,10 @@
+ // The landing rules of #481: no open task (AC1), no hidden text in or above Release notes (AC2), reasons (AC3).
++// The rule of #571: the tasks below the Epic are the tasks of its approved plan.
+ // Known limit: above the section link titles, image texts, tag attributes and folded text pass; none of it reaches the commit.
+ import { normalizeIssueBody } from '../lib/issue-model.mjs';
+ import { parseSections } from '../lib/markdown.mjs';
+ import { gateResult } from './evaluate.mjs';
++import { isList } from './facts.mjs';
+ import { RERUN_STEP, createFailure, quote } from './guidance.mjs';
+ import { CODE, HIDDEN, PARTIAL, SEEN, viewLines } from './visibility.mjs';
+ 
+@@ -82,7 +84,38 @@ function issueFailures(issue, { epic, decisions }) {
+   return [unsettledTaskFailure(issue, { epic, decisions })];
+ }
+ 
+-function taskFailures({ landing, prUrl, epicBody, descendants, readError }) {
++function planFailure({ epic, ...fields }) {
++  const why = `the owner approved the plan, and the sub-issue links of #${epic} can change without the owner`;
++  return createFailure({ kind: 'landing-plan-tasks', why, ...fields });
++}
++
++/** Tasks that only the plan or only the Epic holds. A grouping issue is no task: the plan has to name the tasks under it. */
++function planFailures(issues, { epic, plannedTasks, prUrl }) {
++  // A listed Epic has no plan file.
++  if (plannedTasks === null) return [];
++  if (!isList(plannedTasks, Number.isInteger)) return [unreadable(`the tasks of the approved plan of #${epic}`, prUrl)];
++  const newPlan = `docs/plans/${epic}.md through a new plan/${epic} PR that the owner approves`;
++  const editIssue = 'node scripts/agent/token.mjs exec -- gh issue edit';
++  if (plannedTasks.length === 0) {
++    return [planFailure({ epic, what: `No approved plan of Epic #${epic} that names a task was found`, next: `List each task as \`- #N\` in ${newPlan}`, item: prUrl })];
++  }
++  const below = new Set([epic, ...issues.map((issue) => issue.number)]);
++  const missing = plannedTasks.filter((number) => !below.has(number)).map((number) => planFailure({
++    epic,
++    what: `The approved plan of Epic #${epic} names #${number}, which is not below Epic #${epic}`,
++    next: `Put it back with \`${editIssue} ${number} --parent ${epic}\`, or take #${number} out of ${newPlan}`,
++    item: prUrl,
++  }));
++  const unplanned = issues.filter((issue) => issue.subIssueCount === 0 && !plannedTasks.includes(issue.number)).map(({ number, title, url }) => planFailure({
++    epic,
++    what: `Task #${number} ${quote(title)} is below Epic #${epic}, but the approved plan does not name it`,
++    next: `Take it out with \`${editIssue} ${number} --remove-parent\`, or add #${number} to ${newPlan}`,
++    item: url,
++  }));
++  return [...missing, ...unplanned];
++}
++
++function taskFailures({ landing, prUrl, epicBody, descendants, readError, plannedTasks }) {
+   if (!Number.isInteger(landing?.epic)) return [unreadable('which Epic this landing is for', prUrl)];
+   const { epic, task } = landing;
+   if (readError !== null) return [unreadable(`the sub-issues of #${epic}: ${quote(String(readError))}`, prUrl)];
+@@ -92,9 +125,9 @@ function taskFailures({ landing, prUrl, epicBody, descendants, readError }) {
+   if (!complete) return [unreadable(`the sub-issues of #${epic}: the list is missing, empty or incomplete`, prUrl)];
+   if (typeof epicBody !== 'string') return [unreadable(`the body of #${epic}`, prUrl)];
+   const decisions = readDecisions(epicBody);
+-  return descendants.filter((issue) => issue.number !== task)
+-    .map((issue) => ({ ...issue, url: URL_TEXT.test(issue.url) ? issue.url : prUrl }))
+-    .flatMap((issue) => issueFailures(issue, { epic, decisions }));
++  const issues = descendants.map((issue) => ({ ...issue, url: URL_TEXT.test(issue.url) ? issue.url : prUrl }));
++  const unsettled = issues.filter((issue) => issue.number !== task).flatMap((issue) => issueFailures(issue, { epic, decisions }));
++  return [...unsettled, ...planFailures(issues, { epic, plannedTasks, prUrl })];
+ }
+ 
+ /** The first line in or above the section that holds hidden text or that the squash drops, and whether the section was reached. */
+diff --git a/scripts/gate/landing.test.mjs b/scripts/gate/landing.test.mjs
+index aba1313..81d7de5 100644
+--- a/scripts/gate/landing.test.mjs
++++ b/scripts/gate/landing.test.mjs
+@@ -25,6 +25,7 @@ const evaluate = (facts = {}) => evaluateLanding({
+   descendants: [task(1)],
+   readError: null,
+   template: TEMPLATE,
++  plannedTasks: null,
+   ...facts,
+ });
+ const withBody = (body) => evaluate({ pr: { body } });
+@@ -63,6 +64,38 @@ test('AC1: only an unfinished task blocks a landing', () => {
+   }
+ });
+ 
++const planFailures = (facts) => evaluate(facts).failures.filter(({ kind }) => kind === 'landing-plan-tasks');
++
++test('#571 AC2, AC3: a task on one side only is refused by name, with both ways out', () => {
++  const [missing, ...rest] = planFailures({ plannedTasks: [1, 2] });
++  assert.deepEqual([rest, missing.item], [[], PR_URL]);
++  assert.match(missing.what, /plan .*names #2.* not below Epic #10/);
++  assert.match(missing.next, /token\.mjs exec -- gh issue edit 2 --parent 10`.*take #2 out of docs\/plans\/10\.md through a new plan\/10 PR/);
++  // Closed or open, a task that the plan does not name is an unapproved part of the landing.
++  for (const added of [task(3), open(3)]) {
++    const [unplanned, ...others] = planFailures({ plannedTasks: [1], descendants: [task(1), added] });
++    assert.deepEqual([others, unplanned.item], [[], url(3)]);
++    assert.match(unplanned.what, /#3 `Task 3` is below Epic #10.* does not name it/);
++    assert.match(unplanned.next, /gh issue edit 3 --remove-parent`.*add #3 to docs\/plans\/10\.md through a new plan\/10 PR/);
++  }
++});
++
++test('#571 AC2, AC3: a grouping issue counts by its tasks, whether the plan names it or not', () => {
++  const descendants = [task(4, { subIssueCount: 1 }), task(5)];
++  for (const plannedTasks of [[5], [4, 5], [10, 5]]) assert.deepEqual(evaluate({ plannedTasks, descendants }).failures, [], String(plannedTasks));
++  assert.deepEqual(planFailures({ plannedTasks: [4], descendants }).map(({ item }) => item), [url(5)]);
++});
++
++test('#571 AC4: a plan without a readable task list refuses, and a listed Epic has none', () => {
++  assert.match(planFailures({ plannedTasks: [] })[0].next, /`- #N`.* docs\/plans\/10\.md through a new plan\/10 PR/);
++  for (const plannedTasks of [undefined, '1', ['1'], [null], new Array(1)]) {
++    const [failure] = evaluate({ plannedTasks }).failures;
++    assert.deepEqual([failure.kind, failure.next], ['landing-unreadable', RERUN_STEP]);
++    assert.match(failure.what, /approved plan of #10/);
++  }
++  assert.deepEqual(evaluate({ plannedTasks: null }).failures, []);
++});
++
+ const concludeDropped = (epicBody) => evaluate({ epicBody, descendants: [notPlanned(5)] }).conclusion;
+ 
+ test('AC3: a not-planned task without a reason blocks, and NEXT names the accepted words', () => {
+diff --git a/scripts/gate/read-epic.mjs b/scripts/gate/read-epic.mjs
+index d2958d0..362c3c1 100644
+--- a/scripts/gate/read-epic.mjs
++++ b/scripts/gate/read-epic.mjs
+@@ -10,7 +10,7 @@ const ISSUE_STATES = ['open', 'closed'];
+ const isNumber = (value) => Number.isInteger(value) && value > 0;
+ const isCount = (value) => Number.isInteger(value) && value >= 0;
+ // A fork picks its branch name, so any text passes. A deleted fork has head.repo null, never this repository.
+-const isPull = (pull) => isNumber(pull?.number) && typeof pull.head?.ref === 'string'
++const isPull = (pull) => isNumber(pull?.number) && typeof pull.head?.ref === 'string' && isText(pull.base?.ref)
+   && isNullOr(pull.head.repo, (headRepo) => isText(headRepo?.full_name));
+ 
+ function isIssueUrl(url, { owner, repo }, number) {
+@@ -37,18 +37,21 @@ function requirePulls(pulls) {
+   return pulls;
+ }
+ 
+-const isFrom = (pull, { owner, repo }, ref) => sameLogin(pull.head.repo?.full_name, `${owner}/${repo}`) && pull.head.ref === ref;
++const isPair = (pull, { owner, repo }, [ref, base]) => sameLogin(pull.head.repo?.full_name, `${owner}/${repo}`)
++  && pull.head.ref === ref && pull.base.ref === base;
+ 
++// The branch name alone proves nothing: a PR into any other base lands or plans nothing.
+ function openPairPrs(openPulls, repo, epic) {
++  const pairs = [[`epic/${epic}`, 'main'], [`plan/${epic}`, `epic/${epic}`]];
+   return requirePulls(openPulls)
+-    .filter((pull) => [`epic/${epic}`, `plan/${epic}`].some((ref) => isFrom(pull, repo, ref)))
++    .filter((pull) => pairs.some((pair) => isPair(pull, repo, pair)))
+     .map((pull) => pull.number);
+ }
+ 
+ async function readEpicPlan(client, repo, { epic, config }) {
+-  const { approved, openPlanPr } = await loadEpicPlan(client, repo, epic, { config });
+-  if (typeof approved !== 'boolean' || !isNullOr(openPlanPr, isNumber)) throw new Error('the approved plan has a value of the wrong type');
+-  return { epic, approved, openPlanPr };
++  const { approved, openPlanPr, sequence } = await loadEpicPlan(client, repo, epic, { config });
++  if (typeof approved !== 'boolean' || !isNullOr(openPlanPr, isNumber) || !isList(sequence, isNumber)) throw new Error('the approved plan has a value of the wrong type');
++  return { epic, approved, openPlanPr, sequence };
+ }
+ 
+ export async function readEpicFacts(client, repo, { epic, config, openPulls }) {
+diff --git a/scripts/gate/read-epic.test.mjs b/scripts/gate/read-epic.test.mjs
+index 7f6963e..64d3228 100644
+--- a/scripts/gate/read-epic.test.mjs
++++ b/scripts/gate/read-epic.test.mjs
+@@ -18,11 +18,12 @@ const planFile = ok({ sha: 'blob', encoding: 'base64', content: '' });
+ 
+ const ISSUE = 'GET /repos/o/r/issues/3';
+ const PLANS = 'GET /repos/o/r/pulls?head=o:plan/3&per_page=100&state=all';
++const ACTIVITY = 'GET /repos/o/r/activity?per_page=100&ref=refs/heads/plan/3';
+ const reviewsOf = (number) => `GET /repos/o/r/pulls/${number}/reviews?per_page=100`;
+ const fileAt = (ref) => `GET /repos/o/r/contents/docs%2Fplans%2F3.md?ref=${ref}`;
+ const listOf = (number) => `GET /repos/o/r/issues/${number}/sub_issues?per_page=100`;
+ const read = (routes = {}, options = {}) => readEpicFacts(createFixtureClient({
+-  [ISSUE]: ok(issue(3)), [PLANS]: ok([merged]), [reviewsOf(7)]: ok([approval]), [fileAt(HEAD)]: planFile, [fileAt('epic/3')]: planFile, ...routes,
++  [ISSUE]: ok(issue(3)), [PLANS]: ok([merged]), [ACTIVITY]: ok([{ activity_type: 'push', after: HEAD, timestamp: approval.submitted_at }]), [reviewsOf(7)]: ok([approval]), [fileAt(HEAD)]: planFile, [fileAt('epic/3')]: planFile, ...routes,
+ }), repo, { epic: 3, config, openPulls: [], ...options });
+ const unreadFacts = ({ unread }) => unread.map(({ fact }) => fact);
+ 
+@@ -30,7 +31,7 @@ test('an Epic is read in full, a fork head never counts, and a listed Epic needs
+   const openPulls = [pull(8), pull(9, { head: head('epic/3'), base: { ref: 'main' } }), pull(10, { head: head('plan/3', 'x/r') }),
+     pull(11, { head: head('epic/3', null) }), pull(12, { head: head('\u2800', 'x/r') })];
+   assert.deepEqual(await read({}, { openPulls }), { epicState: 'open', epicBody: 'Body',
+-    epicPlan: { epic: 3, approved: true, openPlanPr: null }, openEpicPrs: [8, 9], unread: [] });
++    epicPlan: { epic: 3, approved: true, openPlanPr: null, sequence: [] }, openEpicPrs: [8, 9], unread: [] });
+   assert.equal((await read({ [ISSUE]: ok(issue(3, { state: 'closed', body: null })) })).epicBody, '');
+   const listed = await read({ [PLANS]: undefined }, { config: { ...config, legacyEpics: [3] } });
+   assert.deepEqual([listed.epicPlan, listed.unread], [null, []]);
+@@ -38,9 +39,25 @@ test('an Epic is read in full, a fork head never counts, and a listed Epic needs
+ 
+ test('the plan facts come from the shared plan reader, also when the list of open PRs is unread', async () => {
+   const unapproved = await read({ [reviewsOf(7)]: ok([]) });
+-  assert.deepEqual([unapproved.epicPlan, unapproved.unread], [{ epic: 3, approved: false, openPlanPr: null }, []]);
++  assert.deepEqual([unapproved.epicPlan, unapproved.unread], [{ epic: 3, approved: false, openPlanPr: null, sequence: [] }, []]);
+   const open = await read({ [PLANS]: ok([pull(9)]), [reviewsOf(9)]: ok([]) }, { openPulls: undefined });
+-  assert.deepEqual([open.epicPlan, unreadFacts(open)], [{ epic: 3, approved: false, openPlanPr: 9 }, ['openEpicPrs']]);
++  assert.deepEqual([open.epicPlan, unreadFacts(open)], [{ epic: 3, approved: false, openPlanPr: 9, sequence: [] }, ['openEpicPrs']]);
++});
++
++test('#571 AC1: only epic/3 into main and plan/3 into epic/3 count as the open PR of the Epic', async () => {
++  const [landing, plan] = [pull(8, { head: head('epic/3'), base: { ref: 'main' } }), pull(9)];
++  const openOf = async (...openPulls) => (await read({}, { openPulls })).openEpicPrs;
++  assert.deepEqual(await openOf(landing, plan), [8, 9]);
++  for (const base of ['unrelated', 'epic/3', 'epic/4']) assert.deepEqual(await openOf({ ...landing, base: { ref: base } }), [], base);
++  for (const base of ['main', 'epic/4']) assert.deepEqual(await openOf({ ...plan, base: { ref: base } }), [], base);
++  for (const base of [undefined, null, {}, { ref: '' }]) {
++    assert.deepEqual(unreadFacts(await read({}, { openPulls: [landing, { ...plan, base }] })), ['openEpicPrs']);
++  }
++});
++
++test('#571 AC2: the task numbers of the approved plan are read', async () => {
++  const file = ok({ sha: 'blob', encoding: 'base64', content: Buffer.from('- #5 a\n- #6 b\n').toString('base64') });
++  assert.deepEqual((await read({ [fileAt(HEAD)]: file, [fileAt('epic/3')]: file })).epicPlan.sequence, [5, 6]);
+ });
+ 
+ test('one failed read leaves its own facts null and names them, and the rest is still read', async () => {
+diff --git a/scripts/gate/requirements.mjs b/scripts/gate/requirements.mjs
+index a3ed49f..d07bffb 100644
+--- a/scripts/gate/requirements.mjs
++++ b/scripts/gate/requirements.mjs
+@@ -10,6 +10,7 @@ import { CODE, SEEN, viewLines } from './visibility.mjs';
+ const DEPENDABOT = 'dependabot[bot]';
+ const EPIC_BASE = /^epic\/([1-9]\d*)$/;
+ const PLAN_FOLDER = 'docs/plans/';
++const PLAN_FILE = /^docs\/plans\/([1-9]\d*)\.md$/;
+ const PLAN_WRITERS = ['plan', 'sync'];
+ const KINDS = ['main', 'dependabot', 'release', 'child'];
+ const REVIEWED_KINDS = ['main', 'dependabot'];
+@@ -60,16 +61,26 @@ function writesPlans({ pair, pr }) {
+   return PLAN_WRITERS.some((writer) => pair?.kind === writer && pr.headRef === `${writer}/${epicOf(pr.baseRef)}`);
+ }
+ 
++/** Returns the plan files among the changed files that this PR may not change, or null when it may change them all. */
++function planGuard({ kind, pair, pr }) {
++  if (kind === 'child') return writesPlans({ pair, pr }) ? null : (files) => files.flatMap(namesOf).filter((name) => name.startsWith(PLAN_FOLDER));
++  // A landing brings the plan of its Epic. docs/plans/README.md is no plan, so a task may edit it on main.
++  if (kind !== 'main' || EPIC_BASE.test(pr.headRef)) return null;
++  // The exact revert of a landing removes its plan file; the path is protected, so the owner still approves it.
++  return (files) => files.filter((file) => file.status !== 'removed').flatMap(namesOf).filter((name) => PLAN_FILE.test(name));
++}
++
+ function planProblems({ kind, pair, pr, files }) {
+-  if (kind !== 'child' || writesPlans({ pair, pr })) return [];
++  const barredPlans = planGuard({ kind, pair, pr });
++  if (barredPlans === null) return [];
+   if (!isList(files, isChangedFile)) {
+     return [{ kind: 'base-unread', what: 'The changed files could not be read', why: 'Gate never passes on missing evidence.', next: RERUN_STEP }];
+   }
+-  return files.flatMap(namesOf).filter((name) => name.startsWith(PLAN_FOLDER)).map((name) => ({
++  return barredPlans(files).map((name) => ({
+     kind: 'base-plan',
+-    what: `A PR into an epic branch changes plan file ${quote(name)}`,
++    what: `A PR into ${quote(pr.baseRef)} changes plan file ${quote(name)}`,
+     why: 'Only plan/E edits a plan file, and sync/E brings it from main.',
+-    next: `Restore that file as ${quote(pr.baseRef)} has it and push, or change the plan through ${quote(`plan/${epicOf(pr.baseRef)}`)}.`,
++    next: `Restore that file as ${quote(pr.baseRef)} has it and push, or change the plan through ${quote(`plan/${epicOf(pr.baseRef) ?? PLAN_FILE.exec(name)[1]}`)}.`,
+   }));
+ }
+ 
+diff --git a/scripts/gate/requirements.test.mjs b/scripts/gate/requirements.test.mjs
+index a431ca7..b9a3819 100644
+--- a/scripts/gate/requirements.test.mjs
++++ b/scripts/gate/requirements.test.mjs
+@@ -86,6 +86,25 @@ test('a PR into an epic branch may change a plan file only as plan/E or sync/E o
+   for (const files of [undefined, [{}]]) assert.partialDeepStrictEqual(base({ files }).failures[0], { kind: 'base-unread', next: RERUN_STEP });
+ });
+ 
++test('#571 AC7: a task PR into main changes no plan file; a landing carries one, and the README is none', () => {
++  const into = (headRef, files) => base({ kind: 'main', pr: { number: 7, headRef, baseRef: 'main' }, files });
++  for (const changed of [file('docs/plans/3.md'), file('notes.md', 'docs/plans/3.md')]) {
++    const [failure, ...rest] = into('issue/5', [changed]).failures;
++    assert.deepEqual([rest, failure.kind], [[], 'base-plan']);
++    assert.match(failure.next, /Restore that file as `main` has it .* through `plan\/3`/);
++    assert.equal(into('epic/3', [changed]).conclusion, 'pass');
++  }
++  assert.equal(into('issue/5', [file('docs/plans/README.md')]).conclusion, 'pass');
++  // The exact revert of a landing removes its plan file. A child removes none.
++  const withStatus = (status, previousFilename = null) => [{ ...file('docs/plans/3.md', previousFilename), status }];
++  assert.equal(into('issue/5', withStatus('removed')).conclusion, 'pass');
++  for (const changed of [withStatus('added'), withStatus('modified'), withStatus('renamed', 'notes.md'), [{ ...file('notes.md', 'docs/plans/3.md'), status: 'renamed' }]]) {
++    assert.deepEqual(into('issue/5', changed).failures.map(({ kind }) => kind), ['base-plan'], JSON.stringify(changed));
++  }
++  assert.equal(base({ files: withStatus('removed') }).failures[0].kind, 'base-plan');
++  assert.equal(into('issue/5', undefined).failures[0].kind, 'base-unread');
++});
++
+ const needed = (change = {}, settings = config) => neededApprovals({
+   kind: 'main', pair: null, landing: null, files: [file('src/a.js')], changedFiles: 1, commitAuthors: [agent], updateType: undefined, codeowners, ...change,
+ }, settings);
+diff --git a/scripts/human/inbox.test.mjs b/scripts/human/inbox.test.mjs
+index 352d687..61a1f33 100644
+--- a/scripts/human/inbox.test.mjs
++++ b/scripts/human/inbox.test.mjs
+@@ -490,7 +490,8 @@ test('#413 AC4: a claimed issue with a type conflict is shown with the reason an
+ test('#398 AC5: an unlisted Epic is listed with its plan step, a listed one by its label, and no other section changes', async () => {
+   const ok = (data) => ({ status: 200, data });
+   const epic = (number, names = []) => issue(number, { type: { name: 'Epic' }, labels: names.map((name) => ({ name })) });
+-  const plan = (number, merged_at) => pull(number, { state: merged_at ? 'closed' : 'open', merged_at, base: { ref: 'epic/70' }, head: { ...pull(number).head, ref: 'plan/70' } });
++  const shaOf = (number) => `${number}`.padStart(40, '0');
++  const plan = (number, merged_at) => pull(number, { state: merged_at ? 'closed' : 'open', merged_at, base: { ref: 'epic/70' }, head: { ...pull(number).head, sha: shaOf(number), ref: 'plan/70' } });
+   const file = (ref, text) => ({ [`GET ${BASE}/contents/docs%2Fplans%2F70.md?ref=${ref}`]: ok({ sha: text, encoding: 'base64', content: Buffer.from(text).toString('base64') }) });
+   const [approved, open] = [plan(90, LONG_AGO), plan(91, null)];
+   const cases = [[[], /^open a plan\/70 PR/], [[open], /^the owner approves .*#91/], [[approved], null], [[approved, open], /^the owner approves .*#91/]];
+@@ -500,8 +501,9 @@ test('#398 AC5: an unlisted Epic is listed with its plan step, a listed one by i
+       [`GET ${BASE}/issues/10/timeline?per_page=100`]: ok([]),
+       [`GET ${BASE}/issues/11/timeline?per_page=100`]: ok([{ event: 'labeled', label: { name: 'accepted' }, actor: { login: OWNER }, created_at: LONG_AGO }]),
+       [`GET ${BASE}/pulls?head=wimdotgg:plan/70&per_page=100&state=all`]: ok(pulls),
+-      [`GET ${BASE}/pulls/90/reviews?per_page=100`]: ok([{ state: 'APPROVED', commit_id: 'head90', submitted_at: LONG_AGO, user: { login: OWNER } }]),
+-      [`GET ${BASE}/pulls/91/reviews?per_page=100`]: ok([]), ...file('epic/70', '- a\n- b'), ...file('head90', '- a\n- b'), ...file('head91', '- b\n- a'),
++      [`GET ${BASE}/pulls/90/reviews?per_page=100`]: ok([{ state: 'APPROVED', commit_id: shaOf(90), submitted_at: LONG_AGO, user: { login: OWNER } }]),
++      [`GET ${BASE}/activity?per_page=100&ref=refs/heads/plan/70`]: ok([{ activity_type: 'push', after: shaOf(90), timestamp: LONG_AGO }]),
++      [`GET ${BASE}/pulls/91/reviews?per_page=100`]: ok([]), ...file('epic/70', '- a\n- b'), ...file(shaOf(90), '- a\n- b'), ...file(shaOf(91), '- b\n- a'),
+     }));
+     assert.deepEqual(items.map(({ title }) => title), ['#10 issue 10', ...(step ? ['#70 issue 70'] : [])]);
+     assert.equal(items[0].detail, undefined);
+diff --git a/scripts/lib/epic-plan.mjs b/scripts/lib/epic-plan.mjs
+index 28c3386..bf68491 100644
+--- a/scripts/lib/epic-plan.mjs
++++ b/scripts/lib/epic-plan.mjs
+@@ -1,4 +1,5 @@
+ // The owner's approval of an Epic's plan, read from its plan/E PRs.
++import { commitsInView, readActivity } from './approval-view.mjs';
+ import { GitHubError, apiPath } from './github.mjs';
+ import { isOrderOnlyChange, planSequence } from './plan-text.mjs';
+ import { sameLogin } from './trust.mjs';
+@@ -16,13 +17,36 @@ function readTime(value, pull) {
+   return time;
+ }
+ 
+-async function isPlanApproved({ client, repoRef, config }, pull) {
++/** The commits that arrived on the plan branch up to the merge. Later activity is ignored: a new version may reuse the branch, and it cannot change the merged PR. */
++async function readPlanArrivals({ client, repoRef, epic }, pull) {
++  const end = pull.merged_at ? readTime(pull.merged_at, pull) : Infinity;
++  const arrivals = (await readActivity(client, repoRef, `plan/${epic}`)).filter((entry) => entry.activity_type !== 'branch_deletion')
++    .map(({ after, timestamp }) => ({ after, time: Date.parse(timestamp) })).filter(({ time }) => time <= end);
++  const newest = Math.max(...arrivals.map(({ time }) => time));
++  const endsAtHead = arrivals.length > 0 && arrivals.every(({ after, time }) => time < newest || after === pull.head.sha);
++  if (!endsAtHead) throw new GitHubError(`the branch activity of plan PR #${pull.number} does not end at its head; rerun`);
++  return arrivals;
++}
++
++/** GitHub moves the commit_id of an approval with a push, so every version the owner can have read has to be the one at the head. */
++async function coversHead(source, pull, approvals) {
++  const arrivals = await readPlanArrivals(source, pull);
++  const views = approvals.map((review) => commitsInView({ commitId: review.commit_id, submittedAt: review.submitted_at }, arrivals));
++  if (views.includes(null)) return false;
++  const earlier = [...new Set(views.flat())].filter((sha) => sha !== pull.head.sha);
++  if (earlier.length === 0) return true;
++  const files = await Promise.all([pull.head.sha, ...earlier].map((sha) => readPlanFile(source, sha)));
++  return files.every(({ sha }) => sha !== null && sha === files[0].sha);
++}
++
++async function isPlanApproved(source, pull) {
++  const { client, repoRef, config } = source;
+   const reviews = await client.paginate(apiPath(`${REPO_PATH}/pulls/{number}/reviews`, { ...repoRef, number: pull.number }));
+   const decisions = reviews.filter(({ state, user }) => DECIDING_REVIEWS.includes(state) && sameLogin(user?.login, config.accounts.owner));
+   const newest = Math.max(...decisions.map((review) => readTime(review.submitted_at, pull)));
+   // Decisions made at the same time cannot be ordered, so each of them has to approve.
+-  return decisions.length > 0 && decisions.filter((review) => readTime(review.submitted_at, pull) === newest)
+-    .every((review) => review.state === 'APPROVED' && review.commit_id === pull.head.sha);
++  const deciding = decisions.filter((review) => readTime(review.submitted_at, pull) === newest);
++  return deciding.length > 0 && deciding.every((review) => review.state === 'APPROVED') && coversHead(source, pull, deciding);
+ }
+ 
+ async function readPlanFile({ client, repoRef, epic }, ref) {
+diff --git a/scripts/lib/epic-plan.test.mjs b/scripts/lib/epic-plan.test.mjs
+index 6d8290d..b23ed8b 100644
+--- a/scripts/lib/epic-plan.test.mjs
++++ b/scripts/lib/epic-plan.test.mjs
+@@ -8,22 +8,26 @@ const found = (data) => ({ status: 200, data });
+ const missing = { status: 404, data: {} };
+ const PLAN = '- #12 a\n- #11 b\n';
+ const NEW_PLAN = /^open a plan\/1 PR into epic\/1 that adds docs\/plans\/1\.md, then the owner approves it and it merges$/;
+-const [JAN2, JAN3] = ['2026-01-02T00:00:00Z', '2026-01-03T00:00:00Z'];
++const [JAN1, JAN2, JAN3] = ['2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', '2026-01-03T00:00:00Z'];
++const shaOf = (name) => name.replace(/^h/, '').padStart(40, '0');
+ const planPull = (number, extra = {}) => ({
+-  number, state: 'closed', draft: false, merged_at: JAN2, base: { ref: 'epic/1' }, head: { ref: 'plan/1', sha: `h${number}`, repo: { full_name: 'acme/app' } }, ...extra,
++  number, state: 'closed', draft: false, merged_at: JAN2, base: { ref: 'epic/1' }, head: { ref: 'plan/1', sha: shaOf(`h${number}`), repo: { full_name: 'acme/app' } }, ...extra,
+ });
+ const openPlan = (number, extra = {}) => planPull(number, { state: 'open', merged_at: null, ...extra });
+-const review = (state, extra = {}) => ({ state, commit_id: 'h70', submitted_at: JAN2, user: { login: 'owner1' }, ...extra });
+-const contentsKey = (ref) => `GET ${REPO}/contents/docs%2Fplans%2F1.md?ref=${ref}`;
++const review = (state, extra = {}) => ({ state, commit_id: shaOf('h70'), submitted_at: JAN2, user: { login: 'owner1' }, ...extra });
++const contentsKey = (ref) => `GET ${REPO}/contents/docs%2Fplans%2F1.md?ref=${ref.startsWith('h') ? shaOf(ref) : ref}`;
++const ACTIVITY = `GET ${REPO}/activity?per_page=100&ref=refs/heads/plan/1`;
++const arrival = (name, timestamp) => ({ activity_type: 'push', after: shaOf(name), timestamp });
+ const planFile = (text) => found({ sha: `blob:${text}`, encoding: 'base64', content: Buffer.from(text).toString('base64') });
+ 
+-// By default PR #70 is merged and approved, and its file is the one on epic/1.
+-function planRoutes({ pulls = [planPull(70)], reviews = [review('APPROVED')], files = {} } = {}) {
++// By default PR #70 is merged and approved, and its file is the one on epic/1. PR #71 reuses the branch after the merge.
++function planRoutes({ pulls = [planPull(70)], reviews = [review('APPROVED')], files = {}, arrivals = [arrival('h70', JAN1), ...(pulls.length > 1 ? [arrival('h71', JAN3)] : [])] } = {}) {
+   const texts = { h70: PLAN, 'epic/1': PLAN, ...files };
+   return {
++    [ACTIVITY]: found(arrivals),
+     [`GET ${REPO}/pulls?head=acme:plan/1&per_page=100&state=all`]: found(pulls),
+     ...Object.fromEntries(pulls.map(({ number }) => [`GET ${REPO}/pulls/${number}/reviews?per_page=100`, found(number === 70 ? reviews : [])])),
+-    ...Object.fromEntries(['h70', 'h71', 'epic/1'].map((ref) => [contentsKey(ref), texts[ref] ? planFile(texts[ref]) : missing])),
++    ...Object.fromEntries(['h60', 'h70', 'h71', 'epic/1'].map((ref) => [contentsKey(ref), texts[ref] ? planFile(texts[ref]) : missing])),
+   };
+ }
+ const readPlan = (routes) => loadEpicPlan(createFixtureClient(routes), { owner: 'acme', repo: 'app' }, 1, { config: { accounts: { owner: 'Owner1' } } });
+@@ -63,6 +67,18 @@ for (const [name, world, approved, openPlanPr, next, reviewStep = null] of PLAN_
+   });
+ }
+ 
++test('#571 AC8: an approval that GitHub moved counts only when every version in view is the plan at the head', async () => {
++  // Approved on h60 at JAN2; h70 came an hour later, and the PR was merged on JAN3.
++  const moved = [arrival('h60', JAN1), arrival('h70', '2026-01-02T01:00:00Z')];
++  const isApproved = async (text, arrivals = moved) => (await readPlan(planRoutes({ pulls: [planPull(70, { merged_at: JAN3 })], files: { h60: text }, arrivals }))).approved;
++  assert.equal(await isApproved(PLAN), true);
++  for (const text of ['- #12 a\n', undefined]) assert.equal(await isApproved(text), false);
++  // The activity does not say what was on the branch at the approval.
++  assert.equal(await isApproved(PLAN, moved.slice(1)), false);
++  for (const arrivals of [[], moved.slice(0, 1), [{ after: 'x' }]]) await assert.rejects(isApproved(PLAN, arrivals));
++  await assert.rejects(readPlan({ ...planRoutes(), [ACTIVITY]: undefined }));
++});
++
+ test('#398 AC1: a failed or unreadable plan read throws', async () => {
+   const unreadable = [planRoutes({ reviews: [review('APPROVED', { submitted_at: null })] }), planRoutes({ pulls: [planPull(70, { merged_at: 'x' })] }), planRoutes({ pulls: [planPull(70), planPull(69, { merged_at: 'x' })] }),
+     { ...planRoutes(), [contentsKey('epic/1')]: { ...missing, status: 500 } }, { ...planRoutes(), [contentsKey('h70')]: found({ sha: 'a', encoding: 'none' }) }];

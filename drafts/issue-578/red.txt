@@ -1,0 +1,7 @@
+#564 AC5 a project that keeps its own epic ruleset is not told that a later update writes it
+#564 AC5 run holds back an epic ruleset that requires Gate when the project has a main ruleset of another shape
+#564 AC5 run holds back an epic ruleset that requires Gate when the project has an unreadable main ruleset
+#564 AC5 run holds back an epic ruleset that requires Gate when the project has no main ruleset file
+#564 AC5 run holds back an epic ruleset that requires Gate when the project requires the old checks and has an epic ruleset
+#564 AC6 the wizard, docs/setup.md and the skill give a new organization one order and keep the release key
+AC3 admin-secrets sends each key only on stdin; argv, output and setup-state.json never hold it

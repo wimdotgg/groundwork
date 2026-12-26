@@ -1,0 +1,14 @@
+#570 AC1 to AC3: a commit not proven to be Dependabot's makes its PR an ordinary one
+#570 AC2, AC5: a minor Dependabot PR passes with a review and no footer, also under a clean base update
+#570 AC4: a PR of the release App counts only as a release PR into main
+#570 AC4: the release App is exempt only for a release branch of this repository into main
+#570 AC7: a commit that names Dependabot without its signature or push gives no enqueue line
+#570 AC8: no-issue exempts a PR in the old check only, and NEXT gives the command that creates the issue
+#570: a bot PR is exempt only with proven commits, a release PR only as one
+#570: only a commit that GitHub verified and Dependabot pushed is its own, into main and into epic/334
+AC4: every error form reaches its own kind and repair
+AC4: shared trailer evidence controls the queue and armed PRs cause no commits read
+a Dependabot PR is refused unless its base is main
+end-to-end: a commit that only carries Dependabot's noreply email -> exemption refused, fail
+foreign commits are named, real majors avoid exemption refusal, and valid Chore issues decide
+the author, head, head repository and base tell the kind of a PR

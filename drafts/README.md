@@ -1,28 +1,46 @@
 # Drafts and records of epic #334
 
-> **Update 2026-12-26.** The hold is lifted. The section "Newer drafts" is current; everything after it describes the state of 2026-12-25 and is history, except how to fetch a folder.
+**Start with [RESUME.md](RESUME.md).** The work is paused by the owner since 2026-12-26; only the owner lifts the pause.
 
-## Newer drafts, 2026-12-26
+This branch keeps drafts, handovers and records of [epic #334](https://github.com/wimdotgg/groundwork/issues/334). It is never merged and has no PR. Only `drafts/` differs from its first commit. Delete it after #440. Live issues and the live `epic/334` win over every file here.
 
-| Folder | Task | State |
+## Live folders
+
+| Folder | Task | State on 2026-12-26 |
 |---|---|---|
-| `issue-388` | #388 Gate workflows | Reviewed; waits for #380 and #381 |
-| `issue-392` | #392 keeper setup and shadow sweep | Reviewed; waits for #388 |
-| `issue-393` | #393 missing results, #559 inbox | Reviewed; wait for #392 |
-| `issue-395` | #395 rulesets, drill edits for #396, owner steps for #389 and #396 | Newest version; review not recorded |
-| `issue-564` | #564 Gate rules only where Gate works | First half, not reviewed |
-| `issue-415` | #550, #558, #563, #552, and the contract for #415 | #550 reviewed, the others in review |
-| `issue-380/by-hand` | #380 and #381 after the owner's approvals | Checked list, run by hand |
+| `handover/` | one file per line of work | current |
+| `shared/` | rules, decisions, open points, owner steps | current, except the files its README calls history |
+| `issue-388` | Gate workflows | reviewed |
+| `issue-390` | closing stage 4A | review done, PR not written |
+| `issue-392` | keeper setup, shadow sweep | reviewed, two small changes not read |
+| `issue-393`, `issue-559` | missing results; inbox | reviewed; #559 needs a rebuild |
+| `issue-395` | rulesets | reviewed |
+| `issue-399` | Gate in the kit | reviewed |
+| `issue-404` | sweep finishes work | contract only |
+| `issue-552` | install: command and preview | reviewed, one conflict |
+| `issue-576`, `issue-415` | install: commit; push and PR | review failed, not repaired |
+| `issue-564`, `issue-578` | Gate rules in projects | reviewed; last change of #564 not read |
+| `issue-570` | bot PRs | reviewed |
+| `issue-571` | Epic facts | not reviewed |
+| `issue-572`, `issue-575` | wrong refusals; next steps | no code, facts collected |
 
-The five Gate patches (#388, #392, #393, #559, #395) apply one after another, and so do #550, #558, #563 and #552; each README names its base. No suite has run on that base. A task still needs its claim, a full test run and a review of its final code, and the live issue wins.
+In each: `README.md` first; `criteria.md` is a copy of the live issue's criteria from 2026-12-26 about 10:00Z.
 
-**Merged since 2026-12-25, their folders are history:** `issue-379`, `issue-382`, `issue-383`, `issue-384`, `issue-385`, `issue-387`, `issue-410`, `issue-421`, `issue-424`, `issue-481`, `issue-484`, `issue-485` and `gate-series`.
+## History, because the task has merged
 
-Decisions made for the owner: `shared/decisions-for-the-owner.md` (D-1 to D-42) and `shared/decisions-for-the-owner-2.md` (D-43 to D-95).
+`issue-379`, `issue-380`, `issue-381`, `issue-382`, `issue-383`, `issue-384`, `issue-385`, `issue-387`, `issue-410`, `issue-421`, `issue-424`, `issue-481`, `issue-484`, `issue-485` and `gate-series`. The drafts of #550, #558 and #563 were in `issue-415` and are taken out, because they have merged.
 
-Changed copies: a note on top of the READMEs of #392, #393 and #395, and session ids in `issue-388/pr-text.md` became `{{SESSION_ID}}`. Test logs, delegation packets and machine paths were left out.
+## How the files got here
 
-# State of 2026-12-25
+Copied from the working folders of the paused threads by shell and committed as the agent App (D-40, D-91, ADR-74). Patches are byte for byte the originals; `issue-570/570.diff` is the same patch without its mail header. In other files session ids became `{{SESSION_ID}}` and folders of the first computer `<worktree>`. `red.txt` files hold the names of the failing tests, taken from longer logs. Left out: logs, scratch clones, ledgers, delegation packets, copies of GitHub data.
+
+`SHA256SUMS` lists every file. Check with `(cd .artifacts/drafts && sha256sum -c --quiet SHA256SUMS)`. `.gitattributes` keeps every line ending; `git apply` needs that.
+
+---
+
+# History: state of 2026-12-25
+
+> Everything below is history. "On hold", "newest" and "waits" there speak of that day.
 
 This branch keeps drafts, evidence and records of [epic #334](https://github.com/wimdotgg/groundwork/issues/334) while its work is on hold. It starts at `epic/334` badcc5828bd87e091c7dfa7db99a4c73d2c54a61. It is never merged, has no PR, and only `drafts/` differs from that commit. Delete it after #440.
 

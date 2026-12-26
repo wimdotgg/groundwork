@@ -1,0 +1,3 @@
+{ changed: 84, skipped: [], notices: undefined, gate: false }
+scripts/agent/review-queue.mjs exit 1 "scripts/gate/ is missing: an old scripts/kit-update.mjs ran the last update. Revert that update, copy scripts/kit-update.mjs from the new tag, commit it, then run the update again\n"
+recovered: gate true version v0.12.0

@@ -1,0 +1,6 @@
+#415 AC3 a pushed commit that somebody imitated, an amended pull request and one opened by a person refuse, without labels
+#552 AC6: install refuses in a project, checks its options, and runs itself through the wrapper with an absolute clone path
+#576 AC4 a folder in the place of our worktree that git does not know refuses and stays
+#576 AC4 the planned files under another title, name or address are not our commit
+install --write
+install commit

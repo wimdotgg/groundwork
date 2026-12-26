@@ -1,0 +1,12 @@
+#399 AC4 an update brings the Gate workflows unchanged but for pins, and says where the owner switches Gate on
+#399 AC5 AC6 after the cutover only the files the kit dropped go, each with a line, and a rerun changes nothing
+#399 AC5 a kit deletion is refused before any write with a Chore closed as not planned
+#399 AC5 a kit deletion is refused before any write with a pull request in place of the Chore
+#399 AC5 a kit deletion is refused before any write with a record that names no issue
+#399 AC5 a kit deletion is refused before any write with an open Chore
+#399 AC5 a kit deletion is refused before any write without a record
+#399 AC5 a kit deletion is refused before any write without the flag
+#399 AC5 an update without a kit deletion needs neither the flag nor a record
+#399 AC8 after an update with the updater of v0.11.1 each script that needs Gate stops with one line
+KIT_PATHS match the kit and never the project, stub or deploy paths
+#399: a project declares environment main, and its keeper values are due once GATE_MODE is set

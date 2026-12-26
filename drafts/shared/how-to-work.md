@@ -1,0 +1,71 @@
+# How threads work on epic #334
+
+Merged on 2026-12-26 from the coordinating session's working rules. `AGENTS.md` and the spec win over this file. The order a thread gets from the coordinating session (the overseer) wins over this file.
+
+## The owner's words that bind every thread
+- "Work fast. Use fast mode for your own orchestrate session and start every thread with "$orchestrate default fast", with "$loop delivery" per task. We have usage to spare, so run as many threads side by side as the work allows, and prepare the next tasks as drafts while the repository's 4 claims are taken. Continue the saved drafts instead of starting over. Tests, reviews and checks are never skipped for speed, and a reviewer is from another vendor than the writer."
+- "Work without me as far as you can. All decisions are yours until the epic closes, within the limits the epic's Decisions name; record each one for the summary at the end. When something seems to need me, first try to prove it in a sandbox (the drill repository, a scratch clone, a fixture), or use the council skill to reach the decision." ("Yours" is the overseer: a thread sends it the question with a recommendation and goes on with what does not depend on it.)
+- "Never use my login or work around a rule."
+- "If a text contradicts a newer decision, live GitHub or the code, trust those, correct the text and go on."
+- For PRs into `epic/334` the owner chose: "Task PRs merge on green checks, without asking you", with "push allowed after every commit".
+
+That covers claim, commits, pushes to `issue/N`, the PR and its comments, the merge into `epic/334` and closing the task. It does not cover `main`, labels reserved for the owner, settings or rulesets, other issues or PRs, or the owner's login. If GitHub refuses something, report it; do not work around it.
+
+## Pause
+The owner paused the work on 2026-12-26. Nothing is claimed, built, reviewed or merged until the owner lifts it. A session that only reads this file has not been told to go on.
+
+## Reading
+Read your handover file, the live issue, the draft folder, then the spec clauses the issue names. Do not read #334's comments, stage issues, closed tasks or old threads unless a decision needs them.
+
+## Claiming and drafting
+- At most 4 claimed tasks at a time in the repository. A task that only waits for the owner does not count. Claim when the overseer sends `CLAIM N`.
+- Without a claim, work in a scratch checkout of `origin/epic/334` under your own `.artifacts/`. Everything on GitHub needs the claim. The edit guard blocks tracked files before it.
+- Session id: your own harness session id, read again after every restart. Never copy one from a draft or handover.
+- Use the scripts of a worktree that is up to date with `epic/334`.
+- A task runs early: mentions of `main`, of a stage gate or of an open earlier task in its body are stage order only, unless the order says otherwise.
+- No new task and no cut without asking: all open stages are full (12 sub-issues each), and #336, #337 and #338 have no place left.
+
+## Building
+- Base and target are `epic/334`. Merge it in, never rebase.
+- At least two commits: the failing tests, then the change. Show the failing run in the PR.
+- No test is deleted or weakened. Lines that quote suppression names (`eslint-disable` and similar) stay as they are, or `test-integrity` fails.
+- At most 400 changed lines and 20 files per PR.
+- Touch only the files in Touches. If you need more, change Touches and run `plan-lint` once.
+- A spec sentence your change makes wrong and that is not in your Touches goes as a dated note into #408.
+
+## Tests
+- Full suite: every file matched by `scripts/**/*.test.mjs`, on the final code. Split it into at most 2 groups that together cover all files (48 or more files), and run them side by side. All threads share 8 processors.
+- If a test fails, run it alone before you trust the failure. The same test failing twice for no reason gets a `flaky` issue.
+- `bootstrap-tree.test.mjs` needs `sh`: put Git's `usr/bin` on PATH.
+- Never stop a `node --test` process without checking whose it is.
+
+## Reviews
+- Another vendor than the writer reads every line. In practice: Claude writes, Kimi reviews. Mixed writers: each file is read by a vendor that did not write it.
+- At most 3 rounds. A fourth needs the overseer.
+- A review counts for the code it read. What changed after it is read again, even when it is small.
+- Kimi has 4 places for all threads. Take the place (lease) first, then start the reviewer, and release it when the reviewer is done. A review that a merge waits for goes before a review of a draft.
+- Gemini is off until 2026-12-27T08:40Z. Do not try it before: one attempt pauses reviews for your whole orchestrate session.
+- A model pool that is only ahead of its pace may be forced for up to an hour while it is under 80% of its week (D-32). A provider's own limit stays a limit.
+- If no place is free, write documents, records and small fixtures yourself; another vendor still reads them (ADR-69). Do not go over the caps and do not cancel another thread's lease.
+- `!` commands belong to the user.
+
+## PR and merge
+- Finish body, evidence and checkpoint before you mark the PR ready. No closing words beside other issue numbers. Check the author of every commit before a push.
+- Each merge makes every other PR outdated. So one at a time: before "ready" and again before the merge, list the open PRs into `epic/334` that are not drafts. If another one is ready, wait for it; the lower number goes first. If it is red or has not moved for 20 minutes, tell the overseer and go on.
+- Merge with the chained command in `AGENTS.md` ("Commands"). Do not close the issue by hand.
+- `protected-labels` ends in `startup_failure` on every PR until #389 and is not required.
+- Keep words that start with `+`, and any mention of `main`, out of push commands; a deny rule matches them.
+- No session pushes to, enqueues or merges a Dependabot PR, #333 included, until #426 has landed (D-98).
+- Do not run `apply-settings` on `groundwork` before #426: `main` does not know the ruleset `epic-branches` and would delete it.
+
+## Reports
+- To the overseer: `CHECKPOINT` when a draft is reviewed and tested, `QUESTION` with a recommendation, `BLOCKED`, and `FINAL` with `Outcome:` (done or failed), `Review:` (vendor, pass or fail, note) and `Usage:`. No round to agree on the order first: speak up only when you see a conflict.
+- Name in `FINAL` the decisions you took, texts you corrected and what a later task must know.
+- Record decisions as made by the coordinating session, not as answers from the owner. Do not raise `needs-decision` yourself.
+
+## Context and outages
+- A thread that reaches its context limit stops without a message. Keep `.artifacts/handover.md` current: after each merge, before each long step, with every report. At most 60 lines: state, paths, reviews, what is left, decisions.
+- Write logs to files and read only the lines you need.
+- After two or three tasks, or when the context is long (about 600 items), report `CONTEXT <order>: handover ready` and stop at a safe point. The overseer restarts the thread from that file, at the latest at about 800 items.
+- A network failure also stops a thread without a message. The overseer looks at every running thread about every 30 minutes.
+- A connect timeout is not a failed step: retry after a few minutes, up to three times.

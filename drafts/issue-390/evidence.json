@@ -1,0 +1,309 @@
+[
+ {
+  "issue": 382,
+  "pr": 512,
+  "merge": "edfb7dbf1d7547d091a31542ba5b5581f1eba2c6",
+  "mergedAt": "2026-12-26T00:35:23Z",
+  "size": "379/14",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): add Gate contract, compatible config and legacyEpics (S4A-1)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51871435629/job/160369542325",
+  "bad": []
+ },
+ {
+  "issue": 383,
+  "pr": 515,
+  "merge": "17387272daf2258b73403e0a8ddc5ff04704328f",
+  "mergedAt": "2026-12-26T00:48:37Z",
+  "size": "399/4",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): add Gate guidance writer and result aggregation (S4A-2)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51873024943/job/160374689017",
+  "bad": [
+   "PR metadata:FAILURE",
+   "PR metadata:CANCELLED"
+  ]
+ },
+ {
+  "issue": 384,
+  "pr": 525,
+  "merge": "f3c404213c4a579c15b0c118cc03a5b026f4236d",
+  "mergedAt": "2026-12-26T01:23:24Z",
+  "size": "394/3",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): migrate metadata rules into Gate (S4A-3)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51876860916/job/160386987346",
+  "bad": [
+   "PR metadata:CANCELLED",
+   "scripts:CANCELLED",
+   "Check:FAILURE"
+  ]
+ },
+ {
+  "issue": 385,
+  "pr": 519,
+  "merge": "06d84f210338def7e1e124594dc8fae1eb707fdf",
+  "mergedAt": "2026-12-26T01:08:36Z",
+  "size": "273/5",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): add Gate project checks (S4A-4)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51875138734/job/160381512037",
+  "bad": [
+   "verify / verify:CANCELLED",
+   "PR metadata:CANCELLED",
+   "PR metadata:CANCELLED",
+   "security / actionlint:CANCELLED",
+   "pr-size:CANCELLED",
+   "pr-size:CANCELLED",
+   "security / zizmor:CANCELLED",
+   "scripts:CANCELLED",
+   "settings-plan:CANCELLED",
+   "Check:FAILURE"
+  ]
+ },
+ {
+  "issue": 387,
+  "pr": 535,
+  "merge": "826331491d33912df05f0c5e681f765a944d5807",
+  "mergedAt": "2026-12-26T02:33:56Z",
+  "size": "399/2",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): evaluate second-agent review evidence in Gate (S4A-Q1)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51883902771/job/160409680743",
+  "bad": []
+ },
+ {
+  "issue": 480,
+  "pr": 482,
+  "merge": "badcc5828bd87e091c7dfa7db99a4c73d2c54a61",
+  "mergedAt": "2026-12-25T20:02:21Z",
+  "size": "399/14",
+  "state": "CLOSED/COMPLETED",
+  "title": "fix(agent): apply the footer rule and close gaps in the agent scripts (S4A-6)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51840323770/job/160269554869",
+  "bad": [
+   "PR metadata:FAILURE",
+   "PR metadata:CANCELLED",
+   "pr-size:CANCELLED"
+  ]
+ },
+ {
+  "issue": 481,
+  "pr": 530,
+  "merge": "930cb4f5498f43933cffcb31b07021bfa3cd80e6",
+  "mergedAt": "2026-12-26T02:05:39Z",
+  "size": "397/2",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): refuse incomplete landings and hidden release notes (S4A-3b)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51881341923/job/160401468718",
+  "bad": [
+   "verify / verify:CANCELLED",
+   "PR metadata:CANCELLED",
+   "security / actionlint:CANCELLED",
+   "pr-size:CANCELLED",
+   "security / zizmor:CANCELLED",
+   "security / gitleaks:CANCELLED",
+   "security / osv-scanner:CANCELLED",
+   "security / dependency-review:CANCELLED",
+   "test-integrity:CANCELLED",
+   "scripts:CANCELLED",
+   "settings-plan:CANCELLED",
+   "Check:FAILURE"
+  ]
+ },
+ {
+  "issue": 484,
+  "pr": 527,
+  "merge": "f8ae09c370187aa05f935f8c2932de5195d3f0e9",
+  "mergedAt": "2026-12-26T01:52:25Z",
+  "size": "398/4",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): judge legacy epics and grouping issues in Gate (S4A-3c)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51879963856/job/160397048570",
+  "bad": [
+   "verify / verify:CANCELLED",
+   "PR metadata:CANCELLED",
+   "security / actionlint:CANCELLED",
+   "pr-size:CANCELLED",
+   "security / zizmor:CANCELLED",
+   "security / gitleaks:CANCELLED",
+   "security / osv-scanner:CANCELLED",
+   "security / dependency-review:CANCELLED",
+   "test-integrity:CANCELLED",
+   "scripts:CANCELLED",
+   "settings-plan:CANCELLED",
+   "Check:FAILURE"
+  ]
+ },
+ {
+  "issue": 485,
+  "pr": 523,
+  "merge": "9425ee5c3867b63c09348414cf756ee29a7c5531",
+  "mergedAt": "2026-12-26T01:30:27Z",
+  "size": "246/3",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): add Gate owner approvals (S4A-4b)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51877627559/job/160389452431",
+  "bad": [
+   "PR metadata:CANCELLED",
+   "pr-size:CANCELLED"
+  ]
+ },
+ {
+  "issue": 496,
+  "pr": 544,
+  "merge": "5c35d5a28d6d82f87479c49c54556f3771c477de",
+  "mergedAt": "2026-12-26T03:15:39Z",
+  "size": "398/4",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): count a review after a clean update Gate has recomputed (S4A-5b)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51888890843/job/160425605995",
+  "bad": [
+   "PR metadata:CANCELLED"
+  ]
+ },
+ {
+  "issue": 499,
+  "pr": 520,
+  "merge": "02cd6197efd40872936929a5212e0f77c385e4cc",
+  "mergedAt": "2026-12-26T01:14:39Z",
+  "size": "381/2",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): tell which lines of a text a reader sees (S4A-3d)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51875888686/job/160383794158",
+  "bad": []
+ },
+ {
+  "issue": 500,
+  "pr": 528,
+  "merge": "0b92998bd139abcabfc36d1ab4b1fe754c97ebc0",
+  "mergedAt": "2026-12-26T02:01:02Z",
+  "size": "400/3",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): add Gate size and integrity rules (S4A-4c)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51880893749/job/160399897275",
+  "bad": []
+ },
+ {
+  "issue": 506,
+  "pr": 536,
+  "merge": "e035bc01d826e01f05716c435fac17b1665505c1",
+  "mergedAt": "2026-12-26T02:40:02Z",
+  "size": "398/5",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): read the facts of a pull request for Gate (S4A-5c)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51885089497/job/160413669337",
+  "bad": [
+   "verify / verify:CANCELLED",
+   "PR metadata:CANCELLED",
+   "security / actionlint:CANCELLED",
+   "pr-size:CANCELLED",
+   "security / zizmor:CANCELLED",
+   "security / gitleaks:CANCELLED",
+   "security / osv-scanner:CANCELLED",
+   "test-integrity:CANCELLED",
+   "scripts:CANCELLED",
+   "settings-plan:CANCELLED",
+   "Check:FAILURE"
+  ]
+ },
+ {
+  "issue": 507,
+  "pr": 548,
+  "merge": "467e39d09f139b71b263807571e07d7cee0959d6",
+  "mergedAt": "2026-12-26T03:31:28Z",
+  "size": "199/2",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): read the facts of an Epic for Gate (S4A-5d)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51890513136/job/160430881654",
+  "bad": [
+   "verify / verify:CANCELLED",
+   "PR metadata:CANCELLED",
+   "security / actionlint:CANCELLED",
+   "pr-size:CANCELLED",
+   "security / zizmor:CANCELLED",
+   "security / gitleaks:CANCELLED",
+   "security / osv-scanner:CANCELLED",
+   "security / dependency-review:CANCELLED",
+   "test-integrity:CANCELLED",
+   "scripts:CANCELLED",
+   "settings-plan:CANCELLED",
+   "Check:FAILURE"
+  ]
+ },
+ {
+  "issue": 508,
+  "pr": 554,
+  "merge": "69dd9ba5e765f32863e906a7d098328637a48a2e",
+  "mergedAt": "2026-12-26T06:36:28Z",
+  "size": "392/3",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): decide which Gate rules and approvals a pull request needs (S4A-5e)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51909961852/job/160492990917",
+  "bad": []
+ },
+ {
+  "issue": 509,
+  "pr": 560,
+  "merge": "a133103260207ad04bf12098753d57958389347b",
+  "mergedAt": "2026-12-26T07:13:08Z",
+  "size": "375/4",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): add the Gate command (S4A-5f)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51913789906/job/160505114532",
+  "bad": [
+   "verify / verify:CANCELLED",
+   "PR metadata:CANCELLED",
+   "security / actionlint:CANCELLED",
+   "pr-size:CANCELLED",
+   "security / zizmor:CANCELLED",
+   "security / gitleaks:CANCELLED",
+   "security / osv-scanner:CANCELLED",
+   "security / dependency-review:CANCELLED",
+   "test-integrity:CANCELLED",
+   "scripts:CANCELLED",
+   "settings-plan:CANCELLED",
+   "Check:FAILURE"
+  ]
+ },
+ {
+  "issue": 510,
+  "pr": 526,
+  "merge": "1daeefd516e2e758c7c35ad099009224076a1b20",
+  "mergedAt": "2026-12-26T01:56:49Z",
+  "size": "390/2",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): post the Gate check and its one comment (S4A-5g)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51880423850/job/160398438980",
+  "bad": []
+ },
+ {
+  "issue": 513,
+  "pr": 556,
+  "merge": "54f25492f5854624cc125c2fc7b5faac11f90165",
+  "mergedAt": "2026-12-26T07:00:37Z",
+  "size": "394/2",
+  "state": "CLOSED/COMPLETED",
+  "title": "feat(gate): judge one pull request with every Gate rule (S4A-5h)",
+  "check": "SUCCESS",
+  "run": "https://github.com/wimdotgg/groundwork/actions/runs/51912254137/job/160500165604",
+  "bad": []
+ }
+]

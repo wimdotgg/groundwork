@@ -1,3 +1,5 @@
+> History since 2026-12-26: newer lists for #389, #392 and #396 stand in `owner-steps/`.
+
 # Remaining owner steps for epic #334
 
 Correction note, 2026-12-25 (the issue texts win over this file):

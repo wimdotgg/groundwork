@@ -1,3 +1,5 @@
+> History since 2026-12-26: the order now stands in `../RESUME.md`.
+
 # Lane plan, epic #334
 
 State: 2026-12-25, after the reorder that cut waits in the later stages (`D-37` in `decisions-for-the-owner.md`). Live links win over this file.

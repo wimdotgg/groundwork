@@ -105,10 +105,10 @@ index e572ad5..ac20bd7 100644
  // Reasons, warnings and refusals can carry GitHub text, so workflow commands are off while they print.
 diff --git a/scripts/gate/observe.mjs b/scripts/gate/observe.mjs
 new file mode 100644
-index 0000000..7cb6899
+index 0000000..4d5fa7f
 --- /dev/null
 +++ b/scripts/gate/observe.mjs
-@@ -0,0 +1,149 @@
+@@ -0,0 +1,162 @@
 +// Judges one PR for the sweep (spec 7.2): only a verdict that differs from the posted one goes on, and a missing result is refused.
 +import { isDeepStrictEqual } from 'node:util';
 +import { apiPath } from '../lib/github.mjs';
@@ -120,6 +120,8 @@ index 0000000..7cb6899
 +
 +const REPO_PATH = '/repos/{owner}/{repo}';
 +const SIGNAL_PATH = '.github/workflows/gate-signal.yml';
++const DEPENDABOT = 'dependabot[bot]';
++const NOT_FOUND = 404;
 +const OTHER_MODE = { shadow: 'active', active: 'shadow' };
 +// The longest that judge (20 minutes) and post (10 minutes) of gate.yml may run.
 +const GRACE_MS = 30 * 60 * 1000;
@@ -174,6 +176,13 @@ index 0000000..7cb6899
 +  return files.some((file) => [file.filename, file.previous_filename].includes(SIGNAL_PATH));
 +}
 +
++// GitHub runs the workflows of the merge commit and does not rebuild it when only the base moves.
++async function isBeforeSignal({ client, repo }, { merge_commit_sha: ref }) {
++  if (!ref) return false;
++  const path = apiPath(`${REPO_PATH}/contents/{path}`, { ...repo, path: SIGNAL_PATH });
++  return (await client.request('GET', path, { query: { ref }, okStatuses: [NOT_FOUND] })).status === NOT_FOUND;
++}
++
 +async function causeWithoutSignal(context, live) {
 +  const missing = `${missingWhat(live)} and no run of the gate-signal workflow`;
 +  const base = quote(live.base.ref);
@@ -184,6 +193,10 @@ index 0000000..7cb6899
 +  if (await touchesSignal(context, live)) {
 +    return { kind: 'signal-removed', what: `${missing}: this PR removes or changes ${quote(SIGNAL_PATH)}`,
 +      next: `Restore ${quote(SIGNAL_PATH)} from the base ${base} and push it.` };
++  }
++  if (await isBeforeSignal(context, live)) {
++    const next = live.user?.login === DEPENDABOT ? 'The owner comments `@dependabot rebase` on this PR.' : `Run \`${WRAPPER} gh pr update-branch ${live.number}\`.`;
++    return { kind: 'signal-outdated', what: `${missing}: the PR was opened before that workflow reached its base, so its merge commit starts none`, next };
 +  }
 +  const reopen = ['close', 'reopen'].map((command) => `${WRAPPER} gh pr ${command} ${live.number}`).join(' && ');
 +  return { kind: 'signal-lost', what: missing, next: `Run \`${reopen}\` to start a new event.`, mayStillCome: true };
@@ -300,7 +313,7 @@ index 903e7c7..1f5c53b 100644
  
  async function plan({ env, appendFile = appendFileDefault, createClient = createClientDefault, stdout }) {
 diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
-index 3ca2dbc..f81d43f 100644
+index 3ca2dbc..6a7dc03 100644
 --- a/scripts/gate/sweep.test.mjs
 +++ b/scripts/gate/sweep.test.mjs
 @@ -17,20 +17,31 @@ const REPO = '/repos/wimdotgg/groundwork';
@@ -359,7 +372,7 @@ index 3ca2dbc..f81d43f 100644
  test('settings.json declares the keeper environment for main only, and GATE_MODE neither there nor as drift', async () => {
    const { settings, ...desired } = await loadDesiredState({ root: ROOT });
    assert.deepEqual(settings.environments.main, { repos: 'control', reviewers: [], prevent_self_review: false, can_admins_bypass: true,
-@@ -112,6 +131,122 @@ test('a whole shadow sweep writes only neutral shadow checks and the one keeper
+@@ -112,6 +131,129 @@ test('a whole shadow sweep writes only neutral shadow checks and the one keeper
    assert.deepEqual(checks.map((body) => [body.head_sha, body.output.title]), [[MAIN, 'passed'], [CHILD, 'passed'], [LANDING, 'refused'], [TWO, 'refused']]);
  });
  
@@ -395,7 +408,14 @@ index 3ca2dbc..f81d43f 100644
 +  const mergeable = [null, false];
 +  const slow = () => ({ ...PULLS[0], mergeable: mergeable.shift() });
 +  const approve = `The owner opens ${signalRun().html_url}, reads the workflow changes of this PR and approves the workflows to run.`;
++  // The merge commit of a PR; the answer is what GitHub gives for the signal file there, 404 without one.
++  const merged = (answer, change) => ({ change: { created_at: minutesAgo(31), merge_commit_sha: '7'.repeat(40), ...change },
++    routes: { ...withRuns(), [`contents/${SIGNAL_PATH}?ref=${'7'.repeat(40)}`]: answer } });
 +  const rows = [
++    ['merge commit without the signal, at once', merged(null, { created_at: minutesAgo(1) }), 'signal-outdated', `Run \`${W} gh pr update-branch 7\`.`],
++    ['Dependabot PR without the signal', merged(null, { user: { login: 'dependabot[bot]' } }), 'signal-outdated', 'The owner comments `@dependabot rebase` on this PR.'],
++    ['merge commit with the signal', merged({ type: 'file' }), 'signal-lost', LOST], ['no merge commit', merged(null, { merge_commit_sha: null }), 'signal-lost', LOST],
++    ['unread merge commit', merged(() => { throw new Error('down'); }), 'result-unread', UNREAD_NEXT],
 +    ['queued signal', { routes: withRuns(signalRun({ status: 'queued', conclusion: null })) }],
 +    ['running signal, after a finished one', { routes: withRuns(signalRun(), signalRun({ id: 61, status: 'in_progress', conclusion: null })) }],
 +    ['fork waits for approval', { routes: withRuns(signalRun({ conclusion: 'action_required', updated_at: minutesAgo(1) })) }, 'signal-unapproved', approve],
@@ -482,7 +502,7 @@ index 3ca2dbc..f81d43f 100644
  test('an unset mode ends every command before any read, and an unknown mode or command is refused', async () => {
    const touched = () => assert.fail('touched');
    const input = { createClient: touched, readFile: touched, appendFile: touched, stdout: () => {} };
-@@ -155,7 +290,7 @@ test('only post can use the keeper key: the caller passes that one secret by nam
+@@ -155,7 +297,7 @@ test('only post can use the keeper key: the caller passes that one secret by nam
  test('judge and post are those of gate.yml apart from the listed replacements, and no expression stands in a run', () => {
    const inputs = ['GATE_MODE: ${{ vars.GATE_MODE }}', 'GATE_MODE: ${{ inputs.mode }}\n          HEAD_SHA: ${{ inputs.head_sha }}'];
    const replacements = {

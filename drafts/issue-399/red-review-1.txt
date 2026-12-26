@@ -1,0 +1,45 @@
+✔ #399 AC5 a kit deletion is refused before any write with a pull request in place of the Chore (746.7438ms)
+✖ #399 AC5 a kit deletion is refused before any write with a finished Feature in place of the Chore (920.9508ms)
+✖ #399 AC5 a kit deletion is refused before any write with an issue without a type (870.8843ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 1
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2642.3164
+
+✖ failing tests:
+
+test at scripts\kit-update.test.mjs:1120:3
+✖ #399 AC5 a kit deletion is refused before any write with a finished Feature in place of the Chore (920.9508ms)
+  AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type undefined (undefined)
+      at <worktree>/.artifacts/issue-399/co/scripts/kit-update.test.mjs:1129:14
+      at async withProject (<worktree>/.artifacts/issue-399/co/scripts/kit-update.test.mjs:109:5)
+      at async TestContext.<anonymous> (<worktree>/.artifacts/issue-399/co/scripts/kit-update.test.mjs:1125:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /#12 in .*gate-cutover\.json is not a Chore/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\kit-update.test.mjs:1120:3
+✖ #399 AC5 a kit deletion is refused before any write with an issue without a type (870.8843ms)
+  AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type undefined (undefined)
+      at <worktree>/.artifacts/issue-399/co/scripts/kit-update.test.mjs:1129:14
+      at async withProject (<worktree>/.artifacts/issue-399/co/scripts/kit-update.test.mjs:109:5)
+      at async TestContext.<anonymous> (<worktree>/.artifacts/issue-399/co/scripts/kit-update.test.mjs:1125:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /#12 in .*gate-cutover\.json is not a Chore/,
+    operator: 'match',
+    diff: 'simple'
+  }
