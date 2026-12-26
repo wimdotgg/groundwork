@@ -51,7 +51,7 @@ export const CREATE_ONLY_PATHS = ['.github/workflows/deploy.yml'];
 
 // Mirrors GROUNDWORK_ONLY_KEYS in scripts/lib/config.mjs (#382). Not imported: a project's first update can run this
 // script beside its old config.mjs.
-const GROUNDWORK_ONLY_KEYS = ['legacyEpics', 'checks'];
+const GROUNDWORK_ONLY_KEYS = ['issueTypeLabels', 'legacyEpics', 'checks'];
 const CREDENTIALS_IN_URL = /(\w+:\/\/)[^\s/]+@/g;
 // Git reads a path argument as a pattern, so `[a].mjs` would also name a project's `a.mjs`.
 const LITERAL_PATHS = '--literal-pathspecs';
