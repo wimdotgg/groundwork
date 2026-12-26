@@ -68,7 +68,7 @@ export function withDefaults(facts, commitTypes) {
   return { ...facts, expectedBase, issue: { ...facts.issue, ancestors } };
 }
 
-export async function factsFor(testCase, calls) {
+export async function factsFor(testCase, calls, used = config) {
   if (testCase.facts) return withDefaults(testCase.facts, testCase.commitTypes);
   const routes = structuredClone(testCase.routes);
   for (const response of Object.values(routes ?? {})) {
@@ -92,7 +92,7 @@ export async function factsFor(testCase, calls) {
   }
   const client = routes ? createFixtureClient(routes, { onCall: (call) => calls?.push(call.path) }) : undefined;
   const { eventName, payload, env } = testCase;
-  return collect({ eventName, payload, env, repo: REPO, client, config, root });
+  return collect({ eventName, payload, env, repo: REPO, client, config: used, root });
 }
 
 for (const entry of cases) {
@@ -538,4 +538,13 @@ test('sync real Git: missing ref throws', async (t) => {
 });
 test('sync real Git: multiple merge-bases throw', async (t) => {
   const { dir, headSha } = await syncRepository(t, 'multiple'); await assert.rejects(measureSyncMerge({ remoteUrl: dir, epic: 3, headSha }), /merge-base epic returned 2/);
+});
+
+test('#413 AC1: a child of a label-marked Epic is expected on the Epic branch', async () => {
+  const testCase = structuredClone(cases.find((entry) => entry.description.startsWith('end-to-end: ready PR')));
+  for (const { data } of Object.values(testCase.routes)) {
+    if (data?.type) Object.assign(data, { type: null, labels: [...data.labels, { name: `type:${data.type.name.toLowerCase()}` }] });
+  }
+  testCase.routes['GET /repos/wimdotgg/groundwork/git/ref/heads/epic/3'] = ok({ object: { sha: 'epic-sha' } });
+  assert.equal((await factsFor(testCase, undefined, { ...config, issueTypeLabels: { 'type:epic': 'Epic', 'type:feature': 'Feature' } })).expectedBase, 'epic/3');
 });

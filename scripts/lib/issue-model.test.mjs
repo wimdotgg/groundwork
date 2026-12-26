@@ -490,13 +490,13 @@ test('findNearestEpic rejects a missing parent type and walks through a null typ
   const missingType = createFixtureClient({
     [`GET ${REPO}/issues/5/parent`]: found(issueData({ number: 3, type: undefined })),
   });
-  await assert.rejects(model.findNearestEpic(missingType, baseRepo, issue), (error) => error instanceof GitHubError
+  await assert.rejects(model.findNearestEpic(missingType, baseRepo, issue, loadConfig), (error) => error instanceof GitHubError
     && /parent #3.*issue type could not be read.*no base was chosen.*rerun/.test(error.message));
   const nullType = createFixtureClient({
     [`GET ${REPO}/issues/5/parent`]: found(issueData({ number: 3, type: null })),
     [`GET ${REPO}/issues/3/parent`]: found(issueData({ number: 1, type: { name: 'Epic' } })),
   });
-  assert.equal(await model.findNearestEpic(nullType, baseRepo, issue), 1);
+  assert.equal(await model.findNearestEpic(nullType, baseRepo, issue, loadConfig), 1);
 });
 
 test('resolveBase rejects 200 responses without a string object.sha', async () => {

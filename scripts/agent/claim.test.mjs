@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { GitHubError, createFixtureClient } from '../lib/github.mjs';
 import { findClosingRefs, parseSections } from '../lib/markdown.mjs';
-import { parseFooter } from '../lib/issue-model.mjs';
+import { IssueTypeError, parseFooter } from '../lib/issue-model.mjs';
 import { EXIT_CLAIMED, EXIT_ERROR, EXIT_HELD, runClaim } from './claim.mjs';
 
 const REPO = { owner: 'o', repo: 'r' };
@@ -75,8 +75,8 @@ function recordingClient(routes) {
 }
 
 const READY = async () => null;
-const run = (client, findUnmetReadiness = READY) => runClaim({
-  client, repo: REPO, config: CONFIG, number: 7, session: SESSION, agent: AGENT, templates, now: NOW, findUnmetReadiness,
+const run = (client, findUnmetReadiness = READY, config = CONFIG) => runClaim({
+  client, repo: REPO, config, number: 7, session: SESSION, agent: AGENT, templates, now: NOW, findUnmetReadiness,
 });
 const writeKeys = (calls) => calls.filter((call) => call.key.startsWith('POST ')).map((call) => call.key);
 const baseReadKeys = (calls) => calls.map((call) => call.key)
@@ -799,4 +799,60 @@ test('a takeover comment template without its section refuses before the lock is
   const { client, calls } = recordingClient(takeoverRoutes);
   await assert.rejects(runClaim({ client, repo: REPO, config: CONFIG, number: 7, session: SESSION, agent: AGENT, templates: broken, now: NOW, findUnmetReadiness: READY }), GitHubError);
   assert.deepEqual(mutationKeys(calls), []);
+});
+
+const TYPE_LABELS = Object.fromEntries(['Epic', 'Feature', 'Bug', 'Chore', 'Spike'].map((type) => [`type:${type.toLowerCase()}`, type]));
+const LABEL_CONFIG = { ...CONFIG, issueTypeLabels: TYPE_LABELS };
+const native = (name) => ({ type: { name } });
+const marked = (name) => ({ type: null, labels: [{ name: `type:${name.toLowerCase()}` }] });
+const TWO_LABELS = { type: null, labels: [{ name: 'type:bug' }, { name: 'type:chore' }] };
+const NOT_CLAIMABLE = '#7 is not a claimable issue (a PR, closed, or without a claimable type)';
+const epicChild = (issue, epicType) => ({
+  ...creationRoutes,
+  'GET /repos/o/r/issues/7': ok({ number: 7, title: 'Build the thing', ...issue }),
+  'GET /repos/o/r/issues/7/parent': ok({ number: 3, repository_url: 'https://api.github.com/repos/o/r', ...epicType }),
+  'GET /repos/o/r/git/ref/heads/epic/3': ok({ object: { sha: 'epic-sha' } }),
+  'GET /repos/o/r/git/commits/epic-sha': ok({ tree: { sha: 'epic-tree' } }),
+});
+
+for (const [type, prefix] of [['Feature', 'feat'], ['Bug', 'fix'], ['Chore', 'chore'], ['Spike', 'docs(spike)']]) {
+  test(`#413 AC1: a label-marked ${type} under a label-marked Epic claims like the native pair`, async () => {
+    const runs = [];
+    for (const [config, typed] of [[CONFIG, native], [LABEL_CONFIG, native], [LABEL_CONFIG, marked]]) {
+      const { client, calls } = recordingClient(epicChild(typed(type), typed('Epic')));
+      runs.push({ outcome: await run(client, READY, config), calls });
+    }
+    assert.deepEqual(runs[0].outcome, { exitCode: EXIT_CLAIMED, pr: 12 });
+    const { title, base } = bodyOf(runs[0].calls, POST_PULL);
+    assert.deepEqual([title, base], [`${prefix}: Build the thing`, 'epic/3']);
+    assert.deepEqual(runs[1], runs[0]);
+    assert.deepEqual(runs[2], runs[0]);
+  });
+}
+
+for (const [name, conflict] of [['a native type outside the five', native('Initiative')], ['two type labels', TWO_LABELS]]) {
+  for (const [number, issue, epicType] of [[7, conflict, marked('Epic')], [3, marked('Feature'), conflict]]) {
+    test(`#413 AC1: ${name} on #${number} exits 3 with the conflict and writes nothing`, async () => {
+      const { client, calls } = recordingClient(epicChild(issue, epicType));
+      const { exitCode, reason } = await run(client, READY, LABEL_CONFIG);
+      assert.equal(exitCode, EXIT_HELD);
+      assert.ok(reason.startsWith(`${NOT_CLAIMABLE}: issue #${number} has `), reason);
+      assert.deepEqual(mutationKeys(calls), []);
+    });
+  }
+}
+
+test('#413 AC1: a conflict found by the readiness check exits 3 and writes nothing', async () => {
+  const { client, calls } = recordingClient(creationRoutes);
+  const conflict = async () => { throw new IssueTypeError('conflict'); };
+  assert.deepEqual(await run(client, conflict), { exitCode: EXIT_HELD, reason: `${NOT_CLAIMABLE}: conflict` });
+  assert.deepEqual(mutationKeys(calls), []);
+});
+
+test('#413 AC1: typeless, label-marked Epic, closed and PR issues keep the exact refusal', async () => {
+  for (const issue of [{ type: null }, marked('Epic'), { ...TWO_LABELS, state: 'closed' }, { ...TWO_LABELS, pull_request: {} }]) {
+    const { client, calls } = recordingClient(epicChild(issue, marked('Epic')));
+    assert.deepEqual(await run(client, READY, LABEL_CONFIG), { exitCode: EXIT_HELD, reason: NOT_CLAIMABLE });
+    assert.deepEqual(mutationKeys(calls), []);
+  }
 });
