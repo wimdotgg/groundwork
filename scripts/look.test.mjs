@@ -132,6 +132,10 @@ test('a part gets the reader, the repository, the lists and the parsed labels', 
   assert.deepEqual(rest, { target: TARGET, config, desired });
 });
 
+test('AC4: every part is installed, in the order of the report', () => {
+  assert.deepEqual(PARTS.map(({ name }) => name), ['inspectRules', 'inspectLists', 'inspectFiles', 'inspectTree']);
+});
+
 test('a visibility or account kind that is not known prints as unreadable, never as a value', async () => {
   const text = await report({ repo: { visibility: undefined, owner: { type: 'Bot' } } });
   assert.ok(text.includes('\nfacts:\n  visibility: unreadable\n  account kind: unreadable\n'), text);
