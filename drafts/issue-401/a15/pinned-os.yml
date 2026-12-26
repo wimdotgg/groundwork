@@ -1,0 +1,26 @@
+name: probe-pinned-os
+
+# Probe A15 of wimdotgg/groundwork#420: the reusable workflow. The caller names it by commit SHA.
+on:
+  workflow_call:
+    inputs:
+      os: { type: string, required: true }
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - shell: bash
+        run: |
+          node -p '[process.platform, process.version, new Date().toISOString()].join(" ")'

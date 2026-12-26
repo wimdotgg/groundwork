@@ -1,4 +1,4 @@
-# Decisions made for you on epic #334 (D-43 to D-104)
+# Decisions made for you on epic #334 (D-43 to D-114)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
@@ -8,8 +8,8 @@ This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. T
 
 ## Worth a second look
 
-- Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99.
-- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100.
+- Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106.
+- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109.
 - One review round more than the limit: D-57, D-63, D-82, D-95, D-103.
 
 ## Tasks cut into smaller ones
@@ -28,6 +28,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-88: finding missing Gate results became two tasks (#393, #559). When Gate is first switched on, open pull requests have no result yet; the first sweep names each one with the command to run.
 
 - D-101: "Gate rules only where Gate works" became two tasks (#564, #578).
+- D-108: the hourly sweep (#404) was too large. The part that brings `main` into a waiting epic became its own task (#590). It took the place of a task that was no longer planned (#407).
 
 ## How Gate judges
 
@@ -46,6 +47,18 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-97: a second look at Gate as a whole found four holes and two wrong refusals. They became #570, #571 and #572. All three must be in before the practice switch-on (#396) and the real one (#389).
 - D-99: the label `no-issue` no longer lets a pull request through Gate; every change needs an issue. Dependency updates and releases stay exempt, by proven identity. Messages whose next step leads nowhere get their own task (#575). 30 known limits are accepted; one of them goes to #425, one into #572.
 - D-100: GitHub lets our own App edit the text of your review, though not the approval itself. So an exception line counts only in a review that was never edited (#572). A page counts as "in view" for 15 minutes, so you need not approve twice when `main` moves shortly after an ordinary push.
+- D-105: four limits of the rules for epics (#571) are accepted. A sync over 3,000 files in an epic without the label `accepted` is refused as too large to read; a second rule refuses it as well. If GitHub cannot say when a plan was pushed, no task is offered and one section of your inbox says so; the plan never counts as approved. An approval given within a minute of the plan's push does not count, and a new one repairs that. A pull request to `main` may remove a plan file, but only with your approval. The first three refuse too much rather than too little.
+- D-109: **this changes when your approval counts.** Today your approval of an epic ends when a separate pull request brings `main` into the epic, although GitHub still shows it as given. From #588 on it stays valid if Gate can recompute that update itself and finds exactly the same files, without a conflict. The same holds for a second agent's review and for an exception you granted. Two such updates one after the other both count. Every other update still needs your approval again:
+  - a conflict that somebody solved by hand;
+  - a file added on the way, or changes of `main` left out;
+  - any further commit on the epic or on the update's branch, even an empty one;
+  - an update that was squashed into one commit;
+  - an update made from an older state of the epic, even if the files are the same;
+  - an update built on another update, or one that took in the epic again;
+  - an update that joins more than two versions, or joins them in the wrong order;
+  - an update with a commit that is not, or no longer, on `main`.
+
+  As before, a merge without a conflict can still change how the code behaves; the tests on the new version are there for that. Another vendor's reviewer attacked the repair with 16 made-up histories and found no hole. The task took the place of one that was no longer planned (#378) and merges before the rehearsal (#396) and the landing (#426).
 
 ## Reviews and dependency updates
 
@@ -84,6 +97,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-94: that pick-up is recorded in the issue itself, if a check shows that this opens no hole. Then it needs neither a pull request nor your approval.
 - D-95: if you keep a file under which someone else owns the protected paths, the install warns with the line instead of stopping, because you chose it. The task (#558) got a fourth, narrow review for this.
 - D-86: the instruction for sorting outside reports is corrected earlier than planned (#408).
+- D-106: three choices for the install in an existing project, each the one that never destroys or changes something of somebody else. A folder left over from an earlier install that stands on another branch is refused, and nothing in it is deleted (#576). An install pull request that is already open is never changed; the command that adds its missing labels is printed instead (#415). If somebody creates the same branch in the seconds before the push, that branch moves forward; a commit of theirs makes the push fail, so no work is lost.
 
 ## Order of the work
 
@@ -92,6 +106,12 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-71: labels in place of issue types (#412) did not wait for the first real run of the repository check.
 - D-76: approved plans decide what is next (#398) without waiting for a task that needs you (#393). That freed three more tasks.
 - D-104: refreshing the drill repository for #392 and #396 needs two things that a real project does not: its copy changes the expected values in the tests that compare the keeper's name, App and workflows (nothing deleted or skipped, named in the evidence), and the owner adds `size-exception` before approving, because the refresh is about 18,000 lines. An agent creates that label in the drill and never applies it.
+- D-107: the rehearsal (#396) cannot show a pull request by the real release App, because the practice repository has no key of that App before the visit for #401. The rehearsal replays it from saved examples and says so; the visit for #401 shows it for real. Three of your steps leave the list for the switch-on (#389): the App's permission to post checks moves to the visit for #401, the environment and its key to the landing (#426).
+- D-110: the hourly sweep does not merge the parts of an epic, because closing a part needs a step the App cannot do. The visit for #401 answers three more questions: whether the App needs the right to change workflow files, what GitHub writes when a merge has no text, and whether your approval survives an update by the App. A fourth is answered by GitHub's documentation: the setting that asks for an extra approval does nothing while a rule requires no approval, as ours do. If the App needs that right, giving it is your choice at the switch-on (#389).
+- D-111: in the visit for #401 and #420 you import the rules as files instead of editing them on the page. The pull request that looks like a dependency update is written by our agent App, so Dependabot's own stays untouched. The environment, the key and the permissions stay in place until #408, with a list for taking them back. The practice epics stay open, because only you close an epic.
+- D-112: the last parts of Gate merge in the order #395, #564, #578, #399, and #404 after them. Both orders gave the same files; this one waits less and sooner closes a gap in which a project could get rules it cannot meet. No release may carry the first without the other three.
+- D-113: after you approve a release, nothing started the App that publishes it. An hourly run of its own now does that (#406). It works only while Gate decides and while you have named the part `release` in the list of helpers. Until then a release goes the way it goes today.
+- D-114: the practice repository showed two checks that stop a pull request to `main` and that nobody had seen, because they do not run, or run differently, for work on the epic's branch. The first is GitHub's security scan: it found five possible faults in Gate's code. They get their own repair (#591), and none is hidden or dismissed. The second looks for removed or weakened tests and refuses changes that GitHub does not show in full. So the landing (#426) needs a second label from you, `integrity-exception`, beside `size-exception`. Before you are asked, another agent runs that check on the complete text and records the result. The repair took the place of a task that was no longer planned (#386).
 - D-91: the newer drafts and this list are saved on the branch `drafts/334`, as you asked on 2026-12-25 for the drafts then. The small address fault of D-46 got its own repair after all (#565).
 
 ## How the work was run
@@ -108,4 +128,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points wait for a decision. They stand with recommendations in `../RESUME.md`. Continue the numbers at D-105.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-115.

@@ -1,0 +1,834 @@
+diff --git a/docs/spec.md b/docs/spec.md
+index 748364e02b7ec2728ac23cb8271787e63cc78130..fd13815d1c09e417dcd7fa1fb38dcfcc764d153d 100644
+--- a/docs/spec.md
++++ b/docs/spec.md
+@@ -587,7 +587,9 @@ A listed Epic (`legacyEpics`) with a branch `epic/E` needs no open Epic or plan
+ 
+ **Owner approval.** Protected paths (the fixed ones, CODEOWNERS and `protected`), adopted outside code, major dependency updates and each exception need the owner, as do plan approvals (above), landings (7.1) and release PRs (9.4). Size and integrity limits stay as in 7.1 and 8. An approval counts for the commits the owner can have had in view, read from the branch activity and never from `commit_id` alone, which GitHub moves with a push: the named commit when it did not arrive later (an arrival within a minute of the approval counts as later), else every head from 15 minutes before the approval to a minute after it and the one before those. Each must be the head or reach it only by clean base updates that Gate recomputes; unread activity, a lagging listing or an uncomputed update needs a fresh approval, and an approval from before a base change never counts. The owner records an exception as lines in an approving review that counts for the current head, one per item, spelled as Gate names it: `size-exception: LINES/FILES` and `integrity-exception: PATH` (`old -> new` for a rename); a later change of the numbers or of the head needs a new line; the labels `size-exception` and `integrity-exception` do not count in Gate, though the old checks use them until #389. A child into `epic/E` merges on checks; its changed checks are listed on the Epic PR and approved at the landing.
+ 
+-**Second-agent review.** A PR to `main`, Dependabot PRs included, needs a comment review of its current head by a second agent from another session (a review of an earlier commit also counts when only clean base updates that Gate has recomputed itself lie between it and the head): the agent App's review with `Reviewer: <model>/<harness> · session <id>` first or last, naming a session other than the PR footer's. A Dependabot PR without an agent footer is accepted by this rule and still needs the agent App's review. Release PRs are excluded; the owner approves them personally. Epic children are checks-only.
++**Bot PRs.** A commit counts as Dependabot's own only when GitHub links its author to `dependabot[bot]`, reports its signature as verified, and the repository activity of the PR branch names `dependabot[bot]` as the actor who pushed it. An e-mail address or a trailer proves nothing, and neither does a signature alone: GitHub signs a squash with the name of whoever opened the PR. A clean base update that Gate has recomputed may stand beside these commits. Any other commit makes the PR an ordinary one: it needs an issue, Evidence, State, the size limit, an agent footer, a review by another session and, while `dependency.majorApproval` is `on`, the owner's approval as an unclassified update; only its branch name stays. A PR of the release App is exempt only from `release-please--*` in this repository into `main`; Gate refuses any other and says to close it. The label `no-issue` does not count in Gate.
++
++**Second-agent review.** A PR to `main`, Dependabot PRs included, needs a comment review of its current head by a second agent from another session (a review of an earlier commit also counts when only clean base updates that Gate has recomputed itself lie between it and the head): the agent App's review with `Reviewer: <model>/<harness> · session <id>` first or last, naming a session other than the PR footer's. A Dependabot PR that holds only the bot's own commits is accepted by this rule without an agent footer and still needs the agent App's review. Release PRs are excluded; the owner approves them personally. Epic children are checks-only.
+ 
+ **Config.** Each key is optional and unknown keys are refused. `loadConfig` fills the default.
+ 
+@@ -667,12 +669,12 @@ The validator scripts and `.github/groundwork/config.json` are checked out from
+ - Every AC ID in the issue appears in the `## Evidence` table with non-empty evidence.
+ - `## State` exists, has no template placeholders, and lists no criterion as proven without evidence (ready-for-review PRs only; drafts get a warning).
+ - Spike PRs add exactly one file `docs/decisions/<N>-<slug>.md` (N is the closed issue).
+-- Exemptions from all of the above: a valid `dependencies` with author `dependabot[bot]` and a minor or patch update; a valid `automated` with author `wimdotgg-release[bot]`; a valid `no-issue` whose latest `labeled` event is later than the head's arrival in this PR, and never on a `synchronize` or `reopened` run, where it is refused with `` `no-issue` must be re-applied after new commits or a reopen ``. Never when the head repository differs from this repository (case-insensitive owner/name): activity is read by branch name from this repository, so a fork head proves nothing, and the PR fails with `no-issue does not apply to PRs from another repository`. Arrival is the newest arrival entry on the PR branch (repository activity API, `GET /repos/{owner}/{repo}/activity?ref=refs/heads/<branch>`, server `timestamp`; types `push`, `force_push`, `branch_creation`, `pr_merge`, `merge_queue_merge`; `branch_deletion` is not one), and its `after` must be the head SHA: an older entry for the same SHA does not stand in for a newer push of another commit (listing lag or a moved branch), so a newest entry for another SHA fails the check (exit 2) and a re-run clears it. Entries with the same newest timestamp must all be the head. A later `head_ref_force_pushed`, `reopened`, `base_ref_changed` or `automatic_base_change_succeeded` event, read from the timeline and the issue events endpoint (8.2), moves arrival later; no arrival entry at all also fails the check (exit 2). Commit dates are client-controlled and not used. The Dependabot update type comes from the `updated-dependencies` trailer in the commit messages: the block after a `---` line, `updated-dependencies:`, one list entry per dependency with `dependency-name` and `update-type: version-update:semver-major|minor|patch`, closed by `...`. Every dependency entry of every commit must have a valid update type, and the highest severity wins. An unknown trailer key is malformed. A missing or malformed trailer, an entry without `update-type` (SHA-only updates), an empty commit set, or readable version pairs in the title or `From`/`To` table whose highest severity differs from the highest trailer severity fail closed as major. Listing 250 or more commits refuses the exemption. A title or table without a readable pair is not a disagreement. Quoted or HTML release notes and other body prose are never evidence, and a group name alone never earns the exemption.
+-- Dependabot **major** updates fail until an agent edits the PR body to add `Closes #N` for a Chore issue. For author `dependabot[bot]` the branch, `## Evidence` and `## State` rules are waived; the issue rules apply. Every commit must be authored by `dependabot[bot]`, and a title renamed by someone else refuses the exemption. The trailer has the same write-access trust boundary as the PR body; signed commits are not required.
++- Exemptions from all of the above: a valid `dependencies` with author `dependabot[bot]`, only commits that count as its own (7.2, here without clean base updates) and a minor or patch update; a valid `automated` with author `wimdotgg-release[bot]` on a PR from `release-please--*` in this repository into `main`; a valid `no-issue` whose latest `labeled` event is later than the head's arrival in this PR, and never on a `synchronize` or `reopened` run, where it is refused with `` `no-issue` must be re-applied after new commits or a reopen ``. Never when the head repository differs from this repository (case-insensitive owner/name): activity is read by branch name from this repository, so a fork head proves nothing, and the PR fails with `no-issue does not apply to PRs from another repository`. Arrival is the newest arrival entry on the PR branch (repository activity API, `GET /repos/{owner}/{repo}/activity?ref=refs/heads/<branch>`, server `timestamp`; types `push`, `force_push`, `branch_creation`, `pr_merge`, `merge_queue_merge`; `branch_deletion` is not one), and its `after` must be the head SHA: an older entry for the same SHA does not stand in for a newer push of another commit (listing lag or a moved branch), so a newest entry for another SHA fails the check (exit 2) and a re-run clears it. Entries with the same newest timestamp must all be the head. A later `head_ref_force_pushed`, `reopened`, `base_ref_changed` or `automatic_base_change_succeeded` event, read from the timeline and the issue events endpoint (8.2), moves arrival later; no arrival entry at all also fails the check (exit 2). Commit dates are client-controlled and not used. The Dependabot update type comes from the `updated-dependencies` trailer in the commit messages: the block after a `---` line, `updated-dependencies:`, one list entry per dependency with `dependency-name` and `update-type: version-update:semver-major|minor|patch`, closed by `...`. Every dependency entry of every commit must have a valid update type, and the highest severity wins. An unknown trailer key is malformed. A missing or malformed trailer, an entry without `update-type` (SHA-only updates), an empty commit set, or readable version pairs in the title or `From`/`To` table whose highest severity differs from the highest trailer severity fail closed as major. Listing 250 or more commits refuses the exemption. A title or table without a readable pair is not a disagreement. Quoted or HTML release notes and other body prose are never evidence, and a group name alone never earns the exemption.
++- Dependabot **major** updates fail until an agent edits the PR body to add `Closes #N` for a Chore issue. For author `dependabot[bot]` the branch rule is waived, and with only the bot's own commits (7.2) the `## Evidence` and `## State` rules too; the issue rules apply. Any other commit, or a title renamed by someone else, refuses the exemption.
+ 
+ `scripts/gate/metadata.mjs` reuses `evaluateWithPolicy` with the Gate policy. Epics in `legacyEpics` keep valid owner `accepted` ancestry and are exempt from open `epic/E`/`plan/E` checks on PRs into `epic/E`; unlisted Epics require an owner-approved merged plan, and an open plan PR holds back their children and landing but not a `sync/E` PR. The nearest Epic must be open, and an unread state fails closed. A listed Epic with branch `epic/E` also allows an open, unblocked descendant `issue/L` with visible `lands epic/E` in `## Touches` to target `main` when current-head `size` and `integrity` owner exceptions are recorded. On an `issue/N` head, Gate refuses an issue that has sub-issues, and one whose sub-issue count could not be read.
+ 
+-`pr-size` fails when changed lines (additions plus deletions) exceed 400 or files exceed 20, excluding lockfiles, snapshot files and the generated-file globs in `config.json`, unless a valid `size-exception` is present. A contract-valid `epic/E` landing passes without the cap and reports non-excluded added, deleted and total lines. For a contract-valid `sync/E`, it instead sums the recomputed non-`main` delta's changed lines and counts the union of changed and conflicted paths, with no exclusion globs; `size-exception` never lifts this cap. A pair with contract errors uses the ordinary rules and lists those errors in its details. Exempt by the same rule as `PR metadata` (section 5): a valid `dependencies` with author `dependabot[bot]` (any update type), or a valid `automated` with author `wimdotgg-release[bot]`.
++`pr-size` fails when changed lines (additions plus deletions) exceed 400 or files exceed 20, excluding lockfiles, snapshot files and the generated-file globs in `config.json`, unless a valid `size-exception` is present. A contract-valid `epic/E` landing passes without the cap and reports non-excluded added, deleted and total lines. For a contract-valid `sync/E`, it instead sums the recomputed non-`main` delta's changed lines and counts the union of changed and conflicted paths, with no exclusion globs; `size-exception` never lifts this cap. A pair with contract errors uses the ordinary rules and lists those errors in its details. Exempt by the same rule as `PR metadata` (section 5): a valid `dependencies` with author `dependabot[bot]` and only its own commits (any update type), or a valid `automated` on a release PR into `main`.
+ 
+ ### 8.4 Issue and planning workflows
+ 
+diff --git a/scripts/agent/review-queue.mjs b/scripts/agent/review-queue.mjs
+index a7664ffcad4c68a85efb7ff1491522a8ba0f0a69..8cfab093a4b9f922a982a384d260d098cbd51223 100644
+--- a/scripts/agent/review-queue.mjs
++++ b/scripts/agent/review-queue.mjs
+@@ -120,7 +120,7 @@ async function changesProtectedFolder(client, params) {
+ /** Expects a PR whose second-agent review counts. */
+ async function readyDependabotPull(client, repoRef, { pull, config }) {
+   if (pull.auto_merge) return null;
+-  const { commitAuthors, commitMessages } = await loadCommitFacts(client, { ...repoRef, number: pull.number });
++  const { commitAuthors, commitMessages } = await loadCommitFacts(client, { ...repoRef, number: pull.number, headRef: pull.head.ref });
+   if (!dependabotCommitsAreTrusted(commitAuthors, config)) return null;
+   if (!isMinorOrPatchBump(pull.title, pull.body, commitMessages)) return null;
+   if (!await checksAreGreen(client, repoRef, pull.head.sha)) return null;
+diff --git a/scripts/agent/review-queue.test.mjs b/scripts/agent/review-queue.test.mjs
+index 4947ff1c85deafd3274dc1df02c89c54ff6ce8d4..e83cf9722423a4d07998f6433cbad4942efad229 100644
+--- a/scripts/agent/review-queue.test.mjs
++++ b/scripts/agent/review-queue.test.mjs
+@@ -22,7 +22,7 @@ const agentPull = (number, session, overrides = {}) => ({
+   base: { ref: 'main', repo: { default_branch: 'main', clone_url: 'https://github.com/acme/app.git' } }, ...overrides,
+ });
+ const dependabotPull = (number, title, overrides = {}) => ({
+-  number, title, draft: false, user: { login: 'dependabot[bot]' }, body: '', head: { sha: shaOf(number) }, html_url: urlOf(number), auto_merge: null,
++  number, title, draft: false, user: { login: 'dependabot[bot]' }, body: '', head: { sha: shaOf(number), ref: `dependabot/${number}` }, html_url: urlOf(number), auto_merge: null,
+   base: { ref: 'main', repo: { default_branch: 'main', clone_url: 'https://github.com/acme/app.git' } }, ...overrides,
+ });
+ const review = (body, overrides = {}) => ({ state: 'COMMENTED', user: { login: 'agent-bot[bot]' }, commit_id: shaOf(7), submitted_at: TEN, body, ...overrides });
+@@ -36,8 +36,9 @@ const filesRoute = (number, files = [{ filename: 'package.json' }]) => ({ [`GET
+ const checksRoute = (number, runs) => ({ [`GET ${REPO}/commits/${shaOf(number)}/check-runs?per_page=100`]: found({ check_runs: runs }) });
+ const passing = { id: 1, name: 'Check', status: 'completed', conclusion: 'success' };
+ const commitMessage = (type = 'patch') => ['---', 'updated-dependencies:', '- dependency-name: x', `  update-type: version-update:semver-${type}`, '...'].join('\n');
+-const commitsRoute = (number, messages = [commitMessage()], login = 'dependabot[bot]') => ({
+-  [`GET ${REPO}/pulls/${number}/commits?per_page=100`]: found(messages.map((message) => ({ author: { login }, commit: { message } }))),
++const commitsRoute = (number, messages = [commitMessage()], login = 'dependabot[bot]', { verified = true, pusher = login } = {}) => ({
++  [`GET ${REPO}/pulls/${number}/commits?per_page=100`]: found(messages.map((message) => ({ sha: shaOf(number), author: { login }, commit: { message, verification: { verified } } }))),
++  [`GET ${REPO}/activity?ref=refs/heads/dependabot/${number}&per_page=100`]: found([{ actor: { login: pusher }, after: shaOf(number), timestamp: TEN }]),
+ });
+ 
+ const run = (pulls, routes = {}, calls = [], findCleanUpdates = async () => NO_UPDATES) => reviewQueue(
+@@ -157,6 +158,14 @@ test('AC3: a rerun that passes replaces an older failure', async () => {
+   assert.deepEqual(dependabot.map((entry) => entry.number), [9]);
+ });
+ 
++test('#570 AC7: a commit that names Dependabot without its signature or push gives no enqueue line', async () => {
++  for (const [proof, listed] of [[{}, [9]], [{ verified: false }, []], [{ pusher: 'agent-bot[bot]' }, []]]) {
++    const commits = commitsRoute(9, [commitMessage()], 'dependabot[bot]', proof);
++    const { dependabot } = await run([dependabotPull(9, 'bump x from 1.0.0 to 1.0.1')], { ...countedRoute(9), ...filesRoute(9), ...commits, ...checksRoute(9, [passing]) });
++    assert.deepEqual(dependabot.map((entry) => entry.number), listed, JSON.stringify(proof));
++  }
++});
++
+ test('AC3: a Dependabot PR already queued for auto-merge is not listed', async () => {
+   const pull = dependabotPull(9, 'build(deps): bump x from 1.0.0 to 1.0.1', { auto_merge: { merge_method: 'squash' } });
+   assert.deepEqual(await run([pull], countedRoute(9)), { review: [], dependabot: [] });
+@@ -182,8 +191,9 @@ test('AC4: shared trailer evidence controls the queue and armed PRs cause no com
+   assert.deepEqual(result.dependabot.map((entry) => entry.number), [1]);
+   const judged = (number) => [`${REPO}/pulls/${number}/reviews?per_page=100`, `${REPO}/issues/${number}/timeline?per_page=100`, `${REPO}/issues/${number}/events?per_page=100`];
+   const commits = (number) => `${REPO}/pulls/${number}/commits?per_page=100`;
+-  assert.deepEqual(calls.slice(1), [...judged(1), commits(1), `${REPO}/commits/${shaOf(1)}/check-runs?per_page=100`, `${REPO}/pulls/1/files?per_page=100`,
+-    ...judged(2), commits(2), ...judged(3), commits(3), ...judged(4), commits(4), ...judged(5)]);
++  const activity = (number) => `${REPO}/activity?per_page=100&ref=refs%2Fheads%2Fdependabot%2F${number}`;
++  assert.deepEqual(calls.slice(1), [...judged(1), commits(1), activity(1), `${REPO}/commits/${shaOf(1)}/check-runs?per_page=100`, `${REPO}/pulls/1/files?per_page=100`,
++    ...judged(2), commits(2), activity(2), ...judged(3), commits(3), activity(3), ...judged(4), commits(4), ...judged(5)]);
+ });
+ 
+ test('formatOutput: text lines, JSON and the empty case', () => {
+diff --git a/scripts/ci/fixtures/pr-metadata.json b/scripts/ci/fixtures/pr-metadata.json
+index 435cd247d590f2233fa69835d7a686439860e280..8906dddfb9f135a710d79a63ad74dd4991fc7e87 100644
+--- a/scripts/ci/fixtures/pr-metadata.json
++++ b/scripts/ci/fixtures/pr-metadata.json
+@@ -392,13 +392,13 @@
+   {
+     "description": "dependabot major: Closes a Chore issue; branch, Evidence and State rules waived -> pass",
+     "commitTypes": ["major"],
+-    "facts": {"eventName":"pull_request","repo":"wimdotgg/groundwork","pr":{"number":7,"title":"build(deps): bump x from 1.2.3 to 2.0.0","body":"Updates `x` from 1.2.3 to 2.0.0\n\nCloses #8\n","draft":false,"author":"dependabot[bot]","headRef":"dependabot/npm_and_yarn/x-2.0.0","headRepo":"wimdotgg/groundwork","headSha":"a1b2c3","labels":["dependencies"],"validLabels":["dependencies"]},"closingRefs":[{"keyword":"closes","owner":null,"repo":null,"number":8}],"issue":{"number":8,"title":"Upgrade x","type":"Chore","state":"open","stateReason":null,"author":"wimdotgg-agent[bot]","body":"## Outcome\nA thing.\n\n## Serves\nE1\n\n## Scope\nIn.\n\n## Touches\nsrc\n\n## Acceptance criteria\n- [ ] AC1 does AC1\n- [ ] AC2 does AC2\n\n## Verification plan\nTests.\n\n## Risk\nLow.\n\n## Context\nNone.\n\n## Reproduction\nRun it.\n\n## Expected vs actual\nDiffers.\n","labels":[],"validLabels":[],"ancestors":[{"number":3,"type":"Epic","validLabels":["accepted"]}],"blockedBy":[],"branch":{"exists":true,"sha":"abc123"},"claimCommentAt":null,"claimCommitAt":null,"pr":null},"noIssueLabeledAt":null,"headArrivedAt":null,"files":[],"stateTemplate":"## State  (checkpoint <n> · <date time> · <model>/<harness> · session <id>)\nDone:        <ACs done, with test evidence>\nIn progress: <current work and files>\nNext:        <next steps>\nProven:      <ACs proven, with CI run>\nUnproven:    <ACs not yet proven>\nRejected:    <approaches tried and dropped, with why>\nGotchas:     <environment or repo traps>\nOpen:        <open questions, or none>\n","commitAuthors":[],"renamedBy":[]},
++    "facts": {"eventName":"pull_request","repo":"wimdotgg/groundwork","pr":{"number":7,"title":"build(deps): bump x from 1.2.3 to 2.0.0","body":"Updates `x` from 1.2.3 to 2.0.0\n\nCloses #8\n","draft":false,"author":"dependabot[bot]","headRef":"dependabot/npm_and_yarn/x-2.0.0","headRepo":"wimdotgg/groundwork","headSha":"a1b2c3","labels":["dependencies"],"validLabels":["dependencies"]},"closingRefs":[{"keyword":"closes","owner":null,"repo":null,"number":8}],"issue":{"number":8,"title":"Upgrade x","type":"Chore","state":"open","stateReason":null,"author":"wimdotgg-agent[bot]","body":"## Outcome\nA thing.\n\n## Serves\nE1\n\n## Scope\nIn.\n\n## Touches\nsrc\n\n## Acceptance criteria\n- [ ] AC1 does AC1\n- [ ] AC2 does AC2\n\n## Verification plan\nTests.\n\n## Risk\nLow.\n\n## Context\nNone.\n\n## Reproduction\nRun it.\n\n## Expected vs actual\nDiffers.\n","labels":[],"validLabels":[],"ancestors":[{"number":3,"type":"Epic","validLabels":["accepted"]}],"blockedBy":[],"branch":{"exists":true,"sha":"abc123"},"claimCommentAt":null,"claimCommitAt":null,"pr":null},"noIssueLabeledAt":null,"headArrivedAt":null,"files":[],"stateTemplate":"## State  (checkpoint <n> · <date time> · <model>/<harness> · session <id>)\nDone:        <ACs done, with test evidence>\nIn progress: <current work and files>\nNext:        <next steps>\nProven:      <ACs proven, with CI run>\nUnproven:    <ACs not yet proven>\nRejected:    <approaches tried and dropped, with why>\nGotchas:     <environment or repo traps>\nOpen:        <open questions, or none>\n","commitAuthors":["dependabot[bot]"],"renamedBy":[]},
+     "expected": {"conclusion":"pass","errorsInclude":[],"actions":[]}
+   },
+   {
+     "description": "dependabot major: draft needs no State warning either -> pass",
+     "commitTypes": ["major"],
+-    "facts": {"eventName":"pull_request","repo":"wimdotgg/groundwork","pr":{"number":7,"title":"build(deps): bump x from 1.2.3 to 2.0.0","body":"Updates `x` from 1.2.3 to 2.0.0\n\nCloses #8\n","draft":true,"author":"dependabot[bot]","headRef":"dependabot/npm_and_yarn/x-2.0.0","headRepo":"wimdotgg/groundwork","headSha":"a1b2c3","labels":["dependencies"],"validLabels":["dependencies"]},"closingRefs":[{"keyword":"closes","owner":null,"repo":null,"number":8}],"issue":{"number":8,"title":"Upgrade x","type":"Chore","state":"open","stateReason":null,"author":"wimdotgg-agent[bot]","body":"## Outcome\nA thing.\n\n## Serves\nE1\n\n## Scope\nIn.\n\n## Touches\nsrc\n\n## Acceptance criteria\n- [ ] AC1 does AC1\n- [ ] AC2 does AC2\n\n## Verification plan\nTests.\n\n## Risk\nLow.\n\n## Context\nNone.\n\n## Reproduction\nRun it.\n\n## Expected vs actual\nDiffers.\n","labels":[],"validLabels":[],"ancestors":[{"number":3,"type":"Epic","validLabels":["accepted"]}],"blockedBy":[],"branch":{"exists":true,"sha":"abc123"},"claimCommentAt":null,"claimCommitAt":null,"pr":null},"noIssueLabeledAt":null,"headArrivedAt":null,"files":[],"stateTemplate":"## State  (checkpoint <n> · <date time> · <model>/<harness> · session <id>)\nDone:        <ACs done, with test evidence>\nIn progress: <current work and files>\nNext:        <next steps>\nProven:      <ACs proven, with CI run>\nUnproven:    <ACs not yet proven>\nRejected:    <approaches tried and dropped, with why>\nGotchas:     <environment or repo traps>\nOpen:        <open questions, or none>\n","commitAuthors":[],"renamedBy":[]},
++    "facts": {"eventName":"pull_request","repo":"wimdotgg/groundwork","pr":{"number":7,"title":"build(deps): bump x from 1.2.3 to 2.0.0","body":"Updates `x` from 1.2.3 to 2.0.0\n\nCloses #8\n","draft":true,"author":"dependabot[bot]","headRef":"dependabot/npm_and_yarn/x-2.0.0","headRepo":"wimdotgg/groundwork","headSha":"a1b2c3","labels":["dependencies"],"validLabels":["dependencies"]},"closingRefs":[{"keyword":"closes","owner":null,"repo":null,"number":8}],"issue":{"number":8,"title":"Upgrade x","type":"Chore","state":"open","stateReason":null,"author":"wimdotgg-agent[bot]","body":"## Outcome\nA thing.\n\n## Serves\nE1\n\n## Scope\nIn.\n\n## Touches\nsrc\n\n## Acceptance criteria\n- [ ] AC1 does AC1\n- [ ] AC2 does AC2\n\n## Verification plan\nTests.\n\n## Risk\nLow.\n\n## Context\nNone.\n\n## Reproduction\nRun it.\n\n## Expected vs actual\nDiffers.\n","labels":[],"validLabels":[],"ancestors":[{"number":3,"type":"Epic","validLabels":["accepted"]}],"blockedBy":[],"branch":{"exists":true,"sha":"abc123"},"claimCommentAt":null,"claimCommitAt":null,"pr":null},"noIssueLabeledAt":null,"headArrivedAt":null,"files":[],"stateTemplate":"## State  (checkpoint <n> · <date time> · <model>/<harness> · session <id>)\nDone:        <ACs done, with test evidence>\nIn progress: <current work and files>\nNext:        <next steps>\nProven:      <ACs proven, with CI run>\nUnproven:    <ACs not yet proven>\nRejected:    <approaches tried and dropped, with why>\nGotchas:     <environment or repo traps>\nOpen:        <open questions, or none>\n","commitAuthors":["dependabot[bot]"],"renamedBy":[]},
+     "expected": {"conclusion":"pass","errorsInclude":[],"actions":[]}
+   },
+   {
+@@ -642,13 +642,13 @@
+     "expected": {"conclusion":"fail","errorsInclude":["No closing reference"],"actions":[]}
+   },
+   {
+-    "description": "end-to-end: Dependabot commits identified by the noreply email when the login is unknown -> exempt pass",
++    "description": "end-to-end: a commit that only carries Dependabot's noreply email -> exemption refused, fail",
+     "commitTypes": ["minor"],
+     "eventName": "pull_request",
+     "payload": {"pull_request":{"number":7,"draft":false,"user":{"login":"dependabot[bot]"},"head":{"ref":"dependabot/npm_and_yarn/x-1.3.0","sha":"a1b2c3","repo":{"full_name":"wimdotgg/groundwork"}}}},
+     "env": {},
+     "routes": {"GET /repos/wimdotgg/groundwork/pulls/7":{"status":200,"data":{"draft":false,"head":{"sha":"a1b2c3"}},"headers":{}},"GET /repos/wimdotgg/groundwork/issues/7":{"status":200,"data":{"title":"build(deps): bump x from 1.2.3 to 1.3.0","body":"Bumps x.","labels":[{"name":"dependencies"}]},"headers":{}},"GET /repos/wimdotgg/groundwork/issues/7/timeline?per_page=100":{"status":200,"data":[{"event":"labeled","label":{"name":"dependencies"},"actor":{"login":"dependabot[bot]"},"created_at":"2026-01-01T00:00:00Z"}],"headers":{}},"GET /repos/wimdotgg/groundwork/pulls/7/commits?per_page=100":{"status":200,"data":[{"author":null,"commit":{"author":{"email":"49699333+dependabot[bot]@users.noreply.github.com"}}}],"headers":{}}},
+-    "expected": {"conclusion":"pass","errorsInclude":[],"actions":[]}
++    "expected": {"conclusion":"fail","errorsInclude":["every commit on the PR must be authored by dependabot[bot]"],"actions":[]}
+   },
+   {
+     "description": "end-to-end: a human commit pushed onto a Dependabot PR -> exemption refused, fail",
+@@ -1018,7 +1018,7 @@
+   {
+     "description": "dependabot issue type: Closes a Chore issue -> pass",
+     "commitTypes": ["major"],
+-    "facts": {"eventName":"pull_request","repo":"wimdotgg/groundwork","pr":{"number":7,"title":"build(deps): bump x from 1.2.3 to 2.0.0","body":"Updates `x` from 1.2.3 to 2.0.0\n\nCloses #8\n","draft":false,"author":"dependabot[bot]","headRef":"dependabot/npm_and_yarn/x-2.0.0","headRepo":"wimdotgg/groundwork","headSha":"a1b2c3","labels":["dependencies"],"validLabels":["dependencies"]},"closingRefs":[{"keyword":"closes","owner":null,"repo":null,"number":8}],"issue":{"number":8,"title":"Upgrade x","type":"Chore","state":"open","stateReason":null,"author":"wimdotgg-agent[bot]","body":"## Outcome\nA thing.\n\n## Serves\nE1\n\n## Scope\nIn.\n\n## Touches\nsrc\n\n## Acceptance criteria\n- [ ] AC1 does AC1\n- [ ] AC2 does AC2\n\n## Verification plan\nTests.\n\n## Risk\nLow.\n\n## Context\nNone.\n\n## Reproduction\nRun it.\n\n## Expected vs actual\nDiffers.\n","labels":[],"validLabels":[],"ancestors":[{"number":3,"type":"Epic","validLabels":["accepted"]}],"blockedBy":[],"branch":{"exists":true,"sha":"abc123"},"claimCommentAt":null,"claimCommitAt":null,"pr":null},"noIssueLabeledAt":null,"headArrivedAt":null,"files":[],"stateTemplate":"## State  (checkpoint <n> · <date time> · <model>/<harness> · session <id>)\nDone:        <ACs done, with test evidence>\nIn progress: <current work and files>\nNext:        <next steps>\nProven:      <ACs proven, with CI run>\nUnproven:    <ACs not yet proven>\nRejected:    <approaches tried and dropped, with why>\nGotchas:     <environment or repo traps>\nOpen:        <open questions, or none>\n","commitAuthors":[],"renamedBy":[]},
++    "facts": {"eventName":"pull_request","repo":"wimdotgg/groundwork","pr":{"number":7,"title":"build(deps): bump x from 1.2.3 to 2.0.0","body":"Updates `x` from 1.2.3 to 2.0.0\n\nCloses #8\n","draft":false,"author":"dependabot[bot]","headRef":"dependabot/npm_and_yarn/x-2.0.0","headRepo":"wimdotgg/groundwork","headSha":"a1b2c3","labels":["dependencies"],"validLabels":["dependencies"]},"closingRefs":[{"keyword":"closes","owner":null,"repo":null,"number":8}],"issue":{"number":8,"title":"Upgrade x","type":"Chore","state":"open","stateReason":null,"author":"wimdotgg-agent[bot]","body":"## Outcome\nA thing.\n\n## Serves\nE1\n\n## Scope\nIn.\n\n## Touches\nsrc\n\n## Acceptance criteria\n- [ ] AC1 does AC1\n- [ ] AC2 does AC2\n\n## Verification plan\nTests.\n\n## Risk\nLow.\n\n## Context\nNone.\n\n## Reproduction\nRun it.\n\n## Expected vs actual\nDiffers.\n","labels":[],"validLabels":[],"ancestors":[{"number":3,"type":"Epic","validLabels":["accepted"]}],"blockedBy":[],"branch":{"exists":true,"sha":"abc123"},"claimCommentAt":null,"claimCommitAt":null,"pr":null},"noIssueLabeledAt":null,"headArrivedAt":null,"files":[],"stateTemplate":"## State  (checkpoint <n> · <date time> · <model>/<harness> · session <id>)\nDone:        <ACs done, with test evidence>\nIn progress: <current work and files>\nNext:        <next steps>\nProven:      <ACs proven, with CI run>\nUnproven:    <ACs not yet proven>\nRejected:    <approaches tried and dropped, with why>\nGotchas:     <environment or repo traps>\nOpen:        <open questions, or none>\n","commitAuthors":["dependabot[bot]"],"renamedBy":[]},
+     "expected": {"conclusion":"pass","errorsInclude":[],"actions":[]}
+   },
+   {
+diff --git a/scripts/ci/pr-metadata.mjs b/scripts/ci/pr-metadata.mjs
+index 89f45dc252eca484299d617dc2cdd2da534fe680..f25fd00ec8aa31e2e0d93ae8e5ba164620b2f5b6 100644
+--- a/scripts/ci/pr-metadata.mjs
++++ b/scripts/ci/pr-metadata.mjs
+@@ -4,6 +4,7 @@ import os from 'node:os';
+ import path from 'node:path';
+ import { pathToFileURL } from 'node:url';
+ import { adoptionStateOf, readAdoption } from '../lib/adoption.mjs';
++import { readActivity } from '../lib/approval-view.mjs';
+ import { runValidator } from '../lib/ci.mjs';
+ import { CONFIG_DIR } from '../lib/config.mjs';
+ import { GitHubError, apiPath } from '../lib/github.mjs';
+@@ -31,7 +32,7 @@ import {
+  *   pair: the Epic pair with its issue, planExists and sync measurement, null for other heads; expectedBase: nearest Epic's base, null without one;
+  *   headArrivedAt: the newest arrival on the PR branch (repository activity timestamp; its SHA must be the head), or a later head_ref_force_pushed,
+  *   reopened, base_ref_changed or automatic_base_change_succeeded event (timeline and issue events), read only when no-issue is present on a PR from this repository;
+- *   commitAuthors and commitMessages: one login and full raw message per PR commit in the same order, read only for Dependabot PRs;
++ *   commitAuthors, commitMessages and commitShas: one entry per PR commit in the same order, read only for Dependabot PRs; the login is empty when unknown or not proven;
+  *   renamedBy: actor of every `renamed` timeline event; action: the payload action, absent in older facts */
+ 
+ export const name = 'pr-metadata';
+@@ -49,6 +50,7 @@ const NEEDS_FORMAT_LABEL = 'needs-format';
+ const ACCEPTED_LABEL = 'accepted';
+ const DEPENDABOT_ACTOR = 'dependabot[bot]';
+ const RELEASE_ACTOR = 'app:release';
++const RELEASE_BRANCH_PREFIX = 'release-please--';
+ const NOT_FOUND = 404;
+ const SPIKE_TYPE = 'Spike';
+ const CRITERION_PREFIX = 'AC';
+@@ -75,7 +77,6 @@ const BASE_CHANGED_EVENT = 'base_ref_changed';
+ const AUTOMATIC_BASE_CHANGE_EVENT = 'automatic_base_change_succeeded';
+ const VOIDING_EVENTS = [FORCE_PUSH_EVENT, REOPENED_EVENT, BASE_CHANGED_EVENT, AUTOMATIC_BASE_CHANGE_EVENT];
+ const RENAMED_EVENT = 'renamed';
+-const NOREPLY_EMAIL = /^(?:\d+\+)?(.+)@users\.noreply\.github\.com$/i;
+ const BRANCH_PATTERN = /^issue\/\d+$/;
+ const PAIR_PATTERN = /^(plan|sync|epic)\/([1-9]\d*)$/;
+ const PLAN_PATH = (epic) => `docs/plans/${epic}.md`;
+@@ -132,6 +133,12 @@ function isDependabotAuthor(login, config) {
+   return sameLogin(login, resolveActor(DEPENDABOT_ACTOR, config));
+ }
+ 
++/** The release App is exempt only for what release-please opens: a PR into main from its own branch in this repository. */
++export function isReleasePull({ author, headRef, headRepo, baseRef, repo }, config) {
++  return sameLogin(author, resolveActor(RELEASE_ACTOR, config)) && sameLogin(headRepo, repo)
++    && baseRef === 'main' && String(headRef).startsWith(RELEASE_BRANCH_PREFIX);
++}
++
+ function isSameRepository(ref, repoName) {
+   return ref.owner === null || sameLogin(`${ref.owner}/${ref.repo}`, repoName);
+ }
+@@ -179,15 +186,19 @@ async function loadHeadArrival(ctx, { number, headRef, headSha }, timeline) {
+   return new Date(Math.max(newestTime, ...voidingTimes)).toISOString();
+ }
+ 
+-function commitAuthorLogin(commit) {
+-  if (commit.author?.login) return commit.author.login;
+-  return NOREPLY_EMAIL.exec(commit.commit?.author?.email ?? '')?.[1] ?? '';
+-}
++const claimsDependabot = (commit) => sameLogin(commit.author?.login, DEPENDABOT_ACTOR);
+ 
+-export async function loadCommitFacts(client, params) {
++/**
++ * GitHub takes the author login from the e-mail in the commit, which anyone can write, and signs a squash in the name of
++ * whoever opened the PR. So a commit is Dependabot's only when it is verified and Dependabot itself pushed it to headRef.
++ */
++export async function loadCommitFacts(client, { headRef, ...params }) {
+   const commits = await client.paginate(apiPath(COMMITS_PATH, params));
+-  return { commitAuthors: commits.map(commitAuthorLogin),
+-    commitMessages: commits.map((commit) => commit.commit?.message ?? '') };
++  const activity = commits.some(claimsDependabot) ? await readActivity(client, params, headRef) : [];
++  const pushed = new Set(activity.filter((entry) => sameLogin(entry.actor?.login, DEPENDABOT_ACTOR)).map((entry) => entry.after));
++  const isUnproven = (commit) => claimsDependabot(commit) && !(commit.commit?.verification?.verified === true && pushed.has(commit.sha));
++  return { commitAuthors: commits.map((commit) => (isUnproven(commit) ? '' : commit.author?.login ?? '')),
++    commitMessages: commits.map((commit) => commit.commit?.message ?? ''), commitShas: commits.map((commit) => commit.sha) };
+ }
+ 
+ export function dependabotCommitsAreTrusted(commitAuthors, config) {
+@@ -293,7 +304,7 @@ export async function collect(ctx) {
+   const expectedBase = epicNumber === null ? null : (await resolveBase(ctx.client, ctx.repo, epicNumber)).name;
+   const hasNoIssue = hasLabel(labels, NO_ISSUE_LABEL);
+   const commitFacts = isDependabotAuthor(author, ctx.config)
+-    ? await loadCommitFacts(ctx.client, params) : { commitAuthors: [], commitMessages: [] };
++    ? await loadCommitFacts(ctx.client, { ...params, headRef: pr.headRef }) : { commitAuthors: [], commitMessages: [] };
+   return {
+     eventName: ctx.eventName,
+     action: ctx.payload.action ?? null,
+@@ -521,9 +532,11 @@ function dependabotRefusal(facts, config, classification) {
+   const next = 'edit the PR body to add `Closes #N` for a Chore issue';
+   if (facts.commitAuthors.length === 0) return `Dependabot exemption refused: no commits were read; every commit on the PR must be authored by dependabot[bot]; rerun the check, or add \`Closes #N\` for a Chore issue`;
+   if (facts.commitAuthors.length >= MAX_LISTED_COMMITS) return `Dependabot exemption refused: ${facts.commitAuthors.length} commits may truncate authorship evidence; split the PR or ${next}`;
+-  if (classification.majorEntry) return `Dependabot update refused: ${classification.reason}; ${next}`;
+   const dependabot = resolveActor(DEPENDABOT_ACTOR, config), foreign = facts.commitAuthors.findIndex((login) => !sameLogin(login, dependabot));
+-  if (foreign !== -1) return `Dependabot exemption refused: every commit on the PR must be authored by dependabot[bot]; commit ${foreign + 1} was authored by ${inlineCode(facts.commitAuthors[foreign] || 'unknown')}; ${next}`;
++  if (foreign !== -1) {
++    const commit = `commit ${foreign + 1}${facts.commitShas ? ` ${inlineCode(facts.commitShas[foreign])}` : ''} by ${inlineCode(facts.commitAuthors[foreign] || 'unknown')}`;
++    return `Dependabot ${classification.majorEntry ? 'update' : 'exemption'} refused: every commit on the PR must be authored by dependabot[bot]; ${commit} is not proven to be: GitHub must have verified its signature and Dependabot must have pushed it; move that change to its own PR with an issue, then the owner comments \`@dependabot rebase\``;
++  }
+   if (classification.updateType === 'major') return `Dependabot update refused: ${classification.reason}; ${next}`;
+   if (facts.renamedBy.some((login) => !sameLogin(login, dependabot))) return `Dependabot exemption refused: the PR title was renamed by someone other than dependabot[bot]; ${next}`;
+   return null;
+@@ -532,9 +545,7 @@ function dependabotRefusal(facts, config, classification) {
+ function exemptionReason(facts, config, dependabot) {
+   const { author, validLabels: valid } = facts.pr;
+   if (isDependabotAuthor(author, config) && hasLabel(valid, DEPENDENCIES_LABEL) && dependabot.updateType !== 'major' && dependabot.refusal === null) return `${dependabot.updateType} dependency update by Dependabot, proven by commit trailers`;
+-  if (hasLabel(valid, AUTOMATED_LABEL) && sameLogin(author, resolveActor(RELEASE_ACTOR, config))) {
+-    return 'release automation PR';
+-  }
++  if (hasLabel(valid, AUTOMATED_LABEL) && isReleasePull({ ...facts.pr, repo: facts.repo }, config)) return 'release automation PR';
+   if (hasLabel(valid, NO_ISSUE_LABEL) && !isVoidedNoIssue(facts) && isFreshNoIssue(facts)) return 'no-issue applied after the head commit arrived';
+   return null;
+ }
+@@ -574,6 +585,7 @@ export function noAcceptedAncestorError(issue) {
+ }
+ 
+ export const LEGACY_POLICY = {
++  honoursNoIssue: true,
+   issueAcceptanceErrors(issue, _facts, config) {
+     return isAccepted(issue, config) ? [] : [noAcceptedAncestorError(issue)];
+   },
+@@ -892,16 +904,20 @@ function pairDetails(facts) {
+  * @param {import('../lib/config.mjs').Config} config
+  * @returns {ValidatorResult}
+  */
+-export function evaluateWithPolicy(facts, config, policy) {
++export function evaluateWithPolicy(input, config, policy) {
+   if (!policy) throw new TypeError('evaluateWithPolicy requires a policy');
+-  if (facts.eventName === MERGE_GROUP_EVENT) return result('skip');
+-  if (!facts.pr) return result('fail', { errors: ['The event carries no pull request'] });
++  if (input.eventName === MERGE_GROUP_EVENT) return result('skip');
++  if (!input.pr) return result('fail', { errors: ['The event carries no pull request'] });
++  const validLabels = input.pr.validLabels.filter((label) => policy.honoursNoIssue || normalizeLabel(label) !== NO_ISSUE_LABEL);
++  const facts = { ...input, pr: { ...input.pr, validLabels } };
+   const classification = isDependabotAuthor(facts.pr.author, config)
+     ? classifyDependabotUpdate(facts.pr.title, facts.pr.body, facts.commitMessages) : { updateType: 'major' };
+   const dependabot = { ...classification, refusal: dependabotRefusal(facts, config, classification) };
+   const exemption = exemptionReason(facts, config, dependabot);
+   if (exemption !== null) return result('pass', { details: `Exempt: ${exemption}.` });
+   const isDependabot = isDependabotAuthor(facts.pr.author, config);
++  // With any other commit it is an ordinary PR; only its branch stays Dependabot's.
++  const isDependabotWork = isDependabot && dependabotCommitsAreTrusted(facts.commitAuthors, config);
+   if (facts.pair) {
+     const titleProblems = facts.pair.kind === 'landing' ? landingTitleProblems(facts.pair, facts.pr.title) : { errors: [], warnings: [] };
+     const errors = [...staleNoIssueError(facts), ...pairErrors(facts, config, policy), ...titleProblems.errors];
+@@ -918,10 +934,10 @@ export function evaluateWithPolicy(facts, config, policy) {
+   if (!isDependabot) errors.push(...branchErrors(facts));
+   errors.push(...headRepoErrors(facts));
+   errors.push(...titleErrors(facts.pr.title, facts.issue));
+-  if (!isDependabot) errors.push(...evidenceErrors(facts, evidence));
++  if (!isDependabotWork) errors.push(...evidenceErrors(facts, evidence));
+   errors.push(...spikeErrors(facts));
+   const warnings = [];
+-  if (!isDependabot) (facts.pr.draft ? warnings : errors).push(...stateProblems(facts, evidence));
++  if (!isDependabotWork) (facts.pr.draft ? warnings : errors).push(...stateProblems(facts, evidence));
+   const conclusion = errors.length === 0 ? 'pass' : 'fail';
+   let details = facts.issue ? `Closes issue #${facts.issue.number} (${facts.issue.type ?? 'no type'}).` : '';
+   const method = mergeMethod({ headRef: facts.pr.headRef, baseRef: facts.pr.baseRef });
+diff --git a/scripts/ci/pr-metadata.test.mjs b/scripts/ci/pr-metadata.test.mjs
+index 98d39fbb03ba5d84a09eb402b437ab0ed015f449..65484cf1f81f6b8ba386b7d31611c5effc08b768 100644
+--- a/scripts/ci/pr-metadata.test.mjs
++++ b/scripts/ci/pr-metadata.test.mjs
+@@ -69,6 +69,10 @@ export function withDefaults(facts, commitTypes) {
+   return { ...facts, expectedBase, issue: { ...facts.issue, ancestors } };
+ }
+ 
++const [BOT, PUSHED] = ['dependabot[bot]', 'a'.repeat(40)];
++const [COMMITS, ACTIVITY] = ['pulls/7/commits?per_page=100', 'activity?ref=refs/heads/dependabot/npm_and_yarn/x-1.3.0&per_page=100'].map((route) => `GET /repos/wimdotgg/groundwork/${route}`);
++const pushedBy = (login) => ({ activity_type: 'branch_creation', actor: { login }, after: PUSHED, timestamp: '2026-01-01T00:00:00Z' });
++
+ export async function factsFor(testCase, calls, used = config) {
+   if (testCase.facts) return withDefaults(testCase.facts, testCase.commitTypes);
+   const routes = structuredClone(testCase.routes);
+@@ -85,10 +89,13 @@ export async function factsFor(testCase, calls, used = config) {
+       routes[`GET /repos/wimdotgg/groundwork/git/ref/heads/epic/${number}`] ??= { status: 404, data: {}, headers: {} };
+     }
+   }
++  if (routes?.[COMMITS]) routes[ACTIVITY] ??= ok([pushedBy(BOT)]);
+   for (const response of Object.values(routes ?? {})) {
+     if (!Array.isArray(response.data) || !testCase.commitTypes) continue;
+     response.data.forEach((commit, index) => {
+-      if (commit.commit) commit.commit.message = fixtureCommitMessage(testCase.commitTypes[index]);
++      if (!commit.commit) return;
++      commit.sha ??= PUSHED;
++      commit.commit = { verification: { verified: true }, ...commit.commit, message: fixtureCommitMessage(testCase.commitTypes[index]) };
+     });
+   }
+   const client = routes ? createFixtureClient(routes, { onCall: (call) => calls?.push(call.path) }) : undefined;
+@@ -330,13 +337,48 @@ test('#322 and #333 pass evaluate with minor trailer evidence; 250 commits are r
+   const refused = evaluate(group, config); assert.equal(refused.conclusion, 'fail');
+   assert.match(refused.errors.join('\n'), /250 commits.*split the PR.*Closes #N/);
+ });
++const ORDINARY_BODY = `Closes #8\n\n## Evidence\n| Criterion | Evidence |\n|---|---|\n| AC1 | run 1 |\n| AC2 | run 2 |\n\n## State (checkpoint 1)\n${
++  ['Done', 'In progress', 'Next', 'Proven', 'Unproven', 'Rejected', 'Gotchas', 'Open'].map((field) => `${field}: none`).join('\n')}`;
+ test('foreign commits are named, real majors avoid exemption refusal, and valid Chore issues decide', () => {
+   const foreign = cases.find((entry) => entry.description === 'dependabot commits: a human commit among them -> exemption refused, fail'), major = cases.find((entry) => entry.description.startsWith('dependabot rename: a major update is judged'));
+   assert.match(evaluate(withDefaults(structuredClone(foreign.facts), foreign.commitTypes), config).errors.join('\n'), /commit 2.*`wimdotgg-agent\[bot\]`/); assert.doesNotMatch(evaluate(withDefaults(structuredClone(major.facts), major.commitTypes), config).errors.join('\n'), /exemption refused/);
+-  const base = structuredClone(cases.find((entry) => entry.description === 'dependabot issue type: Closes a Chore issue -> pass').facts); Object.assign(base.pr, { title: 'build(deps): bump x from 1.2.3 to 1.3.0', body: 'Closes #8' });
++  const base = structuredClone(cases.find((entry) => entry.description === 'dependabot issue type: Closes a Chore issue -> pass').facts); Object.assign(base.pr, { title: 'build(deps): bump x from 1.2.3 to 1.3.0', body: ORDINARY_BODY });
+   for (const scenario of [{ commitAuthors: ['dependabot[bot]', 'human'], commitMessages: [validTrailer(), validTrailer()] }, { renamedBy: ['human'] }, { commitAuthors: Array(250).fill('dependabot[bot]'), commitMessages: Array(250).fill(validTrailer()) }]) {
+     const facts = Object.assign(withDefaults(structuredClone(base)), { commitAuthors: ['dependabot[bot]'], commitMessages: [validTrailer()], renamedBy: [] }, scenario);
+     const result = evaluate(facts, config); assert.equal(result.conclusion, 'pass'); assert.doesNotMatch(result.details, /Exempt/);
++    facts.pr.body = 'Closes #8';
++    assert.deepEqual(evaluate(facts, config).errors, scenario.renamedBy ? [] : ['## Evidence section is missing', '## State section is missing']);
++  }
++});
++
++test('#570: only a commit that GitHub verified and Dependabot pushed is its own, into main and into epic/334', async () => {
++  const minor = cases.find((entry) => entry.description.startsWith('end-to-end: Dependabot minor update with dependencies applied by Dependabot'));
++  const factsOf = (base, commit, activity) => {
++    const testCase = structuredClone(minor);
++    testCase.routes['GET /repos/wimdotgg/groundwork/pulls/7'].data.base = { ref: base };
++    Object.assign(testCase.routes[COMMITS].data[0], commit);
++    return factsFor(Object.assign(testCase, { routes: { ...testCase.routes, [ACTIVITY]: activity } }));
++  };
++  const byMail = { author: { email: '49699333+dependabot[bot]@users.noreply.github.com' } };
++  for (const base of ['main', 'epic/334']) {
++    assert.equal(evaluate(await factsOf(base, {}, ok([pushedBy(BOT)])), config).conclusion, 'pass');
++    for (const [commit, login] of [[{ author: null, commit: byMail }, BOT], [{ commit: { ...byMail, verification: { verified: false } } }, BOT],
++      [{}, 'wimdotgg-agent[bot]'], [{ sha: 'b'.repeat(40) }, BOT]]) {
++      const { errors } = evaluate(await factsOf(base, commit, ok([pushedBy(login)])), config);
++      assert.match(errors[0], /commit 1 `(?:a{40}|b{40})` by `unknown` is not proven.*move that change to its own PR with an issue.*`@dependabot rebase`/);
++      assert.equal(errors[1], 'No closing reference: the body needs exactly one `Closes #N`');
++    }
++  }
++  for (const activity of [{ status: 403, data: {}, headers: {} }, ok([{ actor: { login: BOT } }])]) await assert.rejects(factsOf('main', {}, activity));
++});
++
++test('#570 AC4: the release App is exempt only for a release branch of this repository into main', () => {
++  const { facts } = cases.find((entry) => entry.description === 'automated exemption: valid automated by the release bot -> pass');
++  assert.equal(evaluate(withDefaults(structuredClone(facts)), config).conclusion, 'pass');
++  for (const change of [{ baseRef: 'epic/3' }, { headRef: 'issue/5' }, { headRepo: 'fork/groundwork' }]) {
++    const moved = withDefaults(structuredClone(facts));
++    Object.assign(moved.pr, change);
++    assert.equal(evaluate(moved, config).conclusion, 'fail', JSON.stringify(change));
+   }
+ });
+ 
+@@ -563,9 +605,9 @@ test('#537 AC2, AC5: collect reads the baseline from its own checkout, refuses a
+   const routes = {
+     [`GET ${repo}/pulls/7`]: ok({ head: { sha: 'abc' }, base: { ref: 'main' } }),
+     [`GET ${repo}/issues/7`]: ok({ title: 'build(deps): bump x from 1.2.3 to 1.3.0', body: 'Closes #5\nCloses #6', labels: [{ name: 'dependencies' }] }),
+-    [`GET ${repo}/issues/7/timeline?per_page=100`]: ok([{ event: 'labeled', label: { name: 'dependencies' }, actor: user }]), [`GET ${repo}/pulls/7/commits?per_page=100`]: ok([{ author: user, commit: { message: validTrailer() } }]),
++    [`GET ${repo}/issues/7/timeline?per_page=100`]: ok([{ event: 'labeled', label: { name: 'dependencies' }, actor: user }]), [COMMITS]: ok([{ sha: PUSHED, author: user, commit: { message: validTrailer(), verification: { verified: true } } }]), [ACTIVITY]: ok([pushedBy(BOT)]),
+   };
+-  const pull_request = { number: 7, user, head: { ref: 'dependabot/x', sha: 'abc', repo: { full_name: 'wimdotgg/groundwork' } } };
++  const pull_request = { number: 7, user, head: { ref: 'dependabot/npm_and_yarn/x-1.3.0', sha: 'abc', repo: { full_name: 'wimdotgg/groundwork' } } };
+   const judge = async (number) => {
+     await listing(number);
+     const facts = await collect({ eventName: 'pull_request', payload: { pull_request }, env: {}, repo: REPO, client: createFixtureClient(routes), config, root: at });
+diff --git a/scripts/ci/pr-size.mjs b/scripts/ci/pr-size.mjs
+index e39dc9f5c1bd48b749e0069c02e82cce61f95478..be1d7b5d66b07b5bde5cf0f96588f22e789d6501 100644
+--- a/scripts/ci/pr-size.mjs
++++ b/scripts/ci/pr-size.mjs
+@@ -3,13 +3,16 @@ import { pathToFileURL } from 'node:url';
+ import { runValidator } from '../lib/ci.mjs';
+ import { apiPath } from '../lib/github.mjs';
+ import { normalizeLabel, resolveActor, sameLogin, validLabels } from '../lib/trust.mjs';
+-import { collect as collectMetadata, evaluate as evaluateMetadata } from './pr-metadata.mjs';
++import {
++  collect as collectMetadata, dependabotCommitsAreTrusted, evaluate as evaluateMetadata, isReleasePull, loadCommitFacts,
++} from './pr-metadata.mjs';
+ 
+ /** @typedef {import('../lib/ci.mjs').ValidatorContext} ValidatorContext */
+ /** @typedef {import('../lib/ci.mjs').ValidatorResult} ValidatorResult */
+ /** @typedef {{ filename: string, previousFilename: string|null, status: string, additions: number, deletions: number, patch: string|null }} PrFile */
+ /** @typedef {{ kind: 'landing'|'sync', epic: number, contractErrors: string[], sync: { conflicted: string[], changed: Array<{ path: string, lines: number }> }|null }|null} PrSizePair */
+-/** @typedef {{ eventName: string, author: string|null, validLabels: string[], files: PrFile[], pair?: PrSizePair }} PrSizeFacts */
++/** @typedef {{ eventName: string, author: string|null, validLabels: string[], files: PrFile[], pair?: PrSizePair,
++ *   commitAuthors?: string[], headRef?: string, headRepo?: string, baseRef?: string, repo?: string }} PrSizeFacts   the last line only for a PR that carries a bot's label */
+ 
+ export const name = 'pr-size';
+ 
+@@ -19,8 +22,8 @@ const SIZE_EXCEPTION_LABEL = 'size-exception';
+ const DEPENDENCIES_LABEL = 'dependencies';
+ const AUTOMATED_LABEL = 'automated';
+ const DEPENDABOT_ACTOR = 'dependabot[bot]';
+-const RELEASE_ACTOR = 'app:release';
+ const FILES_PATH = '/repos/{owner}/{repo}/pulls/{number}/files';
++const PULL_PATH = '/repos/{owner}/{repo}/pulls/{number}';
+ const ISSUE_PATH = '/repos/{owner}/{repo}/issues/{number}';
+ const TIMELINE_PATH = '/repos/{owner}/{repo}/issues/{number}/timeline';
+ const PAIR_PATTERN = /^(epic|sync)\/([1-9]\d*)$/;
+@@ -61,6 +64,17 @@ async function collectPair(ctx, pullRequest, params) {
+   return { ...facts, files: rawFiles.map(mapFile) };
+ }
+ 
++/** What proves a bot PR, read only when the PR has the label of one. */
++async function loadBotFacts({ client, repo, config }, { user, head }, { params, validLabels }) {
++  if (hasLabel({ validLabels }, DEPENDENCIES_LABEL) && sameLogin(user?.login, resolveActor(DEPENDABOT_ACTOR, config))) {
++    return loadCommitFacts(client, { ...params, headRef: head?.ref });
++  }
++  if (!hasLabel({ validLabels }, AUTOMATED_LABEL)) return {};
++  // Live read: a PR moved to another base since the event is no release PR any more.
++  const { data } = await client.request('GET', apiPath(PULL_PATH, params));
++  return { headRef: head?.ref, headRepo: head?.repo?.full_name, baseRef: data.base?.ref, repo: `${repo.owner}/${repo.repo}` };
++}
++
+ /**
+  * @param {ValidatorContext} ctx
+  * @returns {Promise<PrSizeFacts>}
+@@ -81,11 +95,13 @@ export async function collect(ctx) {
+   // Live read: the event payload's labels are stale on a re-run after a label was removed.
+   const issue = await ctx.client.request('GET', apiPath(ISSUE_PATH, params));
+   const labels = (issue.data.labels ?? []).map((label) => label.name);
++  const valid = validLabels({ labels, timeline }, ctx.config);
+   return {
+     eventName: ctx.eventName,
+     author: pullRequest.user?.login ?? null,
+-    validLabels: validLabels({ labels, timeline }, ctx.config),
++    validLabels: valid,
+     files: rawFiles.map(mapFile),
++    ...await loadBotFacts(ctx, pullRequest, { params, validLabels: valid }),
+   };
+ }
+ 
+@@ -94,8 +110,9 @@ function hasLabel(facts, label) {
+ }
+ 
+ function isExempt(facts, config) {
+-  const dependabot = hasLabel(facts, DEPENDENCIES_LABEL) && sameLogin(facts.author, resolveActor(DEPENDABOT_ACTOR, config));
+-  const releaseBot = hasLabel(facts, AUTOMATED_LABEL) && sameLogin(facts.author, resolveActor(RELEASE_ACTOR, config));
++  const dependabot = hasLabel(facts, DEPENDENCIES_LABEL) && sameLogin(facts.author, resolveActor(DEPENDABOT_ACTOR, config))
++    && dependabotCommitsAreTrusted(facts.commitAuthors ?? [], config);
++  const releaseBot = hasLabel(facts, AUTOMATED_LABEL) && isReleasePull(facts, config);
+   return dependabot || releaseBot;
+ }
+ 
+diff --git a/scripts/ci/pr-size.test.mjs b/scripts/ci/pr-size.test.mjs
+index 0db1c7036cd700558c6414d4312160a6d9a46e6f..d90d95b1be5a3b1bf9c79f5eb8f897a2eca8553d 100644
+--- a/scripts/ci/pr-size.test.mjs
++++ b/scripts/ci/pr-size.test.mjs
+@@ -19,9 +19,17 @@ const REPO = { owner: 'wimdotgg', repo: 'groundwork' };
+ // The repo config ships no generatedGlobs; cases run against it plus one glob so that rule is exercised.
+ const config = { ...baseConfig, generatedGlobs: ['src/generated/**'] };
+ 
++const BOT = 'dependabot[bot]';
++// The fixture file predates the proof of a bot PR: whose commits it holds, and where a release PR comes from and goes to.
++const PROVEN = { commitAuthors: [BOT], headRef: 'release-please--branches--main', headRepo: 'wimdotgg/groundwork', baseRef: 'main', repo: 'wimdotgg/groundwork' };
++const botRoutes = (login = BOT, verified = true) => ({
++  'GET /repos/wimdotgg/groundwork/pulls/7/commits?per_page=100': ok([{ sha: 'a'.repeat(40), author: { login: BOT }, commit: { verification: { verified } } }]),
++  'GET /repos/wimdotgg/groundwork/activity?per_page=100&ref=refs/heads/undefined': ok([{ actor: { login }, after: 'a'.repeat(40), timestamp: '2026-01-01T00:00:00Z' }]),
++});
++
+ async function factsFor(testCase) {
+-  if (testCase.facts) return testCase.facts;
+-  const client = testCase.routes ? createFixtureClient(testCase.routes) : undefined;
++  if (testCase.facts) return { ...PROVEN, ...testCase.facts };
++  const client = testCase.routes ? createFixtureClient({ ...botRoutes(), ...testCase.routes }) : undefined;
+   const { eventName, payload, env } = testCase;
+   return collect({ eventName, payload, env, repo: REPO, client, config, root });
+ }
+@@ -83,6 +91,23 @@ async function runPair(kind, options = {}) {
+   return { facts, calls };
+ }
+ 
++test('#570: a bot PR is exempt only with proven commits, a release PR only as one', async () => {
++  const entry = cases.find(({ description }) => description.startsWith('end-to-end: dependabot author with dependencies labeled by dependabot'));
++  for (const [login, verified] of [['wimdotgg-agent[bot]', true], [BOT, false]]) {
++    const facts = await factsFor({ ...entry, routes: { ...entry.routes, ...botRoutes(login, verified) } });
++    assert.match(evaluate(facts, config).errors.join('\n'), /900 changed lines exceed the limit/);
++  }
++  const release = structuredClone(entry), user = { login: 'wimdotgg-release[bot]' };
++  release.payload.pull_request = { ...release.payload.pull_request, user, base: { ref: 'main' }, head: { ref: PROVEN.headRef, repo: { full_name: PROVEN.repo } } };
++  release.routes['GET /repos/wimdotgg/groundwork/issues/7'] = ok({ labels: [{ name: 'automated' }] });
++  release.routes['GET /repos/wimdotgg/groundwork/issues/7/timeline?per_page=100'] = ok([{ event: 'labeled', label: { name: 'automated' }, actor: user, created_at: '2026-01-01T00:00:00Z' }]);
++  // The payload still says main; the PR was moved to another base since.
++  for (const [ref, conclusion] of [['main', 'pass'], ['epic/3', 'fail']]) {
++    release.routes['GET /repos/wimdotgg/groundwork/pulls/7'] = ok({ base: { ref } });
++    assert.equal(evaluate(await factsFor(release), config).conclusion, conclusion, ref);
++  }
++});
++
+ test('aggregate epic landing over the cap passes with exact totals', async () => {
+   const { facts } = await runPair('landing');
+   facts.files[0].deletions = 100;
+diff --git a/scripts/gate/judge.mjs b/scripts/gate/judge.mjs
+index 24f8cb9ec43eb16e563c4d87c834fc3f3b906e69..10414987815a84b91cfd68849cae8fc77a90af24 100644
+--- a/scripts/gate/judge.mjs
++++ b/scripts/gate/judge.mjs
+@@ -17,7 +17,7 @@ import { evaluateMetadata } from './metadata.mjs';
+ import { textHash } from './post.mjs';
+ import { readDescendants, readEpicFacts } from './read-epic.mjs';
+ import { readOpenPulls, readPullEvidence } from './read-pr.mjs';
+-import { evaluateBase, neededApprovals, pullKind, recordedExceptions, requiredEvaluators } from './requirements.mjs';
++import { evaluateBase, isReleaseApp, neededApprovals, pullKind, recordedExceptions, requiredEvaluators } from './requirements.mjs';
+ import { evaluateReview } from './review.mjs';
+ 
+ export const UNREAD_WHY = 'Gate never passes on missing evidence.';
+@@ -67,11 +67,19 @@ async function gatherFacts(context, { live, openPulls }) {
+   const evidence = await readPullEvidence(client, repo, live);
+   const collected = await collectLegacy(context, live);
+   const commits = live.base.ref === 'main'
+-    ? await attempt(() => prMetadata.loadCommitFacts(client, { ...repo, number: live.number })) : {};
++    ? await attempt(() => prMetadata.loadCommitFacts(client, { ...repo, number: live.number, headRef: live.head.ref })) : {};
+   const epic = await readEpic(context, { facts: collected.metadata.value, openPulls });
+   return { codeowners, template, evidence, collected, commits, epic };
+ }
+ 
++// Gate computed these merges of the base itself, so nobody else's work is in them.
++function withoutUpdates(facts, updates) {
++  if (!facts?.commitShas) return facts;
++  const lists = ['commitShas', 'commitAuthors', 'commitMessages']
++    .map((name) => [name, facts[name].filter((_, index) => !updates.includes(facts.commitShas[index]))]);
++  return { ...facts, ...Object.fromEntries(lists) };
++}
++
+ function withGate(context, { prUrl, facts, epic, exceptions }) {
+   const number = facts.issue?.number ?? facts.pair?.epic;
+   return { ...facts, gate: {
+@@ -140,10 +148,14 @@ async function evaluateAll(context, { subject, facts, evaluators }) {
+   const search = reviewed || approved ? await attempt(() => evaluators.findCleanUpdates({ remoteUrl: `${context.repoUrl}.git`, headSha,
+     baseRef: live.base.ref, token: env.GITHUB_TOKEN })) : {};
+   const clean = search.error ? { from: null, stop: { commit: headSha, reason: search.error.message } } : search.value ?? {};
++  // The last entry is the commit that ended the chain, which is no update.
++  const updates = kind === 'dependabot' && clean.from ? [headSha, ...clean.from].slice(0, -1) : [];
++  const { commitAuthors, commitMessages } = withoutUpdates(commits.value, updates) ?? {};
++  const isDependabotWork = kind === 'dependabot' && prMetadata.dependabotCommitsAreTrusted(commitAuthors ?? [], config);
+   const exceptions = recordedExceptions({ reviews: evidence.reviews, headSha, number: live.number, owner,
+     cleanBaseUpdateFrom: clean.from, baseChangedAt: evidence.baseChangedAt });
+   const metadata = safely('metadata', () => evaluators.evaluateMetadata(
+-    withGate(context, { prUrl, facts: valueOf(collected.metadata), epic, exceptions }), config));
++    withGate(context, { prUrl, facts: withoutUpdates(valueOf(collected.metadata), updates), epic, exceptions }), config));
+   const landing = metadata?.landing;
+   const pair = collected.metadata.value?.pair;
+   // A list GitHub cut short is no list: base and approvals would miss the files that are not on it.
+@@ -152,16 +164,15 @@ async function evaluateAll(context, { subject, facts, evaluators }) {
+   const shared = { prUrl, headSha, baseChangedAt: evidence.baseChangedAt };
+   const reviews = { ...shared, reviews: evidence.reviews, agent, cleanBaseUpdateFrom: clean.from };
+   const counts = { changedFiles: evidence.changedFiles, pr: { number: live.number, headSha } };
+-  const sizeFacts = () => ({ ...valueOf(collected.size), ...counts, files: evidence.files });
++  const sizeFacts = () => ({ ...withoutUpdates(valueOf(collected.size), updates), ...counts, files: evidence.files });
+   const integrityFacts = () => {
+     const legacy = valueOf(collected.integrity);
+     return { ...legacy, ...counts, files: integrityFiles(legacy, evidence) };
+   };
+-  const commitAuthors = commits.value?.commitAuthors;
+-  const updateType = kind === 'dependabot'
+-    ? prMetadata.dependabotUpdateType(live.title, live.body ?? '', commits.value?.commitMessages) : undefined;
++  // The trailers of a commit that is not proven to be Dependabot's say nothing.
++  const updateType = isDependabotWork ? prMetadata.dependabotUpdateType(live.title, live.body ?? '', commitMessages) : undefined;
+   const results = [
+-    safely('base', () => evaluators.evaluateBase({ kind, pair, prUrl, files,
++    safely('base', () => evaluators.evaluateBase({ kind, isReleaseApp: isReleaseApp(live.user?.login, config), pair, prUrl, files,
+       pr: { number: live.number, headRef: live.head.ref, baseRef: live.base.ref } })),
+     metadata,
+     safely('approvals', () => evaluators.evaluateApprovals({ ...reviews, owner, pr: { author: live.user?.login },
+@@ -171,7 +182,7 @@ async function evaluateAll(context, { subject, facts, evaluators }) {
+     safely('size', () => evaluators.evaluateSize(sizeFacts(), config, { exception: exceptions?.size, prUrl })),
+     safely('integrity', () => evaluators.evaluateIntegrity(integrityFacts(), config,
+       { exception: exceptions?.integrity, prUrl })),
+-    safely('review', () => evaluators.evaluateReview({ ...reviews, prKind: kind, footer: evidence.footer, session: evidence.session,
++    safely('review', () => evaluators.evaluateReview({ ...reviews, prKind: kind === 'dependabot' && !isDependabotWork ? 'main' : kind, footer: evidence.footer, session: evidence.session,
+       cleanUpdateStop: clean.stop })),
+     safely('landing', () => evaluators.evaluateLanding({ ...below, landing, prUrl, epicBody: epic?.epicBody,
+       pr: { body: live.body ?? '' }, template: facts.template })),
+diff --git a/scripts/gate/judge.test.mjs b/scripts/gate/judge.test.mjs
+index 7126b2cc83f07def55a67a06d751fadba1fe61b4..93fda63efc37d28a2c068cd085e3f8e22b230909 100644
+--- a/scripts/gate/judge.test.mjs
++++ b/scripts/gate/judge.test.mjs
+@@ -228,3 +228,56 @@ test('a child without an approval is judged without a search for clean updates',
+   const evaluators = { findCleanUpdates: async () => { throw new Error('searched'); } };
+   assert.deepEqual(kinds(await judged(childRoutes(), { evaluators })), []);
+ });
++
++const [BOT, RELEASER] = ['dependabot[bot]', 'wimdotgg-release[bot]'];
++const labeledBy = (login, name, pull) => ({ [one('issues/7')]: ok({ labels: [{ name }], title: pull.title, body: pull.body }),
++  [list('issues/7/timeline')]: ok([{ event: 'labeled', label: { name }, actor: { login }, created_at: OPENED }]) });
++const TRAILER = '---\nupdated-dependencies:\n- dependency-name: foo\n  update-type: version-update:semver-minor\n...';
++const commitBy = (login, sha = HEAD, verified = true) => ({ sha, author: { login }, commit: { message: TRAILER, verification: { verified } } });
++
++// Shaped like PR #333, with more changed lines than the size limit allows.
++function botRoutes(commits, pushers, changes) {
++  const pull = livePull({ title: 'chore(deps): bump foo from 1.0.0 to 1.1.0', body: 'Bumps foo.', user: { login: BOT }, head: headOf('dependabot/npm/foo'), ...changes });
++  return { ...mainRoutes(pull), ...labeledBy(BOT, 'dependencies', pull), [FILES]: ok([file({ additions: 900 })]), [list('pulls/7/commits')]: ok(commits),
++    [list('activity', 'ref=refs/heads/dependabot/npm/foo&')]: ok(commits.map(({ sha }, index) => ({ after: sha, actor: { login: pushers[index] }, timestamp: OPENED }))) };
++}
++// The merge of the base is HEAD, on top of the commit OTHER.
++const updated = (stop) => ({ findCleanUpdates: async () => ({ from: [OTHER], stop: { commit: stop, reason: 'an ordinary commit' } }) });
++
++test('#570 AC2, AC5: a minor Dependabot PR passes with a review and no footer, also under a clean base update', async () => {
++  assert.deepEqual(kinds(await judged(botRoutes([commitBy(BOT)], [BOT]))), []);
++  const merged = botRoutes([commitBy(BOT, OTHER), { ...commitBy(AGENT), commit: { message: 'Merge main' } }], [BOT, AGENT]);
++  assert.deepEqual(kinds(await judged(merged, { evaluators: updated(OTHER) })), []);
++  // Only a merge that Gate recomputed is left out.
++  assert.ok(kinds(await judged(merged)).includes('dependabot-commit'));
++});
++
++test('#570 AC1 to AC3: a commit not proven to be Dependabot\'s makes its PR an ordinary one', async () => {
++  const lost = ['approval-major-update', 'closing-ref', 'dependabot-commit', 'review-footer', 'size', 'state-section'];
++  // Unsigned, pushed by the agent (a squash that GitHub signed included), without an account, and honest.
++  for (const [commit, pusher] of [[commitBy(BOT, HEAD, false), BOT], [commitBy(BOT), AGENT], [{ ...commitBy(BOT), author: null }, BOT], [commitBy(AGENT), AGENT]]) {
++    const { failures } = await judged(botRoutes([commit], [pusher]));
++    const found = failures.map((failure) => failure.kind).filter((kind) => kind !== 'approval-adoption');
++    assert.deepEqual([...new Set(found)].sort(), lost);
++    const refusal = failures.find((failure) => failure.kind === 'dependabot-commit');
++    assert.match(refusal.what, new RegExp(HEAD));
++    assert.match(refusal.next, /^Move that change to its own PR/);
++  }
++  const ordinary = async (body) => kinds(await judged({ ...botRoutes([commitBy(AGENT)], [AGENT], { body }), [FILES]: ok([file()]) }));
++  assert.deepEqual(await ordinary(BODY), ['approval-major-update']);
++  assert.deepEqual(await ordinary(BODY.replace('session s-1', 'session s-2')), ['approval-major-update', 'review-wrong-session']);
++});
++
++test('#570 AC4: a PR of the release App counts only as a release PR into main', async () => {
++  const release = (changes, world = childRoutes) => {
++    const pull = livePull({ title: 'chore(main): release 1.2.3', body: 'x', user: { login: RELEASER }, head: headOf('release-please--branches--main'), ...changes });
++    return judged({ ...world(pull), ...labeledBy(RELEASER, 'automated', pull), [REVIEWS]: ok([]), [list('pulls/7/commits')]: ok([commitBy(RELEASER)]) });
++  };
++  assert.deepEqual(kinds(await release({}, mainRoutes)), ['approval-protected']);
++  for (const changes of [{ base: { ref: 'epic/3', sha: BASE } }, { head: headOf('issue/5') }]) {
++    const { result, failures } = await release(changes);
++    assert.equal(result, 'fail');
++    assert.match(failures.find((failure) => failure.kind === 'base-release').next, /token\.mjs exec -- gh pr close https:/);
++    assert.ok(failures.some((failure) => failure.kind === 'closing-ref'));
++  }
++});
+diff --git a/scripts/gate/metadata.mjs b/scripts/gate/metadata.mjs
+index 9a31c4f23367f07be39b8dfc9eaea02261e295e8..4c567d533c58de30d26074d3eb990c5af3ae7ac5 100644
+--- a/scripts/gate/metadata.mjs
++++ b/scripts/gate/metadata.mjs
+@@ -74,10 +74,15 @@ export const ERROR_ROWS = [
+   [/^`no-issue` must be re-applied|^no-issue predates/, 'no-issue',
+     'The no-issue exemption must be valid for this repository and current head.',
+     (facts) => (sameLogin(facts.pr?.headRepo, facts.repo) ? 'Ask the owner to re-apply no-issue to this PR after its latest push or reopen.' : FORK_NEXT)],
++  [/^Dependabot (?:exemption|update) refused: every commit /, 'dependabot-commit',
++    'The PR of a bot is exempt only for what that bot wrote and pushed itself.',
++    () => 'Move that change to its own PR with an issue; then the owner comments `@dependabot rebase` on this PR so that Dependabot rebuilds its branch, or `@dependabot recreate` when it will not rebase an edited one.'],
+   [/^Dependabot (?:exemption|update) refused:/, 'dependabot-exemption',
+     'Only dependabot[bot] minor or patch updates with valid trailers receive the exemption.',
+     () => 'Edit the PR body to add one `Closes #N` for an open Chore issue.'],
+-  [/^No closing reference:|^\d+ closing references found:|^Closing reference #\d+ points to|^Issue #\d+ was not found/, 'closing-ref',
++  [/^No closing reference:/, 'closing-ref', 'Every change needs an issue; no label replaces it.',
++    () => 'Take an open issue, or create one with `node scripts/gw.mjs start --type TYPE --size SIZE --title TITLE --body-file PATH`, then edit the PR body to contain exactly one `Closes #N`.'],
++  [/^\d+ closing references found:|^Closing reference #\d+ points to|^Issue #\d+ was not found/, 'closing-ref',
+     'An ordinary PR must close exactly one open issue in this repository.',
+     () => 'Edit the PR body to contain exactly one `Closes #N` for an open issue in this repository.'],
+   [/^Issue #\d+ is in the adoption baseline$/, 'issue-baselined', 'A baselined issue stays untouched until it is picked up.', () => thenRerun(PICK_UP_STEP)],
+@@ -242,6 +247,7 @@ function isLegacyTaskLanding(facts, epic, config) {
+ }
+ 
+ const GATE_POLICY = {
++  honoursNoIssue: false,
+   issueAcceptanceErrors(issue, facts, config) {
+     if (isHotfixLane(issue, config) || isStandaloneTask(issue)) return [];
+     const epic = nearestEpic(issue);
+diff --git a/scripts/gate/metadata.test.mjs b/scripts/gate/metadata.test.mjs
+index 2d0e6e61880f393935baf882d7834aee5dc9413b..28e23786dfb98d22f1af5cadc185fd5a832dce6b 100644
+--- a/scripts/gate/metadata.test.mjs
++++ b/scripts/gate/metadata.test.mjs
+@@ -53,7 +53,8 @@ test('AC1, AC6: all fixtures and BASES pairs match legacy and every error has a
+   for (const raw of entries) {
+     const entry = raw.base ? merge(structuredClone(BASES[raw.base]), { ...raw.overrides, description: raw.description }) : raw;
+     const facts = await factsFor(structuredClone(entry));
+-    const legacy = evaluate(facts, config);
++    // Gate never honours no-issue; the test of #570 compares the two answers.
++    const legacy = evaluateWithPolicy(facts, config, { ...LEGACY_POLICY, honoursNoIssue: false });
+     const gate = evaluateMetadata(withGate(facts), { ...config, legacyEpics: epicNumbers(facts) });
+     assert.equal(gate.name, 'metadata', entry.description);
+     assert.equal(gate.conclusion, legacy.conclusion, entry.description);
+@@ -109,6 +110,15 @@ test('AC5: both evaluators judge every trailer case alike', () => {
+   }
+ });
+ 
++test('#570 AC8: no-issue exempts a PR in the old check only, and NEXT gives the command that creates the issue', async () => {
++  const facts = await factsFor(structuredClone(cases.find((entry) => entry.description === 'no-issue exemption: labeled after the head arrived -> pass')));
++  assert.match(evaluate(facts, config).details, /^Exempt: no-issue/);
++  const { failures } = evaluateMetadata(withGate(facts), config);
++  assert.ok(!failures.some((failure) => failure.kind === 'no-issue'));
++  assert.match(failures.find((failure) => failure.kind === 'closing-ref').next,
++    /`node scripts\/gw\.mjs start --type TYPE --size SIZE --title TITLE --body-file PATH`.*`Closes #N`/);
++});
++
+ test('AC4: NEXT gives the acceptance repair for an Epic child and a parentless task', async () => {
+   const child = await factsFor(structuredClone(BASES.child));
+   child.issue.ancestors[0].validLabels = [];
+@@ -140,6 +150,7 @@ const ERROR_CASES = [
+   ['no-issue predates the head commit; the owner must re-apply it after the latest push', 'no-issue', 'owner to re-apply'],
+   ['Dependabot exemption refused: no commits were read', 'dependabot-exemption', 'open Chore issue'],
+   ['Dependabot update refused: major', 'dependabot-exemption', 'open Chore issue'],
++  ['Dependabot exemption refused: every commit on the PR must be authored by dependabot[bot]', 'dependabot-commit', 'owner comments `@dependabot rebase`'],
+   ['No closing reference: the body needs exactly one `Closes #N`', 'closing-ref', 'exactly one `Closes #N`'],
+   ['2 closing references found: exactly one is allowed', 'closing-ref', 'exactly one `Closes #N`'],
+   ['Closing reference #5 points to `a/b`, not this repository', 'closing-ref', 'exactly one `Closes #N`'],
+@@ -377,8 +388,7 @@ test('#537 AC5: a baselined issue or Epic approves nothing, exempt or not, and o
+     assert.equal(refused.filter((entry) => entry === 'epic-baselined').length, 1, kind);
+     assert.deepEqual(refused.filter((entry) => entry.startsWith('epic-') && entry !== 'epic-baselined'), [], kind);
+   }
+-  const forms = ['dependabot exemption: minor update -> pass without an issue', 'automated exemption: valid automated by the release bot -> pass',
+-    'no-issue exemption: bypasses issue, branch, title and State rules -> pass'];
++  const forms = ['dependabot exemption: minor update -> pass without an issue', 'automated exemption: valid automated by the release bot -> pass'];
+   for (const description of forms) {
+     const exempt = await factsFor(structuredClone(cases.find((entry) => entry.description === description)));
+     const { issue } = childFacts();
+diff --git a/scripts/gate/requirements.mjs b/scripts/gate/requirements.mjs
+index ea079f16f7a3e2df8a3cb7944677daba081b6645..8a728697000c6352efe33343276faecfd9b3f2ed 100644
+--- a/scripts/gate/requirements.mjs
++++ b/scripts/gate/requirements.mjs
+@@ -1,4 +1,5 @@
+ // Says which rules a PR must pass, which items need the owner and which recorded exceptions count. Pure.
++import { isReleasePull } from '../ci/pr-metadata.mjs';
+ import { isTrustedAuthor, resolveActor, sameLogin } from '../lib/trust.mjs';
+ import { approvalProblem } from './approvals.mjs';
+ import { gateResult } from './evaluate.mjs';
+@@ -7,7 +8,6 @@ import { RERUN_STEP, createFailure, quote } from './guidance.mjs';
+ import { CODE, SEEN, viewLines } from './visibility.mjs';
+ 
+ const DEPENDABOT = 'dependabot[bot]';
+-const RELEASE_BRANCH_PREFIX = 'release-please--';
+ const EPIC_BASE = /^epic\/([1-9]\d*)$/;
+ const PLAN_FOLDER = 'docs/plans/';
+ const PLAN_WRITERS = ['plan', 'sync'];
+@@ -26,11 +26,12 @@ const RAW_TAG = /<\/?[a-z]/i;
+ const COMMENTS = /<!--.*?-->/g;
+ const UNDECIDED_STATES = ['COMMENTED', 'PENDING'];
+ 
+-export function pullKind({ author, headRef, headRepo, baseRef, repo }, config) {
++export const isReleaseApp = (login, config) => sameLogin(login, resolveActor('app:release', config));
++
++export function pullKind(pull, config) {
++  const { author, baseRef } = pull;
+   if (!isText(author)) return 'unknown';
+-  const isRelease = sameLogin(author, resolveActor('app:release', config)) && sameLogin(headRepo, repo)
+-    && baseRef === 'main' && String(headRef).startsWith(RELEASE_BRANCH_PREFIX);
+-  if (isRelease) return 'release';
++  if (isReleaseApp(author, config)) return isReleasePull(pull, config) ? 'release' : 'unknown';
+   if (sameLogin(author, DEPENDABOT)) return 'dependabot';
+   if (EPIC_BASE.test(baseRef)) return 'child';
+   return baseRef === 'main' ? 'main' : 'unknown';
+@@ -72,8 +73,14 @@ function planProblems({ kind, pair, pr, files }) {
+   }));
+ }
+ 
+-function kindProblems({ kind, pr, prUrl }) {
++function kindProblems({ kind, isReleaseApp: byReleaseApp, pr, prUrl }) {
+   if (KINDS.includes(kind)) return [];
++  if (byReleaseApp) return [{
++    kind: 'base-release',
++    what: `The release App opened a PR from ${quote(pr.headRef)} into ${quote(pr.baseRef)}`,
++    why: 'It is trusted only for release PRs: from a release-please branch of this repository into main.',
++    next: `Close it with \`node scripts/agent/token.mjs exec -- gh pr close ${prUrl}\`.`,
++  }];
+   return [{
+     kind: 'base-kind',
+     what: `Gate has no rules for a PR into ${quote(pr.baseRef)}`,
+diff --git a/scripts/gate/requirements.test.mjs b/scripts/gate/requirements.test.mjs
+index 0225df7c994c1550be6382309c612811215df8c3..a431ca7e220b6a1d9b6a9d6dbfab73a4354178e7 100644
+--- a/scripts/gate/requirements.test.mjs
++++ b/scripts/gate/requirements.test.mjs
+@@ -22,8 +22,8 @@ test('the author, head, head repository and base tell the kind of a PR', () => {
+   const pull = { author: agent, headRef: 'issue/5', headRepo: 'o/r', baseRef: 'main', repo: 'o/r' };
+   const releasePull = { ...pull, author: release, headRef: 'release-please--branches--main' };
+   for (const [change, kind] of [
+-    [releasePull, 'release'], [{ ...releasePull, author: agent }, 'main'], [{ ...releasePull, headRepo: 'fork/r' }, 'main'],
+-    [{ ...releasePull, headRef: 'issue/5' }, 'main'], [{ ...releasePull, baseRef: 'epic/3' }, 'child'],
++    [releasePull, 'release'], [{ ...releasePull, author: agent }, 'main'], [{ ...releasePull, headRepo: 'fork/r' }, 'unknown'],
++    [{ ...releasePull, headRef: 'issue/5' }, 'unknown'], [{ ...releasePull, baseRef: 'epic/3' }, 'unknown'],
+     [{ author: dependabot }, 'dependabot'], [{ author: dependabot, baseRef: 'epic/3' }, 'dependabot'],
+     [{ baseRef: 'epic/3' }, 'child'], [{}, 'main'], [{ headRepo: 'fork/r' }, 'main'], [{ baseRef: 'Main' }, 'unknown'],
+     [{ baseRef: 'epic/x' }, 'unknown'], [{ baseRef: 'epic/3/x' }, 'unknown'], [{ baseRef: undefined }, 'unknown'], [{ author: '' }, 'unknown'],
+@@ -67,7 +67,10 @@ test('a Dependabot PR is refused unless its base is main', () => {
+   assert.match(failure.why, /Dependency updates go to main/);
+   assert.match(failure.next, /gh pr edit https:\S+\/pull\/7 --base main/);
+   assert.equal(base({ kind: 'dependabot', pr: { ...pr, baseRef: 'main' }, files: undefined }).conclusion, 'pass');
+-  assert.equal(base({ kind: 'unknown' }).conclusion, 'fail');
++  assert.match(base({ kind: 'unknown' }).failures[0].next, /--base main/);
++  const [stray] = base({ kind: 'unknown', isReleaseApp: true }).failures;
++  assert.match(stray.what, /release App .*`issue\/5` into `epic\/3`/);
++  assert.match(stray.next, /token\.mjs exec -- gh pr close https:\S+\/pull\/7/);
+ });
+ 
+ test('a PR into an epic branch may change a plan file only as plan/E or sync/E of that epic', () => {
+diff --git a/scripts/lib/approval-view.mjs b/scripts/lib/approval-view.mjs
+index 7dcd40bfebff5bfa8460fa25406f77fb87088479..1afc77e00a2f792ee22847304a772e9128e546f8 100644
+--- a/scripts/lib/approval-view.mjs
++++ b/scripts/lib/approval-view.mjs
+@@ -17,11 +17,16 @@ const isShaList = (value) => Array.isArray(value) && Array.from(value).every(isS
+ // A deletion has forty zeros as its after, so it passes too.
+ const isActivity = (entry) => isSha(entry?.after) && Number.isFinite(Date.parse(entry.timestamp));
+ 
+-/** Every arrival of a commit on the branch. The repository is the one that holds the branch, which for a fork is the fork. */
+-export async function readArrivals(client, repository, { branch, headSha }) {
++export async function readActivity(client, repository, branch) {
+   const path = apiPath(ACTIVITY_PATH, repository);
+   const entries = await client.paginate(path, { query: { ref: `refs/heads/${branch}` } });
+   if (!Array.isArray(entries) || !entries.every(isActivity)) throw new Error(`GET ${path}: GitHub returned a malformed item`);
++  return entries;
++}
++
++/** Every arrival of a commit on the branch. The repository is the one that holds the branch, which for a fork is the fork. */
++export async function readArrivals(client, repository, { branch, headSha }) {
++  const entries = await readActivity(client, repository, branch);
+   const arrivals = entries.filter((entry) => entry.activity_type !== DELETION_TYPE)
+     .map(({ after, timestamp }) => ({ after, time: Date.parse(timestamp) }));
+   const newest = Math.max(...arrivals.map((arrival) => arrival.time));

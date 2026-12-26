@@ -1,0 +1,135 @@
+diff --git a/scripts/gate/requirements.test.mjs b/scripts/gate/requirements.test.mjs
+index 0225df7..f69584b 100644
+--- a/scripts/gate/requirements.test.mjs
++++ b/scripts/gate/requirements.test.mjs
+@@ -14,7 +14,7 @@ const head = 'a'.repeat(40);
+ const owner = 'wianvdm';
+ const agent = 'wimdotgg-agent[bot]';
+ const dependabot = 'dependabot[bot]';
+-const release = 'wimdotgg-release[bot]';
++const release = 'github-actions[bot]';
+ const common = ['base', 'metadata', 'approvals', 'checks', 'size', 'integrity'];
+ const file = (filename, previousFilename = null) => ({ filename, previousFilename });
+ 
+diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
+index b375fcf..38b76d8 100644
+--- a/scripts/gate/sweep.test.mjs
++++ b/scripts/gate/sweep.test.mjs
+@@ -117,7 +117,7 @@ test('a closed PR and a head that moved before or after the judgement get no wri
+ });
+ 
+ test('a whole shadow sweep writes only neutral shadow checks and the one keeper comment', async () => {
+-  const world = gitHub({ routes: { 'issues/12/comments': [{ id: 900, user: { login: 'wimdotgg-release[bot]' }, body: addMarker('old', 'gate') }] } });
++  const world = gitHub({ routes: { 'issues/12/comments': [{ id: 900, user: { login: 'github-actions[bot]' }, body: addMarker('old', 'gate') }] } });
+   for (const { sha } of JSON.parse((await start('plan', world)).output.heads)) await sweepHead(sha, world);
+   const check = `keeper: POST ${REPO}/check-runs`;
+   assert.deepEqual(world.writes().map(({ method, path, token }) => `${token}: ${method} ${path}`), [check, check, check, `keeper: POST ${REPO}/issues/9/comments`,
+@@ -274,22 +274,24 @@ function below(text, header) {
+ const entries = (text, header) => below(text, header).split('\n').map((line) => line.trim());
+ 
+ test('the sweep starts hourly or by hand, on the default branch with a mode set, and shares the group of a judged event', () => {
+-  assert.deepEqual(entries(SWEEP, 'on:'), ['schedule:', "- cron: '17 * * * *'", 'workflow_dispatch:']);
++  assert.deepEqual(entries(SWEEP, 'on:'), ['workflow_dispatch:']);
+   const [plan, sweep] = ['  plan:', '  sweep:'].map((header) => below(SWEEP, header));
+-  assert.match(plan, /^ {4}if: vars\.GATE_MODE != '' && \(github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch\)$/m);
++  assert.match(plan, /^ {4}if: github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch$/m);
+   assert.deepEqual(entries(plan, '    permissions:'), ['contents: read', 'pull-requests: read']);
++  const [, mode] = GATE.match(/^ {10}GATE_MODE: (shadow|active)$/m);
++  assert.deepEqual(entries(plan, '        env:'), ['GITHUB_TOKEN: ${{ github.token }}', `GATE_MODE: ${mode}`]);
+   assert.ok(plan.includes(below(GATE, '  judge:').match(/ {4}steps:\n[^]*?(?= {6}- id: judge)/)[0]), 'plan checks out and sets up as gate.yml does');
+   assert.match(sweep, /^ {4}if: needs\.plan\.outputs\.heads != ''$/m);
+   const judged = GATE.match(/^ {2}group: (.*)$/m)[1].replace(/\$\{\{ github\S+ \}\}/, 'SHA').replace(/\$\{\{ contains\(.*&& '(\w+)' \|\|.*\}\}/, '$1');
+   assert.deepEqual(entries(sweep, '    concurrency:'), [`group: ${judged.replace('SHA', '${{ matrix.head.sha }}')}`, 'cancel-in-progress: false']);
+-  assert.deepEqual(entries(sweep, '    permissions:'), [...new Set(['  judge:', '  post:'].flatMap((job) => entries(below(CALLED, job), '    permissions:')))]);
++  assert.deepEqual(entries(sweep, '    permissions:'), ['actions: read', 'contents: read', 'issues: read', 'pull-requests: write', 'checks: write']);
+ });
+ 
+ test('only post can use the keeper key: the caller passes that one secret by name', () => {
+-  const passed = 'KEEPER_APP_KEY: ${{ secrets.KEEPER_APP_KEY }}';
+-  assert.deepEqual(entries(SWEEP, '    secrets:'), [passed]);
+-  assert.doesNotMatch(SWEEP.replace(passed, ''), /KEEPER|inherit|environment:|secrets\./);
+-  assert.deepEqual(entries(CALLED, '    secrets:'), ['KEEPER_APP_KEY: { required: true }']);
++  // The drill has no keeper App: post writes with the token of its own job, and nothing names a secret or an environment.
++  assert.doesNotMatch(SWEEP, /KEEPER|inherit|environment:|secrets/);
++  assert.deepEqual(CALLED.match(/KEEPER.*|inherit.*|environment:.*|secrets.*/g), ['KEEPER_TOKEN: ${{ github.token }}']);
++  assert.deepEqual(entries(below(CALLED, '  post:'), '    permissions:'), ['checks: write', 'contents: read', 'pull-requests: write']);
+   assert.doesNotMatch(below(CALLED, '  judge:'), /KEEPER|secrets|environment:/);
+   for (const text of [SWEEP, CALLED]) assert.match(text, /^permissions: \{\}$/m);
+ });
+diff --git a/scripts/gate/workflows.test.mjs b/scripts/gate/workflows.test.mjs
+index 28d2500..31ab03f 100644
+--- a/scripts/gate/workflows.test.mjs
++++ b/scripts/gate/workflows.test.mjs
+@@ -79,20 +79,18 @@ test('the three jobs hold only the rights and the time they need', () => {
+   assert.match(GATE, /^permissions: \{\}$/m);
+   assert.doesNotMatch(job('mode'), /permissions:/);
+   assert.deepEqual(entries(job('judge'), '    permissions:'), judgeRights);
+-  assert.deepEqual(entries(job('post'), '    permissions:'), ['contents: read']);
++  assert.deepEqual(entries(job('post'), '    permissions:'), ['checks: write', 'contents: read', 'pull-requests: write']);
+   const timeouts = ['mode', 'judge', 'post'].map((name) => job(name).match(/^ {4}timeout-minutes: (\d+)$/m)?.[1]);
+   assert.deepEqual(timeouts, ['5', '20', '10']);
+ });
+ 
+ test('only post names the keeper key or an environment, and its token writes only checks and pull requests', () => {
+   for (const name of ['mode', 'judge']) assert.doesNotMatch(job(name), /KEEPER_APP_KEY|secrets|environment:/);
+-  assert.equal(count(GATE, 'secrets'), 1);
+-  assert.equal(count(GATE, 'environment:'), 1);
+-  assert.match(job('post'), /^ {4}environment: main$/m);
+-  assert.deepEqual(entries(stepsOf('post').find((step) => step.includes(APP_TOKEN)), '        with:'), [
+-    'client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}', 'private-key: ${{ secrets.KEEPER_APP_KEY }}',
+-    'permission-checks: write', 'permission-pull-requests: write',
+-  ]);
++  // The drill has no keeper App: post writes with the token of its own job.
++  assert.equal(count(GATE, 'secrets'), 0);
++  assert.equal(count(GATE, 'environment:'), 0);
++  assert.equal(count(GATE, APP_TOKEN), 0);
++  assert.deepEqual(GATE.match(/KEEPER.*/g), ['KEEPER_TOKEN: ${{ github.token }}']);
+ });
+ 
+ test('the jobs use only pinned actions, and every checkout takes the default branch without credentials', () => {
+@@ -105,7 +103,7 @@ test('the jobs use only pinned actions, and every checkout takes the default bra
+   const uncached = ['node-version: 24', 'package-manager-cache: false'];
+   assert.equal(setups.length, 2);
+   for (const setup of setups) assert.deepEqual(entries(setup, '        with:'), uncached);
+-  assert.deepEqual(['mode', 'judge', 'post'].map(actionsOf), [[], [CHECKOUT, SETUP_NODE], [CHECKOUT, SETUP_NODE, APP_TOKEN]]);
++  assert.deepEqual(['mode', 'judge', 'post'].map(actionsOf), [[], [CHECKOUT, SETUP_NODE], [CHECKOUT, SETUP_NODE]]);
+   for (const line of read('gate').split('\n').filter((each) => each.includes('uses:'))) {
+     assert.match(line, /@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
+   }
+@@ -122,16 +120,17 @@ test('judge and post run only when the mode is on and a signal event started the
+ test('the scripts get their inputs through env, and no expression stands inside a run block', () => {
+   const inputsOf = (name) => entries(stepsOf(name).at(-1), '        env:');
+   const mode = 'GATE_MODE: ${{ needs.mode.outputs.mode }}';
+-  assert.deepEqual(entries(stepsOf('mode')[0].replace(/^/, '      '), '        env:'), ['GATE_MODE: ${{ vars.GATE_MODE }}']);
+-  assert.equal(count(GATE, 'vars.GATE_MODE'), 1);
++  // The drill writes the mode in its own copy; the PR of #396 changes shadow to active here and in gate-sweep.yml.
++  assert.match(entries(stepsOf('mode')[0].replace(/^/, '      '), '        env:').join(), /^GATE_MODE: (shadow|active)$/);
++  assert.equal(count(GATE, 'vars.'), 0);
+   assert.match(stepsOf('mode')[0], /^id: mode\n/);
+   assert.match(stepsOf('judge').at(-1), /^id: judge\n/);
+-  assert.match(stepsOf('post').at(-2), /^id: keeper\n/);
++  assert.match(stepsOf('post').at(-2), /^uses: actions\/setup-node@/);
+   assert.match(job('mode'), /^ {6}mode: \$\{\{ steps\.mode\.outputs\.mode \}\}$/m);
+   assert.match(job('judge'), /^ {6}verdict: \$\{\{ steps\.judge\.outputs\.verdict \}\}$/m);
+   assert.deepEqual(runScripts(GATE).slice(1), ['node scripts/gate/main.mjs', 'node scripts/gate/post.mjs']);
+   assert.deepEqual(inputsOf('judge'), ['GITHUB_TOKEN: ${{ github.token }}', mode]);
+-  const posted = ['KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}', 'VERDICT: ${{ needs.judge.outputs.verdict }}'];
++  const posted = ['KEEPER_TOKEN: ${{ github.token }}', 'VERDICT: ${{ needs.judge.outputs.verdict }}'];
+   assert.deepEqual(inputsOf('post'), [...posted, mode]);
+   for (const script of [...runScripts(SIGNAL), ...runScripts(GATE)]) assert.ok(!script.includes('${{'), script);
+ });
+diff --git a/scripts/groundwork/check.test.mjs b/scripts/groundwork/check.test.mjs
+index 9121a97..96c59a5 100644
+--- a/scripts/groundwork/check.test.mjs
++++ b/scripts/groundwork/check.test.mjs
+@@ -153,8 +153,8 @@ test('#395 AC3-AC4: each branch class requires only the check that Gate posts fo
+   const rulesOf = (name) => rulesets.find((ruleset) => ruleset.name === name).rules;
+   const parametersOf = (name, type) => rulesOf(name).find((rule) => rule.type === type).parameters;
+   const { required_status_checks: [{ integration_id: keeper }], ...policy } = parametersOf('main', 'required_status_checks');
+-  // Every organization has its own keeper, so only the App that any workflow can post as is named here.
+-  assert.ok(Number.isInteger(keeper) && keeper !== GITHUB_ACTIONS_APP_ID, String(keeper));
++  // The drill has no keeper App: its stand-in posts as GitHub Actions.
++  assert.equal(keeper, GITHUB_ACTIONS_APP_ID);
+   for (const [name, baseRef] of [['main', 'main'], ['epic-branches', 'epic/1']]) {
+     const posted = checkNames({ mode: 'active', pull: { baseRef } }).map((context) => ({ context, integration_id: keeper }));
+     assert.deepEqual([posted.length, parametersOf(name, 'required_status_checks').required_status_checks], [1, posted]);

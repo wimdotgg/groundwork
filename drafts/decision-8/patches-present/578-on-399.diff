@@ -1,0 +1,456 @@
+diff --git a/.claude/skills/groundwork-setup/SKILL.md b/.claude/skills/groundwork-setup/SKILL.md
+index 185a861..d9076a3 100644
+--- a/.claude/skills/groundwork-setup/SKILL.md
++++ b/.claude/skills/groundwork-setup/SKILL.md
+@@ -27,7 +27,7 @@ Before any other step, read nothing from GitHub, write nothing and open nothing:
+ - Under either answer these stay in the browser: billing, org ownership, deletions, agent App key rotation and `admin` environment approvals.
+ - Consent ends when `release-merge` is `done`. After that, tier 3 work goes back to the browser.
+ 
+-Resume: if `setup-state.json` (section 3) already holds `consent.answer`, the question was answered. Read the answer back and continue at the resume point (section 4); never ask again and never change the answer. If `consent.endedAt` is set or no step is left, say setup is finished and run nothing.
++Resume: if `setup-state.json` (section 3) already holds `consent.answer`, the question was answered. Read the answer back and continue at the resume point (section 4); never ask again and never change the answer. If `consent.endedAt` is set or no step is left, say setup is finished, name items 4 to 7 of "Order from here" (section 8) as what comes after it, and run nothing.
+ 
+ ## 2. Prerequisites
+ 
+@@ -224,7 +224,7 @@ URL: https://github.com/organizations/<org>/settings/apps/new. One action at a t
+ ### `app-release` (browser)
+ 
+ - URL: https://github.com/organizations/<org>/settings/apps/new
+-- Same actions as `app-agent`, with name `<release>`; repository permissions Contents RW, Pull requests RW, Issues RW, Metadata R. Keep the `.pem`; note the App ID.
++- Same actions as `app-agent`, with name `<release>`; repository permissions Contents RW, Pull requests RW, Issues RW, Metadata R. Keep the `.pem` for `admin-secrets` and "Gate sweep: owner only"; note the App ID and client ID.
+ - Verify: the installations page lists it with "All repositories"; slug check below.
+ 
+ ### Slug check after each App
+@@ -239,7 +239,7 @@ Ask for the App's URL: `https://github.com/apps/<slug>` or the settings page `ht
+ 
+ ### `admin-secrets` (wizard)
+ 
+-- On the `admin` environment page: secrets `ADMIN_APP_KEY` (whole admin `.pem`, BEGIN and END lines included) and `RELEASE_APP_KEY` (whole release `.pem`); variables `ADMIN_APP_CLIENT_ID` (admin client ID) and `RELEASE_APP_CLIENT_ID` (release App ID or client ID). Then delete both `.pem` files.
++- On the `admin` environment page: secrets `ADMIN_APP_KEY` (whole admin `.pem`, BEGIN and END lines included) and `RELEASE_APP_KEY` (whole release `.pem`); variables `ADMIN_APP_CLIENT_ID` (admin client ID) and `RELEASE_APP_CLIENT_ID` (release App ID or client ID). Then delete the admin `.pem`. Keep the release `.pem` until "Gate sweep: owner only" in `docs/setup.md` has stored it as `KEEPER_APP_KEY`.
+ - Verify: the page lists two secrets and two variables by name.
+ 
+ ### `issue-types` (app)
+@@ -247,10 +247,24 @@ Ask for the App's URL: `https://github.com/apps/<slug>` or the settings page `ht
+ - Run `node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs create-issue-types` and give the owner the run URL to approve.
+ - Verify: the run is green and https://github.com/organizations/<org>/settings/issue-types lists Epic, Feature, Bug, Chore and Spike.
+ 
++### Order from here
++
++Items 4 to 7 come after setup. Give them to the owner at `release-merge`.
++
++1. The owner replaces the number `5796650` in `.github/groundwork/rulesets/main.json` and `epic-branches.json` with the App ID of `<release>`, commits the two files by path and pushes to `main`. With a wrong number the run stops before it writes a ruleset.
++2. `apply-settings`. Both rulesets keep the old checks `Check`, `PR metadata` and `pr-size`, because Gate has not passed a PR yet; the output says so.
++3. `release-dispatch`, then `release-merge`.
++4. The owner does "Gate sweep: owner only" in `docs/setup.md`, with `GATE_MODE` = `shadow`.
++5. Merge a PR that adds `checks.required` to `.github/groundwork/config.json`: the names of the project checks that run on every PR. Gate refuses every PR without that list.
++6. The owner sets `GATE_MODE` to `active`; one PR has to get the check `Gate` with `passed`.
++7. `apply-settings` once more, at the new `main` SHA. Both rulesets now require Gate.
++
+ ### `apply-settings` (app)
+ 
++- Before the first run, item 1 of "Order from here" must be on `origin/main`.
+ - `git fetch origin`, then take `git rev-parse origin/main` and check it is 40 hex characters. Run `node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs apply-settings --repo groundwork --ref <sha>`; the owner approves the run.
+-- Then `node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs probe --repo groundwork`. It must report `main` protected; if not, stop: the rulesets did not apply.
++- `check` lists `main.secrets.KEEPER_APP_KEY` and `main.variables.KEEPER_APP_CLIENT_ID` as `deferred`: item 4 sets them. Any red row: stop and fix it.
++- Then `node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs probe --repo groundwork`. It must report `main` protected; if not, stop: the rulesets did not apply. With `main` protected and no red row, mark the step `done`.
+ 
+ ### `release-dispatch` (app)
+ 
+@@ -261,4 +275,4 @@ Ask for the App's URL: `https://github.com/apps/<slug>` or the settings page `ht
+ 
+ - URL: the release PR from `release-dispatch`.
+ - Field, value: approve it as CODEOWNER and merge. Agents never merge release PRs.
+-- Verify: `node scripts/agent/token.mjs exec -- gh release view v0.1.0 --repo <org>/groundwork --json tagName` prints `v0.1.0`. Mark the step `done`, set `consent.endedAt`, and tell the owner setup is finished and per-project work follows spec 14.2.
++- Verify: `node scripts/agent/token.mjs exec -- gh release view v0.1.0 --repo <org>/groundwork --json tagName` prints `v0.1.0`. Mark the step `done`, set `consent.endedAt`, and tell the owner setup is finished, items 4 to 7 of "Order from here" are next, and per-project work follows spec 14.2.
+diff --git a/docs/setup.md b/docs/setup.md
+index fde920e..6529ee6 100644
+--- a/docs/setup.md
++++ b/docs/setup.md
+@@ -155,7 +155,7 @@ Your own `gh` and Git Credential Manager logins may stay on the machine. Agents
+ 
+ - Page: https://github.com/organizations/<org>/settings/apps/new, the common fields of `app-agent`, name `<release-app>`.
+ - Field: Repository permissions. Value: Contents RW, Pull requests RW, Issues RW, Metadata R. No organization permissions.
+-- Then: generate a private key and keep the `.pem` for `admin-secrets`; note the App ID; install on `<org>` with "All repositories".
++- Then: generate a private key and keep the `.pem` for `admin-secrets` and "Gate sweep: owner only"; note the App ID and client ID; install on `<org>` with "All repositories".
+ - Verify: the installations page lists `<release-app>` with "All repositories", and the App page URL ends in `/apps/<release-app>`, the `apps.release` value in `config.json`.
+ 
+ ### `admin-environment` · wizard
+@@ -197,16 +197,24 @@ Both shipped ruleset files declare `require_extra_approval_for_unattributed_chan
+ 
+ **WARNING:** Until #426 lands, `apply-settings` run from `main` deletes the live `epic-branches` ruleset on `groundwork`, because `main` does not declare it.
+ 
+-Both files require Gate alone: `Gate` on `main`, `Gate (epic)` on `epic/*`, from the App with ID 5796650. Nothing can merge under these rules while Gate does not post in `active` mode, the first release PR included.
++Both files require Gate alone: `Gate` on `main`, `Gate (epic)` on `epic/*`, from the App with ID 5796650. Nothing can merge under these rules while Gate does not post in `active` mode, the first release PR included. So a run writes them only after Gate has passed a PR in that repository; until then it writes the old checks `Check`, `PR metadata` and `pr-size`.
+ 
+-In a new organization, before the first `apply-settings`: replace that number in both files with the App ID of `<release-app>`, then do "Gate sweep: owner only" below with `GATE_MODE` = `active` in its last step. No PR waits there yet, so nothing needs a shadow run.
++In a new organization, keep this order:
+ 
+-Projects do not run Gate yet. Until Gate runs in a project, do not run `bootstrap` for it, nor `apply-settings` on it, from a commit that holds these files: no PR could merge there.
++1. Replace that number in both files with the App ID of `<release-app>`, commit the two files by path and push to `main`, which is unprotected until the next item. With a wrong number the run stops before it writes a ruleset.
++2. `apply-settings`. Both rulesets keep the old checks, and the output says so. `check` lists `main.secrets.KEEPER_APP_KEY` and `main.variables.KEEPER_APP_CLIENT_ID` as `deferred`: item 4 sets them.
++3. `release-dispatch`, then `release-merge`.
++4. "Gate sweep: owner only" below, with `GATE_MODE` = `shadow`.
++5. Merge a PR that adds `checks.required` to `.github/groundwork/config.json`: the names of the project checks that run on every PR, for example `verify / verify` and `scripts`. `repo-copy` removed the list, and Gate refuses every PR without it.
++6. Set `GATE_MODE` to `active` and get one PR passed: its check `Gate` shows `passed`.
++7. `apply-settings` once more, at the new `main` SHA. Both rulesets now require Gate.
++
++A project keeps the old checks until Gate has passed a PR there, on every route: `bootstrap`, `bootstrap-pass2`, `apply-settings` and `kit-update`.
+ 
+ On `groundwork`, where the old checks are live, the switch has one order:
+ 
+ 1. #396: both files are imported and drilled in the drill repository.
+-2. #426: the files land on `main`. The live rules stay as they are, and `check` reports both rulesets as different until step 3. Do not run `apply-settings` in between.
++2. #426: the files land on `main`. The live rules stay as they are; a run of `apply-settings` or `check` before step 3 keeps the old checks and says so.
+ 3. #389: the owner does "Gate sweep: owner only" below and one sweep in `shadow` runs clean. Then `GATE_MODE` becomes `active` while the old checks still decide; the PR of #389 gets a passing `Gate (epic)` and a PR to `main` a posted `Gate` verdict. Only then you approve one `apply-settings` at #426's commit, and both rulesets are read back. Way back: before the apply, delete `GATE_MODE`; after it, approve one `apply-settings` run that requires the old checks again (#564). The old jobs still run, and neither needs a result of Gate.
+ 4. #397: the old jobs `Check`, `PR metadata` and `pr-size` are removed.
+ 
+@@ -220,7 +228,7 @@ The agent runs `node scripts/agent/token.mjs exec -- gh workflow run release-ple
+ 
+ - Page: https://github.com/<org>/groundwork/pulls, the release PR by `<release-app>[bot]`.
+ - Field: "Review changes". Value: Approve (you are the code owner of the version files). Then "Merge when ready". Agents never merge release PRs.
+-- Verify: https://github.com/<org>/groundwork/tags lists `v0.1.0`. Setup and consent end here; bootstrap refuses to run without a release tag.
++- Verify: https://github.com/<org>/groundwork/tags lists `v0.1.0`. Setup and consent end here; bootstrap refuses to run without a release tag. Next: item 4 of the order under `apply-settings`.
+ 
+ ## Gate sweep: owner only
+ 
+@@ -228,7 +236,7 @@ The agent runs `node scripts/agent/token.mjs exec -- gh workflow run release-ple
+ 
+ 1. Keeper permission, on `<release-app>`: https://github.com/organizations/<org>/settings/apps/<release-app>/permissions
+    - Field: Repository permissions, Checks. Value: Read and write; leave the others. Save. Then: https://github.com/organizations/<org>/settings/installations, `<release-app>`, Configure: accept the new permission.
+-2. Environment, before step 4: https://github.com/<org>/groundwork/settings/environments/new
++2. Environment, before step 4. `apply-settings` creates it; if it is missing: https://github.com/<org>/groundwork/settings/environments/new
+    - Field: Name. Value: `main`. No required reviewers. Field: Deployment branches and tags. Value: "Selected branches and tags", one rule: branch `main`.
+ 3. On the page of environment `main`:
+    - Environment secret `KEEPER_APP_KEY`: a new `.pem`, because the one from setup is deleted by now. Open https://github.com/organizations/<org>/settings/apps/<release-app>, Private keys, "Generate a private key"; the old key stays valid. Paste the full file, BEGIN and END lines included, then delete it.
+@@ -256,18 +264,20 @@ If `.github/groundwork/hotspots.json` holds a path with `*`, `?`, `{` or `}`, `n
+ 
+ A project's first update to a release that ships `rulesets/epic-branches.json` runs its old `kit-update.mjs`, which skips that file. Copy `scripts/kit-update.mjs` from the tag and commit it on the issue branch first; otherwise the ruleset arrives only with the next release.
+ 
++While the project's `rulesets/main.json` does not require `Gate`, `kit-update` does not write an `epic-branches.json` that requires `Gate (epic)`; it lists the file as skipped. When Gate has passed a PR in the project, take `rulesets/main.json` from the control repository in a PR. The next update to a newer release then writes `epic-branches.json`.
++
+ `kit-update` never writes `.github/CODEOWNERS`. When it names lines that are new in the kit, the agent adds them on the same issue branch; without them the script tests fail. It refuses to delete kit files until the project has finished "Gate in a project" below.
+ 
+ ## Gate in a project
+ 
+-An updated project holds Gate switched off. A Chore issue in the project switches it on. First do item 1 of "Gate sweep: owner only" once for the organization, and keep this order:
++A new project and an updated one hold Gate switched off. A Chore issue in the project switches it on. First do item 1 of "Gate sweep: owner only" once for the organization, and keep this order:
+ 
+-1. Agent: a PR that adds two things. In `.github/groundwork/settings.json`, the environment `main` as the control repository has it (a project made before this release lacks it, and `kit-update` never writes that file). In `.github/groundwork/config.json`, `checks.required`: the names of the project checks that run on every PR. Gate refuses every PR without that list. If the update brought a `rulesets/epic-branches.json` that requires `Gate (epic)`, undo that file in this PR (remove it if the project had none): step 2 would apply it before Gate runs.
++1. Agent: a PR that adds two things. In `.github/groundwork/settings.json`, the environment `main` as the control repository has it (a project made before this release lacks it, and `kit-update` never writes that file). In `.github/groundwork/config.json`, `checks.required`: the names of the project checks that run on every PR. Gate refuses every PR without that list.
+ 2. You: approve that PR. After the merge the agent requests `apply-settings --repo <name>`; approve the run. It creates the environment, so do not skip it: GitHub would create it without protection.
+ 3. You: https://github.com/<org>/<name>/settings/environments, `main`. Environment secret `KEEPER_APP_KEY`: the full `<release-app>` `.pem`. Environment variable `KEEPER_APP_CLIENT_ID`: its client ID.
+ 4. You: https://github.com/<org>/<name>/settings/variables/actions, new repository variable `GATE_MODE` = `shadow`. Verify with a PR open: Actions, `gate-sweep`, "Run workflow" on `main` ends green.
+ 5. You: set `GATE_MODE` to `active`. The old checks still decide. Wait until the check `Gate` of one PR shows `passed`.
+-6. Agent: a PR that takes `.github/groundwork/rulesets/main.json` and `epic-branches.json` from the control repository and adds `.github/groundwork/gate-cutover.json` with `{ "schemaVersion": 1, "issue": <number of the Chore> }`. You approve it, then `apply-settings --repo <name>` once more: `main` now requires Gate.
++6. Agent: a PR that takes `.github/groundwork/rulesets/main.json` from the control repository and adds `.github/groundwork/gate-cutover.json` with `{ "schemaVersion": 1, "issue": <number of the Chore> }`. You approve it, then `apply-settings --repo <name>` once more: `main` now requires Gate.
+ 7. Close the Chore as completed only after that run. From then on `kit-update.mjs <vX.Y.Z> --allow-deletions` may delete the kit files that a release drops.
+ 
+ ## Upstream updates
+@@ -294,4 +304,4 @@ The cost of squash-only `main` (`rulesets/main.json`): the squash commit has no
+ - `admin` needs your approval on every run and always executes `admin-run.yml` from `main`; code under `.github/`, `scripts/groundwork/`, `scripts/lib/`, `scripts/owner/` and `admin-ops/` reaches `main` only with your CODEOWNERS approval.
+ - Owner-only tier 3 tasks: creating Apps, billing, org ownership, deletions, key rotation, always in the browser. Secret values too, except that during setup the wizard may enter them under answer B.
+ 
+-Rotate a key in the App settings: generate a new one, store it where the old one lives, delete the old one. The agent key lives on the agent machine (`agent-key-store`). The admin key is `ADMIN_APP_KEY` in the `admin` environment. The release key is `RELEASE_APP_KEY` in the `admin` environment: update that secret, run `apply-settings --repo <name>` for `groundwork` and each project so the `release` environment copies refresh, then delete the old key. Prove each by its next use: `token.mjs exec`, an `admin` run, the next release-please run.
++Rotate a key in the App settings: generate a new one, store it where the old one lives, delete the old one. The agent key lives on the agent machine (`agent-key-store`). The admin key is `ADMIN_APP_KEY` in the `admin` environment. The release key is `RELEASE_APP_KEY` in the `admin` environment: update that secret, run `apply-settings --repo <name>` for `groundwork` and each project so the `release` environment copies refresh. Gate uses the same key: store it as `KEEPER_APP_KEY` in the `main` environment of every repository that runs Gate as well, and only then delete the old key. Prove each by its next use: `token.mjs exec`, an `admin` run, the next release-please run, the next result of Gate.
+diff --git a/docs/spec.md b/docs/spec.md
+index c19459b..c4a67b6 100644
+--- a/docs/spec.md
++++ b/docs/spec.md
+@@ -1133,7 +1133,7 @@ Each module under `scripts/groundwork` exports `OP`, `PERMISSIONS`, `TOKEN_SCOPE
+ `scripts/ci/deploy-record.mjs` (8.5; `node:`-only): `previousTag({ releases, tag }) -> string|null` (pure; `releases` is the `GET releases` array; skips drafts and prereleases and tags that are not `vX.Y.Z`; the highest lower than `tag`), `renderRecord({ result, tag, previous, runUrl }) -> string` (the 8.5 block, ending with a newline), `upsertRecord({ notes, record }) -> string` (appends `record` after a blank line, or replaces from the `<!-- groundwork:deploy -->` marker to the end of the block), and a CLI: `previous-tag <tag>` prints the tag or nothing, exit 0; `record --tag <tag> --result <r> --previous <tag|none> --run-url <url>` updates the release notes (`PATCH releases/{id}`), exit 0, 1 on error. Release data comes from the workflow's `GITHUB_TOKEN`.
+ 
+ `scripts/kit-update.mjs` (no npm dependencies, project-side; it imports `scripts/lib/config.mjs` and `github.mjs`; org and control repo come from the project's `config.json`):
+-- Kit paths copied from the tag's tree, overwriting: `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md`, `.github/groundwork/templates/`, `.github/groundwork/rulesets/epic-branches.json`, the workflows `issue-format`, `pr-metadata`, `protected-labels`, `plan-lint`, `release-please`, `failure-alert`, `gate`, `gate-signal`, `gate-sweep` and `gate-sweep-pr` (`.yml`), `scripts/agent/`, `scripts/human/`, `scripts/admin/`, `scripts/ci/`, `scripts/gate/`, `scripts/lib/`, `scripts/kit-update.mjs`, `scripts/gw.mjs`, `scripts/gw.test.mjs`, `.claude/skills/groundwork-*/` except the `[control]` `groundwork-setup/` (`KIT_EXCLUDED_PATHS`, kept in step with `CONTROL_PATHS` by a test in `scripts/groundwork/bootstrap-tree.test.mjs`). A file in the old tag's tree and not in the new one is deleted under the deletion guard below; a file of either tag under `KIT_EXCLUDED_PATHS` is deleted from the project when present, so a copy an older `kit-update` delivered goes. Only the paths the tags list are removed. `ci.yml` is also copied, with its `./.github/workflows/reusable-<name>.yml` references pinned as `bootstrap` does (14.2 step 5); it is overwritten, so a project's edits to it are lost.
++- Kit paths copied from the tag's tree, overwriting: `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md`, `.github/groundwork/templates/`, `.github/groundwork/rulesets/epic-branches.json` (held back while it requires Gate and the project's own `rulesets/main.json` does not), the workflows `issue-format`, `pr-metadata`, `protected-labels`, `plan-lint`, `release-please`, `failure-alert`, `gate`, `gate-signal`, `gate-sweep` and `gate-sweep-pr` (`.yml`), `scripts/agent/`, `scripts/human/`, `scripts/admin/`, `scripts/ci/`, `scripts/gate/`, `scripts/lib/`, `scripts/kit-update.mjs`, `scripts/gw.mjs`, `scripts/gw.test.mjs`, `.claude/skills/groundwork-*/` except the `[control]` `groundwork-setup/` (`KIT_EXCLUDED_PATHS`, kept in step with `CONTROL_PATHS` by a test in `scripts/groundwork/bootstrap-tree.test.mjs`). A file in the old tag's tree and not in the new one is deleted under the deletion guard below; a file of either tag under `KIT_EXCLUDED_PATHS` is deleted from the project when present, so a copy an older `kit-update` delivered goes. Only the paths the tags list are removed. `ci.yml` is also copied, with its `./.github/workflows/reusable-<name>.yml` references pinned as `bootstrap` does (14.2 step 5); it is overwritten, so a project's edits to it are lost.
+ - Deletion guard: an update that would delete a file under `KIT_PATHS` refuses before any write and lists the files. A tag says nothing about the project, so `--allow-deletions` counts only with a record on the default branch, `.github/groundwork/gate-cutover.json` (`{ "schemaVersion": 1, "issue": <N> }`), whose issue N is a Chore closed as completed. Then only the listed files go, and `deleted` names them. A tracked file the project had edited gets a notice with the command that restores it; an untracked one with other content stays. Kept files and `KIT_EXCLUDED_PATHS` are outside the guard. The label rules stay until their own tasks: `protected-labels` strips labels until #397, and `accepted`, `labelActors` and `validLabels` hold until #440.
+ - Copied only when the project's file equals the old tag's (else listed in `skipped`): `.github/dependabot.yml`, `.claude/settings.json`, `AGENTS.md`, `CLAUDE.md`. A project that edited `dependabot.yml` lands in `skipped` on every update and never gets the `ignore` rule of 8.6; the same holds for `AGENTS.md` and `CLAUDE.md` even when the tags' copies are equal.
+ - Copied only into a project that has none (`CREATE_ONLY_PATHS`): `.github/workflows/deploy.yml`. A project from a template older than the deploy workflow gets it with the `deploy-record` test that reads it; an existing file is never touched. A project that deploys from a workflow with another name keeps a second `release: published` deploy workflow after the copy and deploys twice when `DEPLOY_ENABLED` is `true`: it renames its workflow to `deploy.yml`, so `kit-update` leaves it alone.
+@@ -1461,7 +1461,7 @@ App creation uses the manual form (Q5 A): the wizard opens `https://github.com/o
+ - Refusals, checked before anything else: stdin or stdout is not a TTY; `GH_TOKEN` is set (`token.mjs exec` sets it; the wizard needs the owner's own login); `GH_CONFIG_DIR` ends in `.claude/gh-agent` after separator normalisation; `CLAUDECODE` is set (an agent session started outside the repository loads neither the deny rule nor `GH_CONFIG_DIR`).
+ - Reviewed code only: the wizard imports only Node built-ins, `scripts/owner/` and `scripts/lib/`, all CODEOWNERS paths; it never imports `scripts/agent/` (unprotected, 9.4), so the DPAPI write is its own. At start, before any other git command, it lists `git config --local --name-only --list` (reading the config runs nothing it names) and refuses a key outside the `repo-copy` allowlist above, so a local filter or `diff.external` never runs under the owner login. It then prints `HEAD` and refuses when `git status --porcelain -- scripts/owner scripts/lib` is not empty or when those paths differ from the baseline: `origin/main` when a remote `origin` exists and `refs/remotes/origin/main` resolves (upstream before `repo-copy`, the org's repository after it), else `upstream/main` (inside `repo-copy`, between the rename and the push, including after `gh repo create` added `origin` but the push failed). The wizard decides it from `git remote`, never from `setup-state.json`, and compares against the ref as last fetched; it runs no `git fetch` and prints the baseline SHA. That stops an accidental run of agent-edited code; a tampered wizard can drop its own check (17).
+ - Writes: every change to GitHub, a file or the Git repository is shown as the exact command or change, then a `y/N` prompt. Anything but `y` leaves the step `pending` and ends the walk, because later steps depend on earlier ones; the next run resumes there.
+-- Secrets: typed values are read with hidden entry. A PEM key is read from a file path the owner types at the prompt (never from the state file). Either way the value goes to `gh secret set` on stdin and never appears in arguments, logs, a new file, `setup-state.json` or an agent session. After `admin-secrets` the wizard offers, y/N, to delete the downloaded admin and release PEMs (2.1: their keys live only in the `admin` environment); on Windows it offers the same for the agent PEM once `agent-key-store` has written the DPAPI file.
++- Secrets: typed values are read with hidden entry. A PEM key is read from a file path the owner types at the prompt (never from the state file). Either way the value goes to `gh secret set` on stdin and never appears in arguments, logs, a new file, `setup-state.json` or an agent session. After `admin-secrets` the wizard offers, y/N, to delete the downloaded admin PEM (2.1: its key lives only in the `admin` environment). It tells the owner to keep the release PEM until "Gate sweep: owner only" in setup.md has stored it as `KEEPER_APP_KEY`; on Windows it offers the same for the agent PEM once `agent-key-store` has written the DPAPI file.
+ - `admin:org`: the scope changes are credential state, not writes, and take no y/N. At start the wizard reads `gh auth status` and removes a leftover `admin:org` from an earlier run. It adds the scope with `gh auth refresh -s admin:org` only before `org-base-permission` or `org-actions`. Every run that added it ends, on success, refusal, error or interrupt (Ctrl+C), with `gh auth refresh --remove-scopes admin:org`, then reads `gh auth status` again and prints whether the scope is gone; if it is not, it prints the command and exits non-zero. No logout: the owner login stays (2.1, 17).
+ 
+ ### 14.4 Adopting an existing repository
+diff --git a/scripts/kit-update.mjs b/scripts/kit-update.mjs
+index 030be6a..4b426d0 100644
+--- a/scripts/kit-update.mjs
++++ b/scripts/kit-update.mjs
+@@ -73,6 +73,12 @@ const DELETIONS_FLAG = '--allow-deletions';
+ const GATE_STEPS = '"Gate in a project" in docs/setup.md of the control repository';
+ const DELETIONS_NEXT = `These files go only after this project's Gate cutover. Finish the Chore for it (${GATE_STEPS}), which records itself in ${CUTOVER_PATH}, then rerun with ${DELETIONS_FLAG}`;
+ const NEVER_KEPT_PATHS = [KIT_VERSION_PATH, CONFIG_PATH, KEPT_FILES_PATH];
++const MAIN_RULESET_PATH = `${CONFIG_DIR}/rulesets/main.json`;
++const EPIC_RULESET_PATH = `${CONFIG_DIR}/rulesets/epic-branches.json`;
++// The names that scripts/gate/post.mjs posts. Not imported: a project's first update can run this script without it.
++const GATE_CHECK = 'Gate';
++const GATE_EPIC_CHECK = 'Gate (epic)';
++const EPIC_RULESET_HELD = `${EPIC_RULESET_PATH}: not written, because it requires ${GATE_EPIC_CHECK} and this project's rulesets/main.json does not require Gate yet. When Gate has passed a pull request here, take rulesets/main.json from the control repository in a PR; the next update to a newer release then writes this file`;
+ const CODEOWNERS_PATH = '.github/CODEOWNERS';
+ const REGULAR_MODE = '100644';
+ const EXECUTABLE_MODE = '100755';
+@@ -368,6 +374,32 @@ function classify({ filePath, local, oldTree }) {
+   return { copy: untouched, skipped: !untouched };
+ }
+ 
++function parseJsonOrNull(content) {
++  try {
++    return JSON.parse(content.toString('utf8'));
++  } catch {
++    return null;
++  }
++}
++
++/** A missing file, invalid JSON or another shape requires nothing. */
++function requiresCheck(content, name) {
++  const { rules } = (content && parseJsonOrNull(content)) ?? {};
++  return [rules].flat()
++    .flatMap((rule) => rule?.parameters?.required_status_checks)
++    .some((check) => check?.context === name);
++}
++
++/** Without Gate in the project, a ruleset that requires `Gate (epic)` would block every merge into `epic/*`. */
++async function holdEpicRuleset({ root, writes, skipped, notices }) {
++  const incoming = writes.get(EPIC_RULESET_PATH);
++  if (!incoming || !requiresCheck(incoming.content, GATE_EPIC_CHECK)) return;
++  if (requiresCheck(await readLocal(root, MAIN_RULESET_PATH), GATE_CHECK)) return;
++  writes.delete(EPIC_RULESET_PATH);
++  skipped.push(EPIC_RULESET_PATH);
++  notices.push(EPIC_RULESET_HELD);
++}
++
+ async function planFileWrites({ client, control, root, oldTree, newTree }) {
+   /** @type {Map<string, FileWrite>} */
+   const writes = new Map();
+@@ -379,12 +411,14 @@ async function planFileWrites({ client, control, root, oldTree, newTree }) {
+     if (!copy || (local.state === 'file' && gitBlobSha(local.content) === entry.sha)) continue;
+     writes.set(entry.path, { content: await readBlob(client, control, entry), executable: entry.mode === EXECUTABLE_MODE });
+   }
++  const notices = [];
++  await holdEpicRuleset({ root, writes, skipped, notices });
+   const removals = [];
+   for (const filePath of new Set([...oldTree.keys(), ...newTree.keys()])) {
+     const stale = isKitPath(filePath) ? oldTree.has(filePath) && !newTree.has(filePath) : isExcludedPath(filePath);
+     if (stale && (await inspectLocal(root, filePath)).state !== 'missing') removals.push(filePath);
+   }
+-  return { writes, removals, skipped };
++  return { writes, removals, skipped, notices };
+ }
+ 
+ async function planConfigMerge({ client, control, root, oldTree, newTree }) {
+@@ -689,7 +723,7 @@ export async function run({ root, tag, client, git, publish, repository = () =>
+   const keptPaths = await readKeptPaths({ client, repoRef, root });
+   const [tagSha, currentTagSha] = await Promise.all([tag, currentTag].map((name) => resolveTagCommit(client, control, name)));
+   const [newTree, oldTree] = await Promise.all([tagSha, currentTagSha].map((commitSha) => readTree({ client, control, root, commitSha })));
+-  const { writes, removals, skipped } = await planFileWrites({ client, control, root, oldTree, newTree });
++  const { writes, removals, skipped, notices: heldNotices } = await planFileWrites({ client, control, root, oldTree, newTree });
+   const config = await planConfigMerge({ client, control, root, oldTree, newTree });
+   if (config.write) writes.set(CONFIG_PATH, config.write);
+   const ownerNotices = await listMissingOwnerLines({ client, control, root, oldTree, newTree });
+@@ -705,7 +739,7 @@ export async function run({ root, tag, client, git, publish, repository = () =>
+   await commitPlan({ root, git, publish, plan: { writes, ...audit }, message: `chore(kit): update to ${tag}` });
+   const removed = await deleteUntracked({ root, removals: audit.untrackedRemovals });
+   const arrived = audit.createdPaths.includes(GATE_WORKFLOW_PATH) ? [GATE_ARRIVED] : [];
+-  const notices = [...arrived, ...ownerNotices, ...config.notices, ...audit.notices, ...removed.notices].sort();
++  const notices = [...arrived, ...ownerNotices, ...(kept.includes(EPIC_RULESET_PATH) ? [] : heldNotices), ...config.notices, ...audit.notices, ...removed.notices].sort();
+   await pushUpdate({ publish, branch, notices });
+   const deleted = [...audit.trackedRemovals, ...removed.deleted].sort();
+   const changed = [...writes.keys(), ...deleted].sort();
+@@ -719,7 +753,9 @@ function report({ json, result }) {
+   else if (result.changed.length === 0) console.log(`already on ${result.tag}`);
+   else {
+     const reason = (file) => (result.kept?.includes(file) ? 'the project keeps its own' : 'the project changed it');
+-    const skippedLines = result.skipped.map((file) => `\n  skipped ${file}: ${reason(file)}; compare it with ${result.tag}`).join('');
++    // A held epic ruleset has its own notice, and the project did not change it.
++    const explained = result.skipped.filter((file) => file !== EPIC_RULESET_PATH || result.kept?.includes(file));
++    const skippedLines = explained.map((file) => `\n  skipped ${file}: ${reason(file)}; compare it with ${result.tag}`).join('');
+     const deletedLines = (result.deleted ?? []).map((file) => `\n  deleted ${file}: ${result.tag} does not have it`).join('');
+     const noticeLines = result.notices.map((notice) => `\n  ${notice}`).join('');
+     console.log(`updated to ${result.tag}: ${result.changed.length} changed, ${result.skipped.length} skipped${skippedLines}${deletedLines}${noticeLines}`);
+diff --git a/scripts/kit-update.test.mjs b/scripts/kit-update.test.mjs
+index 7cdd71f..ac6878f 100644
+--- a/scripts/kit-update.test.mjs
++++ b/scripts/kit-update.test.mjs
+@@ -340,6 +340,54 @@ test('#366 run delivers the epic ruleset and preserves project-owned settings fi
+   });
+ });
+ 
++const MAIN_RULESET = '.github/groundwork/rulesets/main.json';
++const EPIC_RULESET = '.github/groundwork/rulesets/epic-branches.json';
++const rulesetRequiring = (...names) => `${JSON.stringify({
++  rules: [{ type: 'deletion' }, { type: 'required_status_checks', parameters: { required_status_checks: names.map((context) => ({ context })) } }],
++})}\n`;
++const OLD_CHECKS_RULESET = rulesetRequiring('Check', 'PR metadata', 'pr-size');
++const GATE_EPIC_RULESET = rulesetRequiring('Gate (epic)');
++
++for (const [state, projectRulesets] of Object.entries({
++  'has no main ruleset file': {},
++  'has an unreadable main ruleset': { [MAIN_RULESET]: '{ "rules": [' },
++  'has a main ruleset of another shape': { [MAIN_RULESET]: '{ "rules": {} }' },
++  'requires the old checks and has an epic ruleset': { [MAIN_RULESET]: OLD_CHECKS_RULESET, [EPIC_RULESET]: OLD_CHECKS_RULESET },
++})) {
++  test(`#564 AC5 run holds back an epic ruleset that requires Gate when the project ${state}`, async () => {
++    await withProject({ ...PROJECT_FILES, ...projectRulesets }, {}, async (project) => {
++      const result = await execute(project, releasesClient(OLD_TREE, { ...NEW_TREE, [EPIC_RULESET]: GATE_EPIC_RULESET }));
++      assert.deepEqual(result.skipped, [EPIC_RULESET, 'CLAUDE.md']);
++      assert.ok(!result.changed.includes(EPIC_RULESET));
++      const notice = result.notices.find((line) => line.startsWith(`${EPIC_RULESET}: `));
++      assert.match(notice, /rulesets\/main\.json does not require Gate.*When Gate has passed a pull request here.*newer release/);
++      const kept = await readProject(project, EPIC_RULESET).catch((error) => error.code);
++      assert.equal(kept, projectRulesets[EPIC_RULESET] ?? 'ENOENT');
++    });
++  });
++}
++
++test('#564 AC5 a project that keeps its own epic ruleset is not told that a later update writes it', async () => {
++  await withProject({ ...PROJECT_FILES, [EPIC_RULESET]: 'own rules\n' }, {}, async (project) => {
++    const newTree = { ...NEW_TREE, [EPIC_RULESET]: GATE_EPIC_RULESET };
++    const result = await execute(project, releasesClient(OLD_TREE, newTree, keptList([EPIC_RULESET])));
++    assert.deepEqual([result.kept, result.notices], [[EPIC_RULESET], []]);
++  });
++});
++
++for (const [state, { mainRuleset, incoming }] of Object.entries({
++  'the project requires Gate on main': { mainRuleset: rulesetRequiring('Gate'), incoming: GATE_EPIC_RULESET },
++  'the incoming file does not require Gate': { mainRuleset: OLD_CHECKS_RULESET, incoming: rulesetRequiring('Check') },
++})) {
++  test(`#564 AC5 run writes the epic ruleset when ${state}`, async () => {
++    await withProject({ ...PROJECT_FILES, [MAIN_RULESET]: mainRuleset }, {}, async (project) => {
++      const result = await execute(project, releasesClient(OLD_TREE, { ...NEW_TREE, [EPIC_RULESET]: incoming }));
++      assert.deepEqual([result.skipped, result.notices], [['CLAUDE.md'], []]);
++      assert.equal(await readProject(project, EPIC_RULESET), incoming);
++    });
++  });
++}
++
+ test('#290 AC1 run writes the worker skill and no path under the control-only groundwork-setup skill', async () => {
+   const skills = {
+     '.claude/skills/groundwork-setup/SKILL.md': 'setup\n',
+@@ -871,6 +919,9 @@ const NOTICE_OUTPUTS = [
+     assert.match(output, /\n  \.claude\/skills\/groundwork-setup\/SKILL\.md: could not delete/);
+     assert.match(output, /\n  skipped scripts\/gw\.mjs: the project keeps its own; /);
+     assert.match(output, /\n  skipped CLAUDE\.md: the project changed it; /);
++    assert.match(output, /3 skipped\n/);
++    assert.match(output, /\n  \.github\/groundwork\/rulesets\/epic-branches\.json: not written/);
++    assert.doesNotMatch(output, /skipped \.github\/groundwork\/rulesets/);
+   }],
+   [['--json'], (output) => {
+     const { notices, changed } = JSON.parse(output);
+@@ -882,7 +933,8 @@ const NOTICE_OUTPUTS = [
+ for (const [flags, check] of NOTICE_OUTPUTS) {
+   test('main reports a kit file it could not delete as a notice, flags: ' + flags.length, async (t) => {
+     const oldTree = { ...OLD_TREE, [SETUP + '/SKILL.md']: 'setup\n' };
+-    const routes = { ...tagRoutes(OLD_TAG, oldTree), ...tagRoutes(NEW_TAG, NEW_TREE), ...keptList(['scripts/gw.mjs']) };
++    const newTree = { ...NEW_TREE, [EPIC_RULESET]: GATE_EPIC_RULESET };
++    const routes = { ...tagRoutes(OLD_TAG, oldTree), ...tagRoutes(NEW_TAG, newTree), ...keptList(['scripts/gw.mjs']) };
+     // main builds its own client, so the releases are served through fetch.
+     t.mock.method(globalThis, 'fetch', async (url) => {
+       const { pathname, search } = new URL(url);
+diff --git a/scripts/owner/steps.mjs b/scripts/owner/steps.mjs
+index ef9f621..994b539 100644
+--- a/scripts/owner/steps.mjs
++++ b/scripts/owner/steps.mjs
+@@ -59,7 +59,7 @@ export const APP_PAGES = {
+     role: 'release',
+     repository: ['Contents RW', 'Pull requests RW', 'Issues RW', 'Metadata R'],
+     organization: [],
+-    key: 'admin-secrets sends it to the admin environment',
++    key: 'admin-secrets sends it to the admin environment; keep the file after that, Gate needs it too',
+   },
+ };
+ const ADMIN_SECRETS = [
+@@ -67,6 +67,18 @@ const ADMIN_SECRETS = [
+   { role: 'release', secret: 'RELEASE_APP_KEY', variable: 'RELEASE_APP_CLIENT_ID' },
+ ];
+ 
++// The order of docs/setup.md, "apply-settings", for a new organization.
++const NEXT_STEPS = [
++  'Next, in this order:',
++  '  1. Put the release App ID in rulesets/main.json and rulesets/epic-branches.json under .github/groundwork, commit both, push to main.',
++  '  2. issue-types and apply-settings. The rulesets keep the old checks, because Gate has not passed a PR yet.',
++  '  3. release-dispatch, then release-merge.',
++  '  4. "Gate sweep: owner only" in docs/setup.md, with GATE_MODE shadow.',
++  '  5. Merge a PR that adds checks.required to .github/groundwork/config.json.',
++  '  6. Set GATE_MODE to active and get one PR passed by Gate.',
++  '  7. apply-settings once more. The rulesets now require Gate.',
++];
++
+ const refuse = (reason) => { throw new Error(reason); };
+ export const clean = (text) => String(text).replace(CONTROL_CHARACTERS, '');
+ const printBlock = (io, text) => { for (const line of String(text).split(/\r?\n/)) io.print(clean(line)); };
+@@ -495,7 +507,7 @@ async function adminEnvironment(io, context) {
+ async function adminSecrets(io, context) {
+   const repo = `${context.state.org}/${CONTROL_REPO}`;
+   const config = readConfig(io);
+-  const keyFiles = [];
++  const keyFiles = {};
+   for (const { role, secret, variable } of ADMIN_SECRETS) {
+     const slug = appSlug(config, role);
+     const key = await readKey(io, slug);
+@@ -503,9 +515,11 @@ async function adminSecrets(io, context) {
+     if (!(await confirmRun(io, setSecret))) return false;
+     const id = await askMatching(io, { question: `${slug} client ID or App ID: `, pattern: CLIENT_ID });
+     if (!(await confirmRun(io, { command: 'gh', args: ['variable', 'set', variable, '--env', 'admin', '--repo', repo, '--body', id] }))) return false;
+-    keyFiles.push(key.file);
++    keyFiles[role] = key.file;
+   }
+-  for (const file of keyFiles) await offerDelete(io, file);
++  await offerDelete(io, keyFiles.admin);
++  io.print(`Keep ${clean(keyFiles.release)} until "Gate sweep: owner only" in docs/setup.md has stored it as KEEPER_APP_KEY; delete it then.`);
++  for (const line of NEXT_STEPS) io.print(line);
+   return true;
+ }
+ 
+diff --git a/scripts/owner/steps.test.mjs b/scripts/owner/steps.test.mjs
+index c384f3a..ae575ed 100644
+--- a/scripts/owner/steps.test.mjs
++++ b/scripts/owner/steps.test.mjs
+@@ -563,7 +563,7 @@ test('AC2 each App step opens the new-App page for the org, prints every spec pe
+ 
+ test('AC3 admin-secrets sends each key only on stdin; argv, output and setup-state.json never hold it', async () => {
+   const files = { '/keys/admin.pem': KEY('ADMIN-SECRET-MATERIAL'), '/keys/release.pem': KEY('RELEASE-SECRET-MATERIAL'), [STATE_PATH]: JSON.stringify(stateWith()) };
+-  const answers = ['', '/keys/admin.pem', 'y', 'Iv23liAdmin', 'y', '"/keys/release.pem"', 'y', '5796650', 'y', 'y', 'n'];
++  const answers = ['', '/keys/admin.pem', 'y', 'Iv23liAdmin', 'y', '"/keys/release.pem"', 'y', '5796650', 'y', 'y'];
+   const io = fakeIo({ answers, files });
+   assert.equal(await main(io, ['--step', 'admin-secrets']), 0);
+   assert.deepEqual(io.piped, [
+@@ -577,6 +577,8 @@ test('AC3 admin-secrets sends each key only on stdin; argv, output and setup-sta
+   assert.doesNotMatch(io.files.get(STATE_PATH), /SECRET-MATERIAL/);
+   assert.equal(JSON.parse(io.files.get(STATE_PATH)).steps['admin-secrets'].status, 'done');
+   assert.deepEqual(io.removed, ['/keys/admin.pem']);
++  assert.equal(io.output.filter((line) => line.startsWith('Delete the downloaded key?')).length, 1);
++  assert.ok(io.output.some((line) => line.startsWith('Keep /keys/release.pem') && line.includes('KEEPER_APP_KEY')));
+   const notKey = fakeIo({ answers: ['/keys/x.pem'], files: { '/keys/x.pem': 'ADMIN-SECRET-MATERIAL' } });
+   await assert.rejects(STEP_HANDLERS['admin-secrets'](notKey, context()), /\/keys\/x\.pem is not a PEM private key/);
+   assert.doesNotMatch(everything(notKey), /SECRET-MATERIAL/);
+@@ -585,6 +587,29 @@ test('AC3 admin-secrets sends each key only on stdin; argv, output and setup-sta
+     /gh secret set ADMIN_APP_KEY failed with exit 1; its output is hidden because it read a key; run it yourself to see why: gh secret set ADMIN_APP_KEY --env admin --repo acme\/groundwork < \/keys\/admin\.pem$/);
+ });
+ 
++test('#564 AC6 the wizard, docs/setup.md and the skill give a new organization one order and keep the release key', async () => {
++  const files = { '/keys/admin.pem': KEY('A'), '/keys/release.pem': KEY('R') };
++  const io = fakeIo({ answers: ['/keys/admin.pem', 'y', 'Iv23liAdmin', 'y', '/keys/release.pem', 'y', '5796650', 'y'], files });
++  assert.equal(await STEP_HANDLERS['admin-secrets'](io, context()), true);
++  const sectionOf = (file, start) => readFileSync(path.resolve(file), 'utf8').split(start)[1].split('\n#')[0];
++  const texts = {
++    wizard: io.output.join('\n').split('Next, in this order:')[1],
++    docs: sectionOf('docs/setup.md', 'In a new organization, keep this order:'),
++    skill: sectionOf('.claude/skills/groundwork-setup/SKILL.md', '### Order from here'),
++  };
++  const order = ['App ID', 'apply-settings', 'release-dispatch', 'release-merge', 'Gate sweep: owner only', 'shadow', 'checks.required', 'active', 'apply-settings'];
++  for (const [name, text] of Object.entries(texts)) {
++    let position = 0;
++    for (const step of order) {
++      const found = text.indexOf(step, position);
++      assert.notEqual(found, -1, `${name}: ${step} after ${text.slice(0, position)}`);
++      position = found + step.length;
++    }
++  }
++  assert.doesNotMatch(readFileSync(path.resolve('.claude/skills/groundwork-setup/SKILL.md'), 'utf8'), /delete both/i);
++  assert.match(readFileSync(path.resolve('docs/setup.md'), 'utf8'), /Rotate a key.*RELEASE_APP_KEY.*KEEPER_APP_KEY.*only then delete the old key/);
++});
++
+ const SIGNED_IN = { 'gh api user': { ...OK, stdout: 'WianVDM 4242\n' } };
+ const POLICIES = 'gh api /repos/acme/groundwork/environments/admin/deployment-branch-policies';
+ 

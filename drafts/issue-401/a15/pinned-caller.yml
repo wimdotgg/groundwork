@@ -1,0 +1,23 @@
+name: probe-pinned-caller
+
+# Probe A15 of wimdotgg/groundwork#420. Lives on a probe branch only; a push to it starts the run.
+on:
+  push:
+    branches: [probe/420-pinned]
+
+permissions:
+  contents: read
+
+jobs:
+  os:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    uses: wimdotgg/groundwork-drill/.github/workflows/probe-pinned-os.yml@CALLED_SHA
+    with:
+      os: ${{ matrix.os }}
+
+  # The real distribution path: the reusable workflow a project gets, from the control repository.
+  kit:
+    uses: wimdotgg/groundwork/.github/workflows/reusable-verify.yml@KIT_SHA

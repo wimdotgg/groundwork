@@ -1,0 +1,630 @@
+diff --git a/.github/groundwork/config.json b/.github/groundwork/config.json
+index 36534a8..da9340a 100644
+--- a/.github/groundwork/config.json
++++ b/.github/groundwork/config.json
+@@ -9,7 +9,7 @@
+   "apps": {
+     "admin": "wimdotgg-admin",
+     "agent": "wimdotgg-agent",
+-    "release": "github-actions"
++    "release": "wimdotgg-release"
+   },
+   "trustedAuthors": [
+     { "actor": "owner", "scope": "any" },
+diff --git a/.github/groundwork/rulesets/epic-branches.json b/.github/groundwork/rulesets/epic-branches.json
+index 5a4293c..78a51db 100644
+--- a/.github/groundwork/rulesets/epic-branches.json
++++ b/.github/groundwork/rulesets/epic-branches.json
+@@ -27,7 +27,7 @@
+         "strict_required_status_checks_policy": true,
+         "do_not_enforce_on_create": true,
+         "required_status_checks": [
+-          { "context": "Gate (epic)", "integration_id": 15368 }
++          { "context": "Gate (epic)", "integration_id": 5796650 }
+         ]
+       }
+     }
+diff --git a/.github/groundwork/rulesets/main.json b/.github/groundwork/rulesets/main.json
+index d336f58..0e61ffa 100644
+--- a/.github/groundwork/rulesets/main.json
++++ b/.github/groundwork/rulesets/main.json
+@@ -23,7 +23,7 @@
+         "strict_required_status_checks_policy": false,
+         "do_not_enforce_on_create": false,
+         "required_status_checks": [
+-          { "context": "Gate", "integration_id": 15368 }
++          { "context": "Gate", "integration_id": 5796650 }
+         ]
+     } },
+     { "type": "merge_queue", "parameters": {
+diff --git a/.github/probes/keeper-reads.mjs b/.github/probes/keeper-reads.mjs
+new file mode 100644
+index 0000000..83cd5f1
+--- /dev/null
++++ b/.github/probes/keeper-reads.mjs
+@@ -0,0 +1,110 @@
++// Probe A18 of wimdotgg/groundwork#420: one row per desired settings field, read with GET only.
++// Prints shapes, never a value and never the name of a secret or variable.
++import { readFile, readdir } from 'node:fs/promises';
++import { pathToFileURL } from 'node:url';
++
++const STATE_DIR = '.github/groundwork';
++const DENIED = [401, 403, 404];
++const RULESET_KEYS = ['target', 'enforcement', 'conditions', 'rules', 'bypass_actors'];
++const POLICY_KEYS = ['name', 'enforcement', 'conditions', 'rules'];
++const PAGE = '?per_page=100';
++
++const shapeOf = (value) => (Array.isArray(value) ? `array(${value.length})` : typeof value);
++const at = (body, path) => (path === '' ? body : path.split('.').reduce((node, key) => node?.[key], body));
++
++/** Desired leaves as dotted paths; a list counts as one leaf. */
++function leafPaths(value, prefix = '') {
++  if (value === null || typeof value !== 'object' || Array.isArray(value)) return [prefix];
++  return Object.entries(value).flatMap(([key, child]) => leafPaths(child, prefix ? `${prefix}.${key}` : key));
++}
++
++function toRow(field, { endpoint, status, body }, path) {
++  const row = (result, shape) => ({ field, endpoint, status, result, shape });
++  if (status === 204) return row('readable', 'on');
++  // On vulnerability-alerts a 404 means off or not allowed. The two look the same, so it is unreadable too.
++  if (DENIED.includes(status)) return row('unreadable', `HTTP ${status}`);
++  const value = at(body, path);
++  if (value === undefined || value === null) return row('unreadable', value === null ? 'null' : 'absent from the response');
++  return row('readable', shapeOf(value));
++}
++
++export async function readAll({ get, desired, rulesetNames, base }) {
++  const rows = [];
++  // paths: [label, path in the body]
++  const read = async (endpoint, paths) => {
++    const response = await get(`${base}${endpoint}`);
++    rows.push(...paths.map(([field, path]) => toRow(field, response, path)));
++    return response.body;
++  };
++  const leaves = (label, wanted) => leafPaths(wanted).map((path) => [`${label}.${path}`, path]);
++  const { permissions, workflow, fork_pr_contributor_approval: approval } = desired.actions;
++
++  await read('', [...leaves('repository', desired.repository), ...leaves('repository', desired.controlRepository ?? {})]);
++  await read(`/teams${PAGE}`, [['teamAccess', '']]);
++  await read('/private-vulnerability-reporting', [['security.private_vulnerability_reporting', 'enabled']]);
++  await read('/vulnerability-alerts', [['security.vulnerability_alerts', '']]);
++  await read('/automated-security-fixes', [['security.automated_security_fixes', 'enabled']]);
++  await read('/code-scanning/default-setup', [['security.code_scanning_default_setup.state', 'state']]);
++  await read('/actions/permissions', leaves('actions.permissions', permissions));
++  await read('/actions/permissions/workflow', leaves('actions.workflow', workflow));
++  await read('/actions/permissions/fork-pr-contributor-approval', leaves('actions.fork_pr_contributor_approval', approval));
++  await read(`/actions/variables${PAGE}`, [['variables', 'variables']]);
++  await read(`/labels${PAGE}`, [['labels', '']]);
++
++  // One set of rows per desired item, also when the list is denied or the item does not exist.
++  const readItems = async (names, list, itemsOf, readItem) => {
++    const response = await get(`${base}${list}`);
++    const live = itemsOf(response.body) ?? [];
++    for (const name of names) {
++      const start = rows.length;
++      const item = live.find((entry) => entry.name === name);
++      await readItem(name, item?.id);
++      if (!item && !DENIED.includes(response.status)) for (const entry of rows.slice(start)) Object.assign(entry, { result: 'not present', shape: 'not in the list' });
++    }
++  };
++  await readItems(Object.keys(desired.environments), `/environments${PAGE}`, (body) => body?.environments, async (name) => {
++    const [label, root] = [`environments.${name}`, `/environments/${encodeURIComponent(name)}`];
++    // Reviewers and prevent_self_review stand inside protection_rules.
++    await read(root, ['protection_rules', 'can_admins_bypass'].map((key) => [`${label}.${key}`, key]));
++    await read(`${root}/deployment-branch-policies${PAGE}`, [[`${label}.deployment_refs`, 'branch_policies']]);
++    for (const key of ['secrets', 'variables']) await read(`${root}/${key}${PAGE}`, [[`${label}.${key}`, key]]);
++  });
++  const policyNames = (desired.actions.eventPolicies ?? []).map(({ name }) => name);
++  await readItems(policyNames, `/actions/policies${PAGE}`, (body) => body?.policies, (name, id) => (
++    read(`/actions/policies/${id ?? 0}`, POLICY_KEYS.map((key) => [`actions.eventPolicies.${name}.${key}`, key]))));
++  await readItems(rulesetNames, `/rulesets${PAGE}&includes_parents=false`, (body) => body, (name, id) => (
++    read(`/rulesets/${id ?? 0}`, RULESET_KEYS.map((key) => [`rulesets.${name}.${key}`, key]))));
++  return rows;
++}
++
++export function render(rows, { reader, base, calls }) {
++  const unreadable = rows.filter(({ result }) => result === 'unreadable').map(({ field }) => field);
++  return [
++    `Reader: ${reader} · ${base} · ${new Date().toISOString()} · ${calls.length} requests, methods: ${[...new Set(calls)].join(', ')}`,
++    '', '| Field | Request | HTTP | Result | Shape |', '|---|---|---|---|---|',
++    ...rows.map(({ field, endpoint, status, result, shape }) => `| ${field} | \`${endpoint}\` | ${status} | ${result} | ${shape} |`),
++    '', `owner verification required: ${unreadable.join(', ') || 'none'}`,
++  ].join('\n');
++}
++
++export const getter = (token, calls, request = fetch) => async (endpoint) => {
++  const options = { method: 'GET', headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'keeper-reads-probe' } };
++  calls.push(options.method);
++  const response = await request(`https://api.github.com${endpoint}`, options);
++  const text = await response.text();
++  if (!response.ok && !DENIED.includes(response.status)) throw new Error(`GET ${endpoint}: HTTP ${response.status}`);
++  return { endpoint, status: response.status, body: response.ok && text ? JSON.parse(text) : null };
++};
++
++async function main() {
++  const { GH_TOKEN, GITHUB_REPOSITORY, READER = 'unknown' } = process.env;
++  if (!GH_TOKEN || !GITHUB_REPOSITORY) throw new Error('GH_TOKEN and GITHUB_REPOSITORY are required');
++  const load = async (file) => JSON.parse(await readFile(`${STATE_DIR}/${file}`, 'utf8'));
++  const files = (await readdir(`${STATE_DIR}/rulesets`)).filter((file) => file.endsWith('.json'));
++  const rulesetNames = (await Promise.all(files.map((file) => load(`rulesets/${file}`)))).map(({ name }) => name);
++  const [calls, base] = [[], `/repos/${GITHUB_REPOSITORY}`];
++  const rows = await readAll({ get: getter(GH_TOKEN, calls), desired: await load('settings.json'), rulesetNames, base });
++  console.log(render(rows, { reader: READER, base, calls }));
++}
++
++if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();
+diff --git a/.github/workflows/gate-sweep-pr.yml b/.github/workflows/gate-sweep-pr.yml
+index d14ed6d..f6fce9d 100644
+--- a/.github/workflows/gate-sweep-pr.yml
++++ b/.github/workflows/gate-sweep-pr.yml
+@@ -6,6 +6,8 @@ on:
+     inputs:
+       head_sha: { type: string, required: true }
+       mode: { type: string, required: true }
++    secrets:
++      KEEPER_APP_KEY: { required: true }
+ 
+ permissions: {}
+ 
+@@ -42,10 +44,9 @@ jobs:
+     if: always() && needs.judge.outputs.verdict != 'none'
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
++    environment: main
+     permissions:
+-      checks: write
+       contents: read
+-      pull-requests: write
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -55,9 +56,16 @@ jobs:
+         with:
+           node-version: 24
+           package-manager-cache: false
++      - id: keeper
++        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
++        with:
++          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
++          private-key: ${{ secrets.KEEPER_APP_KEY }}
++          permission-checks: write
++          permission-pull-requests: write
+       - name: Post the result
+         env:
+-          KEEPER_TOKEN: ${{ github.token }}
++          KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}
+           VERDICT: ${{ needs.judge.outputs.verdict }}
+           GATE_MODE: ${{ inputs.mode }}
+           HEAD_SHA: ${{ inputs.head_sha }}
+diff --git a/.github/workflows/gate-sweep.yml b/.github/workflows/gate-sweep.yml
+index d6aa237..824d769 100644
+--- a/.github/workflows/gate-sweep.yml
++++ b/.github/workflows/gate-sweep.yml
+@@ -1,6 +1,8 @@
+ name: gate-sweep
+ 
+ on:
++  schedule:
++    - cron: '17 * * * *'
+   workflow_dispatch:
+ 
+ permissions: {}
+@@ -8,7 +10,7 @@ permissions: {}
+ jobs:
+   # With GATE_MODE unset no job starts, so nothing is read. A scheduled run always takes the default branch.
+   plan:
+-    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch
++    if: vars.GATE_MODE != '' && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch)
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+     permissions:
+@@ -29,7 +31,7 @@ jobs:
+       - id: plan
+         env:
+           GITHUB_TOKEN: ${{ github.token }}
+-          GATE_MODE: active
++          GATE_MODE: ${{ vars.GATE_MODE }}
+         run: node scripts/gate/sweep.mjs plan
+ 
+   # A called workflow, because judge and post are separate jobs that need one concurrency group per head: the group
+@@ -48,11 +50,14 @@ jobs:
+       cancel-in-progress: false
+     permissions:
+       actions: read
++      checks: read
+       contents: read
+       issues: read
+-      pull-requests: write
+-      checks: write
++      pull-requests: read
+     uses: ./.github/workflows/gate-sweep-pr.yml # zizmor: ignore[self-repository] called at the commit of this file, as in ci.yml
+     with:
+       head_sha: ${{ matrix.head.sha }}
+       mode: ${{ needs.plan.outputs.mode }}
++    # Empty here: only post, which names the environment, gets the value. Without this line it would be empty there too.
++    secrets:
++      KEEPER_APP_KEY: ${{ secrets.KEEPER_APP_KEY }}
+diff --git a/.github/workflows/gate.yml b/.github/workflows/gate.yml
+index f4b8e66..8e8bb7b 100644
+--- a/.github/workflows/gate.yml
++++ b/.github/workflows/gate.yml
+@@ -25,7 +25,7 @@ jobs:
+     steps:
+       - id: mode
+         env:
+-          GATE_MODE: active
++          GATE_MODE: ${{ vars.GATE_MODE }}
+         run: |
+           case "${GATE_MODE}" in
+             '') echo "Gate is off." ;;
+@@ -70,10 +70,9 @@ jobs:
+       contains(fromJSON('["pull_request","pull_request_review","merge_group"]'), github.event.workflow_run.event)
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
++    environment: main
+     permissions:
+-      checks: write
+       contents: read
+-      pull-requests: write
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -83,9 +82,16 @@ jobs:
+         with:
+           node-version: 24
+           package-manager-cache: false
++      - id: keeper
++        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
++        with:
++          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
++          private-key: ${{ secrets.KEEPER_APP_KEY }}
++          permission-checks: write
++          permission-pull-requests: write
+       - name: Post the result
+         env:
+-          KEEPER_TOKEN: ${{ github.token }}
++          KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}
+           VERDICT: ${{ needs.judge.outputs.verdict }}
+           GATE_MODE: ${{ needs.mode.outputs.mode }}
+         run: node scripts/gate/post.mjs
+diff --git a/.github/workflows/probe-keeper-reads.yml b/.github/workflows/probe-keeper-reads.yml
+new file mode 100644
+index 0000000..118eb67
+--- /dev/null
++++ b/.github/workflows/probe-keeper-reads.yml
+@@ -0,0 +1,39 @@
++name: probe-keeper-reads
++
++# Probe A18 of wimdotgg/groundwork#420: what the keeper can read of the desired settings. GET requests only.
++on:
++  workflow_dispatch:
++
++permissions: {}
++
++jobs:
++  reads:
++    if: github.ref_name == github.event.repository.default_branch
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    environment: main
++    permissions:
++      contents: read
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
++        with:
++          node-version: 24
++          package-manager-cache: false
++      # Every permission the App holds, as read. GitHub refuses the token when the App lacks one of them.
++      - id: keeper
++        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
++        with:
++          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
++          private-key: ${{ secrets.KEEPER_APP_KEY }}
++          permission-actions: read
++          permission-checks: read
++          permission-contents: read
++          permission-issues: read
++          permission-pull-requests: read
++      - env:
++          GH_TOKEN: ${{ steps.keeper.outputs.token }}
++          READER: ${{ steps.keeper.outputs.app-slug }}
++        run: node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"
+diff --git a/.github/workflows/probe-keeper.yml b/.github/workflows/probe-keeper.yml
+new file mode 100644
+index 0000000..5c7a50b
+--- /dev/null
++++ b/.github/workflows/probe-keeper.yml
+@@ -0,0 +1,110 @@
++name: probe-keeper
++
++# Probes A8 and A10 of wimdotgg/groundwork#401. The keeper updates, merges or tries to change a tag; GitHub Actions
++# posts a foreign Gate or tries to create a tag. Every run prints what GitHub answered.
++on:
++  workflow_dispatch:
++    inputs:
++      action:
++        type: choice
++        options: [update, merge, change-tag, foreign-gate, foreign-tag]
++        required: true
++      pr: { type: string, required: false }
++      head_sha: { type: string, required: false }
++      method:
++        type: choice
++        options: [squash, merge]
++        default: squash
++      message: { type: string, required: false, description: Commit body; empty sends an empty string }
++      tag: { type: string, required: false }
++
++permissions: {}
++
++concurrency:
++  group: probe-keeper
++  cancel-in-progress: false
++
++env:
++  ACTION: ${{ inputs.action }}
++  PR: ${{ inputs.pr }}
++  HEAD_SHA: ${{ inputs.head_sha }}
++  METHOD: ${{ inputs.method }}
++  MESSAGE: ${{ inputs.message }}
++  TAG: ${{ inputs.tag }}
++
++jobs:
++  keeper:
++    if: "!startsWith(inputs.action, 'foreign-') && github.ref_name == github.event.repository.default_branch"
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    environment: main
++    steps:
++      # Without permission-workflows on purpose: this is question 1 of the probe.
++      - id: keeper
++        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
++        with:
++          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
++          private-key: ${{ secrets.KEEPER_APP_KEY }}
++          permission-contents: write
++          permission-pull-requests: write
++      - env:
++          GH_TOKEN: ${{ steps.keeper.outputs.token }}
++        run: |
++          repo="repos/${GITHUB_REPOSITORY}"
++          pull="${repo}/pulls/${PR}"
++          echo "action=${ACTION} pr=${PR} head=${HEAD_SHA} tag=${TAG} at=$(date -u +%FT%TZ)"
++          # Passes only on a refusal by a ruleset. Anything else ends the job before the next write.
++          refused() {
++            if out="$(gh api -i "$@" 2>&1)"; then echo "${out}"; echo "::error::GitHub accepted the write."; return 1; fi
++            echo "${out}"
++            grep -q '^HTTP/[0-9.]* 422' <<< "${out}" && grep -qi 'rule violation' <<< "${out}"
++          }
++          case "${ACTION}" in
++            update)
++              gh api -i --method PUT "${pull}/update-branch" -f expected_head_sha="${HEAD_SHA}"
++              ;;
++            merge)
++              title="$(gh api "${pull}" --jq .title)"
++              gh api -i --method PUT "${pull}/merge" -f sha="${HEAD_SHA}" -f merge_method="${METHOD}" \
++                -f commit_title="${title} (#${PR})" -f commit_message="${MESSAGE}"
++              ;;
++            change-tag)
++              gh api "${repo}/git/ref/tags/${TAG}" --jq '"before=" + .object.sha'
++              trap 'gh api "${repo}/git/ref/tags/${TAG}" --jq "\"after=\" + .object.sha"' EXIT
++              parent="$(gh api "${repo}/commits/${TAG}" --jq '.parents[0].sha')"
++              refused --method PATCH "${repo}/git/refs/tags/${TAG}" -f sha="${parent}" -F force=true
++              refused --method DELETE "${repo}/git/refs/tags/${TAG}"
++              exit 0
++              ;;
++          esac
++          sleep 10
++          gh api "${pull}" --jq '{state, merged, merged_by: .merged_by.login, head: .head.sha, merge_commit_sha, mergeable_state}'
++          commit="$(gh api "${pull}" --jq 'if .merged then .merge_commit_sha else .head.sha end')"
++          gh api "${repo}/commits/${commit}" \
++            --jq '{sha, author: .author.login, committer: .committer.login, parents: [.parents[].sha], message: .commit.message}'
++
++  foreign:
++    if: startsWith(inputs.action, 'foreign-') && github.ref_name == github.event.repository.default_branch
++    runs-on: ubuntu-latest
++    timeout-minutes: 5
++    permissions:
++      checks: write
++      contents: write
++    steps:
++      - env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          repo="repos/${GITHUB_REPOSITORY}"
++          # Passes only on a refusal by a ruleset. Anything else ends the job before the next write.
++          refused() {
++            if out="$(gh api -i "$@" 2>&1)"; then echo "${out}"; echo "::error::GitHub accepted the write."; return 1; fi
++            echo "${out}"
++            grep -q '^HTTP/[0-9.]* 422' <<< "${out}" && grep -qi 'rule violation' <<< "${out}"
++          }
++          if [ "${ACTION}" = foreign-tag ]; then
++            refused --method POST "${repo}/git/refs" -f ref=refs/tags/v0.0.0-probe -f sha="${GITHUB_SHA}"
++            exit 0
++          fi
++          gh api --method POST "${repo}/check-runs" -f name=Gate -f head_sha="${HEAD_SHA}" -f status=completed \
++            -f conclusion=success -f "output[title]=Foreign Gate" -f "output[summary]=Posted by GitHub Actions; probe only." \
++            --jq '{id, name, app: .app.id, conclusion, head_sha}'
+diff --git a/.github/workflows/probe-release.yml b/.github/workflows/probe-release.yml
+new file mode 100644
+index 0000000..a1f230d
+--- /dev/null
++++ b/.github/workflows/probe-release.yml
+@@ -0,0 +1,30 @@
++name: probe-release
++
++# Probe A10 of wimdotgg/groundwork#401: the keeper opens the release PR, or tags and publishes a merged one.
++on:
++  workflow_dispatch:
++
++permissions: {}
++
++concurrency:
++  group: probe-release
++  cancel-in-progress: false
++
++jobs:
++  release:
++    if: github.ref_name == github.event.repository.default_branch
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    environment: main
++    steps:
++      - id: keeper
++        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
++        with:
++          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
++          private-key: ${{ secrets.KEEPER_APP_KEY }}
++          permission-contents: write
++          permission-pull-requests: write
++          permission-issues: write
++      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
++        with:
++          token: ${{ steps.keeper.outputs.token }}
+diff --git a/release-please-config.json b/release-please-config.json
+index d4fe846..a6ac068 100644
+--- a/release-please-config.json
++++ b/release-please-config.json
+@@ -4,5 +4,6 @@
+   "bump-minor-pre-major": true,
+   "initial-version": "0.1.0",
+   "extra-label": "automated",
++  "bootstrap-sha": "BOOTSTRAP_SHA",
+   "packages": { ".": {} }
+ }
+diff --git a/scripts/gate/requirements.test.mjs b/scripts/gate/requirements.test.mjs
+index f69584b..0225df7 100644
+--- a/scripts/gate/requirements.test.mjs
++++ b/scripts/gate/requirements.test.mjs
+@@ -14,7 +14,7 @@ const head = 'a'.repeat(40);
+ const owner = 'wianvdm';
+ const agent = 'wimdotgg-agent[bot]';
+ const dependabot = 'dependabot[bot]';
+-const release = 'github-actions[bot]';
++const release = 'wimdotgg-release[bot]';
+ const common = ['base', 'metadata', 'approvals', 'checks', 'size', 'integrity'];
+ const file = (filename, previousFilename = null) => ({ filename, previousFilename });
+ 
+diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
+index 8c43a63..b375fcf 100644
+--- a/scripts/gate/sweep.test.mjs
++++ b/scripts/gate/sweep.test.mjs
+@@ -117,7 +117,7 @@ test('a closed PR and a head that moved before or after the judgement get no wri
+ });
+ 
+ test('a whole shadow sweep writes only neutral shadow checks and the one keeper comment', async () => {
+-  const world = gitHub({ routes: { 'issues/12/comments': [{ id: 900, user: { login: 'github-actions[bot]' }, body: addMarker('old', 'gate') }] } });
++  const world = gitHub({ routes: { 'issues/12/comments': [{ id: 900, user: { login: 'wimdotgg-release[bot]' }, body: addMarker('old', 'gate') }] } });
+   for (const { sha } of JSON.parse((await start('plan', world)).output.heads)) await sweepHead(sha, world);
+   const check = `keeper: POST ${REPO}/check-runs`;
+   assert.deepEqual(world.writes().map(({ method, path, token }) => `${token}: ${method} ${path}`), [check, check, check, `keeper: POST ${REPO}/issues/9/comments`,
+@@ -274,22 +274,22 @@ function below(text, header) {
+ const entries = (text, header) => below(text, header).split('\n').map((line) => line.trim());
+ 
+ test('the sweep starts hourly or by hand, on the default branch with a mode set, and shares the group of a judged event', () => {
+-  assert.deepEqual(entries(SWEEP, 'on:'), ['workflow_dispatch:']);
++  assert.deepEqual(entries(SWEEP, 'on:'), ['schedule:', "- cron: '17 * * * *'", 'workflow_dispatch:']);
+   const [plan, sweep] = ['  plan:', '  sweep:'].map((header) => below(SWEEP, header));
+-  assert.match(plan, /^ {4}if: github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch$/m);
++  assert.match(plan, /^ {4}if: vars\.GATE_MODE != '' && \(github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch\)$/m);
+   assert.deepEqual(entries(plan, '    permissions:'), ['contents: read', 'pull-requests: read']);
+   assert.ok(plan.includes(below(GATE, '  judge:').match(/ {4}steps:\n[^]*?(?= {6}- id: judge)/)[0]), 'plan checks out and sets up as gate.yml does');
+   assert.match(sweep, /^ {4}if: needs\.plan\.outputs\.heads != ''$/m);
+   const judged = GATE.match(/^ {2}group: (.*)$/m)[1].replace(/\$\{\{ github\S+ \}\}/, 'SHA').replace(/\$\{\{ contains\(.*&& '(\w+)' \|\|.*\}\}/, '$1');
+   assert.deepEqual(entries(sweep, '    concurrency:'), [`group: ${judged.replace('SHA', '${{ matrix.head.sha }}')}`, 'cancel-in-progress: false']);
+-  assert.deepEqual(entries(sweep, '    permissions:'), ['actions: read', 'contents: read', 'issues: read', 'pull-requests: write', 'checks: write']);
++  assert.deepEqual(entries(sweep, '    permissions:'), [...new Set(['  judge:', '  post:'].flatMap((job) => entries(below(CALLED, job), '    permissions:')))]);
+ });
+ 
+ test('only post can use the keeper key: the caller passes that one secret by name', () => {
+-  // The drill has no keeper App: post writes with the token of its own job, and nothing names a secret or an environment.
+-  assert.doesNotMatch(SWEEP, /KEEPER|inherit|environment:|secrets/);
+-  assert.deepEqual(CALLED.match(/KEEPER.*|inherit.*|environment:.*|secrets.*/g), ['KEEPER_TOKEN: ${{ github.token }}']);
+-  assert.deepEqual(entries(below(CALLED, '  post:'), '    permissions:'), ['checks: write', 'contents: read', 'pull-requests: write']);
++  const passed = 'KEEPER_APP_KEY: ${{ secrets.KEEPER_APP_KEY }}';
++  assert.deepEqual(entries(SWEEP, '    secrets:'), [passed]);
++  assert.doesNotMatch(SWEEP.replace(passed, ''), /KEEPER|inherit|environment:|secrets\./);
++  assert.deepEqual(entries(CALLED, '    secrets:'), ['KEEPER_APP_KEY: { required: true }']);
+   assert.doesNotMatch(below(CALLED, '  judge:'), /KEEPER|secrets|environment:/);
+   for (const text of [SWEEP, CALLED]) assert.match(text, /^permissions: \{\}$/m);
+ });
+diff --git a/scripts/gate/workflows.test.mjs b/scripts/gate/workflows.test.mjs
+index 31ab03f..28d2500 100644
+--- a/scripts/gate/workflows.test.mjs
++++ b/scripts/gate/workflows.test.mjs
+@@ -79,18 +79,20 @@ test('the three jobs hold only the rights and the time they need', () => {
+   assert.match(GATE, /^permissions: \{\}$/m);
+   assert.doesNotMatch(job('mode'), /permissions:/);
+   assert.deepEqual(entries(job('judge'), '    permissions:'), judgeRights);
+-  assert.deepEqual(entries(job('post'), '    permissions:'), ['checks: write', 'contents: read', 'pull-requests: write']);
++  assert.deepEqual(entries(job('post'), '    permissions:'), ['contents: read']);
+   const timeouts = ['mode', 'judge', 'post'].map((name) => job(name).match(/^ {4}timeout-minutes: (\d+)$/m)?.[1]);
+   assert.deepEqual(timeouts, ['5', '20', '10']);
+ });
+ 
+ test('only post names the keeper key or an environment, and its token writes only checks and pull requests', () => {
+   for (const name of ['mode', 'judge']) assert.doesNotMatch(job(name), /KEEPER_APP_KEY|secrets|environment:/);
+-  // The drill has no keeper App: post writes with the token of its own job.
+-  assert.equal(count(GATE, 'secrets'), 0);
+-  assert.equal(count(GATE, 'environment:'), 0);
+-  assert.equal(count(GATE, APP_TOKEN), 0);
+-  assert.deepEqual(GATE.match(/KEEPER.*/g), ['KEEPER_TOKEN: ${{ github.token }}']);
++  assert.equal(count(GATE, 'secrets'), 1);
++  assert.equal(count(GATE, 'environment:'), 1);
++  assert.match(job('post'), /^ {4}environment: main$/m);
++  assert.deepEqual(entries(stepsOf('post').find((step) => step.includes(APP_TOKEN)), '        with:'), [
++    'client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}', 'private-key: ${{ secrets.KEEPER_APP_KEY }}',
++    'permission-checks: write', 'permission-pull-requests: write',
++  ]);
+ });
+ 
+ test('the jobs use only pinned actions, and every checkout takes the default branch without credentials', () => {
+@@ -103,7 +105,7 @@ test('the jobs use only pinned actions, and every checkout takes the default bra
+   const uncached = ['node-version: 24', 'package-manager-cache: false'];
+   assert.equal(setups.length, 2);
+   for (const setup of setups) assert.deepEqual(entries(setup, '        with:'), uncached);
+-  assert.deepEqual(['mode', 'judge', 'post'].map(actionsOf), [[], [CHECKOUT, SETUP_NODE], [CHECKOUT, SETUP_NODE]]);
++  assert.deepEqual(['mode', 'judge', 'post'].map(actionsOf), [[], [CHECKOUT, SETUP_NODE], [CHECKOUT, SETUP_NODE, APP_TOKEN]]);
+   for (const line of read('gate').split('\n').filter((each) => each.includes('uses:'))) {
+     assert.match(line, /@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
+   }
+@@ -120,17 +122,16 @@ test('judge and post run only when the mode is on and a signal event started the
+ test('the scripts get their inputs through env, and no expression stands inside a run block', () => {
+   const inputsOf = (name) => entries(stepsOf(name).at(-1), '        env:');
+   const mode = 'GATE_MODE: ${{ needs.mode.outputs.mode }}';
+-  // The drill writes the mode in its own copy; the PR of #396 changes shadow to active here and in gate-sweep.yml.
+-  assert.match(entries(stepsOf('mode')[0].replace(/^/, '      '), '        env:').join(), /^GATE_MODE: (shadow|active)$/);
+-  assert.equal(count(GATE, 'vars.'), 0);
++  assert.deepEqual(entries(stepsOf('mode')[0].replace(/^/, '      '), '        env:'), ['GATE_MODE: ${{ vars.GATE_MODE }}']);
++  assert.equal(count(GATE, 'vars.GATE_MODE'), 1);
+   assert.match(stepsOf('mode')[0], /^id: mode\n/);
+   assert.match(stepsOf('judge').at(-1), /^id: judge\n/);
+-  assert.match(stepsOf('post').at(-2), /^uses: actions\/setup-node@/);
++  assert.match(stepsOf('post').at(-2), /^id: keeper\n/);
+   assert.match(job('mode'), /^ {6}mode: \$\{\{ steps\.mode\.outputs\.mode \}\}$/m);
+   assert.match(job('judge'), /^ {6}verdict: \$\{\{ steps\.judge\.outputs\.verdict \}\}$/m);
+   assert.deepEqual(runScripts(GATE).slice(1), ['node scripts/gate/main.mjs', 'node scripts/gate/post.mjs']);
+   assert.deepEqual(inputsOf('judge'), ['GITHUB_TOKEN: ${{ github.token }}', mode]);
+-  const posted = ['KEEPER_TOKEN: ${{ github.token }}', 'VERDICT: ${{ needs.judge.outputs.verdict }}'];
++  const posted = ['KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}', 'VERDICT: ${{ needs.judge.outputs.verdict }}'];
+   assert.deepEqual(inputsOf('post'), [...posted, mode]);
+   for (const script of [...runScripts(SIGNAL), ...runScripts(GATE)]) assert.ok(!script.includes('${{'), script);
+ });
+diff --git a/scripts/groundwork/check.test.mjs b/scripts/groundwork/check.test.mjs
+index 96c59a5..9121a97 100644
+--- a/scripts/groundwork/check.test.mjs
++++ b/scripts/groundwork/check.test.mjs
+@@ -153,8 +153,8 @@ test('#395 AC3-AC4: each branch class requires only the check that Gate posts fo
+   const rulesOf = (name) => rulesets.find((ruleset) => ruleset.name === name).rules;
+   const parametersOf = (name, type) => rulesOf(name).find((rule) => rule.type === type).parameters;
+   const { required_status_checks: [{ integration_id: keeper }], ...policy } = parametersOf('main', 'required_status_checks');
+-  // The drill has no keeper App: its stand-in posts as GitHub Actions.
+-  assert.equal(keeper, GITHUB_ACTIONS_APP_ID);
++  // Every organization has its own keeper, so only the App that any workflow can post as is named here.
++  assert.ok(Number.isInteger(keeper) && keeper !== GITHUB_ACTIONS_APP_ID, String(keeper));
+   for (const [name, baseRef] of [['main', 'main'], ['epic-branches', 'epic/1']]) {
+     const posted = checkNames({ mode: 'active', pull: { baseRef } }).map((context) => ({ context, integration_id: keeper }));
+     assert.deepEqual([posted.length, parametersOf(name, 'required_status_checks').required_status_checks], [1, posted]);
