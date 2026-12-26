@@ -130,7 +130,7 @@ function renderLog({ verdict, none }, runId) {
 }
 
 /** An error of the command itself, as a refusal of the run: there may be no PR to name. */
-function renderCrash(error, env) {
+export function renderCrash(error, env) {
   const runPath = RUN_ID.test(env.GITHUB_RUN_ID) ? `/runs/${env.GITHUB_RUN_ID}` : '';
   const stopped = { what: `The Gate command stopped: ${quote(error.message)}`, why: 'Without a verdict Gate fails closed.',
     next: `Fix what WHAT names. ${RERUN_STEP}` };
