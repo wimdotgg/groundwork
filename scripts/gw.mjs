@@ -27,8 +27,6 @@ const VAGUE_END = /\b(?:works|functions|behaves|looks|is)\s+(?:correctly|properl
 const CONCRETE = /`[^`]+`|"[^"]+"|'[^']+'|\d|https?:\/\//;
 const CRITERION = /^\s*[-*]\s+\[[ xX]\]\s+(AC\d+)(?!\w)\s*([\s\S]*)$/;
 const MAX_VAGUE_WORDS = 8;
-// GitHub gives the token of an App installation this prefix.
-const INSTALLATION_TOKEN = 'ghs_';
 
 export const claimCommand = (number) => 'node scripts/agent/token.mjs exec -- node scripts/agent/claim.mjs '
   + `${number} --session SESSION_ID --agent MODEL/HARNESS`;
@@ -300,10 +298,6 @@ async function install(argv, context) {
   if (!request) return refuse(context, INSTALL_USAGE);
   const { write, ...options } = request;
   const { target, clone, issue, labels } = options;
-  if (write && context.env.GH_TOKEN && !context.env.GH_TOKEN.startsWith(INSTALLATION_TOKEN)) {
-    const quoted = ['--clone', JSON.stringify(clone), '--issue', issue, ...labels.map((label) => `--label=${JSON.stringify(label)}`), '--write'].join(' ');
-    return refuse(context, `GH_TOKEN is not a token of the agent App; run node scripts/agent/token.mjs exec -- node scripts/gw.mjs install ${target} ${quoted}`);
-  }
   // A write needs the token of the target's own installation, and the wrapper takes the repository from this variable.
   const hasToken = context.env.GH_TOKEN && (!write || context.env.GITHUB_REPOSITORY === target);
   if (!hasToken) {
@@ -316,7 +310,7 @@ async function install(argv, context) {
   const { previewInstall, refusalText } = await import(pathToFileURL(installer).href);
   const run = write ? (await import(new URL('install-write.mjs', pathToFileURL(installer)).href)).writeInstall : previewInstall;
   try {
-    const { text } = await run(options, { client: context.client ?? createClient({ env: context.env }), root: context.root, now: context.now });
+    const { text } = await run(options, { client: context.client ?? createClient({ env: context.env, token: context.env.GH_TOKEN }), root: context.root, now: context.now });
     context.writeOut(redact(text, context.env));
     return 0;
   } catch (error) {

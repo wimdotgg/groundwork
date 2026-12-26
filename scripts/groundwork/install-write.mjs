@@ -150,7 +150,8 @@ async function remoteBranch({ client, base }, branch) {
 }
 
 const labelCommand = (target, number, labels) => `with GITHUB_REPOSITORY=${target} set, run node scripts/agent/token.mjs exec -- gh pr edit ${number} --repo ${target}`
-  + labels.map((label) => ` --add-label ${JSON.stringify(label)}`).join('');
+  // A label is text of the project, so it is a literal to the shell that runs this.
+  + labels.map((label) => ` --add-label '${label.replaceAll("'", "'\\''")}'`).join('');
 
 const LAST_EDIT = 'query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { lastEditedAt } } }';
 const isInstallTitle = (text) => text.startsWith(INSTALL_TITLE) && !text.includes('\n');
@@ -172,12 +173,12 @@ async function pullDifferences({ client, root, base }, { pull, repo }) {
   ].filter(Boolean);
 }
 
-/** The answer when the branch has an open pull request that is exactly an install; null without any. Another one, or a closed one, refuses. */
-async function reportPull({ client, root, base }, { target, branch, labels }) {
+/** A pull request of the branch refuses, an open one too: without the plan its files cannot be compared. */
+async function requireNoPull({ client, root, base }, { target, branch, labels }) {
   const { data: repo } = await client.request('GET', base);
   const query = { state: 'all', head: `${repo.full_name.split('/')[0]}:${branch}` };
   const pulls = (await client.paginate(`${base}/pulls`, { query })).filter(({ head }) => head.ref === branch && head.repo?.full_name === repo.full_name);
-  if (pulls.length === 0) return null;
+  if (pulls.length === 0) return;
   const pull = pulls.find(({ state }) => state === 'open');
   if (!pull) refuse(`${branch} already has the closed pull request #${pulls[0].number}: ${pulls[0].html_url}`, 'read it, then pass another setup issue with --issue');
   const missing = labels.filter((label) => !pull.labels.some(({ name }) => name === label));
@@ -187,7 +188,8 @@ async function reportPull({ client, root, base }, { target, branch, labels }) {
     differences.push(`it lacks ${missing.map(quote).join(', ')}`);
     steps.push(`to add the labels, ${labelCommand(target, pull.number, missing)}`);
   }
-  if (differences.length === 0) return `${pull.html_url}\nthis pull request is already open on ${branch}; nothing was written\n`;
+  if (differences.length === 0) refuse(`${pull.html_url} is open on ${branch} and looks like an install, but its files were not compared; this run wrote and installed nothing`,
+    'review it and merge it, or close it and pass another setup issue with --issue');
   return refuse(`${pull.html_url} is open on ${branch}, but nothing was written or installed:\n${differences.join('\n')}`, `\n${steps.join('\n')}`);
 }
 
@@ -211,8 +213,11 @@ export async function writeInstall(request, { client, root, now }) {
   requireTarget(target);
   const branch = `issue/${issue}`;
   const api = { client, root, base: `/repos/${target}` };
-  const report = await reportPull(api, { target, branch, labels: request.labels });
-  if (report) return { text: report };
+  // Asked, not read off the token: the pull request is opened by whoever owns it.
+  const { viewer } = await client.graphql('query { viewer { login } }');
+  const { name } = await readAgent(api);
+  if (viewer.login !== name) refuse(`GH_TOKEN belongs to ${viewer.login}, not to ${name}`, 'unset GH_TOKEN and rerun, because the command then starts itself through the wrapper');
+  await requireNoPull(api, { target, branch, labels: request.labels });
   const preview = await previewInstall(request, { client, root, now });
   if (!preview.plan) refuse(`${preview.text}nothing was installed`, 'look at the preview before the next --write');
 

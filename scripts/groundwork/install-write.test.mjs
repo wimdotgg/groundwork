@@ -113,7 +113,7 @@ function clientOf(shop) {
   const fetchImpl = async (url, { method, body }) => {
     const { pathname, searchParams } = new URL(url);
     const route = decodeURIComponent(pathname).replace(base, '');
-    if (route === '/graphql') return Response.json({ data: { repository: { pullRequest: { lastEditedAt: shop.pulls[0].lastEditedAt ?? null } } } });
+    if (route === '/graphql') return Response.json({ data: { viewer: { login: AGENT }, repository: { pullRequest: { lastEditedAt: shop.pulls[0]?.lastEditedAt ?? null } } } });
     const data = method === 'GET' ? await read(route, searchParams) : await write(route, JSON.parse(body), method);
     if (method !== 'GET') assert.equal(method, 'POST');
     return data ? Response.json(data) : Response.json({ message: 'hidden' }, { status: route.startsWith('/git/') ? 404 : 403 });
@@ -297,14 +297,14 @@ describe('install --write', { concurrency: 4 }, () => {
     assert.deepEqual([existsSync(mark), await cloneState(shop)], [false, before]);
   });
 
-  const OPEN = /^https:\/\/github\.com\/x\/pull\/50\nthis pull request is already open on issue\/9; nothing was written\n/;
+  const OPEN = /pull\/50 is open on issue\/9 .*files were not compared.* wrote and installed nothing; review it and merge it, or close it and .* --issue/;
 
   // Each stop leaves what a killed run leaves; a run that is killed while it writes also leaves its own worktree.
   const stops = {
     branch: leaveHalfWritten,
     commit: (shop) => stopAt(shop, 'push', write),
     push: (shop) => refusesAt(shop, '/pulls', /hidden/),
-    'pull request': (shop) => refusesAt(shop, '/issues/50/labels', /pull\/50 is open, but without its labels.*gh pr edit 50 --repo acme\/shop\d+ --add-label "type:chore"/),
+    'pull request': (shop) => refusesAt(shop, '/issues/50/labels', /pull\/50 is open, but without its labels.*gh pr edit 50 --repo acme\/shop\d+ --add-label 'type:chore'/),
     labels: write,
   };
   async function refusesAt(shop, route, pattern) {
@@ -319,7 +319,7 @@ describe('install --write', { concurrency: 4 }, () => {
       const reached = await git(shop.dir, 'rev-parse', BRANCH);
       // The label it lacks is then added, as the printed command does.
       if (step === 'pull request') await refuses(write(shop), /it lacks "type:chore"/).then(() => { shop.pulls[0].labels = [{ name: 'type:chore' }]; });
-      assert.match(await write(shop), /^https:\/\/github\.com\/x\/pull\/50\n/);
+      if (shop.pulls.length === 0) assert.equal(await write(shop), 'https://github.com/x/pull/50\n');
       if (step !== 'branch') assert.equal(await git(shop.dir, 'rev-parse', BRANCH), reached);
       assert.equal(await git(shop.remote, 'log', '--format=%P', 'main..issue/9'), shop.head);
       assert.deepEqual([shop.pulls.length, readFileSync(`${shop.dir}.log`, 'utf8')], [1, 'commit\npush\n']);
@@ -328,7 +328,7 @@ describe('install --write', { concurrency: 4 }, () => {
       await git(shop.remote, 'update-ref', 'refs/heads/main', 'issue/9');
       rmSync(shop.decisions);
       const [writes, refs] = [shop.writes.length, await refsOf(shop.remote)];
-      assert.match(await write(shop), OPEN);
+      await refuses(write(shop), OPEN);
       assert.deepEqual([shop.writes.length, await refsOf(shop.remote), existsSync(shop.decisions)], [writes, refs, false]);
     });
   }
@@ -381,7 +381,7 @@ describe('install --write', { concurrency: 4 }, () => {
     }
   });
 
-  test('#415 AC3 an open pull request is never written to: one that is not exactly an install with its labels exits 1 and says why', async () => {
+  test('#415 AC3 an open pull request is never written to: the run exits 1 and says why, also when it looks like an install', async () => {
     const shop = await decidedShop();
     await write(shop);
     const [sha, clean] = [await git(shop.dir, 'rev-parse', BRANCH), shop.pulls[0]];
@@ -396,7 +396,7 @@ describe('install --write', { concurrency: 4 }, () => {
       [/installed:\nits base is not main;/, { base: { ref: 'dev' } }],
       [/installed:\nits title is not the install title;/, { title: older }],
       [/installed:\nits text was edited;/, { lastEditedAt: DAY_1 }],
-      [/installed:\nit lacks "type:chore"; \nto add the labels, .*GITHUB_REPOSITORY=(acme\/shop\d+) .* gh pr edit 50 --repo \1 --add-label "type:chore"\n$/, { labels: [] }],
+      [/installed:\nit lacks "type:chore"; \nto add the labels, .*GITHUB_REPOSITORY=(acme\/shop\d+) .* gh pr edit 50 --repo \1 --add-label 'type:chore'\n$/, { labels: [] }],
       [/not opened by .*\nit lacks "type:chore"; \nread the pull request.*\nto add the labels, .*gh pr edit 50/, { user, labels: [] }],
       [/installed:\nits head commit is not the install commit;/, await headOf({ name: 'owner' })],
       // The agent App opens its task pull requests from issue/N too.
@@ -411,22 +411,27 @@ describe('install --write', { concurrency: 4 }, () => {
     }
     assert.deepEqual([shop.writes.length, await refsOf(shop.remote)], [writes, refs]);
     shop.pulls[0] = { ...clean, title: older, ...await headOf({ title: older }) };
-    assert.match((await runMain(shop)).join(' '), /^0 .*\nthis pull request is already open on issue\/9; nothing was written\n$/);
+    assert.match((await runMain(shop)).join(' '), /^1 [^]*files were not compared/);
+    // A label is text of the project, which the shell that runs the printed command must not expand.
+    await refuses(writeInstall({ ...requestOf(shop), labels: ['$(printf INJECTED)', "it's"] }, depsOf(shop)), /--add-label '\$\(printf INJECTED\)' --add-label 'it'\\''s'/);
   });
 
-  test('#415 AC2 a write runs only with a token of the agent App for the target', async () => {
-    const wrapped = [];
+  test('#415 AC2 a write runs only with a token of the agent App for the target', async (t) => {
+    const [wrapped, sent, err] = [[], [], []];
     const runWrapped = async (args, extraEnv) => wrapped.push([args.at(-1), extraEnv]) && { code: 0, stdout: 'url\n', stderr: '' };
-    const err = [];
-    const io = { root: KIT, client: {}, runWrapped, stdout: () => {}, stderr: (text) => err.push(text) };
+    const io = { root: KIT, runWrapped, stdout: () => {}, stderr: (text) => err.push(text) };
     const argv = ['install', 'o/r', '--clone', 'x', '--issue', '5', '--label=a', '--label=-b', '--write'];
     // With a token of another repository it starts again through the wrapper, which then names the target.
-    for (const env of [{}, { GH_TOKEN: 'ghs_other' }]) assert.equal(await main({ argv, env, ...io }), 0);
+    for (const env of [{}, { GH_TOKEN: 'other' }]) assert.equal(await main({ argv, env, ...io }), 0);
     assert.deepEqual(wrapped, Array(2).fill(['--write', { GITHUB_REPOSITORY: 'o/r' }]));
-    // The pull request would be opened by the person whose token it is.
-    assert.equal(await main({ argv, env: { GH_TOKEN: 'ghp_person', GITHUB_REPOSITORY: 'o/r' }, ...io }), 1);
-    assert.match(err.join(''), /agent App.*node scripts\/agent\/token\.mjs exec -- node scripts\/gw\.mjs install o\/r --clone "[^"]+" --issue 5 --label="a" --label="-b" --write\n$/);
-    assert.deepEqual([wrapped.length, err.join('').includes('person')], [2, false]);
+    // The token's owner opens the pull request, so GitHub names them; GITHUB_ACTIONS must not put GITHUB_TOKEN in the place of GH_TOKEN.
+    t.mock.method(globalThis, 'fetch', async (url, { headers, body }) => {
+      sent.push(headers.Authorization);
+      return Response.json(body ? { data: { viewer: { login: 'other[bot]' } } } : { id: 1 });
+    });
+    assert.equal(await main({ argv, env: { GH_TOKEN: 'ghs_foreign', GITHUB_REPOSITORY: 'o/r', GITHUB_ACTIONS: 'true', GITHUB_TOKEN: 'actions' }, ...io }), 1);
+    assert.match(err.join(''), /GH_TOKEN belongs to other\[bot\], not to wimdotgg-agent\[bot\]; unset GH_TOKEN and rerun/);
+    assert.deepEqual([sent, wrapped.length, err.join('').includes('foreign')], [Array(2).fill('Bearer ghs_foreign'), 2, false]);
   });
 
   test('#415 AC2 a clone that sends github.com elsewhere refuses, so no other login pushes', async () => {
