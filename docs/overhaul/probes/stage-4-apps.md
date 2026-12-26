@@ -8,7 +8,9 @@ This record belongs to #380 (A6, A12, A17). The approval probes A7 and A9 of #38
 
 First written against `epic/334` `f0bdd61d`, re-checked at 21:48Z against `epic/334` `badcc582`. `main` is `ea455381`, unchanged since the epic branch started.
 
-**Predecessors:** #370 is closed as completed (19:36Z). #379 and #339 are open. #380 and #381 use no stage 3 result and may run first; #382 AC6 checks that #379 and #339 are closed and that every probe has an outcome before any Gate code merges.
+**Predecessors:** #370 is closed as completed (19:36Z). #379 and #339 are open. #380 and #381 use no stage 3 result and may run first; At that time #382 AC6 was to check both, and the probe outcomes, before any Gate code merged.
+
+**Update, 2026-12-26, 02:20Z:** #379 and #339 are closed as completed. On the decision of the coordinating session the Gate rules merged before the probes ran: #382, #383, #384, #385, #481, #484 and #485 are closed as completed, with the conservative fallback where a probe result is missing. #388 now waits for #380 and #381. #390 AC7 compares every probe outcome with the merged rules and the workflows, and a difference gets a repair task. The table below is the state of 2026-12-25.
 
 **Method:** a script read the live bodies and links of all open stage 4A tasks and of #484 and #485 (they sit under #341 but block stage 4A tasks), checked every path in Touches, and compared every cited `path:line` at `ea45538` with the current file.
 
