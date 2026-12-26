@@ -26,12 +26,12 @@ function unpassedCheck(name, run) {
   if (run.status !== 'completed') {
     return { kind: 'check-pending', what: `Required check ${quote(name)} is not completed`, why: 'Only a completed successful run passes.', next: `Wait for this run to complete: ${link}` };
   }
-  const command = run.failingCommand;
+  // No command is named: a step name comes from the workflow of the PR, and an agent could run it.
   return {
     kind: 'check-failed',
-    what: `Required check ${quote(name)} ended ${quote(run.conclusion)}${command ? ` at ${quote(command)}` : ''}`,
+    what: `Required check ${quote(name)} ended ${quote(run.conclusion)}`,
     why: 'Only the conclusion success passes; neutral and skipped do not.',
-    next: command ? `Run ${quote(command)} locally, fix it and push; run log: ${link}` : `Open ${link}, fix the failing step and push.`,
+    next: `Open ${link}, fix the failing step and push.`,
   };
 }
 
