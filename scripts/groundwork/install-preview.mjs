@@ -25,7 +25,7 @@ const NEEDED_BY_PLAN = /^ {2}WHAT (collisions|issues|labels|workflow files) WHY 
 const MAX_BASELINE_BYTES = 1_000_000;
 const MAX_BODY_CHARACTERS = 65_536;
 
-const refuse = (what, next) => { throw new Error(`${what}; ${next}`); };
+export const refuse = (what, next) => { throw new Error(`${what}; ${next}`); };
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
@@ -34,10 +34,14 @@ export function refusalText(error) {
   return ['install refused', ...error.message.split('\n').map(inline)].join('\n');
 }
 
-async function runGit(args, { cwd, input, settings = {} }) {
+export function cleanEnv() {
   // An inherited GIT_DIR would point at another repository; the rest keeps git from writing, fetching and swapping objects.
   const inherited = Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith('GIT_'));
-  const env = { ...Object.fromEntries(inherited), GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1' };
+  return { ...Object.fromEntries(inherited), GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1' };
+}
+
+export async function runGit(args, { cwd, input, settings = {} }) {
+  const env = cleanEnv();
   const pairs = Object.entries(settings);
   pairs.forEach(([key, value], index) => Object.assign(env, { [`GIT_CONFIG_KEY_${index}`]: key, [`GIT_CONFIG_VALUE_${index}`]: value }));
   env.GIT_CONFIG_COUNT = String(pairs.length);
@@ -46,13 +50,18 @@ async function runGit(args, { cwd, input, settings = {} }) {
   return (await running).stdout;
 }
 
-/** Git in one clean checkout, with the hooks and filters that its configuration names switched off. */
+/** Settings that switch off the hooks, the monitor and the filters that the configuration of a checkout names. */
+export async function safeSettings(cwd) {
+  const names = (await runGit(['config', '--name-only', '-z', '--list'], { cwd })).toString().split('\0');
+  const filters = Object.fromEntries(names.filter((key) => key.startsWith('filter.')).map((key) => [key, key.endsWith('.required') ? 'false' : '']));
+  return { 'core.fsmonitor': 'false', 'core.hooksPath': '/dev/null', ...filters };
+}
+
+/** Git in one clean checkout. */
 async function openGit(cwd, name) {
   let bytes, changes;
   try {
-    const names = (await runGit(['config', '--name-only', '-z', '--list'], { cwd })).toString().split('\0');
-    const filters = Object.fromEntries(names.filter((key) => key.startsWith('filter.')).map((key) => [key, key.endsWith('.required') ? 'false' : '']));
-    const settings = { 'core.fsmonitor': 'false', 'core.hooksPath': '/dev/null', ...filters };
+    const settings = await safeSettings(cwd);
     bytes = (args, input) => runGit(args, { cwd, input, settings });
     changes = await bytes(['status', '--porcelain', '-unormal', '--ignore-submodules=dirty']);
   } catch (error) {
@@ -62,11 +71,11 @@ async function openGit(cwd, name) {
   return { bytes, git: async (...args) => (await bytes(args)).toString().trimEnd() };
 }
 
-const treeEntries = async ({ git }, commit) => (await git('ls-tree', '-r', '-t', '-z', '--full-tree', commit)).split('\0').filter(Boolean)
+export const treeEntries = async ({ git }, commit) => (await git('ls-tree', '-r', '-t', '-z', '--full-tree', commit)).split('\0').filter(Boolean)
   .map((line) => /^(?<mode>\d+) (?<type>\w+) (?<sha>\w+)\t(?<path>.*)$/s.exec(line).groups);
 
 /** The committed bytes of `paths`, so no checkout conversion counts. */
-async function readBlobs({ bytes }, entries, paths) {
+export async function readBlobs({ bytes }, entries, paths) {
   const wanted = entries.filter(({ path: name, type }) => type === 'blob' && paths.includes(name));
   const output = await bytes(['cat-file', '--batch'], wanted.map(({ sha }) => `${sha}\n`).join(''));
   let start = 0;
