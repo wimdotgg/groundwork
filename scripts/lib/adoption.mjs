@@ -1,29 +1,34 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { apiPath } from './github.mjs';
+import { GitHubError, apiPath } from './github.mjs';
 
 // Safe side per reader: scripts that comment, label or select do nothing, both on a broken manifest and on a baselined
-// issue. Gate and PR metadata refuse a broken manifest; Gate also refuses a baselined issue.
+// issue. Gate and PR metadata refuse a broken manifest; Gate also refuses a baselined issue. A baselined issue is picked
+// up by the marker on the first line of its own body; the manifest never changes for it.
 
-/** @typedef {{ adopted: boolean, adoptedAt: number|null, baselined: ReadonlySet<number>, pickedUp: ReadonlySet<number> }} Adoption
- *   baselined issues existed before adoption and are left alone; pickedUp ones are under the ordinary rules again */
+/** @typedef {{ adopted: boolean, adoptedAt: number|null, baselined: ReadonlySet<number> }} Adoption
+ *   baselined issues existed before adoption and are left alone until their body carries the marker */
 
 export const ADOPTION_FILE = '.github/groundwork/adoption.json';
-export const PICK_UP_STEP = `Merge a PR into the default branch that moves the issue's entry from "issues" to "pickedUp" in ${ADOPTION_FILE}, then wrap its text in the required headings.`;
-export const baselineRefusal = (number) => `#${number} is in the adoption baseline. ${PICK_UP_STEP}`;
+export const PICKED_UP_MARKER = '<!-- groundwork:picked-up -->';
+export const pickUpCommand = (number) => `node scripts/gw.mjs pick-up --issue ${number}`;
+const pickUpStep = (number) => `Run \`${pickUpCommand(number)}\` for that issue, which previews the edit.`;
+export const PICK_UP_STEP = pickUpStep('N');
+export const baselineRefusal = (number) => `#${number} is in the adoption baseline. ${pickUpStep(number)}`;
 /** @type {Adoption} */
-export const UNADOPTED = Object.freeze({ adopted: false, adoptedAt: null, baselined: new Set(), pickedUp: new Set() });
+export const UNADOPTED = Object.freeze({ adopted: false, adoptedAt: null, baselined: new Set() });
 
 const SCHEMA_VERSION = 1;
-const LISTS = ['issues', 'pickedUp'];
-const KEYS = ['schemaVersion', 'adoptedAt', ...LISTS];
+const KEYS = ['schemaVersion', 'adoptedAt', 'issues'];
 const NOT_FOUND = 404;
 
-export class AdoptionError extends Error {
+/** A GitHubError, so that an outage or a refused read is handled like any other: status, method and path are the cause's. */
+export class AdoptionError extends GitHubError {
   name = 'AdoptionError';
 
-  constructor(problem, options) {
-    super(`${ADOPTION_FILE} ${problem}; fix it on the default branch, then rerun`, options);
+  constructor(problem, { cause } = {}) {
+    super(`${ADOPTION_FILE} ${problem}; fix it on the default branch, then rerun`, cause);
+    this.cause = cause;
   }
 }
 
@@ -43,16 +48,15 @@ function parseAdoptedAt(value) {
   return time.getTime();
 }
 
-function claimNumber(number, list, seen) {
-  if (!Number.isSafeInteger(number) || number < 1) throw new AdoptionError(`has an entry in "${list}" without a positive integer "number"`);
-  if (seen.has(number)) throw new AdoptionError(`lists #${number} twice`);
-  seen.add(number);
-  return number;
-}
-
-function readList(manifest, list, seen) {
-  if (!Array.isArray(manifest[list])) throw new AdoptionError(`needs an "${list}" array`);
-  return new Set(manifest[list].map((entry) => claimNumber(entry?.number, list, seen)));
+function readNumbers(entries) {
+  if (!Array.isArray(entries)) throw new AdoptionError('needs an "issues" array');
+  const numbers = new Set();
+  for (const { number } of entries.map((entry) => entry ?? {})) {
+    if (!Number.isSafeInteger(number) || number < 1) throw new AdoptionError('has an entry in "issues" without a positive integer "number"');
+    if (numbers.has(number)) throw new AdoptionError(`lists #${number} twice`);
+    numbers.add(number);
+  }
+  return numbers;
 }
 
 /** @returns {Adoption} */
@@ -62,9 +66,7 @@ export function parseAdoption(text) {
   const unknown = Object.keys(manifest).filter((key) => !KEYS.includes(key));
   if (unknown.length > 0) throw new AdoptionError(`has unknown keys ${JSON.stringify(unknown)}`);
   const adoptedAt = parseAdoptedAt(manifest.adoptedAt);
-  const seen = new Set();
-  const [baselined, pickedUp] = LISTS.map((list) => readList(manifest, list, seen));
-  return { adopted: true, adoptedAt, baselined, pickedUp };
+  return { adopted: true, adoptedAt, baselined: readNumbers(manifest.issues) };
 }
 
 /** For CI, whose checkout is the trusted base. */
@@ -90,15 +92,17 @@ export async function loadAdoption(client, repoRef) {
   return parseAdoption(Buffer.from(data.content, 'base64').toString('utf8'));
 }
 
+/** Only the whole first line counts: nothing stands before it that could turn it into quoted or hidden text. */
+export const hasPickUpMarker = (body) => String(body ?? '').split('\n', 1)[0].replace(/[ \r]+$/, '') === PICKED_UP_MARKER;
+
 /**
- * The one membership rule. An issue opened after adoption is under the ordinary rules, whatever the lists say.
- * Without a readable date a listed issue stays baselined, which exempts nothing, and is never picked up, which would.
- * @param {{ number: number, created_at?: string }} issue as GitHub returns it, which stamps created_at
+ * The one membership rule. An issue opened after adoption is under the ordinary rules, whatever the list says.
+ * Without a readable date or body a listed issue stays baselined, which exempts nothing; picked up would.
+ * @param {{ number: number, created_at?: string, body?: string|null }} issue as GitHub returns it, which stamps created_at
  * @returns {'baselined'|'picked-up'|null}
  */
-export function adoptionStateOf({ adoptedAt, baselined, pickedUp }, issue) {
+export function adoptionStateOf({ adoptedAt, baselined }, issue) {
   const createdAt = Date.parse(issue.created_at);
-  if (createdAt > adoptedAt) return null;
-  if (baselined.has(issue.number)) return 'baselined';
-  return pickedUp.has(issue.number) && createdAt <= adoptedAt ? 'picked-up' : null;
+  if (createdAt > adoptedAt || !baselined.has(issue.number)) return null;
+  return createdAt <= adoptedAt && hasPickUpMarker(issue.body) ? 'picked-up' : 'baselined';
 }

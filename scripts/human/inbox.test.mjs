@@ -512,7 +512,7 @@ test('#398 AC5: an unlisted Epic is listed with its plan step, a listed one by i
   }
 });
 
-test('#566 AC6: a baselined Epic waits for nobody, and the branch of a baselined issue is not listed for deletion', async () => {
+test('#573 AC3: a baselined Epic waits for nobody, and the branch of a baselined issue is not listed for deletion', async () => {
   const manifest = JSON.stringify({ schemaVersion: 1, adoptedAt: '2026-02-01T00:00:00Z', issues: [{ number: 60 }, { number: 70 }] });
   const contents = { status: 200, data: { encoding: 'base64', content: Buffer.from(manifest).toString('base64') } };
   const baseline = { [`GET ${BASE}/contents/.github%2Fgroundwork%2Fadoption.json`]: contents };
