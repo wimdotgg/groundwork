@@ -1,0 +1,643 @@
+diff --git a/scripts/groundwork/bootstrap-repo.mjs b/scripts/groundwork/bootstrap-repo.mjs
+index 6db3143..1780a45 100644
+--- a/scripts/groundwork/bootstrap-repo.mjs
++++ b/scripts/groundwork/bootstrap-repo.mjs
+@@ -233,22 +233,6 @@ export async function requireMainHead({ client, org, repo, headSha }) {
+   return head;
+ }
+ 
+-/**
+- * Spec 14.4: before the kit merge an adopted repository only gains the kit labels it lacks (Dependabot needs
+- * `dependencies`), so a refused commit leaves no project label changed or deleted.
+- * @param {{ client: import('../lib/github.mjs').GitHubClient, org: string, repo: string,
+- *   labels: Array<{ name: string, color: string, description: string }> }} options the kit labels
+- * @returns {Promise<number>} how many were created
+- */
+-export async function createMissingLabels({ client, org, repo, labels }) {
+-  const live = new Set((await client.paginate(repoPath(org, repo, '/labels'))).map((label) => normalizeLabel(label.name)));
+-  const missing = labels.filter((label) => !live.has(normalizeLabel(label.name)));
+-  for (const { name, color, description } of missing) {
+-    await client.request('POST', repoPath(org, repo, '/labels'), { body: { name, color, description } });
+-  }
+-  return missing.length;
+-}
+-
+ async function readMainHead({ client, org, repo }) {
+   const { data: ref } = await client.request('GET', repoPath(org, repo, `/git/ref/heads/${DEFAULT_BRANCH}`));
+   return ref.object.sha;
+diff --git a/scripts/groundwork/bootstrap.mjs b/scripts/groundwork/bootstrap.mjs
+index 8d8a0cd..302daf8 100644
+--- a/scripts/groundwork/bootstrap.mjs
++++ b/scripts/groundwork/bootstrap.mjs
+@@ -1,8 +1,8 @@
+ import { setTimeout as delay } from 'node:timers/promises';
+-import { SettingsError, loadDesiredState, repoKind } from '../lib/settings.mjs';
++import { SettingsError, createMissingLabels, loadDesiredState, repoKind } from '../lib/settings.mjs';
+ import { applySections, requireReleaseValues, rulesetNameLiteral } from './apply-settings.mjs';
+ import {
+-  commitAdoptTree, commitBootstrapTree, createMissingLabels, createRepo, inspectRepo, latestReleaseTag, readAdoptionGaps, readAdoptionReport, readBlobContents,
++  commitAdoptTree, commitBootstrapTree, createRepo, inspectRepo, latestReleaseTag, readAdoptionGaps, readAdoptionReport, readBlobContents,
+   readBlobTexts, readKitVersion, readReleaseTree, readRepositoryRulesets, requireMainHead, requireReplacedRulesets, resolveTagCommit, rulesetRows,
+ } from './bootstrap-repo.mjs';
+ import { CODEOWNERS_PATH, adoptTreeEntries, buildBootstrapTree, contentPaths, settingsFiles } from './bootstrap-tree.mjs';
+diff --git a/scripts/groundwork/install-write.mjs b/scripts/groundwork/install-write.mjs
+index 9ff40b9..0faed8f 100644
+--- a/scripts/groundwork/install-write.mjs
++++ b/scripts/groundwork/install-write.mjs
+@@ -50,6 +50,13 @@ async function readAgent({ client, root }) {
+   return { name: env.GIT_AUTHOR_NAME, email: env.GIT_AUTHOR_EMAIL };
+ }
+ 
++/** Asked, not read off the token: whatever a write creates belongs to the token's owner. */
++export async function requireAgent({ client, root }) {
++  const { viewer } = await client.graphql('query { viewer { login } }');
++  const { name } = await readAgent({ client, root });
++  if (viewer.login !== name) refuse(`GH_TOKEN belongs to ${viewer.login}, not to ${name}`, 'unset GH_TOKEN and rerun, because the command then starts itself through the wrapper');
++}
++
+ async function localCommit(git, sha) {
+   // Raw, because `git show` can run the signature program of the configuration.
+   const [header, ...message] = (await git(['cat-file', 'commit', sha])).split('\n\n');
+@@ -211,10 +218,7 @@ export async function writeInstall(request, { client, root, now }) {
+   requireTarget(target);
+   const branch = `issue/${issue}`;
+   const api = { client, root, base: `/repos/${target}` };
+-  // Asked, not read off the token: the pull request is opened by whoever owns it.
+-  const { viewer } = await client.graphql('query { viewer { login } }');
+-  const { name } = await readAgent(api);
+-  if (viewer.login !== name) refuse(`GH_TOKEN belongs to ${viewer.login}, not to ${name}`, 'unset GH_TOKEN and rerun, because the command then starts itself through the wrapper');
++  await requireAgent(api);
+   await requireNoPull(api, { target, branch, labels: request.labels });
+   const preview = await previewInstall(request, { client, root, now });
+   if (!preview.plan) refuse(`${preview.text}nothing was installed`, 'look at the preview before the next --write');
+diff --git a/scripts/groundwork/live-rules.mjs b/scripts/groundwork/live-rules.mjs
+new file mode 100644
+index 0000000..f3eb284
+--- /dev/null
++++ b/scripts/groundwork/live-rules.mjs
+@@ -0,0 +1,59 @@
++// What a project enforces once the owner has imported the rulesets of `gw on`. The drill asks this before its first write:
++// with a loose rule its own forbidden tag or merge would go through. The caller quotes what it prints, names and errors included.
++import { isList, isText } from '../gate/facts.mjs';
++import { GitHubError } from '../lib/github.mjs';
++import { refuse } from './install-preview.mjs';
++
++const GATE = 'Gate';
++const RELEASE_TAGS = ['refs/tags/v*', '~ALL'];
++const IMPORT_FIRST = 'import the rulesets of `gw on` first, then rerun';
++
++const listOf = (value) => (Array.isArray(value) ? value : []);
++const isRuleset = (item) => Number.isSafeInteger(item?.id) && isText(item.name);
++
++export function requireItems(items, isItem, what) {
++  if (!isList(items, isItem)) throw new GitHubError(`GitHub returned malformed ${what}`);
++  return items;
++}
++
++async function requireMainRules({ client, base, keeperId }) {
++  const rules = await client.paginate(`${base}/rules/branches/main`);
++  const isKeepers = (check) => check?.context === GATE && check.integration_id === keeperId;
++  const hasGate = rules.some((rule) => rule?.type === 'required_status_checks' && rule.parameters?.strict_required_status_checks_policy === true
++    && listOf(rule.parameters.required_status_checks).some(isKeepers));
++  if (!hasGate) refuse(`main does not require ${GATE} from the keeper's App ${keeperId} on an up to date branch`, IMPORT_FIRST);
++  const isSquashOnly = rules.some((rule) => rule?.type === 'pull_request' && listOf(rule.parameters?.allowed_merge_methods).join() === 'squash');
++  if (!isSquashOnly) refuse('main does not require a pull request with squash as its only merge method', IMPORT_FIRST);
++}
++
++/** The tag rulesets with their rules, which the list leaves out. */
++async function readTagRulesets({ client, base }) {
++  const all = requireItems(await client.paginate(`${base}/rulesets`, { query: { includes_parents: true } }), isRuleset, 'rulesets');
++  const details = [];
++  for (const { id } of all.filter(({ target }) => target === 'tag')) {
++    const { data } = await client.request('GET', `${base}/rulesets/${id}`);
++    details.push(...requireItems([data], (item) => isRuleset(item) && item.id === id && item.target === 'tag', 'ruleset details'));
++  }
++  return details;
++}
++
++function coversReleaseTags({ enforcement, conditions }) {
++  const { include, exclude } = conditions?.ref_name ?? {};
++  const isIncluded = listOf(include).some((pattern) => RELEASE_TAGS.includes(pattern));
++  return enforcement === 'active' && isIncluded && Array.isArray(exclude) && exclude.length === 0;
++}
++
++/**
++ * Refuses unless `main` takes only squashed pull requests that the keeper's Gate passed, and the agent App cannot create a release tag.
++ * @param {{ client: import('../lib/github.mjs').GitHubClient, base: string, keeperId: number }} project `base` is /repos/OWNER/REPO
++ * @returns {Promise<{ creation: string[], deletion: string[] }>} the live names of the rulesets that refuse to create or delete a release tag
++ */
++export async function requireOnRules(project) {
++  await requireMainRules(project);
++  const covering = (await readTagRulesets(project)).filter(coversReleaseTags);
++  const holding = (type) => covering.filter(({ rules }) => listOf(rules).some((rule) => rule?.type === type));
++  // GitHub names the bypass of whoever asks, here the agent App.
++  const creation = holding('creation').filter(({ current_user_can_bypass: bypass = 'never' }) => bypass === 'never');
++  if (creation.length === 0) refuse(`no active ruleset keeps the agent App from creating ${RELEASE_TAGS[0]}`, IMPORT_FIRST);
++  return { creation: creation.map(({ name }) => name), deletion: holding('deletion').map(({ name }) => name) };
++}
+diff --git a/scripts/groundwork/live-rules.test.mjs b/scripts/groundwork/live-rules.test.mjs
+new file mode 100644
+index 0000000..8ea9b9f
+--- /dev/null
++++ b/scripts/groundwork/live-rules.test.mjs
+@@ -0,0 +1,71 @@
++import assert from 'node:assert/strict';
++import { describe, test } from 'node:test';
++import { GitHubError, createFixtureClient } from '../lib/github.mjs';
++import { requireOnRules } from './live-rules.mjs';
++
++const [BASE, KEEPER] = ['/repos/acme/shop', 77];
++const MAIN = `GET ${BASE}/rules/branches/main?per_page=100`;
++const LIST = `GET ${BASE}/rulesets?includes_parents=true&per_page=100`;
++const DETAIL = `GET ${BASE}/rulesets/1`;
++const HOSTILE = 'shop "tags"\u001b[2J';
++
++const gateRule = (check = {}, strict = true) => ({ type: 'required_status_checks', parameters: { strict_required_status_checks_policy: strict,
++  required_status_checks: [{ context: 'Gate', integration_id: KEEPER, ...check }] } });
++const pullRule = (...methods) => ({ type: 'pull_request', parameters: { allowed_merge_methods: methods } });
++const tagRuleset = (change = {}) => ({ id: 1, name: HOSTILE, target: 'tag', enforcement: 'active',
++  conditions: { ref_name: { include: ['refs/tags/v*'], exclude: [] } }, rules: [{ type: 'creation' }], ...change });
++const refNames = (include, exclude) => ({ conditions: { ref_name: { include, exclude } } });
++const ok = (data) => ({ status: 200, data });
++
++/** `answers` replaces single routes. Only the details of tag rulesets are there, so reading another one fails. */
++function check({ main = [gateRule(), pullRule('squash')], rulesets = [tagRuleset()], answers = {} } = {}) {
++  const details = rulesets.filter(({ target }) => target === 'tag').map((ruleset) => [`GET ${BASE}/rulesets/${ruleset.id}`, ok(ruleset)]);
++  const summaries = rulesets.map(({ id, name, target }) => ({ id, name, target }));
++  const routes = { [MAIN]: ok(main), [LIST]: ok(summaries), ...Object.fromEntries(details), ...answers };
++  return requireOnRules({ client: createFixtureClient(routes), base: BASE, keeperId: KEEPER });
++}
++
++describe('live rules of On', () => {
++  test('the names of the rulesets that hold the release tags come back as they are on GitHub', async () => {
++    const rulesets = [tagRuleset(),
++      tagRuleset({ id: 2, name: 'fixed', rules: [{ type: 'deletion' }, { type: 'update' }] }),
++      { id: 3, name: 'main', target: 'branch' },
++      tagRuleset({ id: 4, name: 'all tags', current_user_can_bypass: 'never', rules: [{ type: 'creation' }, { type: 'deletion' }], ...refNames(['~ALL'], []) }),
++      tagRuleset({ id: 5, name: 'off', enforcement: 'disabled' })];
++    assert.deepEqual(await check({ rulesets }), { creation: [HOSTILE, 'all tags'], deletion: ['fixed', 'all tags'] });
++    const others = [null, { type: 'deletion' }, gateRule({ context: 'Check' })];
++    assert.deepEqual(await check({ main: [...others, gateRule(), pullRule('squash')] }), { creation: [HOSTILE], deletion: [] });
++  });
++
++  test('a main that lets something else than a squashed pull request with the Gate of the keeper through refuses', async () => {
++    const noChecks = { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true } };
++    const noParameters = { type: 'required_status_checks' };
++    const loose = [gateRule({ integration_id: 15368 }), gateRule({ context: 'Check' }), gateRule({}, false), noChecks, noParameters, null];
++    for (const rule of loose) {
++      await assert.rejects(check({ main: [rule, pullRule('squash')] }),
++        /^Error: main does not require Gate from the keeper's App 77 on an up to date branch; import/);
++    }
++    for (const rule of [pullRule('squash', 'merge'), pullRule('merge'), pullRule(), { type: 'pull_request' }, null]) {
++      await assert.rejects(check({ main: [gateRule(), rule] }), /^Error: main does not require a pull request with squash as its only merge method; import/);
++    }
++  });
++
++  test('a tag rule that does not keep the agent App from every v* tag refuses, without a word of the project', async () => {
++    const loose = [{ enforcement: 'evaluate' }, { enforcement: 'disabled' }, { target: 'branch' },
++      { current_user_can_bypass: 'always' }, { current_user_can_bypass: 'exempt' },
++      { rules: [{ type: 'update' }] }, { rules: [null] }, { rules: null }, { conditions: null },
++      refNames(['refs/tags/x*'], []), refNames(null, []), refNames(['refs/tags/v*'], ['refs/tags/v0*']), refNames(['refs/tags/v*'], undefined)];
++    const message = 'no active ruleset keeps the agent App from creating refs/tags/v*; import the rulesets of `gw on` first, then rerun';
++    for (const rulesets of [[], ...loose.map((change) => [tagRuleset(change)])]) {
++      await assert.rejects(check({ rulesets }), { message });
++    }
++  });
++
++  test('a read that is denied or malformed is an error of GitHub and never a pass', async () => {
++    const denied = { status: 403, data: { message: 'no' } };
++    for (const route of [MAIN, LIST, DETAIL]) await assert.rejects(check({ answers: { [route]: denied } }), { name: 'GitHubError', status: 403 });
++    const malformed = [[MAIN, {}], [LIST, {}], [LIST, [{ name: 'x', target: 'tag' }]], [LIST, [{ id: 1, target: 'tag' }]], [LIST, [null]],
++      [DETAIL, null], [DETAIL, {}], [DETAIL, tagRuleset({ name: ' ' })], [DETAIL, tagRuleset({ id: 9 })], [DETAIL, tagRuleset({ target: 'branch' })]];
++    for (const [route, data] of malformed) await assert.rejects(check({ answers: { [route]: ok(data) } }), GitHubError);
++  });
++});
+diff --git a/scripts/groundwork/on.mjs b/scripts/groundwork/on.mjs
+index 0d9edb8..5866f59 100644
+--- a/scripts/groundwork/on.mjs
++++ b/scripts/groundwork/on.mjs
+@@ -3,20 +3,22 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+ import path from 'node:path';
+ import { loadAdoption } from '../lib/adoption.mjs';
+ import { CONFIG_DIR, loadConfig } from '../lib/config.mjs';
+-import { loadDesiredState, lookupAppId, resolvePlaceholders } from '../lib/settings.mjs';
++import { createMissingLabels, loadDesiredState, lookupAppId, resolvePlaceholders } from '../lib/settings.mjs';
+ import { normalizeLabel, sameLogin } from '../lib/trust.mjs';
+ import { look } from '../look.mjs';
+ import { readOnly, readText } from '../look-read.mjs';
+ import { quote } from '../look-report.mjs';
+ import { assertKeeper, countUnpassed, requiresGate } from './gate-rules.mjs';
+ import { refusalText as installRefusalText, refuse, requireTarget } from './install-preview.mjs';
++import { requireAgent } from './install-write.mjs';
++import { requireOnRules } from './live-rules.mjs';
+ 
+ const PROJECT_CONFIG = `${CONFIG_DIR}/config.json`;
+ const KEEPER_KEY = 'release';
+ const MAIN = 'main';
+ const NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,99}$/;
+-// Only the names of live rulesets make such a blocker, and the import has names of its own.
+-const BLOCKER = /^ {2}\[blocks: yes\] (?!WHAT ruleset )/;
++// A blocker about a ruleset is only about its name, and the import has its own. An unread installation can mean the token of another project.
++const BLOCKER = /^ {2}(?:\[blocks: yes\] (?!WHAT ruleset )|WHAT agent App installation )/;
+ const UNREAD = /^ {2}(?=WHAT )/;
+ // Rules for a keeper, an agent or an owner that this checkout does not know would trust somebody else.
+ const SAME_IDENTITY = [['apps', 'agent'], ['apps', KEEPER_KEY], ['accounts', 'owner']];
+@@ -76,7 +78,7 @@ function requireConfig(theirs, ours) {
+ async function requireNoBlocker(request) {
+   const rows = (await look(request)).split('\n');
+   const blockers = rows.filter((row) => BLOCKER.test(row));
+-  if (blockers.length > 0) refuse(`Look found what stops On:\n${blockers.join('\n')}`, '\nrepair each as its NEXT says, then rerun');
++  if (blockers.length > 0) refuse(`Look found what stops On:\n${blockers.join('\n')}`, '\nrepair each as its NEXT says, unset GH_TOKEN, then rerun');
+   return rows.filter((row) => UNREAD.test(row)).map((row) => row.trimStart());
+ }
+ 
+@@ -124,19 +126,31 @@ function writeRulesets(folder, { kits, files }) {
+   return files.map(({ kit }) => fileOf(kit));
+ }
+ 
++/** Only the drill proves the rules, so what speaks against them here is told and does not stop the run. */
++async function liveRulesRow({ client, config, target }) {
++  try {
++    await requireOnRules({ client, base: `/repos/${target}`, keeperId: await lookupAppId(KEEPER_KEY, { client, config }) });
++    return 'they hold for the agent App';
++  } catch (error) {
++    return `not proven: ${quote(error.message)}`;
++  }
++}
++
+ const section = (title, rows) => [`${title}:`, ...(rows.length > 0 ? rows : ['none']).map((row) => `  ${row}`)];
+ 
+ /**
+- * Checks the project and writes the files for the import below `.artifacts/on`. Reads only.
+- * @param {{ target: string, names: string[] }} request each name is KIT=NAME
++ * Checks the project and writes the files for the import below `.artifacts/on`. Reads only, unless `createLabels` asks for the missing labels.
++ * @param {{ target: string, names: string[], createLabels: boolean }} request each name is KIT=NAME
+  * @param {{ client: import('../lib/github.mjs').GitHubClient, root: string }} deps
+  * @returns {Promise<{ text: string }>}
+  */
+-export async function planOn({ target, names }, { client, root }) {
++export async function planOn({ target, names, createLabels }, { client, root }) {
+   requireTarget(target);
+   const [config, desired] = await Promise.all([loadConfig({ root }), loadDesiredState({ root })]);
+   const kits = desired.rulesets.map(({ name }) => name);
+   const chosen = chooseNames(kits, names);
++  // Also when nothing is created: what a login of the owner can read says nothing about the agent App.
++  await requireAgent({ client, root });
+   const project = openProject(client, target);
+   const repo = await project.get('settings');
+   if (!sameLogin(repo.full_name, target)) refuse(`${target} is now ${quote(repo.full_name)}`, 'rerun with that name');
+@@ -156,19 +170,23 @@ export async function planOn({ target, names }, { client, root }) {
+   const taken = new Set(live.map(kitOf));
+   const present = new Set((await project.list('labels')).map((label) => normalizeLabel(label.name)));
+   const missing = desired.labels.filter((label) => !present.has(normalizeLabel(label.name)));
++  if (createLabels) await createMissingLabels({ client, org: owner, repo: name, labels: desired.labels });
+ 
+   const files = rulesets.filter((ruleset) => !taken.has(ruleset.name))
+     .map((ruleset) => ({ kit: ruleset.name, ruleset: { ...ruleset, name: chosen.get(ruleset.name) } }));
++  const liveRules = files.length > 0 ? [] : section('live rules of main and the release tags', [await liveRulesRow({ client, config, target })]);
+   const written = writeRulesets(path.join(root, '.artifacts/on', owner, name), { kits, files });
+   return { text: [
+     ...section('ruleset files', written),
+     files.length > 0 ? `to import them, the owner opens ${page}, New ruleset, Import a ruleset, one file at a time; then the drill of docs/adopt.md`
+       : 'nothing to import; next is the drill of docs/adopt.md',
++    ...liveRules,
+     `way back: set these names to Disabled at ${page}, repair, then run Look again`,
+     ...section('names', [...chosen.values()].map(quote)),
+     ...section('live rulesets, untouched', live.map((entry) => liveRow(entry, kitOf(entry)))),
+     ...section('merge settings to change by hand', mergeRows(repo, desired.settings.repository)),
+-    ...section('labels the project lacks', missing.map((label) => quote(label.name))),
++    ...section(createLabels ? 'labels created' : 'labels the project lacks, --create-labels creates them', missing.map((label) => quote(label.name))),
+     ...section('Look could not read, for the owner to check', unread),
+-    'the rulesets, workflows, labels, environments and deploys of the project stay as they are', ''].join('\n') };
++    createLabels ? 'the rulesets, workflows, environments and deploys of the project stay as they are, and its existing labels are unchanged'
++      : 'the rulesets, workflows, labels, environments and deploys of the project stay as they are', ''].join('\n') };
+ }
+diff --git a/scripts/groundwork/on.test.mjs b/scripts/groundwork/on.test.mjs
+index 5519a9a..b849308 100644
+--- a/scripts/groundwork/on.test.mjs
++++ b/scripts/groundwork/on.test.mjs
+@@ -1,9 +1,10 @@
+ import assert from 'node:assert/strict';
+-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
++import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+ import os from 'node:os';
+ import path from 'node:path';
+ import { after, test } from 'node:test';
+ import { fileURLToPath } from 'node:url';
++import { main } from '../gw.mjs';
+ import { createClient } from '../lib/github.mjs';
+ import { loadDesiredState } from '../lib/settings.mjs';
+ import { planOn, refusalText } from './on.mjs';
+@@ -13,6 +14,7 @@ const TEMP = mkdtempSync(path.join(os.tmpdir(), 'gw-on-'));
+ after(() => rmSync(TEMP, { recursive: true, force: true }));
+ const { rulesets: KIT_RULESETS, settings, labels: KIT_LABELS } = await loadDesiredState({ root: ROOT });
+ const KITS = KIT_RULESETS.map(({ name }) => name);
++const AGENT = 'wimdotgg-agent[bot]';
+ const KEEPER_ID = 5796650;
+ const [ADOPTION, CONFIG] = ['adoption', 'config'].map((name) => `/contents/.github/groundwork/${name}.json`);
+ const IDENTITY = { apps: { agent: 'wimdotgg-agent', release: 'wimdotgg-release' }, accounts: { owner: 'wianvdm' } };
+@@ -22,6 +24,8 @@ let sequence = 0;
+ function checkout(edit = () => {}) {
+   const root = path.join(TEMP, `kit${sequence += 1}`);
+   cpSync(path.join(ROOT, '.github/groundwork'), path.join(root, '.github/groundwork'), { recursive: true });
++  mkdirSync(path.join(root, 'scripts/groundwork'), { recursive: true });
++  writeFileSync(path.join(root, 'scripts/groundwork/on.mjs'), `export * from ${JSON.stringify(new URL('on.mjs', import.meta.url).href)};\n`);
+   const file = path.join(root, '.github/groundwork/rulesets/main.json');
+   const ruleset = JSON.parse(readFileSync(file, 'utf8'));
+   edit(ruleset.rules);
+@@ -42,19 +46,20 @@ function shopWith(routes = {}, { repo, root = KIT } = {}) {
+     '/issues': [], '/pulls': [{ number: 1, head: { sha: 'b1' }, base: { ref: 'main' } }], '/commits/b1/check-runs': gate('passed'),
+     '/rulesets': [], '/labels': KIT_LABELS,
+     [ADOPTION]: contents({ schemaVersion: 1, adoptedAt: '2026-02-01T00:00:00Z', issues: [] }), ...configOf(),
+-    '/apps/wimdotgg-release': { id: KEEPER_ID }, ...routes };
++    '/installation/repositories': { total_count: 1, repositories: [{ full_name: target }] },
++    '/apps/wimdotgg-release': { id: KEEPER_ID }, [`/users/${AGENT}`]: { id: 1 }, '/graphql': { data: { viewer: { login: AGENT } } }, ...routes };
+   const shop = { target, root, calls: [], posts: [], folder: path.join(root, '.artifacts/on', target) };
+-  const fetchImpl = async (url, { method }) => {
++  const fetchImpl = async (url, { method, body }) => {
+     const route = decodeURIComponent(new URL(url).pathname).replace(`/repos/${target}`, '');
+     shop.calls.push(url);
+-    if (method !== 'GET') shop.posts.push([method, route]);
+-    if (table[route]) return Response.json(table[route]);
++    if (method !== 'GET' && route !== '/graphql') shop.posts.push([method, route, JSON.parse(body)]);
++    if (table[route] || method !== 'GET') return Response.json(table[route] ?? {});
+     return Response.json({ message: 'hidden' }, { status: route === ADOPTION ? 404 : 403 });
+   };
+   return Object.assign(shop, { client: createClient({ env: {}, token: 'unused', fetchImpl }) });
+ }
+ 
+-const run = async (shop, request) => (await planOn({ target: shop.target, names: [], ...request }, shop)).text;
++const run = async (shop, request) => (await planOn({ target: shop.target, names: [], createLabels: false, ...request }, shop)).text;
+ const refuses = (promise, pattern) => assert.rejects(promise, (error) => {
+   assert.match(refusalText(error), pattern);
+   return true;
+@@ -123,12 +128,12 @@ test('#416 AC1 a checkout with a merge queue, another keeper or a main that does
+   ];
+   for (const [pattern, edit] of cases) {
+     const shop = shopWith({}, { root: checkout(edit), repo: { owner: { type: 'Organization' } } });
+-    await refuses(run(shop), pattern);
++    await refuses(run(shop, { createLabels: true }), pattern);
+     assert.deepEqual([existsSync(shop.folder), shop.posts], [false, []]);
+   }
+ });
+ 
+-test('#416 AC1 every missing condition refuses before a file is written', async () => {
++test('#416 AC1 every missing condition refuses before a file is written or a label is created', async () => {
+   const cases = [
+     [/is now "Acme\/new"; rerun with that name/, {}, { full_name: 'Acme/new' }],
+     [/not installed on the default branch/, { [ADOPTION]: undefined }],
+@@ -140,12 +145,14 @@ test('#416 AC1 every missing condition refuses before a file is written', async
+     [/apps\.release of the project is "x"/, configOf({ apps: { ...IDENTITY.apps, release: 'x' } })],
+     [/accounts\.owner of the project is "x"/, configOf({ accounts: { owner: 'x' } })],
+     [/Gate has passed none .*\(1 read\).*the environment .*GATE_MODE active, one pull request .* the import/, { '/commits/b1/check-runs': gate('refused') }],
++    [/agent App installation WHY cannot tell[^]*unset GH_TOKEN/, { '/installation/repositories': { total_count: 1, repositories: [{ full_name: 'Other/a' }] } }],
++    [/agent App installation WHY 403 hidden/, { '/installation/repositories': undefined }],
+     [/could not read the rulesets/, { '/rulesets': undefined }],
+     [/could not read the labels/, { '/labels': undefined }],
+   ];
+   for (const [pattern, routes, repo] of cases) {
+     const shop = shopWith(routes, { repo });
+-    await refuses(run(shop), pattern);
++    for (const createLabels of [false, true]) await refuses(run(shop, { createLabels }), pattern);
+     assert.deepEqual([existsSync(shop.folder), shop.posts], [false, []], String(pattern));
+   }
+ });
+@@ -195,9 +202,68 @@ test('#416 AC2 a live name, in any case and from a parent too, is not offered or
+   assert.ok(shop.calls.filter((url) => url.includes('/rulesets')).every((url) => url.includes('/rulesets?includes_parents=true')));
+ });
+ 
+-test('#416 AC6 the labels that the project lacks are listed without regard to case, and none is created', async () => {
++test('#604 AC5 with nothing left to import the run says whether the live rules hold, and a reason why not does not make it fail', async () => {
++  const live = KIT_RULESETS.map((ruleset, index) => ({ ...ruleset, id: index + 1, name: `groundwork-${ruleset.name}` }));
++  const details = Object.fromEntries(live.map((ruleset) => [`/rulesets/${ruleset.id}`, ruleset]));
++  const cases = [
++    [/\n {2}they hold for the agent App\n/, MAIN.rules],
++    [/\n {2}not proven: "main does not require Gate .*"\n/, []],
++    [/\n {2}not proven: "GET .*\/rules\/branches\/main.*: 403 hidden"\n/, undefined],
++  ];
++  for (const [pattern, rules] of cases) {
++    const text = await run(shopWith({ '/rulesets': live, ...details, '/rules/branches/main': rules }));
++    assert.match(text, pattern);
++    assert.match(text, /\nnothing to import; next is the drill/);
++    assert.equal(text.match(/live, not compared/g).length, KITS.length);
++  }
++  assert.doesNotMatch(await run(shopWith()), /live rules of main/);
++});
++
++test('#604 --create-labels creates only the labels that are missing without regard to case', async () => {
+   const [first, second, ...rest] = KIT_LABELS;
+-  const shop = shopWith({ '/labels': [...rest, { name: first.name.toUpperCase() }, { name: 'own' }] });
+-  assert.match(await run(shop), new RegExp(`labels the project lacks:\\n {2}"${second.name}"\\n\\S`));
+-  assert.deepEqual(shop.posts, []);
++  const routes = { '/labels': [...rest, { name: first.name.toUpperCase() }, { name: 'own' }] };
++  const [listed, created] = [shopWith(routes), shopWith(routes)];
++  const untouched = await run(listed);
++  assert.match(untouched, new RegExp(`--create-labels creates them:\\n {2}"${second.name}"\\n\\S`));
++  assert.match(untouched, /\nthe rulesets, workflows, labels, environments and deploys of the project stay as they are\n$/);
++  const text = await run(created, { createLabels: true });
++  assert.match(text, new RegExp(`labels created:\\n {2}"${second.name}"\\n\\S`));
++  assert.match(text, /\nthe rulesets, workflows, environments and deploys of the project stay as they are, and its existing labels are unchanged\n$/);
++  assert.deepEqual([listed.posts, created.posts], [[], [['POST', '/labels', second]]]);
++});
++
++test('#604 a token that is not the agent App refuses before anything of the project is read, also when no label is to be created', async () => {
++  for (const createLabels of [false, true]) {
++    const shop = shopWith({ '/graphql': { data: { viewer: { login: 'wianvdm' } } } });
++    await refuses(run(shop, { createLabels }), /GH_TOKEN belongs to wianvdm, not to wimdotgg-agent\[bot\]/);
++    assert.deepEqual(shop.calls.filter((url) => url.includes(shop.target)), []);
++  }
++});
++
++test('#604 the command runs with a token for the target only, through the wrapper otherwise, and sends it to GitHub only', async () => {
++  const shop = shopWith();
++  const invoke = async (argv, env, stderr = '') => {
++    const [wrapped, out] = [[], []];
++    const runWrapped = async (args, extraEnv) => wrapped.push([args.slice(5), extraEnv]) && { code: stderr ? 1 : 0, stdout: 'done\n', stderr };
++    const code = await main({ argv, env, root: KIT, client: shop.client, runWrapped, stdout: (text) => out.push(text), stderr: (text) => out.push(text) });
++    return { code, wrapped, text: out.join('') };
++  };
++  const argv = ['on', shop.target, '--name', 'main=Our main', '--create-labels'];
++  const own = { GH_TOKEN: 'secret-value', GITHUB_REPOSITORY: shop.target };
++  for (const wrong of [['on'], ['on', 'a/b', 'c/d'], ['on', 'a/b', '--force']]) assert.match((await invoke(wrong, own)).text, /^usage: gw\.mjs on OWNER\/REPO/);
++  for (const env of [{}, { GH_TOKEN: 'secret-value' }, { ...own, GITHUB_REPOSITORY: 'o/r' }]) {
++    const { code, wrapped } = await invoke(argv, env);
++    assert.deepEqual([code, wrapped], [0, [[['on', shop.target, '--name=main=Our main', '--create-labels'], { GITHUB_REPOSITORY: shop.target }]]]);
++  }
++  for (const env of [{}, own]) {
++    const { code, wrapped, text } = await invoke(argv, { ...env, GITHUB_API_URL: 'https://api.github.com.evil.example' });
++    assert.deepEqual([code, wrapped, text], [1, [], 'on refused\nGITHUB_API_URL points elsewhere than GitHub; unset it, then rerun\n']);
++  }
++  assert.equal(existsSync(shop.folder), false);
++  const direct = await invoke(argv, own);
++  assert.deepEqual([direct.code, direct.wrapped, readRuleset(shop, 'main').name], [0, [], 'Our main'], direct.text);
++  assert.match((await invoke(['on', 'nobody'], { GH_TOKEN: 'secret-value', GITHUB_REPOSITORY: 'nobody' })).text, /^on refused\nthe target is not OWNER\/REPO/);
++  const absent = await invoke(argv, {}, 'token: a/b: no installation of this App (HTTP 404 Not Found); install it');
++  assert.match(absent.text, /Apps are private to the organization .*#419/);
++  assert.doesNotMatch((await invoke(argv, {}, 'token: a/b: no installation token (HTTP 403)')).text, /private/);
+ });
+diff --git a/scripts/gw.mjs b/scripts/gw.mjs
+index a64694e..b46a000 100644
+--- a/scripts/gw.mjs
++++ b/scripts/gw.mjs
+@@ -17,9 +17,14 @@ import './agent/token.mjs';
+ 
+ const PICK_UP_USAGE = 'usage: gw.mjs pick-up --issue N [--type T] [--size S|M] [--sections FILE] [--write --seen FINGERPRINT]';
+ const USAGE = 'usage: gw.mjs start (--issue N [--type T] | --type T --size S|M --title TITLE --body-file PATH) | status [--json] | pick-up --issue N'
+-  + ' | install OWNER/REPO --clone DIR --issue N [--label NAME]... [--write]';
++  + ' | install OWNER/REPO --clone DIR --issue N [--label NAME]... [--write] | on OWNER/REPO [--name KIT=NAME]... [--create-labels]';
+ const STATUS_USAGE = 'usage: gw.mjs status [--json]';
+ const INSTALL_USAGE = 'usage: gw.mjs install OWNER/REPO --clone DIR --issue N [--label NAME]... [--write]';
++const ON_USAGE = 'usage: gw.mjs on OWNER/REPO [--name KIT=NAME]... [--create-labels]';
++const GITHUB_API = /^(https:\/\/api\.github\.com\/*)?$/;
++const NOT_INSTALLED = /^token: \S+: no installation of this App /;
++const PRIVATE_APPS = "\nToday's Apps are private to the organization that owns them, so they can only be installed on that account."
++  + ' For another account the owner has to decide first how the Apps get there (#419).';
+ const CHECK_USAGE = 'usage: gw.mjs check-issue --issue N [--type T]';
+ const SETUP = 'see docs/setup.md';
+ const ISSUE_URL = /https:\/\/github\.com\/\S+\/issues\/(\d+)/;
+@@ -290,29 +295,25 @@ function installRequest(argv) {
+   }
+ }
+ 
+-async function install(argv, context) {
+-  // The installer does not ship to projects, so it cannot be a static import.
+-  const installer = path.join(context.root, 'scripts/groundwork/install-preview.mjs');
+-  if (!existsSync(installer)) return refuse(context, 'install runs from a groundwork checkout at a release tag, not from a project; run it there');
+-  const request = installRequest(argv);
+-  if (!request) return refuse(context, INSTALL_USAGE);
+-  const { write, ...options } = request;
+-  const { target, clone, issue, labels } = options;
++/**
++ * Runs a command of the groundwork checkout on another repository: through the wrapper until the token fits, then for real.
++ * `tokenFor` names the repository whose own installation has to give the token; without it any token of the agent App will do.
++ */
++async function runForTarget({ args, tokenFor, load, explain = () => '' }, context) {
++  const [command] = args;
+   // The token goes wherever this variable points, in this run and in the wrapper's.
+-  if (write && !/^(https:\/\/api\.github\.com\/*)?$/.test(context.env.GITHUB_API_URL ?? '')) return refuse(context, 'install refused\nGITHUB_API_URL points elsewhere than GitHub; unset it, then rerun');
+-  // A write needs the token of the target's own installation, and the wrapper takes the repository from this variable.
+-  const hasToken = context.env.GH_TOKEN && (!write || context.env.GITHUB_REPOSITORY === target);
++  if (tokenFor && !GITHUB_API.test(context.env.GITHUB_API_URL ?? '')) return refuse(context, `${command} refused\nGITHUB_API_URL points elsewhere than GitHub; unset it, then rerun`);
++  // The wrapper takes the repository from this variable.
++  const hasToken = context.env.GH_TOKEN && (!tokenFor || context.env.GITHUB_REPOSITORY === tokenFor);
+   if (!hasToken) {
+-    const args = ['install', target, '--clone', clone, '--issue', String(issue), ...labels.map((label) => `--label=${label}`), ...(write ? ['--write'] : [])];
+-    const result = await runWithToken(args, context, write ? { GITHUB_REPOSITORY: target } : {});
++    const result = await runWithToken(args, context, tokenFor ? { GITHUB_REPOSITORY: tokenFor } : {});
+     context.writeOut(redact(result.stdout, context.env));
+-    const failure = redact(result.stderr, context.env).trimEnd() || `install exited ${result.code} without a reason; run the same command again`;
+-    return result.code === 0 ? 0 : refuse(context, `${failure}${setupHint(failure)}`);
++    const failure = redact(result.stderr, context.env).trimEnd() || `${command} exited ${result.code} without a reason; run the same command again`;
++    return result.code === 0 ? 0 : refuse(context, `${failure}${setupHint(failure)}${explain(failure)}`);
+   }
+-  const { previewInstall, refusalText } = await import(pathToFileURL(installer).href);
+-  const run = write ? (await import(new URL('install-write.mjs', pathToFileURL(installer)).href)).writeInstall : previewInstall;
++  const { run, refusalText } = await load();
+   try {
+-    const { text } = await run(options, { client: context.client ?? createClient({ env: context.env, token: context.env.GH_TOKEN }), root: context.root, now: context.now });
++    const { text } = await run({ client: context.client ?? createClient({ env: context.env, token: context.env.GH_TOKEN }), root: context.root, now: context.now });
+     context.writeOut(redact(text, context.env));
+     return 0;
+   } catch (error) {
+@@ -320,6 +321,47 @@ async function install(argv, context) {
+   }
+ }
+ 
++async function install(argv, context) {
++  // The installer does not ship to projects, so it cannot be a static import.
++  const installer = path.join(context.root, 'scripts/groundwork/install-preview.mjs');
++  if (!existsSync(installer)) return refuse(context, 'install runs from a groundwork checkout at a release tag, not from a project; run it there');
++  const request = installRequest(argv);
++  if (!request) return refuse(context, INSTALL_USAGE);
++  const { write, ...options } = request;
++  const { target, clone, issue, labels } = options;
++  const args = ['install', target, '--clone', clone, '--issue', String(issue), ...labels.map((label) => `--label=${label}`), ...(write ? ['--write'] : [])];
++  const load = async () => {
++    const { previewInstall, refusalText } = await import(pathToFileURL(installer).href);
++    const start = write ? (await import(new URL('install-write.mjs', pathToFileURL(installer)).href)).writeInstall : previewInstall;
++    return { run: (deps) => start(options, deps), refusalText };
++  };
++  return runForTarget({ args, tokenFor: write ? target : null, load }, context);
++}
++
++function onRequest(argv) {
++  const options = { name: { type: 'string', multiple: true, default: [] }, 'create-labels': { type: 'boolean', default: false } };
++  try {
++    const { values, positionals } = parseArgs({ args: argv.slice(1), strict: true, allowPositionals: true, options });
++    return positionals.length === 1 ? { target: positionals[0], names: values.name, createLabels: values['create-labels'] } : null;
++  } catch {
++    return null;
++  }
++}
++
++async function turnOn(argv, context) {
++  const module = path.join(context.root, 'scripts/groundwork/on.mjs');
++  if (!existsSync(module)) return refuse(context, 'on runs from a groundwork checkout, not from a project; run it there');
++  const request = onRequest(argv);
++  if (!request) return refuse(context, ON_USAGE);
++  const { target, names, createLabels } = request;
++  const args = ['on', target, ...names.map((name) => `--name=${name}`), ...(createLabels ? ['--create-labels'] : [])];
++  const load = async () => {
++    const { planOn, refusalText } = await import(pathToFileURL(module).href);
++    return { run: (deps) => planOn(request, deps), refusalText };
++  };
++  return runForTarget({ args, tokenFor: target, load, explain: (failure) => (NOT_INSTALLED.test(failure) ? PRIVATE_APPS : '') }, context);
++}
++
+ export async function main(options) {
+   const { argv, env = process.env, root = repoRoot(import.meta.url) } = options;
+   const context = { ...options, env, root, runWrapped: options.runWrapped ?? ((args, extraEnv) => runProcess(args, { env: { ...env, ...extraEnv }, root })),
+@@ -328,6 +370,7 @@ export async function main(options) {
+   if (argv[0] === 'status') return status(argv, context);
+   if (argv[0] === 'pick-up') return pickUpMain(argv, context);
+   if (argv[0] === 'install') return install(argv, context);
++  if (argv[0] === 'on') return turnOn(argv, context);
+   return refuse(context, USAGE);
+ }
+ 
+diff --git a/scripts/gw.test.mjs b/scripts/gw.test.mjs
+index 4bc3ef2..4f58b6c 100644
+--- a/scripts/gw.test.mjs
++++ b/scripts/gw.test.mjs
+@@ -249,3 +249,8 @@ test('#552 AC6: install refuses in a project, which has no installer', async ()
+   assert.deepEqual([project.code, project.calls.length], [1, 0]);
+   assert.match(project.err, /^install runs from a groundwork checkout.*not from a project.*\n$/);
+ });
++
++test('#604: on refuses in a project, which has no rulesets to prepare', async () => {
++  const project = await invoke(['on', 'o/r'], undefined, { root: TEMP, env: {} });
++  assert.deepEqual([project.code, project.calls.length, project.err], [1, 0, 'on runs from a groundwork checkout, not from a project; run it there\n']);
++});
+diff --git a/scripts/lib/settings.mjs b/scripts/lib/settings.mjs
+index d25890d..d02da94 100644
+--- a/scripts/lib/settings.mjs
++++ b/scripts/lib/settings.mjs
+@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
+ import path from 'node:path';
+ import { CONFIG_DIR, ConfigError } from './config.mjs';
+ import { GitHubError, apiPath } from './github.mjs';
+-import { resolveActor, sameLogin } from './trust.mjs';
++import { normalizeLabel, resolveActor, sameLogin } from './trust.mjs';
+ 
+ /** @typedef {import('./config.mjs').Config} Config */
+ /** @typedef {{ name: string, color: string, description: string }} Label */
+@@ -830,3 +830,19 @@ export async function readSignals(client, repo, { repoKind: kind }) {
+   const pass2Ran = await nullWhenUnreadable(() => readPass2Ran(client, repo));
+   return { kitInstalled, codeScanningConfigured, pass2Ran };
+ }
++
++/**
++ * Spec 14.4: before the kit merge an adopted repository only gains the kit labels it lacks (Dependabot needs
++ * `dependencies`), so a refused commit leaves no project label changed or deleted.
++ * @param {{ client: import('./github.mjs').GitHubClient, org: string, repo: string,
++ *   labels: Array<{ name: string, color: string, description: string }> }} options the kit labels
++ * @returns {Promise<number>} how many were created
++ */
++export async function createMissingLabels({ client, org, repo, labels }) {
++  const live = new Set((await list(client, `${REPO_PATH}/labels`, { owner: org, repo })).map((label) => normalizeLabel(label.name)));
++  const missing = labels.filter((label) => !live.has(normalizeLabel(label.name)));
++  for (const { name, color, description } of missing) {
++    await client.request('POST', apiPath(`${REPO_PATH}/labels`, { owner: org, repo }), { body: { name, color, description } });
++  }
++  return missing.length;
++}

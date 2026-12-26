@@ -1,0 +1,548 @@
+diff --git a/.claude/skills/groundwork-worker/SKILL.md b/.claude/skills/groundwork-worker/SKILL.md
+index 026d550..9843484 100644
+--- a/.claude/skills/groundwork-worker/SKILL.md
++++ b/.claude/skills/groundwork-worker/SKILL.md
+@@ -22,7 +22,7 @@ Pace: at most 5 issue creations and 10 comments per minute. No polling loops.
+ ## Loop
+ 
+ 0. Session id: use your harness session id (Claude Code's `session_id`) for `<id>` in `--session` and in `GROUNDWORK_SESSION`; don't invent one. The hooks pass the same id on stdin, so it matches the PR footer. Subagents share their parent's session id and fire no Stop or PreCompact hooks, so concurrent workers run as separate top-level sessions, or with distinct explicit ids, never as subagents on one id.
+-1. `node scripts/agent/token.mjs exec -- node scripts/agent/next.mjs`. Nothing ready: stop and report the skipped reasons.
++1. First review the Dependabot PRs that `review-queue` lists, as the skill `groundwork-reviewer` says. Then `node scripts/agent/token.mjs exec -- node scripts/agent/next.mjs`. Nothing ready: stop and report the skipped reasons.
+ 2. `node scripts/agent/token.mjs exec -- node scripts/agent/claim.mjs N --session <id> --agent <model>/<harness>`. Exit 3 means held, not claimable or Definition of Ready unmet: run `next` again. After a takeover run `node scripts/agent/token.mjs exec -- node scripts/agent/resume.mjs N --session <id>` and continue from its briefing; never restart. `resume` exits 3 when the PR footer names another session: stop. When `claim`, `resume` or `checkpoint` exits 1 with an Agent-footer repair command, repair the PR body as directed and rerun; any other exit 1 means stop and report the reason.
+ 3. The base is the nearest Epic's existing `epic/E`, otherwise `main`. Build on `issue/N`. Bugs start with a failing test. Push early through the wrapper. Run `git fetch origin`, then merge that base with `git merge origin/epic/E` or `git merge origin/main`.
+ 4. Checkpoint before ending a session, raising `needs-decision`, marking ready and finishing a takeover: write `.artifacts/checkpoint.json` (`fields` with all eight State fields, plus `journal`, 10 lines max), then `node scripts/agent/token.mjs exec -- node scripts/agent/checkpoint.mjs --session <id>`. A rerun after a failed journal post bumps the number again and keeps the input file. A non-auto checkpoint on a ready PR is allowed. The `Stop` and `PreCompact` hooks run `node scripts/agent/token.mjs exec -- node scripts/agent/checkpoint.mjs --auto`, which push a draft PR and, when `.artifacts/checkpoint.json` exists, also rewrite State and post the journal. Export `GROUNDWORK_SESSION`, else the hook reads `session_id` from stdin.
+diff --git a/.github/workflows/gate-sweep.yml b/.github/workflows/gate-sweep.yml
+index c31c3b8..ce48a8a 100644
+--- a/.github/workflows/gate-sweep.yml
++++ b/.github/workflows/gate-sweep.yml
+@@ -129,7 +129,8 @@ jobs:
+           private-key: ${{ secrets.KEEPER_APP_KEY }}
+           permission-contents: write
+           permission-pull-requests: write
+-      - name: Merge and update
++          permission-issues: write
++      - name: Carry out the chosen steps
+         env:
+           GITHUB_TOKEN: ${{ github.token }}
+           KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}
+diff --git a/AGENTS.md b/AGENTS.md
+index 8b3f1b0..525f73a 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -64,7 +64,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny
+ - All roles act as the agent App (see Identity); the session id separates them. Skills live in `.claude/skills/groundwork-*`.
+ - Worker resolves each review thread after fixing or answering, with `resolve-thread` (never a `gh api` write), and logs it in `## Review log`.
+ - Reviewer starts each review with `Reviewer: MODEL/HARNESS · session SESSION_ID` as the first line (the last also counts). `review-queue` applies Gate's review rule (`scripts/gate/review.mjs`): a review covers its head and later clean updates from the base that Gate recomputes; any other push or a base change returns the PR to the queue. Only reviews from the agent App count, so a separate reviewer App needs a `review-queue` change first.
+-- Reviewer reviews Dependabot PRs first, then enqueues only the `enqueue #N` lines of `review-queue` (reviewed, green, minor or patch; 10.2). A major needs its Chore issue and the owner's decision. `review-queue` does not exclude your own session: drop your own entries.
++- Reviewer reviews Dependabot PRs first, then enqueues only the `enqueue #N` lines of `review-queue` (reviewed, green, minor or patch; 10.2). A major needs its Chore issue and the owner's decision. `review-queue --session <id>` leaves out your own PRs. Any session reviews the updates it lists before taking a new task.
+ 
+ ## Planning for width (6.2)
+ 
+diff --git a/docs/spec.md b/docs/spec.md
+index 5cf2661..711ad30 100644
+--- a/docs/spec.md
++++ b/docs/spec.md
+@@ -676,7 +676,7 @@ The validator scripts and `.github/groundwork/config.json` are checked out from
+ - `## State` exists, has no template placeholders, and lists no criterion as proven without evidence (ready-for-review PRs only; drafts get a warning).
+ - Spike PRs add exactly one file `docs/decisions/<N>-<slug>.md` (N is the closed issue).
+ - Exemptions from all of the above: a valid `dependencies` with author `dependabot[bot]`, only commits that count as its own (7.2, here without clean base updates) and a minor or patch update; a valid `automated` with author `wimdotgg-release[bot]` on a PR from `release-please--*` in this repository into `main`; a valid `no-issue` whose latest `labeled` event is later than the head's arrival in this PR, and never on a `synchronize` or `reopened` run, where it is refused with `` `no-issue` must be re-applied after new commits or a reopen ``. Never when the head repository differs from this repository (case-insensitive owner/name): activity is read by branch name from this repository, so a fork head proves nothing, and the PR fails with `no-issue does not apply to PRs from another repository`. Arrival is the newest arrival entry on the PR branch (repository activity API, `GET /repos/{owner}/{repo}/activity?ref=refs/heads/<branch>`, server `timestamp`; types `push`, `force_push`, `branch_creation`, `pr_merge`, `merge_queue_merge`; `branch_deletion` is not one), and its `after` must be the head SHA: an older entry for the same SHA does not stand in for a newer push of another commit (listing lag or a moved branch), so a newest entry for another SHA fails the check (exit 2) and a re-run clears it. Entries with the same newest timestamp must all be the head. A later `head_ref_force_pushed`, `reopened`, `base_ref_changed` or `automatic_base_change_succeeded` event, read from the timeline and the issue events endpoint (8.2), moves arrival later; no arrival entry at all also fails the check (exit 2). Commit dates are client-controlled and not used. The Dependabot update type comes from the `updated-dependencies` trailer in the commit messages: the block after a `---` line, `updated-dependencies:`, one list entry per dependency with `dependency-name` and `update-type: version-update:semver-major|minor|patch`, closed by `...`. Every dependency entry of every commit must have a valid update type, and the highest severity wins. An unknown trailer key is malformed. A missing or malformed trailer, an entry without `update-type` (SHA-only updates), an empty commit set, or readable version pairs in the title or `From`/`To` table whose highest severity differs from the highest trailer severity fail closed as major. Listing 250 or more commits refuses the exemption. A title or table without a readable pair is not a disagreement. Quoted or HTML release notes and other body prose are never evidence, and a group name alone never earns the exemption.
+-- Dependabot **major** updates fail until an agent edits the PR body to add `Closes #N` for a Chore issue. For author `dependabot[bot]` the branch rule is waived, and with only the bot's own commits (7.2) the `## Evidence` and `## State` rules too; the issue rules apply. Any other commit, or a title renamed by someone else, refuses the exemption.
++- Dependabot **major** updates fail until the PR body has `Closes #N` for a Chore issue, which the sweep (10.2) or an agent adds. An issue opened by the release App counts here only, and only while every commit is Dependabot's own (7.2). For author `dependabot[bot]` the branch rule is waived, and with only the bot's own commits (7.2) the `## Evidence` and `## State` rules too; the issue rules apply. Any other commit, or a title renamed by someone else, refuses the exemption.
+ 
+ `scripts/gate/metadata.mjs` reuses `evaluateWithPolicy` with the Gate policy. Epics in `legacyEpics` keep valid owner `accepted` ancestry and are exempt from open `epic/E`/`plan/E` checks on PRs into `epic/E`; unlisted Epics require an owner-approved merged plan, and an open plan PR holds back their children and landing but not a `sync/E` PR. The nearest Epic must be open, and an unread state fails closed. A listed Epic with branch `epic/E` also allows an open, unblocked descendant `issue/L` with visible `lands epic/E` in `## Touches` to target `main` when current-head `size` and `integrity` owner exceptions are recorded. On an `issue/N` head, Gate refuses an issue that has sub-issues, and one whose sub-issue count could not be read.
+ 
+@@ -893,7 +893,14 @@ PR runs (`refs/pull/*`) and runs on any branch other than `main` match no enviro
+ ### 10.2 Dependabot (`dependabot.yml`)
+ 
+ Ecosystems: `github-actions` always; the project's package ecosystems added by the setup epic. Weekly, cooldown 7 days, minor and patch grouped, labels `dependencies`, commit prefix `build`. Majors open as separate PRs that need a Chore issue (8.3).
+-Nobody owns Dependabot PRs by claim: `review-queue` lists them, and the reviewer session enqueues the ones whose checks are green (plus your approval when they touch `.github/`).
++Nobody owns Dependabot PRs by claim. Each needs a second agent's review of its current head, whatever its class; a release PR needs none, because you approve it (7.2). Any working session reviews the waiting updates that `review-queue` lists before it takes a new task; without a session they wait. The reviewer may enqueue the `enqueue #N` lines.
++With `dependency` in `GATE_SWEEP_LANES` the sweep does the rest as the release App, one step of each kind per run: it opens a Chore issue for an update without one and puts `Closes #N` on top of the PR body, updates a PR that is behind, and merges it once `Gate` has passed. It finds its issue again by a marker, so an update never gets a second one. Unset, empty or another value: it writes nothing. It never pushes a change of its own, approves, or edits a title.
++What an update can wait for, as the log of the sweep and `Gate` say:
++- Review missing or for an older head: an agent reviews the current head from another session.
++- Major, or a class that cannot be read: you approve the current head; `dependency.majorApproval` is `on` by default, and `off` drops only this approval. Protected file: you approve the current head, for every class.
++- A change under `.github/workflows/`: the sweep opens the issue only. After review and your approval an agent enqueues the PR.
++- Conflict: Dependabot rebuilds a branch that only it wrote to. Otherwise you comment `@dependabot recreate`.
++- Issue closed, or the text closes something else: an agent reopens the issue or corrects the PR body, or closes the PR. A commit that is not proven to be Dependabot's: an agent moves it to its own PR.
+ 
+ ---
+ 
+@@ -1021,7 +1028,7 @@ Node 24+, ESM, no npm dependencies. They call GitHub through `gh api` (agent mac
+ | `agent/release.mjs` | `N`, `--decision` or `--merged`, `--session <id>`, `--json` | Releases a claim. After a task merge it closes a child as completed and posts handover. After an Epic landing with no `issue/N` PR it finds `epic/N` to `main` and posts only the Epic handover; it never closes or patches the Epic. `release --decision` places a live `<!-- groundwork:released -->` marker above the footer break. A rerun changes nothing. For a task, a PR of this repository wins over one from a fork, and a fork PR alone is refused; an Epic with only a fork `issue/N` PR still takes the Epic landing path. Exit 0, 1 refusal, error or `--decision` on an unreadable footer, 3 `--decision` and the footer names another session |
+ | `agent/resolve-thread.mjs` | PR number, thread node id or `--list`, `--session <id>` (or `GROUNDWORK_SESSION`), `--json` | Resolves one review thread (6.1) with the `resolveReviewThread` mutation, or with `--list` prints the PR's unresolved threads as `<thread id> <path>:<line> <summary>` and writes nothing. The summary is the first comment's first line, capped at 120 characters, when its author is trusted for kind `comment` (6.7); otherwise `untrusted <login>`, text withheld (`resume` shows it fenced). Refuses before any write unless the PR is open, its head is `issue/N` in this repository, `epic/E` in this repository targeting `main` with one `Epic: #E` line and no other `Epic: #<number>` line outside comments and fences, or `plan/E` or `sync/E` in this repository targeting `epic/E`, its footer names the calling session (the `resume` footer rule) and the thread belongs to it (first 100 threads). An already resolved thread exits 0 with no write. Exit 0, 3 the footer names another session (the message gives the next step), 1 refused or error |
+ | `agent/plan-lint.mjs` | epic number, `--post` or `--close` (not both), `--json` | Planning lint (6.2) or, with `--close`, the 4.5 epic close check. Read-only except `--post`, which creates or updates the one report comment, found by the hidden marker `<!-- groundwork:plan-lint -->`, from `templates/plan-comment.md` (keys `epic`, `result`, `width`, `lanes`, `failures`). `--close` posts nothing; its acceptance template `templates/acceptance-comment.md` has keys `criteria` and `gaps` and marker `acceptance`. `--json`: plan mode `{ ok, reason?, epic, tasks, width, failures[], posted }` (`tasks` counts leaf tasks; `width` is `null` on a dependency cycle; `posted` is `created`, `updated`, `unchanged` or `null`); `--close` `{ ok, reason?, epic, tasks, failures[] }` with no `width` or `posted` (`tasks` counts every sub-issue). Exit 0 clean; 1 on a lint failure (`--json` carries `failures`) and on an error (`{ ok: false, reason }`, no `failures`), so callers tell them apart by the `failures` key. |
+-| `agent/review-queue.mjs` | `--json` | Open ready PRs targeting the repository's default branch that need a review, and Dependabot PRs to that branch with green checks for the reviewer to enqueue. PRs into `epic/E` are absent; when one needs a review, the working session gives the reviewer its number. A PR is reviewed only when the agent account posted a review on its current head SHA whose first or last non-empty line is `Reviewer: <model>/<harness> · session <id>`; any push reopens it. `--json`: `{ ok, review[], dependabot[] }`. Exit 0 whenever it answers, 1 error. It does not exclude the caller's own session (the reviewer drops entries whose PR footer names its own); PRs without an agent footer (owner, release-please) are always listed. A PR whose footer names a session but cannot be read stays listed with the repair in `reason`, whoever reviewed it. A Dependabot entry is minor or patch only; entries touching `.github/` carry no owner-approval note. Only the agent account's reviews count, so a separate reviewer App (`apps.reviewer`) needs a `review-queue` change first. Dependabot entries use the same commit-trailer classification through the shared metadata path, with green checks; unknown evidence and already-armed PRs stay out. |
++| `agent/review-queue.mjs` | `--json`, `--session ID` | Open ready PRs targeting the repository's default branch that need a review, and Dependabot PRs to that branch with green checks for the reviewer to enqueue. PRs into `epic/E` are absent; when one needs a review, the working session gives the reviewer its number. A PR is reviewed only when the agent account posted a review on its current head SHA whose first or last non-empty line is `Reviewer: <model>/<harness> · session <id>`; any push reopens it. `--json`: `{ ok, review[], dependabot[] }`. Exit 0 whenever it answers, 1 error. `--session` leaves out the PRs whose footer names that session; PRs without an agent footer (owner, release-please) are always listed. A PR whose footer names a session but cannot be read stays listed with the repair in `reason`, whoever reviewed it. A Dependabot entry is minor or patch only; entries touching `.github/` carry no owner-approval note. Only the agent account's reviews count, so a separate reviewer App (`apps.reviewer`) needs a `review-queue` change first. Dependabot entries use the same commit-trailer classification through the shared metadata path, with green checks, and as in Gate the clean base updates that it recomputes are left out first; unknown evidence and already-armed PRs stay out. |
+ | `gw.mjs` | `start --issue N [--type T]`, or `start --type <Feature\|Bug\|Chore\|Spike> --size <S\|M> --title <title> --body-file <path>` | Validates the issue and type, or the draft against its markdown template, then creates the issue through `token.mjs exec`; prints the claim command. Explicit reuse exits 0 when ready for its claim. If the agent identity is missing, creation exits 1 after printing the validated draft and setup instruction, and creates no issue. |
+ | `human/inbox.mjs` | `--json` | Proposed epics, `needs-decision`, protected-path PRs awaiting you (those without the owner's approval on their head; drafts, release PRs, fork PRs and PRs that do not target the default branch are skipped; matched against the working copy of `.github/CODEOWNERS`), release PR, pending `production` and `admin` approvals, alert issues, orphaned claims, untrusted reports to triage (below). A listed PR shows Gate's state and next step once Gate runs. Notices come first: `sweep-down`, or `github-unreachable` with exit 1, as in `gw status`. Run by an agent with the agent App token (reads only); it prints links you open in the browser. `--json`: `{ ok, empty, notices[{ kind, message, next, by }], sections[{ key, heading, items[{ title, url, detail? }], unreadable? }] }`. A section the token cannot read (403 or 404) is `unreadable` and exits 0; any other error exits 1. Titles from untrusted authors are fenced. |
+ | `admin/request.mjs` | `op` (`apply-settings`, `check`, `create-issue-types`, `bootstrap`, `bootstrap-pass2`, `probe`, `script`, `selftest`), `--repo`, `--ref` (`apply-settings`: defaults to the target `main` head; `script`: defaults to the `groundwork` `main` head), `--script` (`script` only, required, `admin-ops/<name>.mjs`), `--args` (refused by `bootstrap-pass2`, `probe` and `selftest`) | Dispatches `admin-run` on `main` of `groundwork` (org and control repo name from `config.json`) with inputs `op`, `target_repo`, `ref`, `script_path`, `args` (`script_path` empty unless `script`); prints the run URL to approve. `script` needs `--repo` and `--script`; `selftest` takes no `--repo`, `--ref` or `--script`. `request.mjs probe --repo <r>` dispatches nothing: it runs the push probe below locally as the agent App through `token.mjs exec`, no approval. |
+diff --git a/scripts/agent/review-queue.mjs b/scripts/agent/review-queue.mjs
+index 8cfab09..9f39d96 100644
+--- a/scripts/agent/review-queue.mjs
++++ b/scripts/agent/review-queue.mjs
+@@ -7,6 +7,7 @@ import { findCleanUpdates as findGateCleanUpdates } from '../gate/clean-update.m
+ import { isSha } from '../gate/facts.mjs';
+ import { footerState, newestBaseChange } from '../gate/read-pr.mjs';
+ import { evaluateReview } from '../gate/review.mjs';
++import { cleanUpdates, withoutUpdates } from '../gate/judge.mjs';
+ import { dependabotCommitsAreTrusted, dependabotUpdateType, loadCommitFacts } from '../ci/pr-metadata.mjs';
+ import './token.mjs'; // exits on an unsupported Node before the script runs
+ 
+@@ -14,7 +15,7 @@ import './token.mjs'; // exits on an unsupported Node before the script runs
+ /** @typedef {{ number: number, title: string, reason?: string }} DependabotEntry */
+ 
+ const REPO_PATH = '/repos/{owner}/{repo}';
+-const USAGE = 'usage: review-queue.mjs [--json]';
++const USAGE = 'usage: review-queue.mjs [--json] [--session ID]';
+ const DEPENDABOT_LOGIN = 'dependabot[bot]';
+ const PASSING_CONCLUSIONS = ['success', 'skipped', 'neutral'];
+ const RELEASE_ACTOR = 'app:release';
+@@ -87,11 +88,14 @@ async function failureAfterUpdates(facts, loadUpdates) {
+   return failureOf({ ...facts, cleanBaseUpdateFrom: from, cleanUpdateStop: stop });
+ }
+ 
+-async function reviewFailure(context, pull) {
++function updatesReader(context, pull) {
+   let updates;
+-  const loadUpdates = () => (updates ??= context.findCleanUpdates({
++  return () => (updates ??= context.findCleanUpdates({
+     remoteUrl: pull.base.repo.clone_url, headSha: pull.head.sha, baseRef: pull.base.ref, token: context.token,
+   }));
++}
++
++async function reviewFailure(context, pull, loadUpdates) {
+   const facts = await loadReviewFacts(context, pull);
+   const failure = await failureAfterUpdates(facts, loadUpdates);
+   if (failure !== null) return failure;
+@@ -117,10 +121,18 @@ async function changesProtectedFolder(client, params) {
+   return files.some((file) => [file.filename, file.previous_filename].some((name) => name?.startsWith(OWNER_PROTECTED_FOLDER)));
+ }
+ 
++/** As in Gate, the clean updates that Gate recomputes stand beside Dependabot's own commits. */
++async function loadOwnCommits({ client, repoRef, config }, { number, head }, loadUpdates) {
++  const facts = await loadCommitFacts(client, { ...repoRef, number, headRef: head.ref });
++  if (dependabotCommitsAreTrusted(facts.commitAuthors, config)) return facts;
++  return withoutUpdates(facts, cleanUpdates(head.sha, (await loadUpdates()).from));
++}
++
+ /** Expects a PR whose second-agent review counts. */
+-async function readyDependabotPull(client, repoRef, { pull, config }) {
++async function readyDependabotPull(context, pull, loadUpdates) {
+   if (pull.auto_merge) return null;
+-  const { commitAuthors, commitMessages } = await loadCommitFacts(client, { ...repoRef, number: pull.number, headRef: pull.head.ref });
++  const { client, repoRef, config } = context;
++  const { commitAuthors, commitMessages } = await loadOwnCommits(context, pull, loadUpdates);
+   if (!dependabotCommitsAreTrusted(commitAuthors, config)) return null;
+   if (!isMinorOrPatchBump(pull.title, pull.body, commitMessages)) return null;
+   if (!await checksAreGreen(client, repoRef, pull.head.sha)) return null;
+@@ -133,22 +145,24 @@ async function readyDependabotPull(client, repoRef, { pull, config }) {
+  * minor or patch PRs with green checks that are not queued yet. Drafts and release PRs are in neither list.
+  * @param {import('../lib/github.mjs').GitHubClient} client
+  * @param {{ owner: string, repo: string }} repoRef
+- * @param {{ config: object, findCleanUpdates?: typeof findGateCleanUpdates, token?: string }} options   token: for the Git fetch
++ * @param {{ config: object, findCleanUpdates?: typeof findGateCleanUpdates, token?: string, session?: string }} options   token: for the Git fetch; session: leaves out its own PRs
+  * @returns {Promise<{ review: ReviewEntry[], dependabot: DependabotEntry[] }>}
+  */
+-export async function reviewQueue(client, repoRef, { config, findCleanUpdates = findGateCleanUpdates, token }) {
++export async function reviewQueue(client, repoRef, { config, findCleanUpdates = findGateCleanUpdates, token, session }) {
+   const context = { client, repoRef, config, findCleanUpdates, token };
+   const pulls = await client.paginate(apiPath(`${REPO_PATH}/pulls`, repoRef), { query: { state: 'open' } });
+   const queue = { review: [], dependabot: [] };
+-  const candidates = pulls.filter((candidate) => !candidate.draft && targetsDefaultBranch(candidate) && !isReleasePull(candidate, config));
++  const isOwn = ({ body }) => session !== undefined && footerState(body).session === session;
++  const candidates = pulls.filter((candidate) => !candidate.draft && !isOwn(candidate) && targetsDefaultBranch(candidate) && !isReleasePull(candidate, config));
+   // One request at a time: concurrent calls per PR are what trips GitHub's secondary rate limits.
+   for (const pull of candidates) {
+-    const failure = await reviewFailure(context, pull);
++    const loadUpdates = updatesReader(context, pull);
++    const failure = await reviewFailure(context, pull, loadUpdates);
+     if (failure !== null) {
+       queue.review.push(await reviewEntry(context, pull, failure));
+       continue;
+     }
+-    const entry = isDependabotPull(pull) ? await readyDependabotPull(client, repoRef, { pull, config }) : null;
++    const entry = isDependabotPull(pull) ? await readyDependabotPull(context, pull, loadUpdates) : null;
+     if (entry) queue.dependabot.push(entry);
+   }
+   return queue;
+@@ -178,16 +192,16 @@ export function formatOutput({ review, dependabot }, { json }) {
+ }
+ 
+ export function parseCliArguments(argv) {
+-  const { values, positionals } = parseArgs({ args: argv, options: { json: { type: 'boolean' } }, allowPositionals: true });
++  const { values, positionals } = parseArgs({ args: argv, options: { json: { type: 'boolean' }, session: { type: 'string' } }, allowPositionals: true });
+   if (positionals.length > 0) throw new GitHubError(USAGE);
+-  return { json: values.json === true };
++  return { json: values.json === true, ...(values.session && { session: values.session }) };
+ }
+ 
+ async function main(argv) {
+-  const { json } = parseCliArguments(argv);
++  const { json, session } = parseCliArguments(argv);
+   const config = await loadConfig({ root: repoRoot(import.meta.url) });
+   const repoRef = process.env.GITHUB_REPOSITORY ? repoFromEnv(process.env) : await currentRepo();
+-  const queue = await reviewQueue(createClient({ env: process.env }), repoRef, { config, token: process.env.GH_TOKEN || process.env.GITHUB_TOKEN });
++  const queue = await reviewQueue(createClient({ env: process.env }), repoRef, { config, session, token: process.env.GH_TOKEN || process.env.GITHUB_TOKEN });
+   console.log(formatOutput(queue, { json }));
+ }
+ 
+diff --git a/scripts/ci/pr-metadata.mjs b/scripts/ci/pr-metadata.mjs
+index 6707b67..b1332a4 100644
+--- a/scripts/ci/pr-metadata.mjs
++++ b/scripts/ci/pr-metadata.mjs
+@@ -614,7 +614,10 @@ function issueErrors(issue, facts, config, policy) {
+   if (issue.type && !ISSUE_TYPES.includes(issue.type)) errors.push(`${ref} has unsupported type ${inlineCode(issue.type)}`);
+   if (hasLabel(issue.labels, NEEDS_FORMAT_LABEL)) errors.push(`${ref} is marked needs-format`);
+   errors.push(...bodyErrors(issue));
+-  if (!isTrustedAuthor({ login: issue.author, kind: 'issue' }, config)) errors.push(`${ref} was authored by ${inlineCode(issue.author)}, not a trusted account`);
++  // The sweep opens the issue of a dependency update as the release App, which is trusted for no other issue.
++  const isUpdateIssue = isDependabotAuthor(facts.pr.author, config) && dependabotCommitsAreTrusted(facts.commitAuthors, config)
++    && sameLogin(issue.author, resolveActor(RELEASE_ACTOR, config));
++  if (!isUpdateIssue && !isTrustedAuthor({ login: issue.author, kind: 'issue' }, config)) errors.push(`${ref} was authored by ${inlineCode(issue.author)}, not a trusted account`);
+   errors.push(...policy.issueAcceptanceErrors(issue, facts, config));
+   const openBlockers = issue.blockedBy.filter((blocker) => blocker.state === 'open');
+   if (openBlockers.length > 0) errors.push(`${ref} is blocked by open ${openBlockers.map((blocker) => `#${blocker.number}`).join(', ')}`);
+diff --git a/scripts/gate/dependency-lane.mjs b/scripts/gate/dependency-lane.mjs
+new file mode 100644
+index 0000000..4a70e36
+--- /dev/null
++++ b/scripts/gate/dependency-lane.mjs
+@@ -0,0 +1,76 @@
++// The step `dependency` of the sweep (spec 10.2, #405): it opens the Chore issue of a Dependabot PR and links it. Merging and updating stay with lanes.mjs.
++import { dependabotCommitsAreTrusted, dependabotUpdateType, loadCommitFacts } from '../ci/pr-metadata.mjs';
++import { resolveIssueType } from '../lib/issue-model.mjs';
++import { addMarker, findClosingRefs, hasMarker } from '../lib/markdown.mjs';
++import { isTrustedAuthor, sameLogin } from '../lib/trust.mjs';
++import { get, pathOf } from './lanes.mjs';
++import { readPull } from './post.mjs';
++
++const DEPENDABOT = 'dependabot[bot]';
++const MAX_BODY_LENGTH = 65535;
++const markerOf = (number) => `dependency-pr-${number}`;
++
++export const isDependabotPull = ({ user }) => sameLogin(user?.login, DEPENDABOT);
++
++/** The one issue a PR closes. The body holds release notes of strangers, so a reference in it counts only when its issue does. */
++export async function readLink(context, { body }) {
++  const { config, repo, keeper } = context;
++  const refs = findClosingRefs(body ?? '');
++  if (refs.length === 0) return { issue: null };
++  const [{ owner, repo: name, number }] = refs;
++  if (refs.length > 1 || (owner !== null && !sameLogin(`${owner}/${name}`, `${repo.owner}/${repo.repo}`))) return { reason: 'its text does not close exactly one issue of this repository' };
++  const issue = await get(context, 'issues/{number}', { number });
++  if (issue?.state !== 'open') return { reason: `issue #${number} is closed: reopen it, or close the PR` };
++  const isTrusted = sameLogin(issue.user?.login, keeper) || isTrustedAuthor({ login: issue.user?.login, kind: 'issue' }, config);
++  const isChore = !issue.pull_request && resolveIssueType(issue, config) === 'Chore';
++  return isTrusted && isChore ? { issue: number } : { reason: `#${number}, which it closes, is no Chore issue of a trusted author` };
++}
++
++async function findIssue(context, number) {
++  const issues = await context.client.paginate(pathOf(context, 'issues'), { query: { creator: context.keeper, state: 'all' } });
++  const own = issues.filter((issue) => sameLogin(issue.user?.login, context.keeper) && !issue.pull_request && hasMarker(issue.body ?? '', markerOf(number)));
++  return own.find(({ state }) => state === 'open') ?? own[0];
++}
++
++export async function planIssue(context, { number, title, body, head }) {
++  const { commitAuthors, commitMessages } = await loadCommitFacts(context.client, { ...context.repo, number, headRef: head.ref });
++  if (!dependabotCommitsAreTrusted(commitAuthors, context.config)) return { reason: 'not every commit is proven to be Dependabot\'s, so the sweep links no issue to it' };
++  const found = await findIssue(context, number);
++  if (found) return found.state === 'open' ? { issue: found.number } : { reason: `its issue #${found.number} is closed: reopen it, or close the PR` };
++  return { updateType: dependabotUpdateType(title, body ?? '', commitMessages) };
++}
++
++/** Nothing in it comes from the PR but its number and class. */
++export function issueFor(number, updateType, { dependency }) {
++  const pr = `PR #${number}`;
++  const approval = dependency.majorApproval === 'off' ? '' : ' or a major update, or one whose class cannot be read,';
++  const body = [
++    `## Outcome\nThe dependency update of ${pr} is on \`main\`, or that PR is closed without a merge.`,
++    '## Serves',
++    `## Scope\nOnly what Dependabot changes in ${pr}. Class when this issue was opened: \`${updateType}\`${updateType === 'major' ? ' (also used when the class cannot be read)' : ''}.`,
++    `## Touches\nThe files of ${pr}.`,
++    `## Acceptance criteria\n- [ ] AC1 ${pr} is merged with a passed \`Gate\` on its last commit.`,
++    `## Verification plan\nAC1: \`node scripts/agent/token.mjs exec -- gh pr view ${number} --json state,statusCheckRollup\``,
++    '## Risk\nmedium: a dependency can change behaviour. Back-out: revert the merge.',
++    `## Context\n- Do not claim this issue: the work is ${pr}.\n- Review: a second agent reviews the current head, for every class.\n`
++      + `- Approval: the owner approves a change of protected files${approval} on the current head.\n- Merge: the sweep merges it once \`Gate\` has passed.`,
++  ].join('\n\n');
++  return { title: `build(deps): take the update of ${pr}`, body: addMarker(body, markerOf(number)), type: 'Chore', labels: ['size:S'] };
++}
++
++async function createIssue(context, number, updateType) {
++  const { data } = await context.writer.request('POST', pathOf(context, 'issues'), { body: issueFor(number, updateType, context.config) });
++  if (!Number.isSafeInteger(data?.number)) throw new Error('GitHub did not name the new issue');
++  return data.number;
++}
++
++/** Repeating it is safe: a created issue is found again by its marker. */
++export async function writeIssue(context, { number, body }, plan) {
++  const issue = plan.issue ?? await createIssue(context, number, plan.updateType);
++  // On top: below, an unclosed comment or fence of the old text would hide it.
++  const linked = `Closes #${issue}\n\n${body ?? ''}`.slice(0, MAX_BODY_LENGTH);
++  await context.writer.request('PATCH', pathOf(context, 'pulls/{number}', { number }), { body: { body: linked } });
++  const link = await readLink(context, await readPull(context, number));
++  if (link.issue !== issue) throw new Error(`the PR does not close only issue #${issue}`);
++  return `linked to issue #${issue}`;
++}
+diff --git a/scripts/gate/judge.mjs b/scripts/gate/judge.mjs
+index 3f496ac..c213562 100644
+--- a/scripts/gate/judge.mjs
++++ b/scripts/gate/judge.mjs
+@@ -76,8 +76,11 @@ async function gatherFacts(context, { live, openPulls }) {
+   return { codeowners, template, evidence, collected, commits, epic };
+ }
+ 
++/** The clean updates on top of a PR. The last entry of `from` is the commit that ended the chain, which is no update. */
++export const cleanUpdates = (headSha, from) => [headSha, ...(from ?? [])].slice(0, -1);
++
+ // Gate computed these merges of the base itself, so nobody else's work is in them.
+-function withoutUpdates(facts, updates) {
++export function withoutUpdates(facts, updates) {
+   if (!facts?.commitShas) return facts;
+   const lists = ['commitShas', 'commitAuthors', 'commitMessages']
+     .map((name) => [name, facts[name].filter((_, index) => !updates.includes(facts.commitShas[index]))]);
+@@ -171,8 +174,7 @@ async function evaluateAll(context, { subject, facts, evaluators }) {
+   const search = reviewed || approved ? await attempt(() => evaluators.findCleanUpdates({ remoteUrl: `${context.repoUrl}.git`, headSha,
+     baseRef: live.base.ref, token: env.GITHUB_TOKEN })) : {};
+   const clean = search.error ? { from: null, stop: { commit: headSha, reason: search.error.message } } : search.value ?? {};
+-  // The last entry is the commit that ended the chain, which is no update.
+-  const updates = kind === 'dependabot' && clean.from ? [headSha, ...clean.from].slice(0, -1) : [];
++  const updates = kind === 'dependabot' ? cleanUpdates(headSha, clean.from) : [];
+   const { commitAuthors, commitMessages } = withoutUpdates(commits.value, updates) ?? {};
+   const isDependabotWork = kind === 'dependabot' && prMetadata.dependabotCommitsAreTrusted(commitAuthors ?? [], config);
+   const given = { reviews: evidence.reviews, headSha, number: live.number, owner, cleanBaseUpdateFrom: clean.from, baseChangedAt: evidence.baseChangedAt };
+diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
+index 3275f49..fb245b3 100644
+--- a/scripts/gate/lanes.mjs
++++ b/scripts/gate/lanes.mjs
+@@ -1,4 +1,4 @@
+-// The lanes of the sweep (spec 7.2, #404); sync-lane.mjs has the steps of `sync`. `choose` judges and writes nothing; `act` holds the keeper token and judges nothing.
++// The lanes of the sweep (spec 7.2, #404); sync-lane.mjs has the steps of `sync`, dependency-lane.mjs the issue of a dependency update. `choose` judges and writes nothing; `act` holds the keeper token and judges nothing.
+ import { createHash } from 'node:crypto';
+ import { appendFile as appendFileDefault } from 'node:fs/promises';
+ import path from 'node:path';
+@@ -10,6 +10,7 @@ import { loadConfig, repoRoot } from '../lib/config.mjs';
+ import { apiPath, createClient as createClientDefault, repoFromEnv } from '../lib/github.mjs';
+ import { addMarker } from '../lib/markdown.mjs';
+ import { isTrustedAuthor, resolveActor, sameLogin } from '../lib/trust.mjs';
++import { isDependabotPull, planIssue, readLink, writeIssue } from './dependency-lane.mjs';
+ import { isList, isSha, isText, isTime } from './facts.mjs';
+ import { readGateResult } from './gate-result.mjs';
+ import { quote } from './guidance.mjs';
+@@ -20,7 +21,7 @@ import { readOpenPulls, readPullEvidence } from './read-pr.mjs';
+ import { pullKind } from './requirements.mjs';
+ import { describePlan, planSync, writeSync } from './sync-lane.mjs';
+ 
+-const LANES = ['merge', 'update', 'sync']; // act keeps this order: an update is chosen as if the merge had happened.
++const LANES = ['merge', 'update', 'sync', 'dependency']; // act keeps this order: an update is chosen as if the merge had happened.
+ const MARKER = 'gate-lanes';
+ export const EPIC_HEAD = 'epic/';
+ export const CONFLICT = 'it conflicts with `main`';
+@@ -34,7 +35,6 @@ const DIGEST = /^[0-9a-f]{64}$/;
+ const APPROVAL_REFUSAL = 'WHAT: No current owner approval for '; // How approvals.mjs starts each of its refusals.
+ const SYNC_HEAD = /^(epic|sync)\//; // This lane never updates these heads, so a merge by the keeper there is none of its updates.
+ const CO_AUTHOR = 'co-authored-by: ';
+-const OTHER_LANES = { dependabot: 'a dependency update waits for lane `dependency` (#405)', release: 'a release PR waits for lane `release` (#406)' };
+ const COMMANDS = { choose, act };
+ 
+ export const pathOf = ({ repo }, template, values) => apiPath(`/repos/{owner}/{repo}/${template}`, { ...values, ...repo });
+@@ -65,8 +65,11 @@ async function readRules(context) {
+   return Number.isSafeInteger(gate?.integration_id) ? { gateApp: gate.integration_id } : { reason: '`main` does not require `Gate` from an App' };
+ }
+ 
++// The lane `dependency` merges and updates the PRs of Dependabot too, so it alone decides about them.
++const isOn = ({ lanes }, { live, lane }) => lanes.includes(isDependabotPull(live) ? 'dependency' : lane);
++
+ /** Why the sweep has no lane for a PR, from the PR alone. */
+-function passedOver({ config, repo }, { state, created_at: createdAt, base, head, draft, user }) {
++function passedOver({ config, repo, lanes }, { state, created_at: createdAt, base, head, draft, user }) {
+   const own = `${repo.owner}/${repo.repo}`;
+   if (state !== 'open') return 'it is not open';
+   if (!isTime(createdAt)) return 'its creation time cannot be read';
+@@ -74,7 +77,8 @@ function passedOver({ config, repo }, { state, created_at: createdAt, base, head
+   if (draft !== false) return 'it is a draft';
+   if (!sameLogin(head.repo?.full_name, own)) return 'its branch is in another repository';
+   const kind = pullKind({ author: user?.login, headRef: head.ref, headRepo: own, baseRef: base.ref, repo: own }, config);
+-  if (Object.hasOwn(OTHER_LANES, kind)) return OTHER_LANES[kind];
++  if (kind === 'dependabot') return lanes.includes('dependency') ? null : 'lane `dependency` is off';
++  if (kind === 'release') return 'a release PR waits for lane `release` (#406)';
+   return kind === 'main' && isTrustedAuthor({ login: user.login, kind: 'pull-request' }, config) ? null : 'no lane takes its kind or author';
+ }
+ 
+@@ -88,9 +92,11 @@ async function readSettled(context, number) {
+ 
+ export const readPosted = (context, { head, base }) => readGateResult(context, { headSha: head.sha, baseRef: base.ref, modes: ['active'] });
+ 
++const refusalsOf = (posted) => (posted?.title === TITLES.fail ? posted.summary.split('\n').filter((line) => line.startsWith('WHAT: ')) : []);
++
+ async function gateProblem(context, live) {
+   const posted = await readPosted(context, live);
+-  if (posted?.title !== TITLES.pass) return `its \`Gate\` is ${posted ? quote(posted.title) : 'missing'}`;
++  if (posted?.title !== TITLES.pass) return [`its \`Gate\` is ${posted ? quote(posted.title) : 'missing'}`, ...refusalsOf(posted).map(quote)].join(', ');
+   const path = pathOf(context, 'commits/{sha}/check-runs', { sha: live.head.sha });
+   const runs = await context.client.paginate(path, { query: { check_name: 'Gate' }, itemsKey: 'check_runs' });
+   const isRequired = runs.some((run) => run?.app?.id === context.gateApp && run.app.slug === context.config.apps.release);
+@@ -110,6 +116,10 @@ async function place(context, number) {
+   const passed = passedOver(context, live);
+   if (passed) return { reason: passed };
+   if (await isStopped(context, live)) return { reason: 'the keeper stopped at this head, as its comment says' };
++  const link = isDependabotPull(live) ? await readLink(context, live) : {};
++  if (link.reason) return link;
++  // Before its Gate: a major update is refused until it has an issue.
++  if (link.issue === null) return { live, lane: 'dependency' };
+   const reason = await gateProblem(context, live);
+   if (reason) return { reason };
+   return { live, lane: await readBehind(context, 'main', live.head.sha) === 0 ? 'merge' : laneBehind(live) };
+@@ -123,7 +133,9 @@ const LANE_PROBLEMS = {
+   },
+   update: conflictUnread,
+   sync: conflictUnread,
++  dependency: () => null,
+ };
++const PLANS = { sync: planSync, dependency: planIssue };
+ 
+ const isWorkflow = ({ filename, previous_filename: previous }) => [filename, previous].some((name) => name?.startsWith(WORKFLOWS));
+ 
+@@ -164,11 +176,11 @@ async function prepare(context, found) {
+   const { live, lane } = found;
+   const unfit = LANE_PROBLEMS[lane](live);
+   if (unfit) return { reason: unfit };
+-  const plan = lane === 'sync' ? await planSync(context, live) : null;
+-  const reason = plan?.reason ?? await workflowProblem(context, { ...found, plan });
++  const plan = await PLANS[lane]?.(context, live);
++  const reason = plan?.reason ?? (lane === 'dependency' ? null : await workflowProblem(context, { ...found, plan }));
+   if (reason) return { reason };
+   const step = { lane, number: live.number, headSha: live.head.sha, digest: await digestOf(context, live) };
+-  return { live, plan, step: plan ? { ...step, sync: await syncFacts(context, plan) } : step };
++  return { live, plan, step: lane === 'sync' ? { ...step, sync: await syncFacts(context, plan) } : step };
+ }
+ 
+ /** One PR at a time: the oldest keeper update that has not merged, unless it is stopped or its Gate refuses it for more than an approval. */
+@@ -178,9 +190,7 @@ async function findHolder(context, pulls) {
+     const pull = await readPull(context, listed.number); // The list can still show the head from before an update.
+     const { author, parents } = await readCommit(context, pull.head.sha);
+     if (!sameLogin(author, context.keeper) || parents.length !== 2 || await isStopped(context, pull)) continue;
+-    const { title, summary } = (await readPosted(context, pull)) ?? {};
+-    const refusals = title === TITLES.fail ? summary.split('\n').filter((line) => line.startsWith('WHAT: ')) : [];
+-    if (refusals.every((line) => line.startsWith(APPROVAL_REFUSAL))) return { number: pull.number };
++    if (refusalsOf(await readPosted(context, pull)).every((line) => line.startsWith(APPROVAL_REFUSAL))) return { number: pull.number };
+   }
+   return {};
+ }
+@@ -191,11 +201,11 @@ async function judgementProblem(context, live) {
+ }
+ 
+ async function decide(context, { live, lane, holder }) {
+-  if (!context.lanes.includes(lane)) return { reason: `lane \`${lane}\` is off` };
++  if (!isOn(context, { live, lane })) return { reason: `lane \`${lane}\` is off` };
+   if (holder?.reason) return holder;
+   if (holder?.number && holder.number !== live.number) return { reason: `one PR at a time: the keeper updated #${holder.number}, which has not merged` };
+   const ready = await prepare(context, { live, lane });
+-  if (ready.reason) return ready;
++  if (ready.reason || lane === 'dependency') return ready;
+   // After the digest, so that a change between the two makes act refuse.
+   const problem = await judgementProblem(context, live);
+   if (problem) return { reason: problem };
+@@ -205,8 +215,8 @@ async function decide(context, { live, lane, holder }) {
+ }
+ 
+ function describeChoice({ live, plan, step: { lane } }) {
+-  if (plan) return describePlan(plan);
+-  return `chosen for lane \`${lane}\`${live.mergeable === false ? ', only to comment on its conflict,' : ''} at ${live.head.sha}`;
++  if (lane === 'sync') return describePlan(plan);
++  return `chosen for lane \`${lane}\`${live.mergeable === false && lane !== 'dependency' ? ', only to comment on its conflict,' : ''} at ${live.head.sha}`;
+ }
+ 
+ /** Offers a lane to its PRs, oldest first, until one takes it. */
+@@ -232,7 +242,7 @@ async function choose({ appendFile, ...input }) {
+   }
+   const openPulls = (await readOpenPulls(input.client, input.repo)).toSorted(byAge);
+   const context = { ...input, gateApp, openPulls };
+-  const offers = { merge: [], update: [], sync: [] };
++  const offers = { merge: [], update: [], sync: [], dependency: [] };
+   for (const pull of openPulls) {
+     const passed = passedOver(context, pull);
+     const found = passed ? { reason: passed } : await orReason(() => place(context, pull.number));
+@@ -241,9 +251,9 @@ async function choose({ appendFile, ...input }) {
+   }
+   const merge = await takeLane(context, offers.merge);
+   const others = openPulls.filter((pull) => pull.number !== merge?.number);
+-  const holder = offers.update.length > 0 && context.lanes.includes('update') ? await orReason(() => findHolder(context, others)) : {};
++  const holder = offers.update.some((offer) => isOn(context, offer)) ? await orReason(() => findHolder(context, others)) : {};
+   const update = await takeLane(context, offers.update.map((offer) => ({ ...offer, holder })));
+-  const steps = [merge, update, await takeLane(context, offers.sync)].filter(Boolean);
++  const steps = [merge, update, await takeLane(context, offers.sync), await takeLane(context, offers.dependency)].filter(Boolean);
+   if (steps.length > 0 && context.mode === 'active') await appendFile(context.env.GITHUB_OUTPUT, `steps=${JSON.stringify(steps)}\n`);
+   if (context.mode === 'shadow') context.say('Nothing was written, because Gate is in mode `shadow`.');
+   return 0;
+@@ -262,11 +272,11 @@ function readSteps(text) {
+ }
+ 
+ async function lookAgain(context, step) {
+-  if (!context.lanes.includes(step.lane)) return { reason: `lane \`${step.lane}\` is off` };
+   const { reason, gateApp } = await readRules(context);
+   if (reason) return { reason };
+   const now = { ...context, gateApp };
+   const found = await place(now, step.number);
++  if (!found.reason && !isOn(now, found)) return { reason: `lane \`${found.lane}\` is off` };
+   const ready = found.reason ? found : await prepare(now, found);
+   return ready.reason || isDeepStrictEqual(ready.step, step) ? ready : { reason: 'it is not what was judged any more' };
+ }
+@@ -316,7 +326,7 @@ async function update(context, { number, head }) {
+   return `updated to ${updated.head.sha}, which waits for its own Gate`;
+ }
+ 
+-const WRITES = { merge, update, sync: writeSync };
++const WRITES = { merge, update, sync: writeSync, dependency: writeIssue };
+ 
+ async function stop(context, { number, epic, headSha, cause, code }) {
+   const body = addMarker(`The sweep stopped at commit ${headSha}: ${cause}.\n\n\`say: continue #${epic ?? number}\``, MARKER);
+@@ -361,6 +371,8 @@ async function carryOut(context, step) {
+   try {
+     return { code: 0, isDone: true, line: await WRITES[step.lane](context, live, plan) };
+   } catch (error) {
++    // No stop: repeating this step is safe, so the next run goes on from what is there.
++    if (step.lane === 'dependency') return { code: 1, line: `not linked to its issue: ${quote(error.message)}` };
+     const failed = { lane: step.lane, live, epic, error };
+     const found = isRefusal(error) ? await overtaken(context, failed).catch((unread) => ({ unread })) : {};
+     return found.reason ? skip(step, found.reason) : stopAfter(context, { ...failed, unread: found.unread });
+diff --git a/scripts/human/inbox.mjs b/scripts/human/inbox.mjs
+index bf7c869..48512bb 100644
+--- a/scripts/human/inbox.mjs
++++ b/scripts/human/inbox.mjs
+@@ -6,8 +6,8 @@ import { adoptionStateOf, loadAdoption } from '../lib/adoption.mjs';
+ import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.mjs';
+ import { loadConfig, repoRoot } from '../lib/config.mjs';
+ import { IssueTypeError, countedBody, deriveStatus, epicPlanOf, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
+-import { parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
+-import { isTrustedAuthor, normalizeLabel, sameLogin, untrustedBlock, validLabels } from '../lib/trust.mjs';
++import { findClosingRefs, parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
++import { isTrustedAuthor, normalizeLabel, resolveActor, sameLogin, untrustedBlock, validLabels } from '../lib/trust.mjs';
+ import { WRAPPER, isStale } from './dead-work.mjs';
+ import { hoursSince, readOverview } from './work-facts.mjs';
+ import '../agent/token.mjs'; // exits on an unsupported Node before the script runs
+@@ -304,11 +304,23 @@ async function hasLinkedTask(report, { client, repoRef, config }) {
+     && isLinkedTask(event.source.issue, { number: report.number, repoRef, config }));
+ }
+ 
+-async function untrustedReports({ openIssues, client, repoRef, config }) {
++// The sweep opened it for a dependency update. Once no open PR closes it any more, somebody has to look at it.
++// Like the sweep, it takes only a single reference to an issue of this repository for a link.
++async function isUpdateIssue({ number, user }, { openPulls, repoRef, config }) {
++  if (!sameLogin(user?.login, resolveActor('app:release', config))) return false;
++  return (await openPulls()).some((pull) => {
++    const [ref, ...others] = findClosingRefs(pull.body ?? '');
++    const isHere = ref?.owner === null || sameRepository(`${ref?.owner}/${ref?.repo}`, repoRef);
++    return sameLogin(pull.user?.login, 'dependabot[bot]') && ref?.number === number && others.length === 0 && isHere;
++  });
++}
++
++async function untrustedReports({ openIssues, openPulls, client, repoRef, config }) {
+   const reports = (await openIssues()).filter((issue) => !isTrustedAuthor({ login: issue.user?.login ?? '', kind: 'issue' }, config)
+     && !sameLogin(issue.user?.login, ALERT_AUTHOR));
+   const items = [];
+   for (const report of reports) {
++    if (await isUpdateIssue(report, { openPulls, repoRef, config })) continue;
+     if (await hasLinkedTask(report, { client, repoRef, config })) continue;
+     items.push({ ...itemFor(report, { kind: 'issue', config }), detail: `opened ${String(report.created_at).slice(0, 10)}` });
+   }

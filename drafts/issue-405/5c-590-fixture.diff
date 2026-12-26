@@ -1,0 +1,13 @@
+diff --git a/scripts/gate/sync-lane.test.mjs b/scripts/gate/sync-lane.test.mjs
+index 01caf50..6600b8f 100644
+--- a/scripts/gate/sync-lane.test.mjs
++++ b/scripts/gate/sync-lane.test.mjs
+@@ -368,7 +368,7 @@ test('#590 AC4: Gate itself, without a stub, passes the sync PR that the lane op
+     'GET issues/9': { number: 9, title: 'Epic', state: 'open', user: AGENT, type: { name: 'Epic' }, labels: [accepted], body: '## Success criteria\n- [ ] E1 done', sub_issues_summary: { total: 0 },
+       html_url: `https://github.com/${OWN}/issues/9` },
+     [`GET actions/runs?event=pull_request&head_sha=${head}`]: { workflow_runs: [
+-      { id: 1, event: 'pull_request', head_sha: head, created_at: time, head_branch: 'sync/9', head_repository: { full_name: OWN } }] },
++      { id: 1, workflow_id: 1, run_number: 1, status: 'completed', conclusion: 'success', event: 'pull_request', head_sha: head, created_at: time, head_branch: 'sync/9', head_repository: { full_name: OWN } }] },
+     'GET actions/runs/1/jobs': { jobs: config.checks.required.map((name) => ({ name, status: 'completed', conclusion: 'success', html_url: null })) },
+   };
+   world.answer = (key) => (['GET issues/9/parent', 'GET git/ref/heads/issue/9'].includes(key) ? status(404) : answers[key] && gives(answers[key]));

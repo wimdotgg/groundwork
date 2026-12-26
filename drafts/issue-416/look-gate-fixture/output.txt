@@ -1,0 +1,17 @@
+Look Acme/shop: BLOCKED (1 blocker, 8 unreadable)
+  [blocks: yes] WHAT deploy workflow ".github/workflows/gate.yml" runs on a push to "main" WHY branch code can deploy before the fixed release gate NEXT owner start it from a published release instead, then rerun Look
+  [blocks: no] WHAT pull requests that need outsider handling: #1 WHY the author or head repository is not trusted NEXT owner open https://github.com/Acme/shop/pulls and decide for each: close it or adopt it as an issue
+  [blocks: no] WHAT push workflow ".github/workflows/ci.yml" does not look like a deploy WHY a push to the default branch can start it NEXT owner review what it does before the first merge
+  [blocks: no] WHAT push workflow ".github/workflows/failure-alert.yml" does not look like a deploy WHY a push to the default branch can start it NEXT owner review what it does before the first merge
+  [blocks: no] WHAT push workflow ".github/workflows/gate-signal.yml" does not look like a deploy WHY a push to the default branch can start it NEXT owner review what it does before the first merge
+  [blocks: no] WHAT push workflow ".github/workflows/pr-metadata.yml" does not look like a deploy WHY a push to the default branch can start it NEXT owner review what it does before the first merge
+  [blocks: no] WHAT push workflow ".github/workflows/release-please.yml" does not look like a deploy WHY a push to the default branch can start it NEXT owner review what it does before the first merge
+  [blocks: no] WHAT release-please workflow ".github/workflows/release-please.yml" is compatible WHY it uses the checked pull request release flow NEXT owner leave its release and tag steps as they are
+  WHAT agent App installation WHY 403 hidden NEXT owner verify wimdotgg-agent at https://github.com/apps/wimdotgg-agent/installations/new
+  WHAT called code of workflow ".github/workflows/ci.yml" WHY Look does not read local actions or workflows of another ref NEXT owner read what ".github/workflows/ci.yml" calls, check that it neither deploys nor releases, then rerun Look
+  WHAT dependency graph WHY 403 hidden NEXT owner open https://github.com/Acme/shop/settings/security_analysis and verify the dependency graph
+  WHAT deployment by workflow ".github/workflows/release-please.yml" WHY Look cannot tell whether it deploys: it has secrets, write access or its own runner NEXT owner check by hand that ".github/workflows/release-please.yml" does not deploy, and releases only through a checked pull request; Look keeps this line
+  WHAT release App "wimdotgg-release" installation WHY only its own key can prove installation NEXT owner verify it at https://github.com/apps/wimdotgg-release/installations/new
+  WHAT releases WHY 403 hidden NEXT owner open https://github.com/Acme/shop/releases and read the latest release
+  WHAT secrets WHY 403 hidden NEXT owner open https://github.com/Acme/shop/settings/secrets/actions and move every secret there to an environment restricted to main
+  WHAT workflows WHY 403 hidden NEXT owner open https://github.com/Acme/shop/actions and verify the list
