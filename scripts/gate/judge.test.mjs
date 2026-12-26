@@ -27,7 +27,7 @@ const taskBody = (serves) => ['Outcome', 'Serves', 'Scope', 'Touches', 'Acceptan
   .map((name) => `## ${name}\n${{ Serves: serves, 'Acceptance criteria': '- [ ] AC1 done' }[name] ?? 'text'}`).join('\n\n');
 const livePull = (changes) => ({ number: 7, state: 'open', title: 'chore: tidy notes', body: BODY, draft: false, user: { login: AGENT },
   base: { ref: 'main', sha: BASE }, head: headOf('issue/5'), changed_files: 1, created_at: OPENED, ...changes });
-const review = (login, state, body) => ({ user: { login }, state, commit_id: HEAD, submitted_at: LATER, body });
+const review = (login, state, body) => ({ user: { login }, state, commit_id: HEAD, submitted_at: LATER, body, node_id: 'R1' });
 const reviewed = review(AGENT, 'COMMENTED', 'Reviewer: model/harness · session s-2');
 const file = (changes) => ({ filename: 'docs/notes.md', status: 'modified', additions: 1, deletions: 0, patch: '@@ -1 +1,2 @@\n a\n+b', sha: BASE, ...changes });
 const jobs = (status, conclusion) => ok({ jobs: [{ name: 'scripts', status, conclusion, html_url: null }] });
@@ -36,18 +36,21 @@ const issue = (number, changes) => ({ number, title: 'Task', state: 'open', user
 const epic = issue(3, { type: { name: 'Epic' }, labels: [], body: '## Success criteria\n- [ ] E1 done', sub_issues_summary: { total: 1 },
   repository_url: `https://api.github.com/repos/${REPO}` });
 
+// One answer for the merge-queue query and for the edits of a review.
+const graphqlAnswer = (lastEditedAt) => ok({ data: { repository: { pullRequest: { isInMergeQueue: false } }, nodes: [{ id: 'R1', lastEditedAt }] } });
+
 function mainRoutes(pull = livePull()) {
   return {
     [OPEN]: ok([pull]), [PULL]: ok(pull), [REVIEWS]: ok([reviewed]), [FILES]: ok([file()]), [list('issues/7/events')]: ok([]),
     [list('issues/7/timeline')]: ok([]), [list('pulls/7/commits')]: ok([{ author: { login: AGENT }, commit: { message: 'chore: x' } }]),
-    [list('actions/runs', `event=pull_request&head_sha=${HEAD}&`)]: ok({ workflow_runs: [{ id: 1, event: 'pull_request', head_sha: HEAD,
+    [list('actions/runs', `event=pull_request&head_sha=${HEAD}&`)]: ok({ workflow_runs: [{ id: 1, workflow_id: 5, run_number: 3, status: 'completed', conclusion: null, event: 'pull_request', head_sha: HEAD,
       created_at: LATER, head_branch: pull.head.ref, head_repository: { full_name: REPO } }] }),
     [JOBS]: jobs('completed', 'success'), [list('pulls', `head=wimdotgg:${pull.head.ref}&state=closed&`)]: ok([]),
     [one('issues/7')]: ok({ labels: [], title: pull.title, body: pull.body }), [list('issues/7/comments')]: ok([]), [one('issues/5')]: ok(issue(5)),
     [list('issues/5/timeline')]: ok([]), [one('issues/5/parent')]: { status: 404 }, [list('issues/5/dependencies/blocked_by')]: ok([]),
     [one('git/ref/heads/issue/5')]: ok({ object: { sha: HEAD } }), [one(`git/commits/${HEAD}`)]: ok({ message: 'x' }),
     [list('issues/5/comments')]: ok([]), [list('pulls', 'head=wimdotgg:issue/5&state=all&')]: ok([pull]),
-    'POST /graphql': ok({ data: { repository: { pullRequest: { isInMergeQueue: false } } } }),
+    'POST /graphql': graphqlAnswer(null),
   };
 }
 
@@ -181,19 +184,24 @@ const SUPPRESSION = `// ${['eslint', 'disable'].join('-')}\n`;
 
 test('an added file whose patch GitHub leaves out is judged on its content, and refused when that cannot be read', async () => {
   assert.deepEqual(kinds(await judged(added({ additions: 2 }, contentOf('const a = 1;\nconst b = 2;\n')))), []);
-  for (const additions of [0, 1]) assert.deepEqual(kinds(await judged(added({ additions }, contentOf(SUPPRESSION)))), ['integrity']);
+  // Without a counted line the hidden content is refused as well.
+  for (const [additions, refusals] of [[0, ['integrity', 'integrity']], [1, ['integrity']]]) assert.deepEqual(kinds(await judged(added({ additions }, contentOf(SUPPRESSION)))), refusals);
   const unreadable = ok({ encoding: 'none', content: '' });
-  for (const changes of [{}, { patch: '' }]) assert.deepEqual(kinds(await judged(added(changes, unreadable))), ['integrity-unread']);
-  assert.deepEqual(kinds(await judged(added({}, { status: 403 }))), ['integrity-unread']);
+  for (const changes of [{}, { patch: '' }]) assert.deepEqual(kinds(await judged(added(changes, unreadable))), ['integrity']);
+  assert.deepEqual(kinds(await judged(added({}, { status: 403 }))), ['integrity']);
+  assert.deepEqual(kinds(await judged(added({}, contentOf('')))), []);
+  assert.deepEqual(kinds(await judged(added({}, contentOf('// early \0 byte\n')))), ['integrity']);
 });
 
 test('an unread blob ID is a warning, and the file still counts as changed', async () => {
-  const pure = { status: 'renamed', previous_filename: 'docs/old.md', additions: 0, patch: undefined };
+  const pure = { status: 'renamed', filename: 'docs/new.png', previous_filename: 'docs/old.png', additions: 0, patch: undefined };
   const notes = await judged(withFile(file(pure), {}));
   assert.deepEqual([notes.result, notes.failures], ['pass', []]);
   assert.match(notes.warnings.join('\n'), /contentUnchanged could not be read: `.*no fixture/);
-  const guarded = await judged(withFile(unshown({ status: 'renamed', previous_filename: 'scripts/old.test.mjs' }), {}));
-  assert.deepEqual([guarded.result, kinds(guarded)], ['fail', ['integrity']]);
+  for (const names of [{ previous_filename: 'scripts/old.test.mjs' }, { filename: 'docs/notes.md', previous_filename: 'docs/old.md' }]) {
+    const text = await judged(withFile(unshown({ status: 'renamed', ...names }), {}));
+    assert.deepEqual([text.result, kinds(text)], ['fail', ['integrity']]);
+  }
 });
 
 test('waiting project checks give pending only when nothing else is refused', async () => {
@@ -225,6 +233,18 @@ test('an approval that GitHub moved counts, with its exception line, only over c
     const lost = await judged(movedApproval(routes), { evaluators: { findCleanUpdates: found([]) } });
     assert.deepEqual(kinds(lost).filter((kind) => refusals.includes(kind)), refusals);
     assert.equal(searches, 2);
+  }
+});
+
+test('#572 AC5: an edited or unread review keeps its approval, and its exception line does not count', async () => {
+  const routes = movedApproval(mainRoutes());
+  const evaluators = { findCleanUpdates: async () => ({ from: [OTHER], stop: { commit: HEAD, reason: 'an ordinary commit' } }) };
+  assert.deepEqual(kinds(await judged(routes, { evaluators })), []);
+  for (const [lastEditedAt, warning] of [[LATER, /^$/], [undefined, /reviewEdits could not be read/]]) {
+    const { failures, warnings } = await judged({ ...routes, 'POST /graphql': graphqlAnswer(lastEditedAt) }, { evaluators });
+    assert.deepEqual(failures.map(({ kind }) => kind), ['size']);
+    assert.match(failures[0].next, /in a new review with the line `size-exception: 500\/1`\. An edited review does not count\.$/);
+    assert.match(warnings.join('\n'), warning);
   }
 });
 
