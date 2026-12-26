@@ -1,15 +1,15 @@
-# Decisions made for you on epic #334 (D-43 to D-147)
+# Decisions made for you on epic #334 (D-43 to D-148)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
 - Nothing here was switched on, no setting was changed, and your login was not used.
-- State on 2026-12-26T23:00Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
+- State on 2026-12-26T23:09Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
 
 ## Worth a second look
 
 - Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125, D-133, D-134, D-136, D-144.
-- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146.
+- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146, D-148.
 - One review round more than the limit: D-57, D-63, D-82, D-95, D-103, D-116, D-126.
 
 ## Tasks cut into smaller ones
@@ -126,6 +126,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-127, second part: when a project switches groundwork on, pull requests that were already open may keep their branch name; an issue, evidence and a review are still needed. Rules are imported under names of their own that begin with `groundwork-`. The project's main branch gets no way around the rules; if Gate breaks, you switch the rule off. Missing labels are added, existing ones are never changed. Gate runs the project's own checks once, not twice, and may post results shortly before the rules are imported, right before the drill.
 - D-130: the rules a project gets when it switches groundwork on are worked out from groundwork's own rules, not kept in a second file, and a test holds the result for the main branch. If the project already has a rule set of the same name, the command only says so and does not compare the two; the drill has to prove that it works. The repository check took groundwork's own Gate workflow for one that deploys, which would have blocked every project; that is repaired in #409.
 - D-133: the contract for existing projects (#409) is written. Only a pull request of a trusted author from before the switch-on may keep its branch name. The repository check passes over groundwork's own Gate workflow only when it knows every line of it, and it asks you to look once whether the folder `scripts/gate/` really is groundwork's. Three limits are accepted: a pull request opened after the first run of the install needs the usual branch name, not only one opened after the switch-on; until the old checks are gone (#397) they read the date of the install from the branch a pull request goes to, and Gate reads it from `main`; and the check may call our hourly release step a deploy when a workflow of the project starts others without naming them. One rule of Gate for the sweep's own pull requests moved from #590 to #601.
+- D-148: in a project that switches groundwork on, the helpers of the hourly run stay off until the drill has said "passed". A helper that is on could merge or change the trial pull request too early, and the drill would have to start over. They are off by default, so you do nothing. After "passed" you may switch them on, one at a time. This holds for your visit for #419, for both rehearsals of winzelle-projects (#428) and for the real one (#431).
 - D-142: **your visit for #419 changes.** The plan was that you copy groundwork itself into a new repository and switch it on there. A test showed that this cannot work: the install refuses a repository that already holds groundwork, and rightly. So one small public project without groundwork takes its place, which is also what a real project looks like. An agent tries the repository check on a repository that does hold groundwork, in the practice repository, without a click of yours. The new steps are written: four visits, about 91 clicks, two of the visits at the computer, and no terminal any more. You get the page when the tasks before #419 are done.
 - D-127, third part, for you to decide, at the visit for #419 at the latest and before #430: both Apps are private to the organization, so they cannot be installed on your personal account, where winzelle-projects lives. Recommended: make them public. That shares no key and gives nobody access to your repositories; it only allows others to install them on their own.
 
@@ -185,4 +186,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-148.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-149.

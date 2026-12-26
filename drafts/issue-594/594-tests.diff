@@ -139,10 +139,10 @@ index 0000000..22aecfd
 +  }
 +});
 diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
-index b375fcf..86a78f1 100644
+index 13cb06f..bae8671 100644
 --- a/scripts/gate/sweep.test.mjs
 +++ b/scripts/gate/sweep.test.mjs
-@@ -285,10 +285,10 @@ test('the sweep starts hourly or by hand, on the default branch with a mode set,
+@@ -292,10 +292,10 @@ test('the sweep starts hourly or by hand, on the default branch with a mode set,
    assert.deepEqual(entries(sweep, '    permissions:'), [...new Set(['  judge:', '  post:'].flatMap((job) => entries(below(CALLED, job), '    permissions:')))]);
  });
  
@@ -155,7 +155,7 @@ index b375fcf..86a78f1 100644
    assert.deepEqual(entries(CALLED, '    secrets:'), ['KEEPER_APP_KEY: { required: true }']);
    assert.doesNotMatch(below(CALLED, '  judge:'), /KEEPER|secrets|environment:/);
    for (const text of [SWEEP, CALLED]) assert.match(text, /^permissions: \{\}$/m);
-@@ -304,5 +304,5 @@ test('judge and post are those of gate.yml apart from the listed replacements, a
+@@ -311,5 +311,5 @@ test('judge and post are those of gate.yml apart from the listed replacements, a
    for (const header of Object.keys(replacements)) assert.equal(below(CALLED, header), replaced(header));
    assert.deepEqual(CALLED.split('\njobs:\n')[1].match(/^ {2}\w+:$/gm), Object.keys(replacements));
    const scripts = [...`${SWEEP}${CALLED}`.matchAll(/\brun: *(.*)$/gm)].map((match) => match[1]).join();
@@ -163,7 +163,7 @@ index b375fcf..86a78f1 100644
 +  assert.equal(scripts, ['sweep.mjs plan', 'lanes.mjs choose', 'sweep.mjs judge', 'sweep.mjs post'].map((command) => `node scripts/gate/${command}`).join());
  });
 diff --git a/scripts/groundwork/check.test.mjs b/scripts/groundwork/check.test.mjs
-index 9121a97..aeb8e4d 100644
+index 1a0330d..18b1b64 100644
 --- a/scripts/groundwork/check.test.mjs
 +++ b/scripts/groundwork/check.test.mjs
 @@ -5,6 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';

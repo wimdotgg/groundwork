@@ -18,9 +18,15 @@
 | #399 | `scripts/kit-update.mjs` and the shipped file list | the drill does not ship; `gw.mjs` does, so it may not import a drill file statically |
 | #399 | `scripts/gate/sweep.mjs`, `observe.mjs` | the text `WHAT: Commit <sha> has no Gate result` and the 30 minutes, which step 5 reads |
 | #409 | spec 14.5, `docs/adopt.md`, `docs/setup.md` | the order of On and the words for the drill; its patch now conflicts with #399 in `docs/setup.md`, both sections stay |
-| #598, #594, #404 | `sweep.mjs`: does the sweep merge or update PRs now? | THE ONE THAT CAN BREAK THE DRILL: a sweep that merges the add PR, or updates its branch, before step 5 is proven takes the proof away |
+| #598, #594, #404 | `lanes.mjs`: is it still true that no lane takes a PR before Gate has passed on it? | THE ONE THAT CAN BREAK THE DRILL: a sweep that merges the add PR, or updates its branch, before step 5 is proven takes the proof away. Answered from the drafts in `answer-615.md`; the rule is D-148, below |
 | #605 | exports and `readRecord` of `drill.mjs`, `live-rules.mjs` | part A changes both ends |
 | any | `readGateResult`, `landingSquashMessage`, `TITLES`, `assertVoice` | used as they are |
+
+**The sentence for AC4 of #615.** In `docs/adopt.md`, at the end of the paragraph that begins "Every run prints which of the six steps are proven". `4-new-change.diff` adds that paragraph, so the sentence costs no line:
+
+> The owner leaves `GATE_SWEEP_LANES` unset until then, because a lane may merge or update the pull requests of the drill before their proof is made. After `passed` they switch the lanes on, one at a time.
+
+It is not in the patch yet.
 
 ## What the live drill has to show (#419, then #428)
 1. The REST answer to a refused merge: status, and the words `Required status check "Gate" is expected`. When a project requires a second check, GitHub may answer with a number ("2 of 2 required status checks are expected") and no name. Then steps 4 and 5 can never be proven there, and AC1 has to change.

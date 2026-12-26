@@ -1,0 +1,3 @@
+## Log entry
+
+#590 (S5-3b), PR #<PR>, squash `<SHA>`. The sweep can carry `main` into an approved landing through a PR from `sync/N`, one step in a run, and never writes to `epic/N` itself. A clean sync keeps the owner's approval of the landing (#588): shown with real Git repositories and the merged `clean-update.mjs`. A `sync/N` that is not the keeper's own is named and left alone. A conflict, or a sync that Gate refuses, gets one comment on the landing. The lane `merge` now also merges a landing that is up to date, with exactly its Release notes as the text. Known limits: GitHub takes no expected commit with a deletion, and a sync PR of the keeper that somebody closes by hand is opened again. Both lanes are off; #408 drills them.

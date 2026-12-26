@@ -1,4 +1,6 @@
 > Saved 2026-12-26T18:05Z from the worktree of the thread. On this branch the files of `drafts/` lie here in `issue-405/` itself, beside `contract.md`, `question-2.md` and `pr-lines.md`. The Chore of `7-issue.md` is #613. Every other path (`work2`, `work4`, `logs/`) exists only in that worktree.
+>
+> **Changed 2026-12-26T23:09Z:** `5c-590-fixture.diff` is used: it is inside `issue-590/590-tests.diff`, so do not apply it again. #405 is being rebuilt on the five new sweep drafts; 6a, 6b, 7a and 7b here still rest on the older ones (commit e7a51ad of this branch). On the new ones 6a applies, and 6b conflicts in `review-queue.mjs`, in `inbox.mjs` and in one place of `gate-sweep.yml`.
 
 # Handover p405-1: #405, the lane `dependency` (2026-12-26, 19:54 SAST). Finished draft, waits for its claim.
 

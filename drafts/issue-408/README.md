@@ -11,6 +11,7 @@ State 2026-12-26T21:13Z: first draft, no claim; nothing has run in the practice 
 | `lane-drills.md` | the runbook of the agents; goes as comments on #408 at the claim |
 | `sitting.md` | the owner's page: 8 visits, about 95 to 110 clicks |
 | `spec-text-sweep.md` | drafts of the spec text for the PRs of #594, #404, #598, #601 and #590 |
+| `spec-differences.md` | nine corrections to it, after the five drafts were rebuilt; also a note on #408 |
 | `live-steps-389.md` | the order of the live steps for #389. Corrected on 2026-12-26 (D-146): the `check` run needs an approval of the owner too. `408.patch` does not say it yet |
 | `tools/` | the same patch as old and new texts, for a moved base |
 

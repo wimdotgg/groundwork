@@ -1,4 +1,6 @@
 > History since 2026-12-26: newer lists for #389, #392 and #396 stand in `owner-steps/`.
+>
+> Wrong since D-148: O419-3, O428-2 and O431-1 set `GATE_SWEEP_LANES` for the drill. It stays unset in a project until `gw drill` has said "passed".
 
 # Remaining owner steps for epic #334
 

@@ -62,10 +62,10 @@ index cfa4bc8..9205ced 100644
 +          GATE_SWEEP_LANES: ${{ vars.GATE_SWEEP_LANES }}
 +        run: node scripts/gate/lanes.mjs act
 diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
-index 55a3ab8..96c66b2 100644
+index 55a3ab8..4d98518 100644
 --- a/scripts/gate/lanes.mjs
 +++ b/scripts/gate/lanes.mjs
-@@ -1,30 +1,38 @@
+@@ -1,30 +1,39 @@
 -// The choice of the sweep (spec 7.2): which PR to `main` could be merged now, and why no other. It only reads.
 +// The lane `merge` of the sweep (spec 7.2, #404). `choose` judges and writes nothing; `act` holds the keeper token and judges nothing.
 +import { createHash } from 'node:crypto';
@@ -82,7 +82,8 @@ index 55a3ab8..96c66b2 100644
 +import { isTrustedAuthor, resolveActor, sameLogin } from '../lib/trust.mjs';
 +import { isList, isSha, isText, isTime } from './facts.mjs';
  import { readGateResult } from './gate-result.mjs';
- import { quote } from './guidance.mjs';
+-import { quote } from './guidance.mjs';
++import { createFailure, quote, renderFailure } from './guidance.mjs';
  import { judgePull } from './judge.mjs';
  import { parseMode, renderCrash } from './main.mjs';
 -import { TITLES, inert, readPull } from './post.mjs';
@@ -93,6 +94,7 @@ index 55a3ab8..96c66b2 100644
  
  const LANES = ['merge'];
 +const MARKER = 'gate-lanes';
++const STOP_WHY = 'The sweep does not try this commit again, because a session has to remove the cause first.';
  const EPIC_HEAD = 'epic/';
  const LANDING = 'it is a landing, which this lane does not merge yet (#590). With the approval of the owner a session runs';
  const WRAPPER = 'node scripts/agent/token.mjs exec --';
@@ -110,7 +112,7 @@ index 55a3ab8..96c66b2 100644
  /** A read that fails is a reason to do nothing, like any other. */
  const orReason = (read) => read().catch((error) => ({ reason: `a read failed: ${quote(error.message)}` }));
  
-@@ -34,6 +42,12 @@ async function readBehind(context, base, head) {
+@@ -34,6 +43,12 @@ async function readBehind(context, base, head) {
    return behind;
  }
  
@@ -123,7 +125,7 @@ index 55a3ab8..96c66b2 100644
  async function readRules(context) {
    const rules = await context.client.paginate(pathOf(context, 'rules/branches/main'));
    if (!isList(rules, (rule) => isText(rule?.type))) throw new Error('the rules of main are malformed');
-@@ -83,6 +97,8 @@ async function place(context, number) {
+@@ -83,6 +98,8 @@ async function place(context, number) {
    const live = await readSettled(context, number);
    const passed = passedOver(context, live);
    if (passed) return { reason: passed };
@@ -132,7 +134,7 @@ index 55a3ab8..96c66b2 100644
    const reason = await gateProblem(context, live);
    if (reason) return { reason };
    if (await readBehind(context, 'main', live.head.sha) > 0) return { reason: `it is behind \`main\` and waits for ${updaterOf(live)}` };
-@@ -115,17 +131,26 @@ async function workflowProblem(context, found) {
+@@ -115,17 +132,26 @@ async function workflowProblem(context, found) {
    }
  }
  
@@ -161,7 +163,7 @@ index 55a3ab8..96c66b2 100644
    const { result, failures = [] } = await context.judge(context, { live, openPulls: context.openPulls }, context.rules);
    return result === 'pass' ? ready : { reason: `a fresh judgement gives ${quote(result)}: ${quote(failures[0]?.what)}` };
  }
-@@ -140,13 +165,14 @@ async function takeLane(context, offers) {
+@@ -140,13 +166,14 @@ async function takeLane(context, offers) {
      taken ??= next.step;
      context.say(`#${offer.live.number}: ${next.reason ? `skipped, ${next.reason}` : describeChoice(offer)}`);
    }
@@ -177,7 +179,7 @@ index 55a3ab8..96c66b2 100644
    const { reason, gateApp } = await readRules(input);
    if (reason) {
      input.say(`No lane works in this run: ${reason}.`);
-@@ -161,24 +187,97 @@ async function choose(input) {
+@@ -161,24 +188,99 @@ async function choose(input) {
      if (found.reason) context.say(`#${pull.number}: skipped, ${found.reason}`);
      else offers[found.lane].push(found);
    }
@@ -233,7 +235,9 @@ index 55a3ab8..96c66b2 100644
 +}
 +
 +async function stop(context, { number, headSha, cause }) {
-+  const body = addMarker(`The sweep stopped at commit ${headSha}: ${cause}.\n\n\`say: continue #${number}\``, MARKER);
++  const failure = createFailure({ kind: 'lane-stop', what: `The sweep stopped at commit ${headSha}: ${cause}`, why: STOP_WHY,
++    next: `Have a session repair it: \`say: continue #${number}\``, item: `${context.repoUrl}/pull/${number}` });
++  const body = addMarker(renderFailure(failure), MARKER);
 +  try {
 +    const own = await findOwnComment(context, number, MARKER);
 +    await saveComment({ ...context, client: context.writer }, number, { own, body });

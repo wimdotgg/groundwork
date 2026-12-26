@@ -1,5 +1,7 @@
 # Spec text for #408: the sweep, #594 to #590
 
+> Compared with the rebuilt drafts on 2026-12-26: nine places differ. `spec-differences.md` has the text to use there, and it wins over this file.
+
 Left unwritten by thread s5-3. **Source: the drafts** on `drafts/334` (`issue-594`, `issue-404`, `issue-598`, `issue-601`, `issue-590`) and the live issues, read 2026-12-26. None of the five is merged. So:
 - Each worker compares its part with its merged code and puts it into its PR under `Spec text for #408`.
 - #408 copies from the PRs, not from this file. Until then the patch of #408 holds the marks GAP 408-1 to 408-3.

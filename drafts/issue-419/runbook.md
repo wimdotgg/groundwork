@@ -61,6 +61,7 @@ List each `unreadable` row with its check for visit 3.1.
 
 ## 7. The drill, at once
 
+0. `GATE_SWEEP_LANES` stays unset until the drill has said "passed" (D-148): a lane may merge or update the drill's pull requests before their proof is made. Read the log of the newest `gate-sweep` run of `T`: it has to say "GATE_SWEEP_LANES turns on no lane". If a lane is named, stop and ask the owner to delete the variable from the environment `main`.
 1. Read back the live rules (`gh api` GET, no `-f` in the line). A field that is unreadable is recorded as such.
 2. In `X`: `node scripts/gw.mjs drill T`. Repeat it as its output says; the hourly sweep needs up to 90 minutes for the missing signal. It covers the forbidden merge, the forbidden tag, the missing signal, the forged Gate, the Epic branches, both squash texts, and removes its file.
 3. The two drill pull requests that are merged go through the worker loop; the review comes from a second top-level session on the same computer.

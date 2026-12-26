@@ -1,8 +1,13 @@
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
-index 22aecfd..90f50a4 100644
+index 22aecfd..481d9f5 100644
 --- a/scripts/gate/lanes.test.mjs
 +++ b/scripts/gate/lanes.test.mjs
-@@ -7,53 +7,73 @@ import { run } from './lanes.mjs';
+@@ -3,57 +3,80 @@ import { test } from 'node:test';
+ import { fileURLToPath } from 'node:url';
+ import { loadConfig } from '../lib/config.mjs';
+ import { createClient } from '../lib/github.mjs';
++import { assertVoice } from './assert-voice.mjs';
+ import { run } from './lanes.mjs';
  
  const config = await loadConfig({ root: fileURLToPath(new URL('../../', import.meta.url)) });
  const [OWN, APP, KEEPER] = ['wimdotgg/groundwork', 77, { login: `${config.apps.release}[bot]` }];
@@ -62,6 +67,7 @@ index 22aecfd..90f50a4 100644
 +  return { calls, comments, pulls, routes, fetchImpl, writes: () => calls.filter(({ key }) => !key.startsWith('GET ')) };
  }
  
++const STOP = /^WHAT: (?<what>.+)\nWHY: (?<why>.+)\nNEXT: (?<next>.+)\nITEM: /;
  async function start(name, world, { judge = () => ({ result: 'pass' }), ...extra } = {}) {
 -  let log = '';
 -  const code = await run(name, { env: { ...env, ...extra }, stdout: (text) => { log += text; }, wait: async () => {},
@@ -71,6 +77,7 @@ index 22aecfd..90f50a4 100644
 -  for (const { token, key } of world.calls) assert.match(`${token} ${key}`, /^read GET /);
 -  return { code, log };
 +  for (const { token, key } of world.writes()) assert.match(`${token} ${key}`, CLOSED);
++  for (const { body } of world.comments) assertVoice({ kind: 'lane-stop', body, ...STOP.exec(body)?.groups });
 +  return { code, log, steps: /^steps=(.*)\n$/.exec(output)?.[1] };
  }
 +const actOn = (world, steps, extra) => start('act', world, { STEPS: steps, KEEPER_TOKEN: 'keeper', ...extra });
@@ -95,7 +102,7 @@ index 22aecfd..90f50a4 100644
      assert.deepEqual([3, 4, 5, 6].map((number) => lineOf(log, number)), [['#3: skipped, its `Gate` is missing'], [`#4: chosen for lane \`merge\` at ${sha(4)}`],
        ['#5: skipped, lane `merge` goes to #4 in this run'], ['#6: skipped, it is a draft']]);
    }
-@@ -132,3 +152,120 @@ test('a read that fails, is missing or says nothing never ends in a choice', asy
+@@ -132,3 +155,120 @@ test('a read that fails, is missing or says nothing never ends in a choice', asy
      });
    }
  });
@@ -164,7 +171,7 @@ index 22aecfd..90f50a4 100644
 +    const { code, log } = await sweep(world);
 +    assert.deepEqual([code, written(world)], [1, [merge, 'POST issues/3/comments']], log);
 +    assert.ok(world.comments[0].body.includes(`at commit ${world.pulls[0].head.sha}: the merge failed: \``), world.comments[0].body);
-+    assert.ok(world.comments[0].body.includes('\n\n`say: continue #3`\n'));
++    assert.ok(world.comments[0].body.includes(`\nNEXT: Have a session repair it: \`say: continue #3\`.\nITEM: https://github.com/${OWN}/pull/3\n`));
 +    await sweep(world);
 +    assert.equal(world.writes().length, 2);
 +  }
@@ -178,7 +185,7 @@ index 22aecfd..90f50a4 100644
 +  const { code, log } = await sweep(world);
 +  const cause = 'the PR was merged into `epic/9`, not into `main`';
 +  assert.deepEqual([code, written(world), lineOf(log, 3).at(-1)], [1, ['PUT pulls/3/merge', 'POST issues/3/comments'], `#3: stopped, ${cause}`]);
-+  assert.ok(world.comments[0].body.startsWith(`The sweep stopped at commit ${sha(3)}: ${cause}.\n`), world.comments[0].body);
++  assert.ok(world.comments[0].body.startsWith(`WHAT: The sweep stopped at commit ${sha(3)}: ${cause}.\n`), world.comments[0].body);
 +});
 +
 +test('a refused merge is a stop at the judged head, whatever its PR has become', async () => {
@@ -217,10 +224,10 @@ index 22aecfd..90f50a4 100644
 +  assert.deepEqual(world.calls, []);
 +});
 diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
-index 86a78f1..e661d72 100644
+index bae8671..49f9545 100644
 --- a/scripts/gate/sweep.test.mjs
 +++ b/scripts/gate/sweep.test.mjs
-@@ -304,5 +304,5 @@ test('judge and post are those of gate.yml apart from the listed replacements, a
+@@ -311,5 +311,5 @@ test('judge and post are those of gate.yml apart from the listed replacements, a
    for (const header of Object.keys(replacements)) assert.equal(below(CALLED, header), replaced(header));
    assert.deepEqual(CALLED.split('\njobs:\n')[1].match(/^ {2}\w+:$/gm), Object.keys(replacements));
    const scripts = [...`${SWEEP}${CALLED}`.matchAll(/\brun: *(.*)$/gm)].map((match) => match[1]).join();
@@ -228,7 +235,7 @@ index 86a78f1..e661d72 100644
 +  assert.equal(scripts, ['sweep.mjs plan', 'lanes.mjs choose', 'lanes.mjs act', 'sweep.mjs judge', 'sweep.mjs post'].map((command) => `node scripts/gate/${command}`).join());
  });
 diff --git a/scripts/groundwork/check.test.mjs b/scripts/groundwork/check.test.mjs
-index aeb8e4d..9ada3fa 100644
+index 18b1b64..b17300e 100644
 --- a/scripts/groundwork/check.test.mjs
 +++ b/scripts/groundwork/check.test.mjs
 @@ -169,22 +169,26 @@ test('#395 AC3-AC4: each branch class requires only the check that Gate posts fo

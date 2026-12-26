@@ -1,4 +1,6 @@
 > Saved 2026-12-26T20:03Z from the worktree of the thread. The stop on new work it names was lifted on 2026-12-26 at about 19:58Z; the thread still waits for its claim. On this branch the two patches, `contract.md` and `pr-notes.md` are here in `issue-425/`. `work`, `logs/`, `suite.sh` and `lint.sh` exist only in that worktree.
+>
+> **Changed 2026-12-26T23:09Z:** the five sweep drafts are rebuilt, and 5c is inside `issue-590/590-tests.diff`. The patches here were tested on the older ones (commit e7a51ad of this branch) and wait for the rebuilt #405.
 
 # Handover p425-1: #425, settings drift report (2026-12-26, 20:55 SAST). Finished draft, waits for its claim.
 

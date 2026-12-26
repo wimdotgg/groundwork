@@ -1,8 +1,8 @@
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
-index 5c95383..dedc142 100644
+index 8ea687a..8632f83 100644
 --- a/scripts/gate/lanes.test.mjs
 +++ b/scripts/gate/lanes.test.mjs
-@@ -112,7 +112,7 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
+@@ -115,7 +115,7 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
      [{ gate: null }, /`Gate` is missing/], [{ gate: 'refused' }, /`Gate` is `refused`/], [{ gate: 'waiting for project checks' }, /waiting/],
      [{ auto_merge: {} }, /armed/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
      [{ mergeable: null, mergeable_state: 'unknown' }, /`unknown`/], [{ mergeable: false, mergeable_state: 'dirty' }, /`dirty`/],
@@ -11,7 +11,7 @@ index 5c95383..dedc142 100644
      [{ ref: 'epic/9' }, /it is a landing.* \(#590\)\. With the approval of the owner a session runs `node \S+ exec -- gh pr merge 3 --auto --squash --subject /],
      [{ changed_files: 2 }, /#401/], [{ changed_files: undefined }, /#401/], [{}, /#401/, { 'GET pulls/3/files': files(WORKFLOW) }],
      [{}, /#401/, { 'GET pulls/3/files': gives([{ filename: 'a', previous_filename: WORKFLOW }]) }], [{}, /#401.*socket/, { 'GET pulls/3/files': lost }],
-@@ -137,7 +137,7 @@ const UNFIT = [
+@@ -140,7 +140,7 @@ const UNFIT = [
    [[rule({}, [{ context: 'Gate', integration_id: 1 }])], /another App/],
  ];
  test('a lane that is not named, an unset mode and rules that do not fit choose no PR', async () => {
@@ -21,11 +21,14 @@ index 5c95383..dedc142 100644
      const world = gitHub([pull(3)]);
      const { code, log } = await start('choose', world, extra);
 diff --git a/scripts/gate/requirements.test.mjs b/scripts/gate/requirements.test.mjs
-index b9a3819..cf35664 100644
+index 1babb9d..7b74f69 100644
 --- a/scripts/gate/requirements.test.mjs
 +++ b/scripts/gate/requirements.test.mjs
-@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
+@@ -1,9 +1,10 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
  import { readFileSync } from 'node:fs';
++import { assertVoice } from './assert-voice.mjs';
  import { RERUN_STEP } from './guidance.mjs';
  import { evaluateIntegrity, evaluateSize } from './limits.mjs';
 -import { evaluateBase, neededApprovals, pullKind, recordedExceptions, requiredEvaluators } from './requirements.mjs';
@@ -33,7 +36,7 @@ index b9a3819..cf35664 100644
  import { evaluateReview } from './review.mjs';
  
  const read = (path) => readFileSync(new URL(`../../.github/${path}`, import.meta.url), 'utf8');
-@@ -42,7 +42,7 @@ test('no required evaluator answers skip, for any kind of PR', () => {
+@@ -42,7 +43,7 @@ test('no required evaluator answers skip, for any kind of PR', () => {
    for (const [author, headRef, baseRef, pairKind] of [
      [agent, 'issue/5', 'main'], [agent, 'issue/5', 'epic/3'], [agent, 'epic/3', 'main', 'landing'],
      [agent, 'sync/3', 'epic/3', 'sync'], [agent, 'plan/3', 'epic/3', 'plan'],
@@ -42,9 +45,11 @@ index b9a3819..cf35664 100644
    ]) {
      const kind = pullKind({ author, headRef, headRepo: 'o/r', baseRef, repo: 'o/r' }, config);
      const required = requiredEvaluators({ kind, landing: pairKind === 'landing' ? { epic: 3 } : null });
-@@ -70,9 +70,33 @@ test('a Dependabot PR is refused unless its base is main', () => {
+@@ -70,10 +71,37 @@ test('a Dependabot PR is refused unless its base is main', () => {
    assert.match(base({ kind: 'unknown' }).failures[0].next, /--base main/);
-   const [stray] = base({ kind: 'unknown', isReleaseApp: true }).failures;
+   assert.deepEqual(base({ kind: 'unknown', isRetargeted: true }).failures, []);
+   const [stray] = base({ kind: 'unknown', isReleaseApp: true, isRetargeted: true }).failures;
++  assertVoice(stray);
    assert.match(stray.what, /release App .*`issue\/5` into `epic\/3`/);
 +  for (const shape of [/release-please branch .* into main/, /sync\/N .* into epic\/N/]) assert.match(stray.why, shape);
    assert.match(stray.next, /token\.mjs exec -- gh pr close https:\S+\/pull\/7/);
@@ -55,7 +60,9 @@ index b9a3819..cf35664 100644
 +    const pull = { author: release, headRef: 'sync/9', headRepo: 'o/r', baseRef: 'epic/9', repo: 'o/r', ...change };
 +    const kind = pullKind(pull, config);
 +    const facts = { kind, isReleaseApp: isReleaseApp(pull.author, config), pair: { kind: 'sync' }, pr: { number: 7, ...pull }, files: [] };
-+    return [kind, base(facts).failures.map((failure) => failure.kind)];
++    const { failures } = base(facts);
++    failures.forEach(assertVoice);
++    return [kind, failures.map((failure) => failure.kind)];
 +  };
 +  assert.deepEqual(judged({}), ['child', []]);
 +  for (const change of [{ headRepo: 'fork/r' }, { headRepo: null }, { headRepo: undefined }, { baseRef: 'main' }, { headRef: 'sync/undefined', baseRef: 'x' },

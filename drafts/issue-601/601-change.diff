@@ -1,5 +1,5 @@
 diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
-index e40d3b2..753c3e0 100644
+index 158b5a8..249e5db 100644
 --- a/scripts/gate/lanes.mjs
 +++ b/scripts/gate/lanes.mjs
 @@ -1,4 +1,4 @@
@@ -8,7 +8,7 @@ index e40d3b2..753c3e0 100644
  import { createHash } from 'node:crypto';
  import { appendFile as appendFileDefault } from 'node:fs/promises';
  import path from 'node:path';
-@@ -17,10 +17,12 @@ import { parseMode, renderCrash } from './main.mjs';
+@@ -17,11 +17,13 @@ import { parseMode, renderCrash } from './main.mjs';
  import { TITLES, findOwnComment, inert, readPull, saveComment } from './post.mjs';
  import { readOpenPulls, readPullEvidence } from './read-pr.mjs';
  import { pullKind } from './requirements.mjs';
@@ -17,13 +17,14 @@ index e40d3b2..753c3e0 100644
 -const LANES = ['merge', 'update']; // act keeps this order: an update is chosen as if the merge had happened.
 +const LANES = ['merge', 'update', 'sync']; // act keeps this order: an update is chosen as if the merge had happened.
  const MARKER = 'gate-lanes';
+ const STOP_WHY = 'The sweep does not try this commit again, because a session has to remove the cause first.';
 -const EPIC_HEAD = 'epic/';
 +export const EPIC_HEAD = 'epic/';
 +export const CONFLICT = 'it conflicts with `main`';
  const LANDING = 'it is a landing, which this lane does not merge yet (#590). With the approval of the owner a session runs';
  const WRAPPER = 'node scripts/agent/token.mjs exec --';
  const WORKFLOWS = '.github/workflows/';
-@@ -36,19 +38,19 @@ const CO_AUTHOR = 'co-authored-by: ';
+@@ -37,19 +39,19 @@ const CO_AUTHOR = 'co-authored-by: ';
  const OTHER_LANES = { dependabot: 'a dependency update waits for lane `dependency` (#405)', release: 'a release PR waits for lane `release` (#406)' };
  const COMMANDS = { choose, act };
  
@@ -47,7 +48,7 @@ index e40d3b2..753c3e0 100644
    const { author, parents, commit } = (await get(context, 'commits/{sha}', { sha })) ?? {};
    if (!isList(parents, (parent) => isSha(parent?.sha)) || !isText(commit?.message)) throw new Error(`commit ${sha} is malformed`);
    return { author: author?.login, parents: parents.map((parent) => parent.sha), message: commit.message.replaceAll('\r\n', '\n') };
-@@ -85,7 +87,7 @@ async function readSettled(context, number) {
+@@ -86,7 +88,7 @@ async function readSettled(context, number) {
    return readPull(context, number);
  }
  
@@ -56,7 +57,7 @@ index e40d3b2..753c3e0 100644
  
  async function gateProblem(context, live) {
    const posted = await readPosted(context, live);
-@@ -101,6 +103,8 @@ async function isStopped(context, { number, head }) {
+@@ -102,6 +104,8 @@ async function isStopped(context, { number, head }) {
    return comment?.body.includes(head.sha) ?? false;
  }
  
@@ -65,7 +66,7 @@ index e40d3b2..753c3e0 100644
  /** The lane of a PR, or the first reason against any. */
  async function place(context, number) {
    const live = await readSettled(context, number);
-@@ -109,28 +113,29 @@ async function place(context, number) {
+@@ -110,28 +114,29 @@ async function place(context, number) {
    if (await isStopped(context, live)) return { reason: 'the keeper stopped at this head, as its comment says' };
    const reason = await gateProblem(context, live);
    if (reason) return { reason };
@@ -104,7 +105,7 @@ index e40d3b2..753c3e0 100644
    return !isWhole || [...own, ...brought].some(isWorkflow);
  }
  
-@@ -154,9 +159,13 @@ async function digestOf(context, live) {
+@@ -155,9 +160,13 @@ async function digestOf(context, live) {
  /** Everything a step needs besides a fresh judgement. act repeats it before its write. */
  async function prepare(context, found) {
    const { live, lane } = found;
@@ -120,7 +121,7 @@ index e40d3b2..753c3e0 100644
  }
  
  /** One PR at a time: the oldest keeper update that has not merged, unless it is stopped or its Gate refuses it for more than an approval. */
-@@ -173,6 +182,11 @@ async function findHolder(context, pulls) {
+@@ -174,6 +183,11 @@ async function findHolder(context, pulls) {
    return {};
  }
  
@@ -132,7 +133,7 @@ index e40d3b2..753c3e0 100644
  async function decide(context, { live, lane, holder }) {
    if (!context.lanes.includes(lane)) return { reason: `lane \`${lane}\` is off` };
    if (holder?.reason) return holder;
-@@ -180,11 +194,17 @@ async function decide(context, { live, lane, holder }) {
+@@ -181,11 +195,17 @@ async function decide(context, { live, lane, holder }) {
    const ready = await prepare(context, { live, lane });
    if (ready.reason) return ready;
    // After the digest, so that a change between the two makes act refuse.
@@ -153,7 +154,7 @@ index e40d3b2..753c3e0 100644
  
  /** Offers a lane to its PRs, oldest first, until one takes it. */
  async function takeLane(context, offers) {
-@@ -192,7 +212,7 @@ async function takeLane(context, offers) {
+@@ -193,7 +213,7 @@ async function takeLane(context, offers) {
    for (const offer of offers) {
      const next = taken ? { reason: `lane \`${taken.lane}\` goes to #${taken.number} in this run` } : await orReason(() => decide(context, offer));
      taken ??= next.step;
@@ -162,7 +163,7 @@ index e40d3b2..753c3e0 100644
    }
    return taken;
  }
-@@ -209,7 +229,7 @@ async function choose({ appendFile, ...input }) {
+@@ -210,7 +230,7 @@ async function choose({ appendFile, ...input }) {
    }
    const openPulls = (await readOpenPulls(input.client, input.repo)).toSorted(byAge);
    const context = { ...input, gateApp, openPulls };
@@ -171,7 +172,7 @@ index e40d3b2..753c3e0 100644
    for (const pull of openPulls) {
      const passed = passedOver(context, pull);
      const found = passed ? { reason: passed } : await orReason(() => place(context, pull.number));
-@@ -219,13 +239,15 @@ async function choose({ appendFile, ...input }) {
+@@ -220,13 +240,15 @@ async function choose({ appendFile, ...input }) {
    const merge = await takeLane(context, offers.merge);
    const others = openPulls.filter((pull) => pull.number !== merge?.number);
    const holder = offers.update.length > 0 && context.lanes.includes('update') ? await orReason(() => findHolder(context, others)) : {};
@@ -189,7 +190,7 @@ index e40d3b2..753c3e0 100644
    && Number.isSafeInteger(step.number) && step.number > 0 && isSha(step.headSha) && DIGEST.test(step.digest);
  
  function readSteps(text) {
-@@ -325,7 +347,7 @@ async function overtaken(context, { lane, live, error }) {
+@@ -328,7 +350,7 @@ async function overtaken(context, { lane, live, error }) {
  async function carryOut(context, step) {
    const { reason, live } = await orReason(() => lookAgain(context, step));
    if (reason) return { code: 0, line: `skipped, ${reason}` };
@@ -199,10 +200,10 @@ index e40d3b2..753c3e0 100644
      return { code: 0, isDone: true, line: await WRITES[step.lane](context, live) };
    } catch (error) {
 diff --git a/scripts/gate/requirements.mjs b/scripts/gate/requirements.mjs
-index c41ea9a..1f0cebf 100644
+index b2798bf..c04df37 100644
 --- a/scripts/gate/requirements.mjs
 +++ b/scripts/gate/requirements.mjs
-@@ -32,7 +32,7 @@ export const isReleaseApp = (login, config) => sameLogin(login, resolveActor('ap
+@@ -30,7 +30,7 @@ export const isReleaseApp = (login, config) => sameLogin(login, resolveActor('ap
  export function pullKind(pull, config) {
    const { author, baseRef } = pull;
    if (!isText(author)) return 'unknown';
@@ -211,7 +212,7 @@ index c41ea9a..1f0cebf 100644
    if (sameLogin(author, DEPENDABOT)) return 'dependabot';
    if (EPIC_BASE.test(baseRef)) return 'child';
    return baseRef === 'main' ? 'main' : 'unknown';
-@@ -43,6 +43,15 @@ export function requiredEvaluators({ kind, landing }) {
+@@ -41,6 +41,15 @@ export function requiredEvaluators({ kind, landing }) {
    return [...COMMON_EVALUATORS, ...review, ...(landing === null ? [] : ['landing'])];
  }
  
@@ -227,7 +228,7 @@ index c41ea9a..1f0cebf 100644
  const isChangedFile = (file) => isText(file?.filename) && isNullOr(file.previousFilename, isText);
  const epicOf = (baseRef) => EPIC_BASE.exec(baseRef)?.[1];
  const namesOf = ({ filename, previousFilename }) => [filename, previousFilename].filter((name) => name !== null);
-@@ -89,7 +98,7 @@ function kindProblems({ kind, isReleaseApp: byReleaseApp, pr, prUrl }) {
+@@ -88,7 +97,7 @@ function kindProblems({ kind, isRetargeted, isReleaseApp: byReleaseApp, pr, prUr
    if (byReleaseApp) return [{
      kind: 'base-release',
      what: `The release App opened a PR from ${quote(pr.headRef)} into ${quote(pr.baseRef)}`,
@@ -235,7 +236,7 @@ index c41ea9a..1f0cebf 100644
 +    why: 'It is trusted only for release PRs, from a release-please branch of this repository into main, and for sync PRs, from sync/N of this repository into epic/N.',
      next: `Close it with \`node scripts/agent/token.mjs exec -- gh pr close ${prUrl}\`.`,
    }];
-   return [{
+   if (isRetargeted) return [];
 diff --git a/scripts/gate/sync-lane.mjs b/scripts/gate/sync-lane.mjs
 new file mode 100644
 index 0000000..60cb4f0

@@ -1,12 +1,13 @@
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
-index 90f50a4..5c95383 100644
+index 481d9f5..8ea687a 100644
 --- a/scripts/gate/lanes.test.mjs
 +++ b/scripts/gate/lanes.test.mjs
-@@ -3,21 +3,22 @@ import { test } from 'node:test';
+@@ -3,22 +3,23 @@ import { test } from 'node:test';
  import { fileURLToPath } from 'node:url';
  import { loadConfig } from '../lib/config.mjs';
  import { createClient } from '../lib/github.mjs';
 +import { evaluateApprovals } from './approvals.mjs';
+ import { assertVoice } from './assert-voice.mjs';
  import { run } from './lanes.mjs';
  
  const config = await loadConfig({ root: fileURLToPath(new URL('../../', import.meta.url)) });
@@ -29,7 +30,7 @@ index 90f50a4..5c95383 100644
  const commit = (parents, message = 'x') => ({ author: KEEPER, parents: parents.map((parent) => ({ sha: parent })), commit: { message } });
  const status = (code) => () => Response.json({ message: 'no' }, { status: code });
  const gives = (data) => () => Response.json(data);
-@@ -25,20 +26,25 @@ const lost = () => { throw new Error('socket closed'); };
+@@ -26,20 +27,25 @@ const lost = () => { throw new Error('socket closed'); };
  
  /** GitHub over HTTP, below the real client. A write changes it, `after` spoils what the write left, and a route replaces one answer. */
  function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
@@ -58,7 +59,7 @@ index 90f50a4..5c95383 100644
    const fetchImpl = async (url, { method, headers, body: text }) => {
      const name = decodeURIComponent(url.split(`/repos/${OWN}/`)[1]).replace(/([?&])per_page=100&?/, '$1').replace(/[?&]$/, '');
      const [key, body] = [`${method} ${name}`, text && JSON.parse(text)];
-@@ -46,15 +52,16 @@ function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
+@@ -47,16 +53,17 @@ function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
      if (routes[key]) return routes[key]();
      const [pattern, answer] = (method === 'GET' ? reads : writes).find(([each]) => each.test(name));
      const data = answer(pattern.exec(name)[1], body);
@@ -71,14 +72,15 @@ index 90f50a4..5c95383 100644
 +  return world;
  }
  
+ const STOP = /^WHAT: (?<what>.+)\nWHY: (?<why>.+)\nNEXT: (?<next>.+)\nITEM: /;
  async function start(name, world, { judge = () => ({ result: 'pass' }), ...extra } = {}) {
    let [log, output] = ['', ''];
 -  const code = await run(name, { env: { ...env, ...extra }, stdout: (text) => { log += text; }, appendFile: async (_file, text) => { output += text; }, wait: async () => {},
 +  const code = await run(name, { env: { ...env, ...extra }, stdout: (text) => { log += text; }, appendFile: async (_file, text) => { output += text; }, wait: async () => world.wait(),
      createClient: (options) => createClient({ ...options, fetchImpl: world.fetchImpl }), evaluators: { judgePull: async (_context, { live }) => judge(live) } });
    for (const { token, key } of world.writes()) assert.match(`${token} ${key}`, CLOSED);
-   return { code, log, steps: /^steps=(.*)\n$/.exec(output)?.[1] };
-@@ -84,6 +91,9 @@ test('two PRs of the same second go by number, and one whose creation time canno
+   for (const { body } of world.comments) assertVoice({ kind: 'lane-stop', body, ...STOP.exec(body)?.groups });
+@@ -87,6 +94,9 @@ test('two PRs of the same second go by number, and one whose creation time canno
    const { log } = await start('choose', gitHub([pull(5, same), pull(3, { created_at: 'soon' }), pull(4, same)]));
    assert.deepEqual([3, 4, 5].map((number) => lineOf(log, number)), [['#3: skipped, its creation time cannot be read'], [`#4: chosen for lane \`merge\` at ${sha(4)}`],
      ['#5: skipped, lane `merge` goes to #4 in this run']]);
@@ -88,7 +90,7 @@ index 90f50a4..5c95383 100644
  });
  
  test('a merge state that GitHub has not worked out yet is read once more', async () => {
-@@ -93,7 +103,7 @@ test('a merge state that GitHub has not worked out yet is read once more', async
+@@ -96,7 +106,7 @@ test('a merge state that GitHub has not worked out yet is read once more', async
  });
  
  const files = (...names) => gives(names.map((filename) => ({ filename, status: 'modified', additions: 1, deletions: 0 })));
@@ -97,7 +99,7 @@ index 90f50a4..5c95383 100644
  test('a PR that a lane may not take is never chosen and gets its reason', async () => {
    const rows = [
      [{ base: { ref: 'epic/9' } }, /base is not `main`/], [{ draft: true }, /draft/], [{ from: 'stranger/groundwork' }, /another repository/],
-@@ -102,10 +112,11 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
+@@ -105,10 +115,11 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
      [{ gate: null }, /`Gate` is missing/], [{ gate: 'refused' }, /`Gate` is `refused`/], [{ gate: 'waiting for project checks' }, /waiting/],
      [{ auto_merge: {} }, /armed/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
      [{ mergeable: null, mergeable_state: 'unknown' }, /`unknown`/], [{ mergeable: false, mergeable_state: 'dirty' }, /`dirty`/],
@@ -110,7 +112,7 @@ index 90f50a4..5c95383 100644
    ];
    for (const [change, reason, routes] of rows) {
      const world = gitHub([pull(3, change)], { routes });
-@@ -114,7 +125,7 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
+@@ -117,7 +128,7 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
      assert.match(lineOf(log, 3)[0], reason);
    }
    const refusal = { result: 'fail', failures: [{ what: 'No current owner approval\n::error::x' }] };
@@ -119,7 +121,7 @@ index 90f50a4..5c95383 100644
      const { log } = await start('choose', gitHub([pull(3, change)]), { judge: () => refusal });
      assert.match(log, /^#3: skipped, a fresh judgement gives `fail`: `No current owner approval ::error::x`$/m);
    }
-@@ -142,7 +153,7 @@ test('a lane that is not named, an unset mode and rules that do not fit choose n
+@@ -145,7 +156,7 @@ test('a lane that is not named, an unset mode and rules that do not fit choose n
  
  const everyRead = (keys, check) => Promise.all([status(500), status(404), gives({}), lost].flatMap((answer) => [...keys].map((key) => check(key, answer))));
  test('a read that fails, is missing or says nothing never ends in a choice', async () => {
@@ -128,7 +130,7 @@ index 90f50a4..5c95383 100644
      const good = gitHub([pull(3, change)]);
      assert.match((await start('choose', good)).log, /chosen/);
      assert.ok(good.calls.length >= 7);
-@@ -177,48 +188,58 @@ test('AC8: act writes nothing once the mode, the lane or the rules do not fit an
+@@ -180,48 +191,58 @@ test('AC8: act writes nothing once the mode, the lane or the rules do not fit an
    }
  });
  
@@ -207,15 +209,15 @@ index 90f50a4..5c95383 100644
 -    assert.ok(world.comments[0].body.includes(`at commit ${world.pulls[0].head.sha}: the merge failed: \``), world.comments[0].body);
 +    assert.deepEqual([code, written(world)], [1, [key, 'POST issues/3/comments']], log);
 +    assert.ok(world.comments[0].body.includes(`at commit ${world.pulls[0].head.sha}: the ${change === CURRENT ? 'merge' : 'update'} failed: \``), world.comments[0].body);
-     assert.ok(world.comments[0].body.includes('\n\n`say: continue #3`\n'));
+     assert.ok(world.comments[0].body.includes(`\nNEXT: Have a session repair it: \`say: continue #3\`.\nITEM: https://github.com/${OWN}/pull/3\n`));
 -    await sweep(world);
 +    Object.assign(world.pulls[0], { gate: 'passed' });
 +    await sweep(world, { GATE_SWEEP_LANES: change === CURRENT ? 'merge' : 'update', judge: ({ number }) => ({ result: number === 3 ? 'pass' : 'fail' }) });
      assert.equal(world.writes().length, 2);
    }
    const silent = gitHub([pull(3)], { routes: { [merge]: lost, 'POST issues/3/comments': status(403) } });
-@@ -234,14 +255,34 @@ test('a PR that GitHub merged into another base is named with both bases, and no
-   assert.ok(world.comments[0].body.startsWith(`The sweep stopped at commit ${sha(3)}: ${cause}.\n`), world.comments[0].body);
+@@ -237,14 +258,34 @@ test('a PR that GitHub merged into another base is named with both bases, and no
+   assert.ok(world.comments[0].body.startsWith(`WHAT: The sweep stopped at commit ${sha(3)}: ${cause}.\n`), world.comments[0].body);
  });
  
 -test('a refused merge is a stop at the judged head, whatever its PR has become', async () => {
@@ -256,7 +258,7 @@ index 90f50a4..5c95383 100644
    }
  });
  
-@@ -269,3 +310,98 @@ test('malformed steps and a missing keeper token end act before any request', as
+@@ -272,3 +313,98 @@ test('malformed steps and a missing keeper token end act before any request', as
    await assert.rejects(actOn(world, steps, { KEEPER_TOKEN: undefined }), /token is empty/);
    assert.deepEqual(world.calls, []);
  });
@@ -349,14 +351,14 @@ index 90f50a4..5c95383 100644
 +test('AC5: a conflict gives one comment that is edited in place for a new head, and no update', async () => {
 +  const world = gitHub([pull(3, { ...BEHIND, mergeable: false })]);
 +  assert.equal((await sweep(world)).code, 0);
-+  assert.match(world.comments[0].body, new RegExp(`^The sweep stopped at commit ${sha(3)}: it conflicts with \`main\`\\.\n\n\`say: continue #3\`\n`));
++  assert.match(world.comments[0].body, new RegExp(`^WHAT: The sweep stopped at commit ${sha(3)}: it conflicts with \`main\`\\.\nWHY: .+\nNEXT: Have a session repair it: \`say: continue #3\`\\.\n`));
 +  assert.match((await sweep(world)).log, /#3: skipped, the keeper stopped at this head/);
 +  world.pulls[0].head = { ...world.pulls[0].head, sha: MAIN };
 +  await sweep(world);
 +  assert.deepEqual([written(world), world.comments.length, world.comments[0].body.includes(MAIN)], [['POST issues/3/comments', 'PATCH issues/comments/5'], 1, true]);
 +});
 diff --git a/scripts/groundwork/check.test.mjs b/scripts/groundwork/check.test.mjs
-index 9ada3fa..8692021 100644
+index b17300e..99e9a26 100644
 --- a/scripts/groundwork/check.test.mjs
 +++ b/scripts/groundwork/check.test.mjs
 @@ -160,9 +160,9 @@ test('#395 AC3-AC4: each branch class requires only the check that Gate posts fo

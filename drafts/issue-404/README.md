@@ -1,8 +1,16 @@
-> Older than RESUME.md, which wins (2026-12-26).
+# #404: the sweep merges approved green PRs
 
-# #404 the sweep finishes approved work
+State 2026-12-26T23:09Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #594 and #401. The order of the five is #594, #404, #598, #601, #590.
 
-- State: contract only. **No code.** It waits for four decisions, which stand on top of `contract.md` and in `../RESUME.md`. Handover: `../handover/s5-3.md`.
-- `contract.md`: lanes, what is read again before a write, what is never done, limits. Not reviewed.
-- `probe-clean-update.mjs`: run `node probe-clean-update.mjs <checkout>`. Shows that `findCleanUpdates` stops at a merge of `sync/E` ("its second parent is not on the base branch") and accepts a direct merge of `main`. Run on ff438840 on 2026-12-26: the fault is there. It has no task yet.
-- Base for the code: the live `epic/334` after #393, #559 and #395; `sweep.mjs` stays as #393 leaves it.
+- **Applies on** `epic/334` db512a5 with `issue-399/399-rebuilt.diff` and then #594 on it: tree `794615e2`. After `404-tests.diff` the tree is `138e277c`, after `404-change.diff` `68006b45`. Applied again when saved here, with the same trees. Use `git apply --index`, never `git am`.
+- 391 changed lines in 6 files. Full suite on the last tree: 3,258 of 3,258. Kimi read all five in one round: pass, no findings.
+- These patches replace the ones for the older base 7764cde, which are in commit e7a51ad of this branch.
+
+| File | For |
+|---|---|
+| `404-tests.diff`, `404-change.diff` | the failing tests, then the change |
+| `claim-notes.md` | Touches, what to read again after #396, #399 and #401 |
+| `log-entry.md` | the text for the log, for the PR |
+| `contract.md`, `criteria.md`, `probe-clean-update.mjs` | from before the cut into five tasks, kept as history: `contract.md` asks for decisions that have been taken (D-108 to D-110), `criteria.md` holds the old criteria, and the fault that the probe shows is repaired by #588 |
+
+The spec text for the PR: `issue-408/spec-text-sweep.md` with the corrections in `issue-408/spec-differences.md`.

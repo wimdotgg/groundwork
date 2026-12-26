@@ -39,7 +39,7 @@ index 9205ced..c31c3b8 100644
            GITHUB_TOKEN: ${{ github.token }}
            KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}
 diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
-index 96c66b2..e40d3b2 100644
+index 4d98518..158b5a8 100644
 --- a/scripts/gate/lanes.mjs
 +++ b/scripts/gate/lanes.mjs
 @@ -1,4 +1,4 @@
@@ -48,13 +48,14 @@ index 96c66b2..e40d3b2 100644
  import { createHash } from 'node:crypto';
  import { appendFile as appendFileDefault } from 'node:fs/promises';
  import path from 'node:path';
-@@ -18,14 +18,20 @@ import { TITLES, findOwnComment, inert, readPull, saveComment } from './post.mjs
+@@ -18,15 +18,21 @@ import { TITLES, findOwnComment, inert, readPull, saveComment } from './post.mjs
  import { readOpenPulls, readPullEvidence } from './read-pr.mjs';
  import { pullKind } from './requirements.mjs';
  
 -const LANES = ['merge'];
 +const LANES = ['merge', 'update']; // act keeps this order: an update is chosen as if the merge had happened.
  const MARKER = 'gate-lanes';
+ const STOP_WHY = 'The sweep does not try this commit again, because a session has to remove the cause first.';
  const EPIC_HEAD = 'epic/';
  const LANDING = 'it is a landing, which this lane does not merge yet (#590). With the approval of the owner a session runs';
  const WRAPPER = 'node scripts/agent/token.mjs exec --';
@@ -70,7 +71,7 @@ index 96c66b2..e40d3b2 100644
  const CO_AUTHOR = 'co-authored-by: ';
  const OTHER_LANES = { dependabot: 'a dependency update waits for lane `dependency` (#405)', release: 'a release PR waits for lane `release` (#406)' };
  const COMMANDS = { choose, act };
-@@ -90,19 +96,20 @@ async function gateProblem(context, live) {
+@@ -91,19 +97,20 @@ async function gateProblem(context, live) {
    return isRequired ? null : '`main` requires `Gate` from another App than the keeper';
  }
  
@@ -96,7 +97,7 @@ index 96c66b2..e40d3b2 100644
  }
  
  const LANE_PROBLEMS = {
-@@ -111,15 +118,20 @@ const LANE_PROBLEMS = {
+@@ -112,15 +119,20 @@ const LANE_PROBLEMS = {
      if (state !== 'clean') return `GitHub gives its merge state as ${quote(state)}`;
      return head.ref.startsWith(EPIC_HEAD) ? `${LANDING} \`${WRAPPER} gh pr merge ${number} --auto --squash --subject "<title> (#${number})" --body "<release notes or empty>"\`` : null;
    },
@@ -121,7 +122,7 @@ index 96c66b2..e40d3b2 100644
  }
  
  async function workflowProblem(context, found) {
-@@ -147,7 +159,24 @@ async function prepare(context, found) {
+@@ -148,7 +160,24 @@ async function prepare(context, found) {
    return { live, step: { lane, number: live.number, headSha: live.head.sha, digest: await digestOf(context, live) } };
  }
  
@@ -147,7 +148,7 @@ index 96c66b2..e40d3b2 100644
    const ready = await prepare(context, { live, lane });
    if (ready.reason) return ready;
    // After the digest, so that a change between the two makes act refuse.
-@@ -155,7 +184,7 @@ async function decide(context, { live, lane }) {
+@@ -156,7 +185,7 @@ async function decide(context, { live, lane }) {
    return result === 'pass' ? ready : { reason: `a fresh judgement gives ${quote(result)}: ${quote(failures[0]?.what)}` };
  }
  
@@ -156,7 +157,7 @@ index 96c66b2..e40d3b2 100644
  
  /** Offers a lane to its PRs, oldest first, until one takes it. */
  async function takeLane(context, offers) {
-@@ -180,14 +209,17 @@ async function choose({ appendFile, ...input }) {
+@@ -181,14 +210,17 @@ async function choose({ appendFile, ...input }) {
    }
    const openPulls = (await readOpenPulls(input.client, input.repo)).toSorted(byAge);
    const context = { ...input, gateApp, openPulls };
@@ -176,7 +177,7 @@ index 96c66b2..e40d3b2 100644
    if (steps.length > 0 && context.mode === 'active') await appendFile(context.env.GITHUB_OUTPUT, `steps=${JSON.stringify(steps)}\n`);
    if (context.mode === 'shadow') context.say('Nothing was written, because Gate is in mode `shadow`.');
    return 0;
-@@ -198,11 +230,13 @@ const isStep = (step) => isDeepStrictEqual(Object.keys(step ?? {}).sort(), ['dig
+@@ -199,11 +231,13 @@ const isStep = (step) => isDeepStrictEqual(Object.keys(step ?? {}).sort(), ['dig
  
  function readSteps(text) {
    const steps = JSON.parse(text);
@@ -192,7 +193,7 @@ index 96c66b2..e40d3b2 100644
    const { reason, gateApp } = await readRules(context);
    if (reason) return { reason };
    const now = { ...context, gateApp };
-@@ -235,34 +269,82 @@ async function merge(context, live) {
+@@ -236,36 +270,84 @@ async function merge(context, live) {
    return `merged as ${merged.merge_commit_sha}`;
  }
  
@@ -219,7 +220,9 @@ index 96c66b2..e40d3b2 100644
 +const WRITES = { merge, update };
 +
 +async function stop(context, { number, headSha, cause, code }) {
-   const body = addMarker(`The sweep stopped at commit ${headSha}: ${cause}.\n\n\`say: continue #${number}\``, MARKER);
+   const failure = createFailure({ kind: 'lane-stop', what: `The sweep stopped at commit ${headSha}: ${cause}`, why: STOP_WHY,
+     next: `Have a session repair it: \`say: continue #${number}\``, item: `${context.repoUrl}/pull/${number}` });
+   const body = addMarker(renderFailure(failure), MARKER);
    try {
      const own = await findOwnComment(context, number, MARKER);
      await saveComment({ ...context, client: context.writer }, number, { own, body });
@@ -283,7 +286,7 @@ index 96c66b2..e40d3b2 100644
  }
  
  export async function run(name, { env, appendFile = appendFileDefault, createClient = createClientDefault, wait = waitDefault,
-@@ -276,7 +358,7 @@ export async function run(name, { env, appendFile = appendFileDefault, createCli
+@@ -279,7 +361,7 @@ export async function run(name, { env, appendFile = appendFileDefault, createCli
      return 0;
    }
    const root = repoRoot(import.meta.url), config = await loadConfig({ root });

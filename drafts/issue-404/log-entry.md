@@ -1,0 +1,3 @@
+## Log entry
+
+#404 (S5-3), PR #<PR>, squash `<SHA>`. The sweep can merge the oldest approved green PR to `main` that no session armed, at most one in a run. The job `act` alone holds the keeper key; it reads every fact again and writes only when nothing changed since the choice. Each merge is read back. A write that is refused, lost or read back wrong ends the run red, with one comment on the PR in WHAT, WHY and NEXT, and the sweep leaves that head alone. `gh pr merge N --auto --squash` stays the command of a session. Known limit: GitHub takes no expected base with a merge, so a PR retargeted in that moment is only noticed afterwards. The lane is off; #408 drills it and #389 switches it on.
