@@ -287,7 +287,7 @@ export async function collect(ctx) {
   const pairFacts = pair ? await loadPair(ctx, pair, pr, params) : null;
   const issue = pair ? null : await loadClosedIssue(ctx, closingRefs);
   const epicNumber = issue?.ancestors.some((ancestor) => ancestor.type === 'Epic')
-    ? await findNearestEpic(ctx.client, ctx.repo, issue) : null;
+    ? await findNearestEpic(ctx.client, ctx.repo, issue, ctx.config) : null;
   const expectedBase = epicNumber === null ? null : (await resolveBase(ctx.client, ctx.repo, epicNumber)).name;
   const hasNoIssue = hasLabel(labels, NO_ISSUE_LABEL);
   const commitFacts = isDependabotAuthor(author, ctx.config)

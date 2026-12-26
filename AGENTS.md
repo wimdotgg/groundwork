@@ -93,6 +93,13 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
 - Spike output is `docs/decisions/<N>-<slug>.md`, title `docs(spike): ...`; after merge append a dated line to the epic's `## Decisions`.
 - Read `GLOSSARY.md` (domain terms, created on first use) and `docs/decisions/` when present; say nothing when absent. A non-spike decision that is hard to reverse, surprising without context and a real trade-off gets a short record `docs/decisions/<N>-<slug>.md` (3, 4.1).
 
+## Adoption
+
+- Look is read-only and rerunnable. On is the only adopted state. Install and On are not available yet: say so. Adoption never permits using the owner login.
+- An adoption baseline records existing issues. Each stays unchanged until explicitly picked up; never convert in bulk. The native issue type wins; `issueTypeLabels` labels are only the fallback.
+- A picked-up issue without an Epic ancestor is standalone, its parent link unchanged. Required headings wrap its original text, never replace it.
+- Every colliding path and existing PR gets its own additive decision: keep, merge or add-beside. Existing CI and project files stay. Never bulk-delete or rename labels, rulesets or workflows. Link an open PR that Look lists on its existing branch, to trusted issues only.
+
 ## Labels (5)
 
 - Owner only: `accepted`, `priority:*`, `size-exception`, `no-issue`, `integrity-exception`. Never apply them; `protected-labels` strips them and the gates ignore them.

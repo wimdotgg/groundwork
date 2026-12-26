@@ -526,3 +526,42 @@ test('main --close: the plain report names the failing sub-issue', async () => {
   const { out } = await runMain([String(EPIC), '--close'], closeRoutes([task(1)], []));
   assert.match(out[0], /^Epic close #500: fail \(2\)\n- open-sub-issue: #1 is still open\n- no-acceptance-comment: /);
 });
+
+const labelConfig = { ...config, issueTypeLabels: Object.fromEntries(['Epic', 'Feature', 'Bug', 'Chore', 'Spike'].map((type) => [`type:${type.toLowerCase()}`, type])) };
+const relabel = (data) => (Array.isArray(data) ? data.map(relabel) : withLabel(data));
+const withLabel = (data) => (data?.type ? { ...data, type: null, labels: [{ name: `type:${data.type.name.toLowerCase()}` }] } : data);
+const labelled = (routes) => Object.fromEntries(Object.entries(routes).map(([route, response]) => [route, { ...response, data: relabel(response.data) }]));
+const runWith = (run, routes, used) => run({ client: createFixtureClient(routes), repo: REPO, config: used, hotspots: [], template }, { epic: EPIC });
+const nested = () => ({ ...planRoutes([task(1)]), [subIssuesRoute(EPIC)]: ok([issueFor(task(1), { sub_issues_summary: { total: 1 } })]),
+  [subIssuesRoute(1)]: ok([issueFor(task(2, { parent: 1, level: 3 }))]), [blockedByRoute(2)]: ok([]) });
+const EQUIVALENTS = [
+  ['pass', planLint, () => planRoutes(healthyPlan()), []],
+  ['cycle', planLint, () => planRoutes([task(1, { blockedBy: [2] }), task(2, { blockedBy: [1] })]), ['cycle']],
+  ['depth', planLint, nested, ['depth']],
+  ['missing AC', planLint, () => planRoutes([task(1, { type: 'Bug', ac: '' }), task(2, { type: 'Spike', ac: '', blockedBy: [1] })]), ['missing-ac']],
+  ['missing link', planLint, () => planRoutes([task(1, { touches: 'a.mjs' }), task(2, { touches: 'a.mjs' }), task(3, { blockedBy: [1, 2] })]), ['touches-overlap']],
+  ['--close with a Spike', closeLint, () => closeRoutes(closeNodes(), [acceptanceComment()]), ['spike-without-decision', 'not-planned-without-reason']],
+];
+
+for (const [name, run, routes, expected] of EQUIVALENTS) {
+  test(`#413 AC2: label-mapped types give the native result for ${name}`, async () => {
+    const native = await runWith(run, routes(), config);
+    assert.deepEqual(codes(native.failures), expected);
+    assert.deepEqual(await runWith(run, routes(), labelConfig), native);
+    assert.deepEqual(await runWith(run, labelled(routes()), labelConfig), native);
+  });
+}
+
+test('#413 AC2: conflicting labels fail a task or refuse the root; a foreign native type reads as a Feature', async () => {
+  const routes = { ...labelled(planRoutes(healthyPlan())), [COMMENTS]: ok([]) };
+  routes[subIssuesRoute(EPIC)].data[0].labels.push({ name: 'type:bug' });
+  for (const run of [planLint, closeLint]) {
+    const conflicts = (await runWith(run, routes, labelConfig)).failures.filter((failure) => failure.code === 'type-conflict');
+    assert.deepEqual(conflicts.map((failure) => failure.task), [1]);
+    assert.match(conflicts[0].message, /issue #1 has type labels type:feature, type:bug; .+keep exactly one/);
+  }
+  assert.deepEqual((await runWith(planLint, planRoutes([task(1, { type: 'Task' }), task(2, { blockedBy: [1] })]), labelConfig)).failures, []);
+  const root = (...names) => runWith(planLint, { [issueRoute(EPIC)]: ok({ number: EPIC, labels: names.map((name) => ({ name })) }) }, labelConfig);
+  await assert.rejects(root('type:epic', 'type:bug'), /^Error: #500 is not an epic: issue #500 has type labels type:epic, type:bug; /);
+  await assert.rejects(root('type:feature'), /^Error: #500 is not an epic$/);
+});

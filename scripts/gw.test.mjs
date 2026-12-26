@@ -181,3 +181,15 @@ test('start create and reuse use the expected child commands and environment', a
   assert.deepEqual(result.calls[0].slice(-5), ['check-issue', '--issue', '5', '--type', 'Feature']);
   assert.equal(result.out, `${claimCommand(5)}\n`);
 });
+
+test('#413: check-issue compares --type with a label-mapped type and refuses a conflict', async () => {
+  const used = { ...config, issueTypeLabels: { 'type:feature': 'Feature', 'type:chore': 'Chore' } };
+  const routes = issueRoutes();
+  const check = (type, ...names) => {
+    Object.assign(routes[`GET ${BASE}/issues/5`].data, { type: null, labels: ['size:S', ...names].map((name) => ({ name })) });
+    return checkIssue({ client: createFixtureClient(routes), repo, config: used, number: 5, type, now: NOW });
+  };
+  assert.equal(await check('Feature', 'type:feature'), null);
+  assert.match(await check('Feature', 'type:chore'), /^#5 is Chore, not Feature; /);
+  assert.match(await check(undefined, 'type:feature', 'type:chore'), /^#5: issue #5 has type labels type:feature, type:chore; /);
+});
