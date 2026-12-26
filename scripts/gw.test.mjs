@@ -228,3 +228,18 @@ test('#414 AC7: check-issue names the pick-up step for a baselined issue, before
   const client = createFixtureClient(issueRoutes({ baselined: true, type: 'Task' }));
   assert.match(await checkIssue({ client, repo, config: used, number: 5, type: 'Feature', now: NOW }), /^#5 is in the adoption baseline.*pick-up --issue 5/);
 });
+
+test('#566 AC3: gw pick-up wraps itself without a token and previews with one, with the criteria check of gw', async () => {
+  const wrapped = await invoke(['pick-up', '--issue', '5'], { code: 0, stdout: 'preview\n', stderr: '' }, { env: {} });
+  assert.deepEqual([wrapped.code, wrapped.out, wrapped.calls[0].slice(1, 3), wrapped.calls[0].slice(-3)], [0, 'preview\n', ['exec', '--'], ['pick-up', '--issue', '5']]);
+  const routes = issueRoutes({ baselined: true });
+  routes[`GET ${BASE}/issues/5`].data.body = 'old text';
+  const argv = ['pick-up', '--issue', '5', '--sections', await bodyFile('Feature', 'works correctly')];
+  const inside = await invoke(argv, undefined, { env: { GH_TOKEN: 'a-test-token' }, client: createFixtureClient(routes), repo, config });
+  assert.deepEqual([inside.code, inside.calls], [0, []], inside.err);
+  assert.match(inside.out, /AC1 is not observable/);
+  for (const argv of [['pick-up'], ['pick-up', '--issue', 'x'], ['pick-up', '--issue', '5', '--write'], ['pick-up', '--issue', '5', '--size', 'L']]) {
+    const refused = await invoke(argv, undefined, { env: {} });
+    assert.deepEqual([refused.code, refused.calls], [1, []], argv.join(' '));
+  }
+});
