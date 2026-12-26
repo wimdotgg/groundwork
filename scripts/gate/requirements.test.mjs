@@ -86,6 +86,25 @@ test('a PR into an epic branch may change a plan file only as plan/E or sync/E o
   for (const files of [undefined, [{}]]) assert.partialDeepStrictEqual(base({ files }).failures[0], { kind: 'base-unread', next: RERUN_STEP });
 });
 
+test('#571 AC7: a task PR into main changes no plan file; a landing carries one, and the README is none', () => {
+  const into = (headRef, files) => base({ kind: 'main', pr: { number: 7, headRef, baseRef: 'main' }, files });
+  for (const changed of [file('docs/plans/3.md'), file('notes.md', 'docs/plans/3.md')]) {
+    const [failure, ...rest] = into('issue/5', [changed]).failures;
+    assert.deepEqual([rest, failure.kind], [[], 'base-plan']);
+    assert.match(failure.next, /Restore that file as `main` has it .* through `plan\/3`/);
+    assert.equal(into('epic/3', [changed]).conclusion, 'pass');
+  }
+  assert.equal(into('issue/5', [file('docs/plans/README.md')]).conclusion, 'pass');
+  // The exact revert of a landing removes its plan file. A child removes none.
+  const withStatus = (status, previousFilename = null) => [{ ...file('docs/plans/3.md', previousFilename), status }];
+  assert.equal(into('issue/5', withStatus('removed')).conclusion, 'pass');
+  for (const changed of [withStatus('added'), withStatus('modified'), withStatus('renamed', 'notes.md'), [{ ...file('notes.md', 'docs/plans/3.md'), status: 'renamed' }]]) {
+    assert.deepEqual(into('issue/5', changed).failures.map(({ kind }) => kind), ['base-plan'], JSON.stringify(changed));
+  }
+  assert.equal(base({ files: withStatus('removed') }).failures[0].kind, 'base-plan');
+  assert.equal(into('issue/5', undefined).failures[0].kind, 'base-unread');
+});
+
 const needed = (change = {}, settings = config) => neededApprovals({
   kind: 'main', pair: null, landing: null, files: [file('src/a.js')], changedFiles: 1, commitAuthors: [agent], updateType: undefined, codeowners, ...change,
 }, settings);
