@@ -4,7 +4,7 @@ import { chmod, lstat, mkdir, open, readdir, readFile, rm, writeFile } from 'nod
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { CONFIG_DIR, loadConfig, repoRoot } from './lib/config.mjs';
-import { GitHubError, createClient } from './lib/github.mjs';
+import { GitHubError, apiPath, createClient, currentRepo, repoFromEnv } from './lib/github.mjs';
 
 /** @typedef {import('./lib/github.mjs').GitHubClient} GitHubClient */
 /** @typedef {{ path: string, mode: string, sha: string }} TreeBlob */
@@ -28,6 +28,7 @@ export const KIT_PATHS = [
   'scripts/human/',
   'scripts/admin/',
   'scripts/ci/',
+  'scripts/gate/',
   'scripts/lib/',
   'scripts/gw.mjs',
   'scripts/gw.test.mjs',
@@ -59,6 +60,9 @@ const TAG_PATTERN = /^v(\d+)\.(\d+)\.(\d+)$/;
 const BRANCH_PATTERN = /^issue\/\d+$/;
 const KIT_VERSION_PATH = `${CONFIG_DIR}/kit-version.txt`;
 const CONFIG_PATH = `${CONFIG_DIR}/config.json`;
+const KEPT_FILES_PATH = `${CONFIG_DIR}/kept-files.json`;
+const KEPT_FILES_SCHEMA = 1;
+const NEVER_KEPT_PATHS = [KIT_VERSION_PATH, CONFIG_PATH, KEPT_FILES_PATH];
 const REGULAR_MODE = '100644';
 const EXECUTABLE_MODE = '100755';
 const USAGE = 'usage: kit-update.mjs <vX.Y.Z> [--json]';
@@ -234,6 +238,66 @@ async function readTree({ client, control, root, commitSha }) {
 async function readBlob(client, control, entry) {
   const { data } = await client.request('GET', controlPath(control, `git/blobs/${entry.sha}`));
   return Buffer.from(data.content, 'base64');
+}
+
+/** `gh` names the repository of the current directory, so elsewhere it would answer with another project's list. */
+async function projectRepository({ root, env }) {
+  if (env.GITHUB_REPOSITORY) return repoFromEnv(env);
+  const fromRoot = path.relative(root, process.cwd());
+  if (fromRoot.split(path.sep)[0] === '..' || path.isAbsolute(fromRoot)) throw new KitUpdateRefusal(`run it from inside ${root}`);
+  return currentRepo(env);
+}
+
+function decodeKeptFiles(data) {
+  if (data?.type !== 'file' || data.encoding !== 'base64') throw new Error('it is not a readable file');
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(data.content, 'base64'));
+  const { schemaVersion, kept } = JSON.parse(text) ?? {};
+  if (schemaVersion !== KEPT_FILES_SCHEMA || !Array.isArray(kept)) throw new Error(`it needs schemaVersion ${KEPT_FILES_SCHEMA} and a kept array`);
+  return kept;
+}
+
+const isPlainPath = (filePath) =>
+  typeof filePath === 'string' && !/[\\:]/.test(filePath) && filePath.split('/').every((segment) => !['', '.', '..'].includes(segment));
+
+// Two spellings that differ only in case are one file on Windows and macOS, so either one keeps it.
+const pathKey = (filePath) => filePath.toLowerCase();
+
+/** GitHub also answers 404 to a token that may not see the repository, and then a list could exist. */
+async function requireNoList({ client, repoRef, root }) {
+  if ((await inspectLocal(root, KEPT_FILES_PATH)).state !== 'missing') {
+    throw new KitUpdateRefusal(`${KEPT_FILES_PATH} is on this branch but not on the default branch; merge it there first, then rerun`);
+  }
+  const { status } = await client.request('GET', apiPath('/repos/{owner}/{repo}', repoRef), { okStatuses: [404] });
+  if (status !== 404) return;
+  throw new KitUpdateRefusal(`cannot read ${repoRef.owner}/${repoRef.repo} with this token, so ${KEPT_FILES_PATH} may exist; give it access, then rerun`);
+}
+
+/**
+ * Reads the default branch, so that a pull request cannot un-keep a file before the owner merged it.
+ * @returns {Promise<Set<string>>} the path keys of the files that the project keeps; empty without a list
+ */
+async function readKeptPaths({ client, repoRef, root }) {
+  const { status, data } = await client.request('GET', apiPath(`/repos/{owner}/{repo}/contents/${KEPT_FILES_PATH}`, repoRef), { okStatuses: [404] });
+  if (status === 404) {
+    await requireNoList({ client, repoRef, root });
+    return new Set();
+  }
+  let kept;
+  try {
+    kept = decodeKeptFiles(data);
+  } catch (error) {
+    throw new KitUpdateRefusal(`${KEPT_FILES_PATH} on the default branch cannot be used: ${error.message}`, { cause: error });
+  }
+  const invalid = kept.filter((filePath) => !isPlainPath(filePath) || NEVER_KEPT_PATHS.includes(pathKey(filePath)));
+  if (invalid.length === 0) return new Set(kept.map(pathKey));
+  throw new KitUpdateRefusal(`${KEPT_FILES_PATH} on the default branch names what a project cannot keep: ${JSON.stringify(invalid)}`);
+}
+
+/** Takes the kept files out of a finished plan, before the audit, and returns those that the update would have touched. */
+function dropKept(keptPaths, { writes, removals, skipped }) {
+  const kept = [...new Set([...writes.keys(), ...removals, ...skipped])].filter((filePath) => keptPaths.has(pathKey(filePath))).sort();
+  for (const filePath of kept) writes.delete(filePath);
+  return { kept, dueRemovals: removals.filter((filePath) => !kept.includes(filePath)) };
 }
 
 /**
@@ -422,8 +486,15 @@ function auditRemoval(audit, file) {
   }
 }
 
-/** Sorts the plan's paths before anything is written, and throws every conflict at once. */
-async function auditPlan({ root, git, writes, removals, trees }) {
+const NO_TREES = { baselines: new Map(), newTree: new Map() };
+
+/**
+ * Sorts the plan's paths before anything is written, and throws every conflict at once. The working tree must be clean.
+ * Without `trees` no local file counts as kit content: a tracked file is overwritten, an untracked one is a conflict.
+ * @param {{ root: string, git: (args: string[]) => Promise<string>, writes: Map<string, FileWrite>,
+ *   removals: string[], trees?: object }} options
+ */
+export async function auditPlan({ root, git, writes, removals, trees = NO_TREES }) {
   const files = await describePaths({ root, git, filePaths: [...writes.keys(), ...removals], trees });
   const audit = { conflicts: [], notices: [], untrackedRemovals: [], trackedRemovals: [], restorePoints: [], createdPaths: [], createdTargets: [] };
   for (const file of files.slice(0, writes.size)) auditWrite(audit, file);
@@ -481,14 +552,18 @@ async function deleteUntracked({ root, removals }) {
   return outcome;
 }
 
-async function commitPlan({ root, git, publish, plan, tag }) {
+/**
+ * Writes, stages and commits an audited plan (`{ writes, ...audit }`); any failure puts the tree back and rejects.
+ * The rollback is a hard reset, so the tree must have been clean at the audit.
+ */
+export async function commitPlan({ root, git, publish, plan, message }) {
   // Rollback resets to this commit, not `HEAD`: `publish` can fail after its commit landed.
   const head = (await git(['rev-parse', 'HEAD'])).trim();
   try {
     await applyPlan({ root, ...plan });
     // --force: a plan path the project gitignores would otherwise make `add` fail.
     await git([LITERAL_PATHS, 'add', '-A', '--force', '--', ...plan.writes.keys(), ...plan.trackedRemovals]);
-    await publish(['git', 'commit', '-m', `chore(kit): update to ${tag}`]);
+    await publish(['git', 'commit', '-m', message]);
   } catch (error) {
     throw await rollBack({ root, git, plan: { ...plan, head }, error });
   }
@@ -519,13 +594,15 @@ async function readBaselines({ client, control, oldTree, pinTarget }) {
 
 /**
  * @param {{ root: string, tag: string, client: GitHubClient,
- *   git: (args: string[]) => Promise<string>, publish: (args: string[]) => Promise<string> }} options
- *   `git` runs read-only commands and `add`; `publish` runs the commit and push under `token.mjs exec`.
- * @returns {Promise<{ ok: true, tag: string, changed: string[], skipped: string[], notices?: string[] }>}
- *   `notices` is absent when the project is already on the tag
+ *   git: (args: string[]) => Promise<string>, publish: (args: string[]) => Promise<string>,
+ *   repository?: () => Promise<{ owner: string, repo: string }> }} options
+ *   `git` runs read-only commands and `add`; `publish` runs the commit and push under `token.mjs exec`;
+ *   `repository` names the project on GitHub.
+ * @returns {Promise<{ ok: true, tag: string, changed: string[], skipped: string[], notices?: string[], kept?: string[] }>}
+ *   `notices` is absent when the project is already on the tag; `kept` holds the skipped files on the project's list, if any
  * @throws {KitUpdateRefusal} before any write
  */
-export async function run({ root, tag, client, git, publish }) {
+export async function run({ root, tag, client, git, publish, repository = () => projectRepository({ root, env: process.env }) }) {
   if (parseTag(tag) === null) throw new KitUpdateRefusal(`${tag ?? '(none)'} is not a vX.Y.Z tag; ${USAGE}`);
   await requireRegularStateFiles(root);
   const { org, controlRepo } = await loadConfig({ root });
@@ -538,6 +615,7 @@ export async function run({ root, tag, client, git, publish }) {
     return { ok: true, tag, changed: [], skipped: [] };
   }
 
+  const keptPaths = await readKeptPaths({ client, repoRef: await repository(), root });
   const [tagSha, currentTagSha] = await Promise.all([tag, currentTag].map((name) => resolveTagCommit(client, control, name)));
   const [newTree, oldTree] = await Promise.all([tagSha, currentTagSha].map((commitSha) => readTree({ client, control, root, commitSha })));
   const { writes, removals, skipped } = await planFileWrites({ client, control, root, oldTree, newTree });
@@ -546,16 +624,17 @@ export async function run({ root, tag, client, git, publish }) {
   const pinTarget = { org, controlRepo, tag, tagSha };
   await planCiWorkflow({ client, control, root, newTree, writes, pinTarget });
   await planPinRewrites({ root, writes, removals, pinTarget });
+  const { kept, dueRemovals } = dropKept(keptPaths, { writes, removals, skipped });
   writes.set(KIT_VERSION_PATH, { content: Buffer.from(`${tag}\n`), executable: false });
 
   const baselines = await readBaselines({ client, control, oldTree, pinTarget: { ...pinTarget, tag: currentTag, tagSha: currentTagSha } });
-  const audit = await auditPlan({ root, git, writes, removals, trees: { baselines, newTree } });
-  await commitPlan({ root, git, publish, plan: { writes, ...audit }, tag });
+  const audit = await auditPlan({ root, git, writes, removals: dueRemovals, trees: { baselines, newTree } });
+  await commitPlan({ root, git, publish, plan: { writes, ...audit }, message: `chore(kit): update to ${tag}` });
   const removed = await deleteUntracked({ root, removals: audit.untrackedRemovals });
   const notices = [...config.notices, ...audit.notices, ...removed.notices].sort();
   await pushUpdate({ publish, branch, notices });
   const changed = [...writes.keys(), ...audit.trackedRemovals, ...removed.deleted].sort();
-  return { ok: true, tag, changed, skipped: skipped.sort(), notices };
+  return { ok: true, tag, changed, skipped: [...new Set([...skipped, ...kept])].sort(), notices, ...(kept.length > 0 && { kept }) };
 }
 
 function report({ json, result }) {
@@ -563,7 +642,8 @@ function report({ json, result }) {
   else if (!result.ok) console.error(result.reason);
   else if (result.changed.length === 0) console.log(`already on ${result.tag}`);
   else {
-    const skippedLines = result.skipped.map((file) => `\n  skipped ${file}: the project changed it; compare it with ${result.tag}`).join('');
+    const reason = (file) => (result.kept?.includes(file) ? 'the project keeps its own' : 'the project changed it');
+    const skippedLines = result.skipped.map((file) => `\n  skipped ${file}: ${reason(file)}; compare it with ${result.tag}`).join('');
     const noticeLines = result.notices.map((notice) => `\n  ${notice}`).join('');
     console.log(`updated to ${result.tag}: ${result.changed.length} changed, ${result.skipped.length} skipped${skippedLines}${noticeLines}`);
   }
@@ -581,6 +661,7 @@ export async function main({ argv, env, scriptUrl = import.meta.url }) {
       client: createClient({ env }),
       git: (args) => inRoot('git', args),
       publish: (args) => inRoot(process.execPath, [path.join(root, 'scripts/agent/token.mjs'), 'exec', '--', ...args]),
+      repository: () => projectRepository({ root, env }),
     });
     report({ json, result });
     return 0;

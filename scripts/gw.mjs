@@ -4,13 +4,16 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { IssueTypeError, REQUIRED_HEADINGS, STANDALONE_TYPES, TITLE_TYPES, loadIssueFacts, normalizeIssueBody,
   parseConventionalTitle, resolveIssueType, validateIssueSyntax } from './lib/issue-model.mjs';
+import { adoptionStateOf, baselineRefusal, loadAdoption } from './lib/adoption.mjs';
 import { parseSections, templatePlaceholders } from './lib/markdown.mjs';
-import { apiPath, createClient, currentRepo, repoFromEnv } from './lib/github.mjs';
+import { GitHubError, apiPath, createClient, currentRepo, repoFromEnv } from './lib/github.mjs';
 import { loadConfig, repoRoot } from './lib/config.mjs';
 import { unmetReadiness } from './agent/next.mjs';
+import { collectStatus, formatStatus, outageOf, unreachableStatus } from './human/status.mjs';
 import './agent/token.mjs';
 
-const USAGE = 'usage: gw.mjs start (--issue N [--type T] | --type T --size S|M --title TITLE --body-file PATH)';
+const USAGE = 'usage: gw.mjs start (--issue N [--type T] | --type T --size S|M --title TITLE --body-file PATH) | status [--json]';
+const STATUS_USAGE = 'usage: gw.mjs status [--json]';
 const CHECK_USAGE = 'usage: gw.mjs check-issue --issue N [--type T]';
 const SETUP = 'see docs/setup.md';
 const ISSUE_URL = /https:\/\/github\.com\/\S+\/issues\/(\d+)/;
@@ -87,7 +90,7 @@ export function processOptions({ root, env }) {
 
 function runProcess(args, context) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, args, processOptions(context));
+    const child = spawn(context.command ?? process.execPath, args, processOptions(context));
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
@@ -114,11 +117,14 @@ async function refusalReason({ client, repo, config, number, type, now = new Dat
   if (issue.pull_request) return `#${number} is a pull request; choose an issue instead`;
   const suffix = `/repos/${repo.owner}/${repo.repo}`.toLowerCase();
   if (!String(issue.repository_url ?? '').toLowerCase().endsWith(suffix)) return `#${number} is in another repository; choose an issue in ${repo.owner}/${repo.repo}`;
+  const adoption = await loadAdoption(client, repo);
+  // Ahead of the type, whose repair would edit an issue that has to stay untouched.
+  if (adoptionStateOf(adoption, issue) === 'baselined') return baselineRefusal(number);
   const actual = resolveIssueType(issue, config);
   if (type && actual !== type) return `#${number} is ${actual ?? 'untyped'}, not ${type}; omit --type or choose another issue`;
-  const facts = await loadIssueFacts(client, target, { config });
+  const facts = await loadIssueFacts(client, target, { config, adoption });
   const unmet = unmetReadiness(facts, { config, now });
-  return unmet ? `#${number} is not ready (${unmet.code}): ${unmet.reason}; resolve it or choose another issue` : null;
+  return unmet ? `#${number} is not ready (${unmet.code}): ${unmet.reason.replace(/\.$/, '')}; resolve it or choose another issue` : null;
 }
 
 async function checkMain(values, context) {
@@ -191,11 +197,49 @@ async function start(argv, context) {
   return argv[0] === 'check-issue' ? checkMain(values, context) : startReuse(values, context);
 }
 
+async function localBranches(context) {
+  const args = ['for-each-ref', '--format=%(refname:lstrip=2) %(committerdate:iso-strict)', 'refs/heads/issue/'];
+  const result = await runProcess(args, { ...context, command: 'git' });
+  if (result.code !== 0) throw new Error(`cannot list the local issue branches: ${firstLine(result.stderr)}`);
+  return result.stdout.split(/\r?\n/).filter(Boolean).map((line) => line.split(' ')).map(([name, committedAt]) => ({ name, committedAt }));
+}
+
+async function readStatus(context, local) {
+  try {
+    const client = context.client ?? createClient({ env: context.env });
+    const repoRef = context.repo ?? await currentRepo(context.env);
+    const config = context.config ?? await loadConfig({ root: context.root });
+    return await collectStatus({ client, repoRef, config, root: context.root, ...local });
+  } catch (error) {
+    if (!(error instanceof GitHubError)) throw error;
+    return unreachableStatus({ reason: error.message, ...local });
+  }
+}
+
+async function status(argv, context) {
+  if (argv.slice(1).some((arg) => arg !== '--json')) return refuse(context, STATUS_USAGE);
+  const local = { now: context.now ?? new Date(), listLocalBranches: context.listLocalBranches ?? (() => localBranches(context)) };
+  const print = (report) => {
+    context.writeOut(`${redact(formatStatus(report, { json: argv.includes('--json') }), context.env)}\n`);
+    return outageOf(report) ? 1 : 0;
+  };
+  if (context.env.GH_TOKEN) return print(await readStatus(context, local));
+  const command = [process.execPath, path.join(context.root, 'scripts/gw.mjs'), ...argv];
+  const result = await context.runWrapped([path.join(context.root, 'scripts/agent/token.mjs'), 'exec', '--', ...command]);
+  if (result.stdout.trim() !== '') {
+    context.writeOut(redact(result.stdout, context.env));
+    return result.code;
+  }
+  const reason = firstLine(redact(result.stderr, context.env)) || `status exited ${result.code} without output`;
+  return print(await unreachableStatus({ reason: `${reason}${setupHint(reason)}`, ...local }));
+}
+
 export async function main(options) {
   const { argv, env = process.env, root = repoRoot(import.meta.url) } = options;
   const context = { ...options, env, root, runWrapped: options.runWrapped ?? ((args) => runProcess(args, { env, root })),
     writeOut: options.stdout ?? ((text) => process.stdout.write(text)), writeErr: options.stderr ?? ((text) => process.stderr.write(text)) };
   if (['start', 'check-issue'].includes(argv[0])) return start(argv, context);
+  if (argv[0] === 'status') return status(argv, context);
   return refuse(context, USAGE);
 }
 

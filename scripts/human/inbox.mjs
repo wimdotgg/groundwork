@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.mjs';
 import { loadConfig, repoRoot } from '../lib/config.mjs';
-import { IssueTypeError, deriveStatus, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
+import { IssueTypeError, deriveStatus, epicPlanOf, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
 import { parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
 import { isTrustedAuthor, normalizeLabel, sameLogin, untrustedBlock, validLabels } from '../lib/trust.mjs';
 import '../agent/token.mjs'; // exits on an unsupported Node before the script runs
@@ -30,7 +30,7 @@ const hasLabel = (labels, name) => labels.some((label) => normalizeLabel(label) 
 const sameRepository = (fullName, { owner, repo }) => String(fullName ?? '').toLowerCase() === `${owner}/${repo}`.toLowerCase();
 
 // Titles come from whoever opened the item: an untrusted author's text is fenced, never shown as plain text.
-function itemFor(item, { kind, config }) {
+export function itemFor(item, { kind, config }) {
   const heading = `#${item.number} ${String(item.title).replace(/\s+/g, ' ')}`;
   const login = item.user?.login ?? '';
   const title = isTrustedAuthor({ login, kind }, config) ? heading : untrustedBlock(heading, login);
@@ -81,6 +81,12 @@ function epicCandidates(issue, config) {
 async function proposedEpics({ openIssues, client, repoRef, config }) {
   const items = [];
   for (const { epic, conflict } of (await openIssues()).flatMap((issue) => epicCandidates(issue, config))) {
+    const plan = conflict ? null : await epicPlanOf(client, repoRef, epic.number, { config });
+    if (plan) {
+      const detail = plan.next ?? plan.reviewStep;
+      if (detail) items.push({ ...itemFor(epic, { kind: 'issue', config }), detail });
+      continue;
+    }
     const timeline = await client.paginate(apiPath(`${REPO_PATH}/issues/{number}/timeline`, { ...repoRef, number: epic.number }));
     if (conflict || !hasLabel(validLabels({ labels: labelNames(epic), timeline }, config), 'accepted')) items.push({ ...itemFor(epic, { kind: 'issue', config }), ...conflict });
   }
@@ -148,17 +154,17 @@ async function alertIssues({ openIssues, config }) {
   return alerts.map((issue) => itemFor(issue, { kind: 'issue', config }));
 }
 
-async function orphanDetail(number, { client, repoRef, config }) {
+async function orphanDetail(number, { client, repoRef, config, now }) {
   try {
     const facts = await loadIssueFacts(client, { ...repoRef, number }, { config });
-    return deriveStatus(facts, { config, now: new Date() }).status === 'orphaned' ? `delete branch issue/${number}` : null;
+    return deriveStatus(facts, { config, now }).status === 'orphaned' ? `delete branch issue/${number}` : null;
   } catch (error) {
     if (!(error instanceof IssueTypeError)) throw error;
     return error.message;
   }
 }
 
-async function orphanedClaims({ openIssues, openPulls, client, repoRef, config }) {
+async function orphanedClaims({ openIssues, openPulls, client, repoRef, config, now }) {
   const refs = await client.paginate(apiPath(`${REPO_PATH}/git/matching-refs/heads/issue/`, repoRef));
   const issuesByNumber = new Map((await openIssues()).map((issue) => [issue.number, issue]));
   const withOpenPull = new Set((await openPulls())
@@ -168,7 +174,7 @@ async function orphanedClaims({ openIssues, openPulls, client, repoRef, config }
     .filter((number) => issuesByNumber.has(number) && !withOpenPull.has(`issue/${number}`));
   const items = [];
   for (const number of claimed) {
-    const detail = await orphanDetail(number, { client, repoRef, config });
+    const detail = await orphanDetail(number, { client, repoRef, config, now });
     if (detail) items.push({ ...itemFor(issuesByNumber.get(number), { kind: 'issue', config }), detail });
   }
   return items;
@@ -221,7 +227,7 @@ const SECTIONS = [
   { key: 'untrusted-reports', heading: 'Untrusted reports to triage', load: untrustedReports },
 ];
 
-function memoize(load) {
+export function memoize(load) {
   let pending = null;
   return () => {
     pending ??= load();
@@ -239,19 +245,23 @@ async function loadSection({ key, heading, load }, context) {
   }
 }
 
+const listOpen = ({ client, repoRef }, resource) => client.paginate(apiPath(`${REPO_PATH}/${resource}`, repoRef), { query: { state: 'open' } });
+export const openIssueReader = (source) => memoize(async () => (await listOpen(source, 'issues')).filter((issue) => !issue.pull_request));
+
 /**
  * Each section loads on its own: a read the token cannot make marks that section unreadable and never drops it.
- * @param {{ client: import('../lib/github.mjs').GitHubClient, repoRef: { owner: string, repo: string }, config: object, root: string }} context
+ * @param {{ client: import('../lib/github.mjs').GitHubClient, repoRef: { owner: string, repo: string }, config: object, root: string,
+ *   now?: Date, openIssues?: () => Promise<object[]> }} context `openIssues` shares one read of the open issues with the caller
  * @returns {Promise<Section[]>}
  */
-export async function collectInbox({ client, repoRef, config, root }) {
-  const listOpen = (resource) => client.paginate(apiPath(`${REPO_PATH}/${resource}`, repoRef), { query: { state: 'open' } });
-  const openIssues = memoize(async () => (await listOpen('issues')).filter((issue) => !issue.pull_request));
-  const openPulls = memoize(() => listOpen('pulls'));
-  const context = { client, repoRef, config, root, openIssues, openPulls };
-  const sections = [];
-  for (const section of SECTIONS) sections.push(await loadSection(section, context));
-  return sections;
+export async function collectInbox({ client, repoRef, config, root, now = new Date(), openIssues = openIssueReader({ client, repoRef }) }) {
+  const openPulls = memoize(() => listOpen({ client, repoRef }, 'pulls'));
+  const context = { client, repoRef, config, root, now, openIssues, openPulls };
+  // Waits for every section, so that the reported failure does not depend on which request ended first.
+  const loads = await Promise.allSettled(SECTIONS.map((section) => loadSection(section, context)));
+  const failure = loads.find(({ status }) => status === 'rejected');
+  if (failure) throw failure.reason;
+  return loads.map(({ value }) => value);
 }
 
 const isEmpty = (sections) => sections.every((section) => section.items.length === 0 && !section.unreadable);

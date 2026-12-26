@@ -20,6 +20,8 @@ const NAMED_RUN = /\bgh\s+workflow\s+run\s+["']?([\w.-]+\.ya?ml)(?![\w.-])/gi;
 const DISPATCH = /\bgh\b[\s\S]{0,100}?\bworkflow\s+run\b|\/dispatches\b|(?:repository|workflow)-dispatch|create\w*Dispatch/i;
 // Events that a push or a merge sets off in turn.
 const AFTER_PUSH = /\b(?:workflow_run|page_build|status|check_suite|check_run|deployment(?:_status)?|merge_group)\b/;
+const PERMISSIONS = /^["']?permissions["']?\s*:/m;
+const DEPLOYMENT_OFF = /(^[ \t]*|[{,][ \t]*)(["']?)deployment\2[ \t]*:[ \t]*(["']?)false\3(?=[ \t]*(?:$|[,}]))/gm;
 // An alias, a merge key or an escape can spell anything, so none of them proves that there is no push.
 const OPAQUE = /(?:^|[:[{,-])\s*\*[\w-]|<<|\\/;
 const TAG_ONLY_LINE = /^\s*(?:-\s|(?:tags|tags-ignore|paths|paths-ignore)\s*:)/;
@@ -71,6 +73,16 @@ function pushExcluded(block, branch) {
   return branches.length > 0 && branches.every((item) => cannotMatch(item, branch));
 }
 
+// The event keys of a plain block mapping. Any other form gives the whole text, free text included.
+function eventText(block) {
+  const [on, ...body] = block;
+  const depth = body.length ? indent(body[0]) : 0;
+  const keys = body.filter((line) => indent(line) === depth);
+  const plain = /^on\s*:\s*$/.test(on) && depth > 0 && !block.join('').includes('\t')
+    && body.every((line) => indent(line) >= depth) && keys.every((line) => /^\s*[\w-]+\s*:(?:\s|$)/.test(line));
+  return plain ? keys.map((line) => line.split(':')[0]).join('\n') : block.join('\n');
+}
+
 function triggersFor(lines, branch) {
   const plain = lines.map((line) => line.replace(/["'\uFEFF]/g, '')).filter((line) => line.trim());
   const start = plain.findIndex((line) => /^on\s*:/.test(line));
@@ -80,7 +92,7 @@ function triggersFor(lines, branch) {
   const word = /\bpush\b/.test(text);
   const opaque = OPAQUE.test(text) || text.replace(/[^[{]/g, '').length !== text.replace(/[^\]}]/g, '').length;
   const push = opaque || !text.replace(/^on\s*:/, '').trim() || (word && !pushExcluded(block, branch));
-  const afterPush = AFTER_PUSH.test(text) || (/\bpull_request(?:_target)?\b/.test(text) && /\bclosed\b/.test(text));
+  const afterPush = AFTER_PUSH.test(eventText(block)) || (/\bpull_request(?:_target)?\b/.test(text) && /\bclosed\b/.test(text));
   return { push, afterPush, dispatchable: /\b(?:workflow|repository)_dispatch\b/.test(text), hasTags: word && /\btags\s*:/.test(text) };
 }
 
@@ -88,15 +100,22 @@ function analyze(text, { path, branch }) {
   const lines = text.split(/\r\n?|\n/).map(withoutComment);
   const body = lines.join('\n');
   const jobs = body.slice(Math.max(body.search(/^["']?jobs["']?\s*:/m), 0));
-  // The kit's own files set these: an `on:` block may name a `deploy` workflow, and release-please sits in an environment.
-  const hint = `${path}\n${/^["']?name["']?\s*:.*(?:\n[ \t].*)*/m.exec(body)?.[0]}\n${jobs}`;
   const releasePlease = /uses["']?\s*:[^\n]*release-please/i.test(jobs);
+  const writesContents = /\bcontents["']?\s*:\s*["']?write\b/i.test(body);
+  // release-please needs to write contents; in any other workflow that right could publish a release.
+  const access = DEPLOY_ACCESS.test(body) || (!releasePlease && writesContents)
+    || (!PERMISSIONS.test(body) && DEFAULT_TOKEN.test(body));
+  // The kit's own files set these: an `on:` block may name a `deploy` workflow, and release-please sits in an environment.
+  const hint = `${path}\n${/^["']?name["']?\s*:.*(?:\n[ \t].*)*/m.exec(body)?.[0]}\n${jobs.replace(DEPLOYMENT_OFF, '$1')}`;
+  const word = DEPLOY.test(hint);
+  const environment = ENVIRONMENT.test(jobs);
+  // A word proves neither way where the file limits the token and shows no access to deploy with.
+  const unproven = word && !environment && !access && !writesContents && PERMISSIONS.test(body);
   return {
     ...triggersFor(lines, branch),
-    deploy: DEPLOY.test(hint) || (!releasePlease && ENVIRONMENT.test(jobs)),
-    // release-please needs to write contents; in any other workflow that right could publish a release.
-    access: DEPLOY_ACCESS.test(body) || (!releasePlease && /\bcontents["']?\s*:\s*["']?write\b/i.test(body))
-      || (!/^["']?permissions["']?\s*:/m.test(body) && DEFAULT_TOKEN.test(body)),
+    deploy: (environment && !releasePlease) || (word && !unproven),
+    unproven,
+    access,
     // Any dispatch that is left once the named runs are taken out may start every workflow.
     named: [...jobs.matchAll(NAMED_RUN)].map((match) => `.github/workflows/${match[1]}`),
     dispatches: DISPATCH.test(jobs.replace(NAMED_RUN, '')),
@@ -163,9 +182,11 @@ function judgeWorkflows(context, records, out) {
     const { path, deploy, directRelease } = record;
     if (reached.has(path)) out.findings.push(...startedFindings(record, context.branch));
     if (tagged.has(path) && (deploy || directRelease)) out.findings.push(releaseFinding(`tag-only release workflow ${quote(path)}`));
-    if (deploy || !record.access || !(reached.has(path) || tagged.has(path))) continue;
+    if (deploy || !(record.access || record.unproven) || !(reached.has(path) || tagged.has(path))) continue;
+    const doubt = record.unproven ? 'a word in it names a deploy, but the file shows no access to make one'
+      : 'it has secrets, write access or its own runner';
     const check = record.releasePlease ? 'does not deploy, and releases only through a checked pull request' : 'neither deploys nor releases';
-    out.unreadable.push(hidden(`deployment by workflow ${quote(path)}`, 'Look cannot tell whether it deploys: it has secrets, write access or its own runner',
+    out.unreadable.push(hidden(`deployment by workflow ${quote(path)}`, `Look cannot tell whether it deploys: ${doubt}`,
       `check by hand that ${quote(path)} ${check}; Look keeps this line`));
   }
   // Both walks may pass the same workflow.

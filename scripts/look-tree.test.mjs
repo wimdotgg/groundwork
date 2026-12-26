@@ -3,7 +3,7 @@ import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { createFixtureClient } from './lib/github.mjs';
 import { readOnly } from './look-read.mjs';
-import { inspectTree } from './look-tree.mjs';
+import { collisionsOf, inspectTree } from './look-tree.mjs';
 
 const TREE = 'GET /repos/octo/demo/git/trees/main?recursive=1';
 const CONTROL = 'GET /repos/kit/control/git/trees/HEAD?recursive=1';
@@ -72,6 +72,12 @@ test('collisions: each colliding path has one open row, and control-only or iden
     row('LICENSE', 'directory where a file is needed'), existing('docs/CODEOWNERS'), row('docs/README.md', 'differs'), existing('release.config.js'),
     row('scripts/verify', 'symlink where a file is needed'), existing('sub/.releaserc'),
   ] });
+});
+
+test('collisionsOf gives the paths and states behind the rows', () => {
+  const entries = [blob('agents.md'), blob('LICENSE'), blob('.releaserc'), blob('sub/.releaserc')];
+  assert.deepEqual(collisionsOf([blob('AGENTS.md'), blob('LICENSE', 'b')], entries), [{ path: 'AGENTS.md', state: 'case-variant file "agents.md"' },
+    { path: 'LICENSE', state: 'differs' }, { path: '.releaserc', state: 'existing asset' }]);
 });
 
 test('paths that setup writes count, and a stub replaces the control copy', async () => {

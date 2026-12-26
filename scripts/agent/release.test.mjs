@@ -358,10 +358,10 @@ test('merged epic child: failed parent and comments reads happen before any writ
 
 test('merged epic close: deriveStatus makes a dependent issue ready', () => {
   const facts = (state) => ({
-    state: 'open', type: 'Feature', validLabels: [], ancestors: [{ type: 'Epic', validLabels: ['accepted'] }],
+    state: 'open', type: 'Feature', validLabels: [], ancestors: [{ number: 1, type: 'Epic', validLabels: ['accepted'] }],
     blockedBy: [{ number: 89, state }], branch: { exists: false }, pr: null,
   });
-  const options = { config: {}, now: '2026-11-21T09:00:00Z' };
+  const options = { config: { legacyEpics: [1] }, now: '2026-11-21T09:00:00Z' };
   assert.equal(deriveStatus(facts('open'), options).status, 'blocked');
   assert.equal(deriveStatus(facts('closed'), options).status, 'ready');
 });
@@ -398,7 +398,7 @@ const landingRoutes = ({ pull = landing(), issue = {}, comments = [] } = {}) => 
   [ISSUE_COMMENTS]: ok(comments), 'POST /repos/o/r/issues/89/comments': created,
 });
 
-test('merged epic landing posts once without closing it, and Epic state leaves children unchanged', async () => {
+test('merged epic landing posts once without closing it, and a closed Epic leaves its children proposed', async () => {
   for (const state of ['open', 'closed']) {
     const { client, writes } = recordingClient(landingRoutes({ issue: { state } }));
     assert.equal((await run(client, 'merged')).changed, true);
@@ -406,10 +406,10 @@ test('merged epic landing posts once without closing it, and Epic state leaves c
     const text = writes[0].body.body;
     assert.match(text, /Done: landed as squash abc123 on main/); assert.match(text, /Gotchas: none/);
     assert.match(text, state === 'open' ? /owner posts or checks the acceptance comment and closes the Epic as completed/ : /Epic is already closed/);
-    const child = { state: 'open', type: 'Feature', validLabels: [], ancestors: [{ type: 'Epic', state, validLabels: ['accepted'] }], blockedBy: [], branch: { exists: false }, pr: null };
+    const child = { state: 'open', type: 'Feature', validLabels: [], ancestors: [{ number: 1, type: 'Epic', state, validLabels: ['accepted'] }], blockedBy: [], branch: { exists: false }, pr: null };
     const dependent = { ...child, blockedBy: [{ number: 51, state: 'open' }] };
-    const options = { config: {}, now: '2026-11-21T09:00:00Z' };
-    assert.equal(deriveStatus(child, options).status, 'ready'); assert.equal(deriveStatus(dependent, options).status, 'blocked');
+    const options = { config: { legacyEpics: [1] }, now: '2026-11-21T09:00:00Z' };
+    assert.equal(deriveStatus(child, options).status, state === 'open' ? 'ready' : 'proposed'); assert.equal(deriveStatus(dependent, options).status, state === 'open' ? 'blocked' : 'proposed');
   }
 });
 

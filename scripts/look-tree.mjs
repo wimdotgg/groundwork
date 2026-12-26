@@ -116,14 +116,19 @@ function releaseConfigs(paths) {
   return new Set(paths.filter((path) => RELEASE_CONFIG.test(path) && (!path.includes('/') || all.has(path.replace(/[^/]*$/, 'package.json')))));
 }
 
-function collisionRows(written, entries, releasing) {
+/** The one rule of Look and the installer: kit files that meet something else, once per state, then assets the kit has no version of. */
+export function collisionsOf(written, entries) {
   const byLowerPath = Map.groupBy(entries, ({ path }) => path.toLowerCase());
-  const shipped = new Set([...written.keys()].map((path) => path.toLowerCase()));
-  const isAsset = ({ path, type }) => type === 'blob' && (ASSET.test(path) || releasing.has(path)) && !shipped.has(path.toLowerCase());
-  const clashes = [...written.values()].flatMap((wanted) => collisionStates(wanted, byLowerPath).map((state) => [wanted.path, state]));
-  const assets = entries.filter(isAsset).map(({ path }) => [path, 'existing asset']);
-  return [...clashes, ...assets].map(([path, state]) => decisionRow(quote(path), state)).sort(compare);
+  const shipped = new Set(written.map(({ path }) => path.toLowerCase()));
+  const blobs = entries.filter(({ type }) => type === 'blob');
+  const releasing = releaseConfigs(blobs.map(({ path }) => path));
+  const isAsset = ({ path }) => (ASSET.test(path) || releasing.has(path)) && !shipped.has(path.toLowerCase());
+  const clashes = written.flatMap((wanted) => collisionStates(wanted, byLowerPath).map((state) => ({ path: wanted.path, state })));
+  return [...clashes, ...blobs.filter(isAsset).map(({ path }) => ({ path, state: 'existing asset' }))];
 }
+
+const collisionRows = (written, entries) =>
+  collisionsOf([...written.values()], entries).map(({ path, state }) => decisionRow(quote(path), state)).sort(compare);
 
 /** Colliding files, release configuration and the test command, from the default branch tree. */
 export async function inspectTree(context) {
@@ -151,5 +156,5 @@ export async function inspectTree(context) {
   const findings = [...configs, ...seen.flatMap(({ releaseTool }) => releaseTool ?? []), ...tests.findings];
   const unreadable = [...seen.flatMap((evidence) => evidence.unreadable ?? []), ...tests.unreadable];
   if (!written) unreadable.push(missing('collisions', control, 'verify the control repository tree, then rerun Look'));
-  return partResult({ findings, unreadable, rows: written && collisionRows(written, entries, releasing) });
+  return partResult({ findings, unreadable, rows: written && collisionRows(written, entries) });
 }

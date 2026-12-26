@@ -2,18 +2,19 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { createFixtureClient } from '../lib/github.mjs';
 import { loadConfig, repoRoot } from '../lib/config.mjs';
+import { evaluateMetadata } from '../gate/metadata.mjs';
 import { collect, dependabotUpdateType, evaluate, landingSquashMessage, measureSyncMerge, mergeMethod } from './pr-metadata.mjs';
 
 const root = repoRoot(import.meta.url);
 const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
 const cases = JSON.parse(await readFile(new URL('./fixtures/pr-metadata.json', import.meta.url), 'utf8'));
-const config = await loadConfig({ root: configRoot });
+const config = { ...await loadConfig({ root: configRoot }), legacyEpics: [3] };
 const REPO = { owner: 'wimdotgg', repo: 'groundwork' };
 const ok = (data) => ({ status: 200, data, headers: {} });
 const PASS = { conclusion: 'pass', errorsInclude: [], actions: [] }, epicBody = '## Goal\ng\n## Success criteria\n- [ ] E1 x\n## Constraints\nc\n## Plan\np\n## Decisions\nd\n## Open questions\nq';
@@ -115,7 +116,7 @@ for (const entry of cases) {
     assert.deepEqual(result.actions, testCase.expected.actions);
   });
 }
-async function pairCollect(kind, mode = 'same', extraRoutes = {}) {
+async function pairCollect(kind, mode = 'same', extraRoutes = {}, at = root) {
   const calls = [], rightBase = kind === 'landing' ? 'main' : 'epic/3';
   const baseRef = mode === 'wrong' ? (rightBase === 'main' ? 'epic/3' : 'main') : rightBase;
   const headRef = `${kind === 'landing' ? 'epic' : kind}/3`;
@@ -132,7 +133,7 @@ async function pairCollect(kind, mode = 'same', extraRoutes = {}) {
   Object.assign(routes, extraRoutes);
   const client = createFixtureClient(routes, { onCall: (call) => calls.push(call.path) });
   const pull_request = { number: 7, user: { login: 'wimdotgg-agent[bot]' }, head: { ref: headRef, sha: 'abc', repo: { full_name: mode === 'fork' ? 'fork/groundwork' : 'wimdotgg/groundwork' } } };
-  return { facts: await collect({ eventName: 'pull_request', payload: { pull_request }, env: {}, repo: REPO, client, config, root }), calls };
+  return { facts: await collect({ eventName: 'pull_request', payload: { pull_request }, env: {}, repo: REPO, client, config, root: at }), calls };
 }
 test('landing title ranks feat over fix and other child types', () => {
   for (const [title, children, conclusion, correction] of [
@@ -547,4 +548,31 @@ test('#413 AC1: a child of a label-marked Epic is expected on the Epic branch', 
   }
   testCase.routes['GET /repos/wimdotgg/groundwork/git/ref/heads/epic/3'] = ok({ object: { sha: 'epic-sha' } });
   assert.equal((await factsFor(testCase, undefined, { ...config, issueTypeLabels: { 'type:epic': 'Epic', 'type:feature': 'Feature' } })).expectedBase, 'epic/3');
+});
+
+test('#537 AC2, AC5: collect reads the baseline from its own checkout, refuses a listed closing reference and rejects a broken one', async (t) => {
+  const at = await mkdtemp(path.join(os.tmpdir(), 'adoption-pr-'));
+  t.after(() => rm(at, { recursive: true, force: true }));
+  await cp(path.join(root, '.github', 'groundwork'), path.join(at, '.github', 'groundwork'), { recursive: true });
+  const manifest = path.join(at, '.github', 'groundwork', 'adoption.json');
+  const listing = (number) => writeFile(manifest, `{"schemaVersion":1,"adoptedAt":"2026-02-01T00:00:00Z","issues":[{"number":${number}}],"pickedUp":[]}`);
+  await listing(3);
+  assert.equal((await pairCollect('plan', 'same', {}, at)).facts.pair.issue.adoption, 'baselined');
+  // Two closing references load no issue, so an exempt PR is judged on the listed numbers.
+  const repo = '/repos/wimdotgg/groundwork', user = { login: 'dependabot[bot]' };
+  const routes = {
+    [`GET ${repo}/pulls/7`]: ok({ head: { sha: 'abc' }, base: { ref: 'main' } }),
+    [`GET ${repo}/issues/7`]: ok({ title: 'build(deps): bump x from 1.2.3 to 1.3.0', body: 'Closes #5\nCloses #6', labels: [{ name: 'dependencies' }] }),
+    [`GET ${repo}/issues/7/timeline?per_page=100`]: ok([{ event: 'labeled', label: { name: 'dependencies' }, actor: user }]), [`GET ${repo}/pulls/7/commits?per_page=100`]: ok([{ author: user, commit: { message: validTrailer() } }]),
+  };
+  const pull_request = { number: 7, user, head: { ref: 'dependabot/x', sha: 'abc', repo: { full_name: 'wimdotgg/groundwork' } } };
+  const judge = async (number) => {
+    await listing(number);
+    const facts = await collect({ eventName: 'pull_request', payload: { pull_request }, env: {}, repo: REPO, client: createFixtureClient(routes), config, root: at });
+    return evaluateMetadata({ ...facts, gate: { prUrl: 'https://github.com/wimdotgg/groundwork/pull/7' } }, config);
+  };
+  assert.deepEqual((await judge(6)).failures.map((failure) => failure.what), ['Issue #6 is in the adoption baseline']);
+  assert.equal((await judge(9)).conclusion, 'pass');
+  await writeFile(manifest, '{');
+  await assert.rejects(pairCollect('plan', 'same', {}, at), /adoption\.json is not valid JSON/);
 });

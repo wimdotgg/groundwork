@@ -59,12 +59,12 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
 
 - Planner: turns a goal into an epic with sub-issues, dependencies and a plan comment; runs `plan-lint`. Creates `epic/E`, the `plan/E` PR and the draft landing PR. Never implements, never applies `accepted`.
 - Worker: loops next, claim, build, checks, then enqueues to `main` or merges a child to `epic/E`. Children get no second-agent review; their review threads still must be resolved. Never merges release PRs.
-- Reviewer: reviews PRs from another session with comment reviews. Never approves or requests changes.
+- Reviewer: reviews PRs to `main` from another session with comment reviews, Dependabot and landing PRs included. Never approves or requests changes, and never reviews release PRs: the owner approves them personally.
 - Triage: the owner hands one untrusted report from `inbox` to `groundwork-triage`; it posts one recommendation and acts only on the owner's answer (6.8).
 - All roles act as the agent App (see Identity); the session id separates them. Skills live in `.claude/skills/groundwork-*`.
 - Worker resolves each review thread after fixing or answering, with `resolve-thread` (never a `gh api` write), and logs it in `## Review log`.
-- Reviewer starts each review with `Reviewer: <model>/<harness> · session <id>` as the first line (the last also counts). Without it, or after a later push, the PR stays in `review-queue`. Only reviews from the agent App count, so a separate reviewer App needs a `review-queue` change first.
-- Reviewer also enqueues Dependabot PRs with green checks (minor and patch only; majors need a Chore issue). `review-queue` lists them with the PRs awaiting review (10.2). It does not exclude your own session: drop your own entries.
+- Reviewer starts each review with `Reviewer: MODEL/HARNESS · session SESSION_ID` as the first line (the last also counts). `review-queue` applies Gate's review rule (`scripts/gate/review.mjs`): a review covers its head and later clean updates from the base that Gate recomputes; any other push or a base change returns the PR to the queue. Only reviews from the agent App count, so a separate reviewer App needs a `review-queue` change first.
+- Reviewer reviews Dependabot PRs first, then enqueues only the `enqueue #N` lines of `review-queue` (reviewed, green, minor or patch; 10.2). A major needs its Chore issue and the owner's decision. `review-queue` does not exclude your own session: drop your own entries.
 
 ## Planning for width (6.2)
 
@@ -87,7 +87,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
   - Bug: Feature headings plus `## Reproduction` and `## Expected vs actual`.
   - Spike: `## Question`, `## Serves`, `## Timebox`, `## Output`.
 - Status is derived from facts, not labels (4.4).
-- Definition of Ready (checked before claim): accepted ancestor epic, hotfix lane, or parentless standalone task; required sections present, `needs-format` absent, parent and depth rules met, no sub-issues; every AC observable; no open blockers; exactly one of `size:S` or `size:M`, no `size:L`; trusted author.
+- Definition of Ready (checked before claim): nearest Epic open with an approved plan (7.1), or with a valid `accepted` when it is in `legacyEpics` (#334); hotfix lane, or parentless standalone task; required sections present, `needs-format` absent, parent and depth rules met, no sub-issues; every AC observable; no open blockers; exactly one of `size:S` or `size:M`, no `size:L`; trusted author.
 - Definition of Done: every AC mapped to evidence in the PR; `Check` green, tests added, failing test first for bugs; docs updated where behavior changed; no changes outside scope; every review finding fixed or answered; `## State` complete and handover comment posted (4.5).
 - Bugs start with a failing test. A `priority:p0` bug applied by the owner is the hotfix lane (4.6).
 - Spike output is `docs/decisions/<N>-<slug>.md`, title `docs(spike): ...`; after merge append a dated line to the epic's `## Decisions`.
@@ -111,7 +111,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
 
 Run every script as `node scripts/agent/token.mjs exec -- node scripts/agent/<name>.mjs`. Since #225 each one refuses to call GitHub without the wrapper's token, reads included (`next`, `resume`, `review-queue`, `plan-lint`; the hooks already do). Exit codes: 0 done, 1 error or refusal, 3 held by another session.
 
-1. `node scripts/agent/token.mjs exec -- node scripts/agent/next.mjs`: ready task, Definition of Ready met, hotspot free. Takeover candidates first, then `priority:p0`, epic priority (ties by epic number), sub-issue order. Standalone tasks use their own priority after epics of equal priority, then issue number. Nothing ready: stop and report the skipped reasons.
+1. `node scripts/agent/token.mjs exec -- node scripts/agent/next.mjs`: ready task, Definition of Ready met, hotspot free. Takeover candidates first, then `priority:p0`, epic priority (ties by epic number; Epics listed in one approved plan keep its order), then the order in the approved plan, then sub-issue order. Standalone tasks use their own priority after epics of equal priority, then issue number. Nothing ready: stop and report the skipped reasons.
 2. `claim N --session <id> --agent <model>/<harness>`:
    - empty commit `chore(claim): #N [session <id>]` via `POST /git/commits` (tree and parent from the base selected by spec 7.1), no author or committer dates;
    - `POST /git/refs` for `refs/heads/issue/N`. Only HTTP 201 means claimed;
@@ -201,9 +201,10 @@ Comment the question and options on the issue, apply `needs-decision` to the iss
 
 ## Epic branches (7.1)
 
-- An accepted Epic without a remote `epic/E` stays on `main`; #334 collects on `epic/334`, has no `docs/plans/334.md`, lands through #426 and #440, and syncs through `sync/334`.
+- A task whose Epic has no remote `epic/E` stays on `main`; #334 collects on `epic/334`, has no `docs/plans/334.md`, lands through #426 and #440, and syncs through `sync/334`.
 - Use existing `issue/N` lanes. Children into `epic/E` merge on green checks without second-agent review; `release --merged` closes them as completed.
-- For a new Epic, the planner creates `epic/E` at `main`'s head, then opens and squashes the plan-only `plan/E` PR. The owner reads the merged plan and applies `accepted`; the planner then opens the draft `epic/E`-to-`main` landing PR.
+- For a new Epic, the planner creates `epic/E` at `main`'s head, then opens the plan-only `plan/E` PR. The owner approves its current head; the planner squashes it and opens the draft `epic/E`-to-`main` landing PR.
+- Approved plan: the newest merged `plan/E` PR has the owner's approval on its final head, `docs/plans/E.md` on `epic/E` is that version, and no open `plan/E` PR changes more than the order. `accepted` counts for readiness only on an Epic in `legacyEpics` (#334); until #389 `PR metadata` asks for it on every Epic as well.
 - The owner reviews every `.github/` change and the other protected paths at each landing.
 - Branch pairs, order, commands and release notes: [spec 7.1](docs/spec.md#71-epic-branches).
 

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { adoptionStateOf, baselineRefusal, readAdoption } from '../lib/adoption.mjs';
 import { CONFIG_DIR, loadConfig, loadHotspots, repoRoot } from '../lib/config.mjs';
 import { apiPath, createClient, currentRepo, repoFromEnv } from '../lib/github.mjs';
 import { ISSUE_TYPES, IssueTypeError, normalizeIssueBody, resolveIssueType } from '../lib/issue-model.mjs';
@@ -29,12 +30,13 @@ const NOT_PLANNED_REASON = /not planned|dropped|won'?t|superseded|duplicate|obso
 const EMPTY_EVIDENCE = /^(none|-|n\/a|_no response_)?$/i;
 const PLACEHOLDER = /<[^>]+>/;
 const TEMPLATE_FILE = 'templates/plan-comment.md';
-const USAGE = 'usage: plan-lint.mjs <epic> [--post | --close] [--json]';
+const USAGE = 'usage: plan-lint.mjs <epic> [--post | --close] [--skip-non-epic] [--json]';
 const FIRST_TASK_LEVEL = 2;
 const PATH_LIKE = /\/|\.[A-Za-z0-9]{2,}$/;
 const NOT_A_PATH = /^n\/a$/i;
 
 export class PlanLintError extends Error {}
+class NotAnEpicError extends PlanLintError {}
 
 const openOrClosed = (state) => (state === 'closed' ? 'closed' : 'open');
 
@@ -93,7 +95,7 @@ export async function loadPlan(context, epic) {
   const { client, repo } = context;
   const issue = (await client.request('GET', apiPath(`${REPO_PATH}/issues/{number}`, { ...repo, number: epic }))).data;
   const { type, typeConflict } = typeOf(issue, context.config);
-  if (type !== 'Epic') throw new PlanLintError(`#${epic} is not an epic${typeConflict ? `: ${typeConflict}` : ''}`);
+  if (type !== 'Epic') throw new NotAnEpicError(`#${epic} is not an epic${typeConflict ? `: ${typeConflict}` : ''}`);
   const nodes = [];
   await collectNodes(context, { parent: epic, level: FIRST_TASK_LEVEL }, nodes);
   const byName = parseSections(normalizeIssueBody('Epic', issue.body ?? '')).byName;
@@ -457,7 +459,7 @@ export function parseArguments(argv) {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { post: { type: 'boolean' }, close: { type: 'boolean' }, json: { type: 'boolean' } },
+      options: { post: { type: 'boolean' }, close: { type: 'boolean' }, json: { type: 'boolean' }, 'skip-non-epic': { type: 'boolean' } },
       allowPositionals: true,
     });
   } catch {
@@ -465,7 +467,7 @@ export function parseArguments(argv) {
   }
   const epic = Number(parsed.positionals[0]);
   if (parsed.positionals.length !== 1 || !Number.isInteger(epic) || epic <= 0) throw new PlanLintError(USAGE);
-  if (parsed.values.post && parsed.values.close) throw new PlanLintError(USAGE);
+  if (parsed.values.close && (parsed.values.post || parsed.values['skip-non-epic'])) throw new PlanLintError(USAGE);
   return { epic, post: parsed.values.post === true, close: parsed.values.close === true, json: parsed.values.json === true };
 }
 
@@ -475,6 +477,17 @@ function reportResult({ report, posted, ...fields }, { json, close }) {
   if (json) console.log(JSON.stringify({ ok: count === 0, ...(count === 0 ? {} : { reason }), ...fields, posted }));
   else console.log(removeMarker(report, PLAN_MARKER).trimEnd());
   if (count > 0) console.error(reason);
+}
+
+async function isBaselined({ client, repo, adoption }, number) {
+  if (!adoption?.adopted) return false;
+  const issue = (await client.request('GET', apiPath(`${REPO_PATH}/issues/{number}`, { ...repo, number }))).data;
+  return adoptionStateOf(adoption, issue) === 'baselined';
+}
+
+function reportSkip(reason, { json }) {
+  console.log(json ? JSON.stringify({ ok: true, skipped: reason }) : reason);
+  return 0;
 }
 
 function reportError(reason, { json }) {
@@ -488,6 +501,7 @@ async function createContext(env) {
     client: createClient({ env }),
     repo: env.GITHUB_REPOSITORY ? repoFromEnv(env) : await currentRepo(),
     config: await loadConfig({ root }),
+    adoption: await readAdoption({ root }),
     hotspots: await loadHotspots({ root }),
     template: await readFile(path.join(root, CONFIG_DIR, TEMPLATE_FILE), 'utf8'),
   };
@@ -505,10 +519,15 @@ export async function main(argv, env, buildContext = createContext) {
   try {
     const request = parseArguments(argv);
     const context = await buildContext(env);
+    // Issue events only, as --skip-non-epic marks them: a manual run still lints.
+    if (argv.includes('--skip-non-epic') && await isBaselined(context, request.epic)) {
+      return reportSkip(baselineRefusal(request.epic), { json });
+    }
     const result = request.close ? await closeLint(context, request) : await planLint(context, request);
     reportResult(result, { json, close: request.close });
     return result.failures.length === 0 ? 0 : 1;
   } catch (error) {
+    if (error instanceof NotAnEpicError && argv.includes('--skip-non-epic')) return reportSkip(error.message, { json });
     reportError(error instanceof Error ? error.message.split(/\r?\n/)[0] : 'plan-lint: failed', { json });
     return 1;
   }

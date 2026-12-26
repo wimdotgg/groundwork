@@ -1,4 +1,5 @@
 import { GitHubError, apiPath } from './lib/github.mjs';
+import { IssueTypeError, resolveIssueType } from './lib/issue-model.mjs';
 import { isTrustedAuthor, normalizeLabel, normalizeLogin } from './lib/trust.mjs';
 import { inOrder, readField } from './look-read.mjs';
 import { compare, decisionRow, notRead, quote } from './look-report.mjs';
@@ -43,12 +44,31 @@ async function parentOf(issue, context) {
 }
 
 function fallbackType(issue, { typeLabels, web, findings }) {
-  const carried = new Set(issue.labels.map(({ name }) => normalizeLabel(name)));
-  const types = [...new Set(Object.entries(typeLabels).filter(([label]) => carried.has(normalizeLabel(label))).map(([, type]) => type))];
-  if (types.length < 2) return types.map(quote)[0] ?? 'none';
-  findings.push({ blocks: false, what: `issue #${issue.number} has labels for the types ${types.sort(compare).map(quote).join(' and ')}`,
-    why: 'Look cannot choose between them', by: 'owner', next: `open ${web}/issues/${issue.number} and keep the labels of one type only` });
-  return 'ambiguous';
+  const mapped = issue.labels.map(({ name }) => name).filter((name) => Object.hasOwn(typeLabels, name)).sort(compare);
+  if (mapped.length > 1) findings.push({ blocks: false, what: `issue #${issue.number} has type labels ${mapped.map(quote).join(', ')}`,
+    why: 'the scripts want exactly one type label', by: 'owner', next: `open ${web}/issues/${issue.number} and keep one type label` });
+  // The scripts' own resolver, so Look can never report a type that they would not see.
+  try {
+    const type = resolveIssueType(issue, { issueTypeLabels: typeLabels });
+    return type === null ? 'none' : quote(type);
+  } catch (error) {
+    if (error instanceof IssueTypeError) return 'ambiguous';
+    throw error;
+  }
+}
+
+// One finding per label, not per issue: a single rename repairs every issue that carries it.
+function checkLooseLabels(issues, { typeLabels, web, findings }) {
+  const configured = new Map(Object.keys(typeLabels).map((name) => [normalizeLabel(name), name]));
+  const loose = issues.filter((issue) => !issue.type).flatMap(({ number, labels }) => labels
+    .filter(({ name }) => !Object.hasOwn(typeLabels, name) && configured.has(normalizeLabel(name)))
+    .map(({ name }) => ({ name, number })));
+  for (const [name, found] of [...Map.groupBy(loose, (entry) => entry.name)].sort(([a], [b]) => compare(a, b))) {
+    const wanted = quote(configured.get(normalizeLabel(name)));
+    findings.push({ blocks: false, what: `label ${quote(name)} differs from ${wanted} only in case, on ${found.map(({ number }) => `#${number}`).join(', ')}`,
+      why: 'label names must match exactly, so these issues get no type from it', by: 'owner',
+      next: `rename it at ${web}/labels to ${wanted}, or use ${quote(name)} in --type-label and issueTypeLabels` });
+  }
 }
 
 async function issueRow(issue, context) {
@@ -143,7 +163,9 @@ export async function inspectLists({ read, target, config, desired, typeLabels =
     else requireNames(field, data[field].data);
   }
   const byNumber = (result) => result.denied ? [] : [...result.data].sort((a, b) => a.number - b.number);
-  const issues = await inOrder(byNumber(lists.issues).filter((issue) => !issue.pull_request).map((issue) => issueRow(issue, context)));
+  const openIssues = byNumber(lists.issues).filter((issue) => !issue.pull_request);
+  const issues = await inOrder(openIssues.map((issue) => issueRow(issue, context)));
+  checkLooseLabels(openIssues, context);
   const pulls = byNumber(lists.pulls);
   checkPulls(pulls, context);
   // A denied list has no rows at all: null prints `unreadable`, where [] would print `none`.

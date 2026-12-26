@@ -22,9 +22,11 @@ import {
   validateIssueSyntax,
   validateServesAncestry,
   validateTaskBody,
+  wrapOriginalBody,
 } from './issue-model.mjs';
+import { parseSections } from './markdown.mjs';
 
-const config = { limits: { draftLeaseMinutes: 240, claimWithoutPrMinutes: 30 } };
+const config = { limits: { draftLeaseMinutes: 240, claimWithoutPrMinutes: 30 }, legacyEpics: [1, 2, 5] };
 const NOW = new Date('2026-01-01T12:00:00Z');
 const minutesAgo = (minutes) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
 
@@ -442,6 +444,7 @@ const loadConfig = {
   apps: {},
   trustedAuthors: [],
   labelActors: { accepted: 'owner', 'priority:*': 'owner' },
+  legacyEpics: [1],
 };
 const REPO = '/repos/acme/app';
 const found = (data, headers = {}) => ({ status: 200, data, headers });
@@ -451,7 +454,7 @@ const labeledBy = (name, login, createdAt = '2026-01-01T00:00:00Z') => (
 );
 const issueData = (overrides = {}) => ({
   number: 5, title: 'feat: thing', type: { name: 'Feature' }, state: 'open', state_reason: null,
-  user: { login: 'owner1' }, body: 'body', labels: [], repository_url: 'https://api.github.com/repos/Acme/App', ...overrides,
+  user: { login: 'owner1' }, body: 'body', labels: [], repository_url: 'https://api.github.com/repos/Acme/App', created_at: '2026-01-01T00:00:00Z', ...overrides,
 });
 const mergeQueueReply = (isInMergeQueue) => found({ data: { repository: { pullRequest: { isInMergeQueue } } } });
 
@@ -545,8 +548,8 @@ test('loadIssueFacts: two-level parent chain, nearest first, ends on 404', async
     [`GET ${REPO}/issues/1/parent`]: missing,
   });
   assert.deepEqual(facts.ancestors, [
-    { number: 3, type: 'Feature', validLabels: ['size:s'] },
-    { number: 1, type: 'Epic', validLabels: ['accepted'], criterionIds: ['E1', 'E2'] },
+    { number: 3, type: 'Feature', state: 'open', validLabels: ['size:s'] },
+    { number: 1, type: 'Epic', state: 'open', validLabels: ['accepted'], criterionIds: ['E1', 'E2'] },
   ]);
 });
 
@@ -994,4 +997,121 @@ test('#412 AC4: loadIssueFacts gives the native facts for label-mapped issue and
   assert.deepEqual(labelled.ancestors.map(({ number, type }) => [number, type]), [[3, 'Chore'], [1, 'Epic']]);
   assert.ok(labelled.ancestors[1].criterionIds.length > 0);
   assert.ok(calls.every(({ method, path }) => method === 'GET' || path === '/graphql'));
+});
+
+test('#398 AC1, AC2: facts carry the plan of an unlisted nearest Epic, read once', async () => {
+  const calls = [];
+  const client = createFixtureClient(issueRoutes({
+    [`GET ${REPO}/issues/5/parent`]: found(issueData({ number: 1, type: { name: 'Epic' }, state: 'closed' })),
+    [`GET ${REPO}/issues/1/timeline?per_page=100`]: found([]), [`GET ${REPO}/issues/1/parent`]: missing,
+    [`GET ${REPO}/pulls?head=acme:plan/1&per_page=100&state=all`]: found([]),
+  }), { onCall: ({ path }) => calls.push(path) });
+  const plans = new Map();
+  const read = (legacyEpics) => loadIssueFacts(client, { ...baseRepo, number: 5 }, { config: { ...loadConfig, legacyEpics }, plans });
+  assert.equal('epicPlan' in await read([1]), false);
+  assert.ok(calls.every((path) => !path.includes('plan')));
+  for (const loaded of [await read([]), await read([])]) {
+    const { next, ...plan } = loaded.epicPlan;
+    assert.deepEqual([loaded.ancestors[0].state, plan], ['closed', { epic: 1, approved: false, openPlanPr: null, reviewStep: null, sequence: [] }]);
+    assert.match(next, /^open a plan\/1 PR/);
+  }
+  assert.equal(calls.filter((path) => path.includes('head=acme%3Aplan')).length, 1);
+});
+
+test('#398 AC2: the nearest Epic decides, by label when listed and by plan when not', () => {
+  const epic = (number, extra = {}) => ({ number, type: 'Epic', state: 'open', validLabels: ['accepted'], ...extra });
+  const plan = (number, next = null) => ({ epicPlan: { epic: number, next } });
+  // A label from the wrong actor is not in validLabels, so it is the missing label here.
+  const cases = [
+    [[epic(1)], {}, 'accepted ancestor'],
+    [[epic(1, { validLabels: [] }), epic(8)], plan(1), 'no accepted ancestor'],
+    [[epic(1, { state: 'closed' })], {}, 'Epic #1 is closed'],
+    [[epic(8, { state: 'closed' })], plan(8), 'Epic #8 is closed'],
+    [[epic(8, { validLabels: [] }), epic(1, { validLabels: [] })], plan(8), 'approved plan'],
+    [[epic(8), epic(1)], plan(8, 'merge plan PR #70'), 'Epic #8 has no approved plan: merge plan PR #70'],
+    [[epic(8)], {}, 'Epic #8 has no approved plan: its plan was not read; rerun'],
+    [[epic(8)], plan(9), 'Epic #8 has no approved plan: its plan was not read; rerun'],
+  ];
+  for (const [ancestors, extra, reason] of cases) {
+    const expected = { status: /^(accepted ancestor|approved plan)$/.test(reason) ? 'ready' : 'proposed', reason };
+    assert.deepEqual(deriveStatus(facts({ ancestors, ...extra }), { config, now: NOW }), expected);
+  }
+  const own = { number: 8, type: 'Epic', ancestors: [epic(1)], validLabels: ['accepted'] };
+  assert.deepEqual([status(own), status({ ...own, ...plan(8) })], ['proposed', 'ready']);
+});
+
+const adoptionOf = (baselined, pickedUp = [], adoptedAt = '2026-02-01T00:00:00Z') => (
+  { adopted: true, adoptedAt: Date.parse(adoptedAt), baselined: new Set(baselined), pickedUp: new Set(pickedUp) }
+);
+const parentRoutes = (type, labels = []) => ({
+  [`GET ${REPO}/issues/5/parent`]: found(issueData({ number: 1, type: { name: type }, labels: labels.map((name) => ({ name })) })),
+  [`GET ${REPO}/issues/1/timeline?per_page=100`]: found(labels.map((name) => labeledBy(name, 'Owner1'))),
+  [`GET ${REPO}/issues/1/parent`]: missing,
+});
+const loadAdopted = (adoption, overrides, config = loadConfig) => loadIssueFacts(
+  createFixtureClient(issueRoutes(overrides)), { owner: 'acme', repo: 'app', number: 5 }, { config, adoption },
+);
+
+test('#537 AC3, AC4, AC5: loading gives a picked-up issue its standalone chain, and asks no repair of a baselined one', async () => {
+  const picked = await loadAdopted(adoptionOf([1], [5]), parentRoutes('Feature'));
+  assert.deepEqual([picked.adoption, picked.ancestors], ['picked-up', []]);
+  assert.deepEqual(picked.retainedAncestors.map((ancestor) => [ancestor.number, ancestor.baselined]), [[1, true]]);
+  const plain = await loadAdopted(adoptionOf([]), parentRoutes('Feature'));
+  assert.deepEqual([plain.ancestors.length, 'adoption' in plain, 'retainedAncestors' in plain], [1, false, false]);
+  const underEpic = await loadAdopted(adoptionOf([], [5]), parentRoutes('Epic'));
+  assert.deepEqual([underEpic.ancestors.map((ancestor) => ancestor.number), 'retainedAncestors' in underEpic], [[1], false]);
+  assert.deepEqual(deriveStatus(underEpic, { config, now: NOW }), { status: 'proposed', reason: 'no accepted ancestor' });
+  const early = '2025-12-01T00:00:00Z';
+  for (const adoption of [adoptionOf([5, 1], [], early), adoptionOf([1], [5], early)]) {
+    const loaded = await loadAdopted(adoption, parentRoutes('Feature'));
+    assert.deepEqual(['adoption' in loaded, loaded.ancestors.map((ancestor) => [ancestor.number, 'baselined' in ancestor])], [false, [[1, false]]]);
+  }
+  // No plan route is served: a plan read would fail the load.
+  const unlisted = await loadAdopted(adoptionOf([1]), parentRoutes('Epic', ['accepted']), { ...loadConfig, legacyEpics: [] });
+  assert.equal('epicPlan' in unlisted, false);
+  const mapped = { ...loadConfig, issueTypeLabels: { 'type:feature': 'Feature' } };
+  const task = { [`GET ${REPO}/issues/5`]: found(issueData({ type: { name: 'Task' } })) };
+  const loaded = await loadAdopted(adoptionOf([5]), task, mapped);
+  assert.deepEqual([loaded.type, loaded.adoption], [null, 'baselined']);
+  await assert.rejects(loadAdopted(adoptionOf([6]), task, mapped), model.IssueTypeError);
+});
+
+test('#414 AC2: a baselined issue or Epic is never accepted', async () => {
+  const under = await loadAdopted(adoptionOf([1]), parentRoutes('Epic', ['accepted']));
+  assert.match(deriveStatus(under, { config, now: NOW }).reason, /^Epic #1 is in the adoption baseline.*"pickedUp"/);
+  const own = deriveStatus(await loadAdopted(adoptionOf([5]), {}), { config, now: NOW });
+  assert.equal(own.status, 'proposed');
+  assert.match(own.reason, /adoption baseline.*"pickedUp"/);
+});
+
+const FILLED = {
+  Outcome: 'o', Serves: 'E1', Scope: 's', Touches: 't', 'Acceptance criteria': '- [ ] AC1 done', 'Verification plan': 'v', Risk: 'low',
+  Context: 'c', Reproduction: 'r', 'Expected vs actual': 'e', Goal: 'g', 'Success criteria': '- [ ] E1 x', Constraints: 'c', Plan: 'p',
+  Decisions: 'd', 'Open questions': 'q', Question: 'q', Timebox: '2h', Output: 'o',
+};
+const ORIGINALS = {
+  'a checklist': '- [x] shipped\n- [ ] docs\n', 'a fence that holds a heading': 'Example:\n\n```md\n## Scope\n```\n',
+  HTML: '<details><summary>log</summary>\n\nboom\n</details>\n', 'an unclosed comment': 'text\n<!-- todo\n## Scope\n',
+  'an unclosed fence': '```sh\nnpm test\n', CRLF: 'line one\r\nline two\r\n', 'a Parent line': 'Parent: #3\n\nFix it.\n',
+  'its own Context': '## Context\nwhy\n', 'partial form output': '### Scope\n\ns\n', nothing: '',
+  'only Serves is missing': `intro\n\n${Object.keys(FILLED).filter((name) => name !== 'Serves').map((name) => `## ${name}\n\n${FILLED[name]}\n`).join('\n')}`,
+};
+
+test('#414 AC5: wrapping keeps the original as the end and shows every required heading', () => {
+  const pairs = Object.keys(REQUIRED_HEADINGS).flatMap((type) => Object.entries(ORIGINALS).map(([name, original]) => ({ type, name, original })));
+  for (const { type, name, original } of pairs) {
+    const wrapped = wrapOriginalBody({ type, original, sections: FILLED });
+    assert.ok(wrapped.endsWith(original), `${type}: ${name}`);
+    const above = wrapped.slice(0, wrapped.length - original.length).trimEnd();
+    assert.ok(wrapped === original || above.endsWith('## Original text'), `${type}: ${name}`);
+    assert.deepEqual(validateIssueSyntax({ type, body: wrapped }), { ok: true, errors: [] }, `${type}: ${name}`);
+    const shown = new Set(parseSections(wrapOriginalBody({ type, original })).sections.map((section) => section.name));
+    assert.deepEqual(REQUIRED_HEADINGS[type].filter((heading) => !shown.has(heading)), [], `${type}: ${name}`);
+  }
+});
+
+test('#414 AC5: complete form output is unchanged, and a CRLF body stays CRLF', () => {
+  const form = REQUIRED_HEADINGS.Feature.map((heading) => `### ${heading}\n\n${FILLED[heading]}\n`).join('\n');
+  assert.equal(wrapOriginalBody({ type: 'Feature', original: form }), form);
+  assert.doesNotMatch(wrapOriginalBody({ type: 'Feature', original: ORIGINALS.CRLF, sections: { Scope: 'a\nb' } }), /(?<!\r)\n/);
 });
