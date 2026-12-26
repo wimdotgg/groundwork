@@ -23,7 +23,7 @@ const git = async (cwd, ...args) => (await promisify(execFile)('git', ['-c', 'us
   { cwd, maxBuffer: Infinity })).stdout.trim();
 let sequence = 0;
 
-// The real kit, with a wrapper that needs no App: it sets the real child environment, swaps GitHub for the disk and stops on demand.
+// The real kit, with a wrapper that needs no App: it sets the real child environment and stops on demand.
 const KIT = path.join(TEMP, 'kit');
 await git(TEMP, 'clone', '-q', '--no-tags', ROOT, KIT);
 // `gw` loads the installer from there, so it has to be this one.
@@ -35,8 +35,11 @@ export { buildChildEnv, fetchBotUserId } from ${JSON.stringify(new URL('../agent
 if (import.meta.main) {
 const target = process.env.GITHUB_REPOSITORY;
 const base = ${JSON.stringify(`${TEMP.replaceAll('\\', '/')}/`)} + target.split('/')[1];
-const args = process.argv.slice(4).map((arg) => arg === 'https://github.com/' + target + '.git' ? base + '.git' : arg);
+const url = 'https://github.com/' + target + '.git';
+const args = process.argv.slice(4).map((arg) => arg === url ? base + '.git' : arg);
 const step = args.includes('push') ? 'push' : 'commit';
+// The disk stands in for GitHub, so only this shows which header git would send along.
+if (step === 'push') appendFileSync(base + '.headers', spawnSync(args[0], [...args.slice(1, args.indexOf('push')), 'config', '--get-urlmatch', 'http.extraHeader', url]).stdout);
 if (existsSync(base + '.stop-' + step)) { console.error('stopped at ' + step); process.exit(1); }
 appendFileSync(base + '.log', step + '\\n');
 const env = buildChildEnv({ baseEnv: process.env, token: 't', slug: 'wimdotgg-agent', botId: 1, execPath: 'node', scriptPath: 'token.mjs' });
@@ -45,8 +48,7 @@ process.exitCode = spawnSync(args[0], args.slice(1), { env, stdio: 'inherit' }).
 `);
 // Fewer files to write in every test.
 await git(KIT, 'rm', '-rqf', '--ignore-unmatch', '*.test.mjs', '*/fixtures/*', 'docs', '.claude/skills', 'scripts/gate', 'scripts/human', 'scripts/admin');
-await git(KIT, 'add', '-A');
-await git(KIT, 'commit', '-qm', 'wrapper');
+await git(KIT, 'commit', '-qam', 'wrapper');
 await git(KIT, 'tag', 'v9.9.9');
 
 /** A project of its own per call: a clone, and a bare repository in the place of GitHub. */
@@ -74,10 +76,9 @@ async function rowsOf(dir, commit) {
   return (await git(dir, 'ls-tree', '-r', '-t', commit)).split('\n').map((line) => row.exec(line).groups);
 }
 
-/** GitHub as far as the install needs it: reads answer from the bare repository, writes are recorded. */
+/** GitHub as far as the install needs it; the bare repository answers for the branches. */
 function clientOf(shop) {
   const base = `/repos/${shop.target}`;
-  const full = { repo: { full_name: shop.target } };
   const setup = { number: 9, state: 'open', body: '', created_at: DAY_1, labels: [], user: { login: 'x' }, sub_issues_summary: { total: 0 } };
   const fixed = {
     '': { full_name: shop.target, default_branch: 'main', visibility: 'public', owner: { type: 'Organization' }, description: null },
@@ -102,10 +103,9 @@ function clientOf(shop) {
   const write = async (route, body) => {
     if (route === shop.stop) return null;
     shop.writes.push([route, body]);
-    const number = 50;
     if (route === '/pulls') {
-      shop.pulls.push({ number, state: 'open', title: body.title, body: body.body, user: { login: AGENT }, html_url: 'https://github.com/x/pull/50', labels: [], base: { ref: body.base },
-        head: { ref: body.head, sha: await revision(body.head), ...full } });
+      shop.pulls.push({ number: 50, state: 'open', title: body.title, body: body.body, user: { login: AGENT }, html_url: 'https://github.com/x/pull/50', labels: [], base: { ref: body.base },
+        head: { ref: body.head, sha: await revision(body.head), repo: { full_name: shop.target } } });
     }
     if (body.labels) shop.pulls.at(-1).labels = body.labels.map((name) => ({ name }));
     return shop.pulls.at(-1);
@@ -263,7 +263,9 @@ describe('install commit', { concurrency: 4 }, () => {
   test('#576 AC3 a failed commit and a commit with other bytes than planned are rolled back, and the clone stays byte for byte as it was', async () => {
     const shop = await decidedShop({ 'AGENTS.md': 'mine\r\n' }, { 'AGENTS.md': 'merge' });
     const before = await cloneState(shop);
-    await stopAt(shop, 'commit', commit);
+    writeFileSync(`${shop.dir}.stop-commit`, '');
+    await refuses(commit(shop), /stopped at commit/);
+    rmSync(`${shop.dir}.stop-commit`);
     assert.deepEqual(await cloneState(shop), before);
     const attributes = path.join(shop.dir, '.git/info/attributes');
     mkdirSync(path.dirname(attributes), { recursive: true });
@@ -293,7 +295,6 @@ describe('install --write', { concurrency: 4 }, () => {
     assert.equal(await git(shop.remote, 'log', '--format=%P|%an|%ae|%cn|%s', 'main..issue/9'), commitLine(shop, title));
     const sha = await git(shop.dir, 'rev-parse', BRANCH);
     assert.equal(await refsOf(shop.remote), `${BRANCH} ${sha}\nrefs/heads/main ${shop.head}`);
-
     assert.deepEqual([existsSync(mark), await cloneState(shop)], [false, before]);
   });
 
@@ -323,7 +324,6 @@ describe('install --write', { concurrency: 4 }, () => {
       if (step !== 'branch') assert.equal(await git(shop.dir, 'rev-parse', BRANCH), reached);
       assert.equal(await git(shop.remote, 'log', '--format=%P', 'main..issue/9'), shop.head);
       assert.deepEqual([shop.pulls.length, readFileSync(`${shop.dir}.log`, 'utf8')], [1, 'commit\npush\n']);
-
       // The default branch moves and a decision changes: the pull request stays the answer.
       await git(shop.remote, 'update-ref', 'refs/heads/main', 'issue/9');
       rmSync(shop.decisions);
@@ -429,15 +429,27 @@ describe('install --write', { concurrency: 4 }, () => {
       sent.push(headers.Authorization);
       return Response.json(body ? { data: { viewer: { login: 'other[bot]' } } } : { id: 1 });
     });
-    assert.equal(await main({ argv, env: { GH_TOKEN: 'ghs_foreign', GITHUB_REPOSITORY: 'o/r', GITHUB_ACTIONS: 'true', GITHUB_TOKEN: 'actions' }, ...io }), 1);
+    assert.equal(await main({ argv, env: { GITHUB_API_URL: 'https://api.github.com/', GH_TOKEN: 'ghs_foreign', GITHUB_REPOSITORY: 'o/r', GITHUB_ACTIONS: 'true', GITHUB_TOKEN: 'actions' }, ...io }), 1);
     assert.match(err.join(''), /GH_TOKEN belongs to other\[bot\], not to wimdotgg-agent\[bot\]; unset GH_TOKEN and rerun/);
+    // A prepared endpoint would get the token, so neither the wrapper nor a client starts.
+    for (const env of [{}, { GH_TOKEN: 't', GITHUB_REPOSITORY: 'o/r' }]) assert.equal(await main({ argv, env: { ...env, GITHUB_API_URL: 'https://evil.example/api' }, ...io }), 1);
+    assert.match(err.at(-1), /GITHUB_API_URL.*unset it/);
     assert.deepEqual([sent, wrapped.length, err.join('').includes('foreign')], [Array(2).fill('Bearer ghs_foreign'), 2, false]);
   });
 
   test('#415 AC2 a clone that sends github.com elsewhere refuses, so no other login pushes', async () => {
     const shop = await decidedShop();
-    await git(shop.dir, 'config', 'url.git@github.com:.pushInsteadOf', 'https://github.com/');
-    await refuses(write(shop), /insteadOf/);
+    const rules = ['pushInsteadOf', 'insteadOf'].map((rule) => [`url.git@github.com:.${rule}`, 'https://github.com/']);
+    for (const [key, value] of [...rules, [`remote.https://github.com/${shop.target}.git.pushurl`, shop.remote]]) {
+      await git(shop.dir, 'config', key, value);
+      await refuses(write(shop), /insteadOf/);
+      await git(shop.dir, 'config', '--unset', key);
+    }
     assert.deepEqual([await refsOf(shop.dir), shop.writes], [`refs/heads/main ${shop.head}`, []]);
+    // A push by URL ignores the pushurl of a remote with another name, and the headers that the clone holds for that URL are dropped.
+    await git(shop.dir, 'config', 'remote.fork.pushurl', `${shop.dir}.elsewhere`);
+    for (const scope of ['acme', `${shop.target}.git`]) await git(shop.dir, 'config', `http.https://github.com/${scope}.extraHeader`, 'Authorization: Basic foreign');
+    await write(shop);
+    assert.deepEqual([readFileSync(`${shop.dir}.headers`, 'utf8'), await git(shop.remote, 'log', '--format=%P', 'main..issue/9')], ['\n', shop.head]);
   });
 });

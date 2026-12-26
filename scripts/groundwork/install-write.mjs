@@ -16,12 +16,14 @@ const WRITE_SETTINGS = {
   'core.autocrlf': 'false', 'core.sparseCheckout': 'false', 'commit.gpgSign': 'false', 'gc.auto': '0', 'maintenance.auto': 'false',
   // The empty tree: no .gitattributes of the project converts a file.
   'attr.tree': '4b825dc642cb6eb9a060e54bf8d69288fbee4904',
-  'core.askPass': '', 'push.followTags': 'false', 'push.gpgSign': 'false', 'push.recurseSubmodules': 'no', 'http.https://github.com/.extraHeader': '',
+  'core.askPass': '', 'push.followTags': 'false', 'push.gpgSign': 'false', 'push.recurseSubmodules': 'no',
 };
 
+const pushUrl = (target) => `https://github.com/${target}.git`;
 /** Git in the clone and its worktrees; `publish` runs it as the agent App of the target, through the wrapper of the groundwork checkout. */
 async function openProject({ clone, root, target }) {
-  const settings = { ...await safeSettings(clone), ...WRITE_SETTINGS };
+  // Keyed by the whole push URL, so it also clears a header configured for the owner or the repository.
+  const settings = { ...await safeSettings(clone), ...WRITE_SETTINGS, [`http.${pushUrl(target)}.extraHeader`]: '' };
   const gitIn = (cwd) => async (args, input) => (await runGit(args, { cwd, input, settings })).toString().trimEnd();
   const options = Object.entries(settings).flatMap(([key, value]) => ['-c', `${key}=${value}`]);
   const wrapper = [path.join(root, 'scripts/agent/token.mjs'), 'exec', '--', 'git', ...options];
@@ -131,12 +133,13 @@ export async function commitInstall(install) {
   return await git(['rev-parse', 'HEAD']);
 }
 
-/** The url.*.insteadOf rules of the user could send the push through another login. */
+/** url.*.insteadOf rules and a remote section named like the URL could send the push elsewhere or through another login. */
 async function requirePlainUrl(git, url) {
   // Exits 1 without a match.
-  const rules = await git(['config', '-z', '--get-regexp', '^url\\..*\\.(push)?insteadof$']).catch(() => '');
-  const isRewritten = rules.split('\0').some((rule) => rule.includes('\n') && url.startsWith(rule.slice(rule.indexOf('\n') + 1)));
-  if (isRewritten) refuse(`the git configuration rewrites ${url}`, 'remove that url.*.insteadOf or pushInsteadOf rule for this clone, then rerun');
+  const rules = await git(['config', '-z', '--get-regexp', '^(url\\..*\\.(push)?insteadof$|remote\\.)']).catch(() => '');
+  const isRedirected = rules.split('\0').map((rule) => rule.split('\n'))
+    .some(([key, value]) => key.startsWith(`remote.${url}.`) || (key.startsWith('url.') && url.startsWith(value)));
+  if (isRedirected) refuse(`the git configuration redirects ${url}`, 'remove that url.*.insteadOf or pushInsteadOf rule, or that remote section, for this clone, then rerun');
 }
 
 async function remoteBranch({ client, base }, branch) {
@@ -202,12 +205,7 @@ async function pushInstall(install, { api, url }) {
   await project.publish(['push', url, `${sha}:refs/heads/${branch}`]);
 }
 
-/**
- * Turns the preview into one commit on `issue/N`, a push and one pull request, or goes on from what an earlier run left.
- * @param {{ target: string, clone: string, issue: number, labels: string[] }} request
- * @param {{ client: object, root: string, now?: Date }} deps
- * @returns {Promise<{ text: string }>}
- */
+/** Turns the preview into one commit on `issue/N`, a push and one pull request, or goes on from what an earlier run left. */
 export async function writeInstall(request, { client, root, now }) {
   const { target, clone, issue } = request;
   requireTarget(target);
@@ -222,7 +220,7 @@ export async function writeInstall(request, { client, root, now }) {
   if (!preview.plan) refuse(`${preview.text}nothing was installed`, 'look at the preview before the next --write');
 
   const install = await readInstall({ clone, root, client }, preview);
-  const url = `https://github.com/${target}.git`;
+  const url = pushUrl(target);
   await requirePlainUrl(install.project.git, url);
   await pushInstall(install, { api, url });
   const { title, body, labels, pin } = preview;

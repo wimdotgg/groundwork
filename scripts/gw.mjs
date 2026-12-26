@@ -298,6 +298,8 @@ async function install(argv, context) {
   if (!request) return refuse(context, INSTALL_USAGE);
   const { write, ...options } = request;
   const { target, clone, issue, labels } = options;
+  // The token goes wherever this variable points, in this run and in the wrapper's.
+  if (write && !/^(https:\/\/api\.github\.com\/*)?$/.test(context.env.GITHUB_API_URL ?? '')) return refuse(context, 'install refused\nGITHUB_API_URL points elsewhere than GitHub; unset it, then rerun');
   // A write needs the token of the target's own installation, and the wrapper takes the repository from this variable.
   const hasToken = context.env.GH_TOKEN && (!write || context.env.GITHUB_REPOSITORY === target);
   if (!hasToken) {
