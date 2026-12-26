@@ -9,22 +9,30 @@ import { loadDesiredState } from '../lib/settings.mjs';
 import { normalizeLogin } from '../lib/trust.mjs';
 import { look } from '../look.mjs';
 import { inOrder, readOnly } from '../look-read.mjs';
-import { compare, quote } from '../look-report.mjs';
-import { buildBootstrapTree, contentPaths } from './bootstrap-tree.mjs';
-import { MERGEABLE_PATHS } from './install-merge.mjs';
+import { compare, failureText, inline, quote } from '../look-report.mjs';
+import { CODEOWNERS_PATH, buildBootstrapTree, contentPaths } from './bootstrap-tree.mjs';
+import { MERGEABLE_PATHS, foreignOwners } from './install-merge.mjs';
 import { installCollisions, planInstall } from './install-tree.mjs';
 
 const DECISION_KEYS = ['schemaVersion', 'target', 'head', 'kitTag', 'adoptedAt', 'issues', 'files', 'leaveOut', 'typeLabels'];
+// GitHub reads the first of these that exists.
+const CODEOWNERS_PLACES = [CODEOWNERS_PATH, 'CODEOWNERS', 'docs/CODEOWNERS'];
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
 const TARGET = /^(?!\.\.?\/)[\w.-]+\/(?!\.\.?$)[\w.-]+$/;
 // Without one of these the plan would miss a collision or an issue.
 const NEEDED_BY_PLAN = /^ {2}WHAT (collisions|issues|labels|workflow files) WHY .*$/gm;
 // The contents API, through which the baseline is read, returns no larger file.
 const MAX_BASELINE_BYTES = 1_000_000;
+const MAX_BODY_CHARACTERS = 65_536;
 
 const refuse = (what, next) => { throw new Error(`${what}; ${next}`); };
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+
+export function refusalText(error) {
+  if (error.field || error.path) return failureText(error).trimEnd();
+  return ['install refused', ...error.message.split('\n').map(inline)].join('\n');
+}
 
 async function runGit(args, { cwd, input, settings = {} }) {
   // An inherited GIT_DIR would point at another repository; the rest keeps git from writing, fetching and swapping objects.
@@ -107,6 +115,24 @@ async function readTarget(client, target) {
   return { repo, issues, labels, tags, head: branch.commit.sha };
 }
 
+function requireSetupIssue(issues, number) {
+  const setup = issues.find((issue) => issue.number === number);
+  const next = 'pass an open issue without sub-issues with --issue';
+  if (!setup) return refuse(`#${number} is not an issue of the target`, next);
+  if (setup.pull_request) return refuse(`#${number} is a pull request`, next);
+  if (setup.state !== 'open') return refuse(`the setup issue #${number} is closed`, next);
+  if (setup.sub_issues_summary?.total !== 0) refuse(`the setup issue #${number} has sub-issues, or their number is unreadable`, next);
+}
+
+function requireLabels(chosen, existing) {
+  const missing = chosen.find((label) => !existing.includes(label));
+  if (missing !== undefined) refuse(`the project has no label ${quote(missing)}`, 'use an existing one, case included');
+  const [types, areas] = [/^type:/i, /^area:/i].map((pattern) => [existing, chosen].map((names) => names.filter((name) => pattern.test(name))));
+  const next = ([names]) => `use --label with one of ${names.map(quote).join(', ')}`;
+  if (types[0].length > 0 && types[1].length !== 1) refuse('the pull request needs exactly one type:* label', next(types));
+  if (areas[0].length > 0 && areas[1].length === 0) refuse('the pull request needs at least one area:* label', next(areas));
+}
+
 // JSON.parse keeps the last of two equal keys and says nothing, so one decision of the owner would vanish.
 function repeatedKey(text) {
   const objects = [];
@@ -161,22 +187,83 @@ function baselineText({ adoptedAt, issues }) {
   return text;
 }
 
+/** The recorded issues against the live ones; `since` holds the issues that came later. */
+function compareIssues({ baseline, live, setupIssue }) {
+  const { baselined, adoptedAt } = parseAdoption(baseline);
+  if (baselined.has(setupIssue)) refuse(`the setup issue #${setupIssue} is in the baseline`, 'pass the issue of the first run');
+  const issues = live.issues.filter((issue) => !issue.pull_request && issue.number !== setupIssue);
+  const [listed, since] = [true, false].map((isListed) => issues.filter(({ number }) => baselined.has(number) === isListed));
+  // GitHub stamps whole seconds, so an issue of the same second can be on either side.
+  const wrong = listed.find((issue) => Date.parse(issue.created_at) > adoptedAt) ?? since.find((issue) => Date.parse(issue.created_at) < adoptedAt);
+  if (wrong) refuse(`#${wrong.number} does not fit the issues and adoptedAt of the decision file`, 'rename the file and rerun for a new one');
+  const closed = listed.filter((issue) => issue.state === 'closed').length;
+  return { since, total: baselined.size, closed };
+}
+
+/** Our protected paths that the CODEOWNERS after the install gives to somebody else, one text per deciding line. */
+function foreignLines({ plan, kit, ours, theirs, owner }) {
+  const textAt = (place) => {
+    const entry = plan.entries.find((candidate) => candidate.path === place);
+    return entry ? entry.content ?? kit.texts[place] : theirs[place]?.toString();
+  };
+  const codeowners = CODEOWNERS_PLACES.map(textAt).find((text) => text !== undefined) ?? '';
+  const isProtected = (name) => foreignOwners({ codeowners: ours, paths: [name], owner }).length === 0;
+  const foreign = foreignOwners({ codeowners, paths: plan.entries.map((entry) => entry.path).filter(isProtected), owner });
+  return [...Map.groupBy(foreign, ({ number }) => number)].map(([number, [{ line, path: name }, ...more]]) =>
+    `${number === null ? 'no line' : `line ${number} ${quote(line)}`} decides ${quote(name)} and ${more.length} more`);
+}
+
+const section = (title, note, rows) => [`## ${title}`, note, '', '```text', ...(rows.length > 0 ? rows : ['none']), '```', ''].join('\n');
+/** One block of the Look report, as printed. */
+const lookBlock = (report, title) => new RegExp(`^${title}:.*\\n(?: {2}.*\\n)*`, 'm').exec(report)[0].trimEnd().split('\n');
+
+function newlyIgnored({ plan, kit, theirs }) {
+  if (!plan.entries.some((entry) => entry.path === '.gitignore')) return [];
+  const held = new Set((theirs['.gitignore'] ?? '').toString().split(/\r?\n/));
+  return kit.texts['.gitignore'].split('\n').filter((line) => line && !line.startsWith('#') && !held.has(line)).map(quote);
+}
+
+// Text of the target stands only quoted inside code blocks, where GitHub follows no mention and no closing word.
+function prBody({ plan, kit, theirs, entries, report, issues, foreign, setupIssue, target }) {
+  const present = new Set(entries.map((entry) => entry.path));
+  const added = plan.entries.map((entry) => entry.path).filter((name) => !present.has(name));
+  const { total, closed } = issues;
+  return [`Closes #${setupIssue}\n`,
+    section('Files with a decision', 'Path, state, decision and result.',
+      plan.table.map((row) => `${quote(row.path)} | ${row.state} | ${row.decision} | ${row.result}`)),
+    section('Files added', `${added.length} files from groundwork ${kit.tag}.`, added.map(quote)),
+    section('Workflows added', 'They start after the merge.', added.filter((name) => name.startsWith('.github/workflows/')).map(quote)),
+    section('Newly ignored by Git', 'Our `.gitignore` lines that the project lacks. Files already tracked stay tracked.', newlyIgnored({ plan, kit, theirs })),
+    section('Left out', 'Retired and left-out files, with the reason.', plan.leftOut.map((row) => `${quote(row.path)} | ${row.reason}`)),
+    section('Code owners', 'Warning: these CODEOWNERS lines give protected paths to somebody else, or to nobody.', foreign),
+    section('Labels and rulesets', 'All labels and rulesets stay untouched until On. These have the name of one of ours:',
+      lookBlock(report, 'decisions').filter((row) => /^ {2}(?:label|ruleset) /.test(row))),
+    section('Look: blockers and findings', 'Blockers stop On, not this install.', lookBlock(report, 'findings')),
+    section('Look: unreadable', 'What Look could not read.', lookBlock(report, 'unreadable')),
+    section('Open pull requests', 'They stay on their branches and are not part of the baseline.', lookBlock(report, 'pull requests')),
+    '## Baseline', `${total} issues: ${total - closed} open, ${closed} closed. They stay as they are until somebody picks them up.\n`,
+    '## Before the merge', 'A new public repository needs its Dependency graph on, or the dependency review fails: '
+      + `https://github.com/${target}/settings/security_analysis\n`,
+    '## Merge', 'The owner of the project merges this under the rules of the project. Groundwork does not merge it.\n',
+    '## Rollback', 'Revert this one pull request. It changes no setting, ruleset, label or issue.\n'].join('\n');
+}
+
 function writeDecisions({ file, decisions, collisions }) {
   mkdirSync(path.dirname(file), { recursive: true });
   // wx: a file that appeared meanwhile holds decisions of the owner.
   writeFileSync(file, `${JSON.stringify(decisions, null, 2)}\n`, { flag: 'wx' });
   const rows = collisions.map(({ path: name, state, allowed }) => `  ${quote(name)} | ${state} | ${allowed.join(', ')}`);
   return { text: ['decision file written, every collision is set to keep:', `  ${file}`, 'collisions and the possible words:',
-    ...(rows.length > 0 ? rows : ['  none']), 'edit the file, then run the same command again', ''].join('\n') };
+    ...(rows.length > 0 ? rows : ['  none']), 'edit the file, then run the same command again for the preview', ''].join('\n') };
 }
 
 /**
- * Reads only: GitHub through GET, the clone through git. The first run writes the decision file, a later one builds the plan and the baseline.
- * @param {{ target: string, clone: string, issue: number }} request
+ * Reads only: GitHub through GET, the clone through git. The first run writes the decision file, a later one builds the preview.
+ * @param {{ target: string, clone: string, issue: number, labels: string[] }} request
  * @param {{ client: object, root: string, now?: Date }} deps
- * @returns {Promise<{ text: string, plan?: object, baseline?: string }>}
+ * @returns {Promise<{ text: string, plan?: object, baseline?: string, title?: string, body?: string, labels?: string[], pin?: object }>}
  */
-export async function previewInstall({ target, clone, issue: setupIssue }, { client, root, now = new Date() }) {
+export async function previewInstall({ target, clone, issue: setupIssue, labels }, { client, root, now = new Date() }) {
   if (!TARGET.test(target)) refuse('the target is not OWNER/REPO', 'pass its name on GitHub');
   const file = path.join(root, '.artifacts/adoption', `${normalizeLogin(target).replace('/', '-')}.json`);
   const recorded = readDecisions(file);
@@ -186,12 +273,18 @@ export async function previewInstall({ target, clone, issue: setupIssue }, { cli
   const unread = [...report.matchAll(NEEDED_BY_PLAN)].map(([, field]) => field);
   if (unread.length > 0) refuse(`Look could not read ${unread.join(', ')}`, `run scripts/look.mjs ${target} and follow its NEXT`);
   const live = await readTarget(client, target);
+  const chosen = [...new Set(labels)];
+  requireSetupIssue(live.issues, setupIssue);
+  requireLabels(chosen, live.labels);
   const decisions = recorded ?? newDecisions({ target: live.repo.full_name, kit, live, now, setupIssue });
   requireSamePin(decisions, { target: live.repo.full_name, head: live.head, kitTag: kit.tag });
   const baseline = baselineText(decisions);
-  const entries = await treeEntries(checkout, live.head).catch(() =>
-    refuse(`the clone does not hold ${live.head}, the head of the default branch`, 'run git fetch there, then rerun'));
-  const theirs = await readBlobs(checkout, entries, MERGEABLE_PATHS);
+  const issues = compareIssues({ baseline, live, setupIssue });
+
+  const { head } = live;
+  const entries = await treeEntries(checkout, head).catch(() =>
+    refuse(`the clone does not hold ${head}, the head of the default branch`, 'run git fetch there, then rerun'));
+  const theirs = await readBlobs(checkout, entries, [...MERGEABLE_PATHS, ...CODEOWNERS_PLACES]);
   const [, name] = target.split('/');
   const tree = buildBootstrapTree({ entries: kit.entries, contents: kit.texts, org: config.org, controlRepo: config.controlRepo, repo: name,
     description: live.repo.description ?? name, tag: kit.tag, tagSha: kit.tagSha });
@@ -203,7 +296,21 @@ export async function previewInstall({ target, clone, issue: setupIssue }, { cli
     planInstall(options);
     return writeDecisions({ file, decisions, collisions });
   }
+
   const plan = planInstall(options);
   plan.entries = [...plan.entries, { path: ADOPTION_FILE, mode: '100644', content: baseline }].sort((a, b) => compare(a.path, b.path));
-  return { plan, baseline, text: `the decisions fit ${kit.tag} and ${live.head}, nothing was written\n` };
+  const ours = tree.find((entry) => entry.path === CODEOWNERS_PATH).content ?? kit.texts[CODEOWNERS_PATH];
+  const foreign = foreignLines({ plan, kit, ours, theirs, owner: config.accounts.owner });
+  if (foreign.length > 0 && decisions.files[CODEOWNERS_PATH] === 'merge') {
+    refuse(`${CODEOWNERS_PATH} after the merge: ${foreign.join('\n')}`, 'change that line in the project, or decide keep or add-beside for this file');
+  }
+  const title = `chore(adopt): install groundwork ${kit.tag}`;
+  const body = prBody({ plan, kit, theirs, entries, report, issues, foreign, setupIssue, target });
+  if (body.length > MAX_BODY_CHARACTERS) refuse(`the pull request text is over ${MAX_BODY_CHARACTERS} characters`, 'shorten what Look lists');
+  const pin = { target: live.repo.full_name, branch: live.repo.default_branch, head, tag: kit.tag, tagSha: kit.tagSha,
+    adoptedAt: decisions.adoptedAt, issue: setupIssue };
+  const since = issues.since.length > 0 ? ` (${issues.since.map(({ number }) => `#${number}`).join(', ')})` : '';
+  const text = ['preview, nothing was written', `head: ${head}`, `issues opened since: ${issues.since.length}${since}`, `title: ${title}`,
+    `labels: ${chosen.map(quote).join(', ') || 'none'}`, '--- body ---', body].join('\n');
+  return { plan, baseline, title, body, labels: chosen, pin, text };
 }
