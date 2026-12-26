@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const CONFIG_DIR = '.github/groundwork';
+export const ISSUE_TYPES = ['Epic', 'Feature', 'Bug', 'Chore', 'Spike'];
 
 const CONFIG_FILE = 'config.json';
 const HOTSPOTS_FILE = 'hotspots.json';
@@ -13,7 +14,7 @@ const TOP_LEVEL_KEYS = [
   'schemaVersion', 'org', 'controlRepo', 'accounts', 'apps', 'trustedAuthors', 'labelActors',
   'deploy', 'limits', 'sizeExcludeGlobs', 'generatedGlobs', 'testIntegrity',
 ];
-const OPTIONAL_KEYS = ['legacyEpics', 'checks', 'protected', 'dependency', 'staleHours', 'failureAttempts'];
+const OPTIONAL_KEYS = ['issueTypeLabels', 'legacyEpics', 'checks', 'protected', 'dependency', 'staleHours', 'failureAttempts'];
 const BOUNDED_SETTINGS = {
   staleHours: { min: 1, max: 168, fallback: 4, why: 'a wrong age lists live work as dead or hides dead work' },
   failureAttempts: { min: 2, max: 5, fallback: 3, why: 'it sets when a worker stops retrying and asks the owner' },
@@ -37,7 +38,7 @@ const DEPLOY_MODES = ['scripts', 'none'];
 const HOTSPOT_PATTERN = /[*?{}]/;
 
 // groundwork's own settings: another project starts without them, on the loader's defaults.
-export const GROUNDWORK_ONLY_KEYS = ['legacyEpics', 'checks'];
+export const GROUNDWORK_ONLY_KEYS = ['issueTypeLabels', 'legacyEpics', 'checks'];
 export const withoutGroundworkOnlyKeys = (config) => Object.fromEntries(
   Object.entries(config).filter(([key]) => !GROUNDWORK_ONLY_KEYS.includes(key)),
 );
@@ -51,6 +52,7 @@ export const withoutGroundworkOnlyKeys = (config) => Object.fromEntries(
 /** @typedef {{ schemaVersion: 1, org: string, controlRepo: string,
  *   accounts: { owner: string, agent: string }, apps: Record<string, string>,
  *   trustedAuthors: TrustedAuthor[], labelActors: Record<string, ActorRef>,
+ *   issueTypeLabels?: Record<string, import('./issue-model.mjs').IssueType>,
  *   deploy: 'scripts'|'none', limits: Limits, sizeExcludeGlobs: string[], generatedGlobs: string[],
  *   testIntegrity: { testGlobs: string[], testDeclarationPatterns: string[], suppressionPatterns: string[], thresholdGlobs: string[] },
  *   legacyEpics: number[], checks: { required: string[] }, protected: string[], dependency: { majorApproval: 'on'|'off' },
@@ -176,6 +178,35 @@ function checkLabelActors(file, raw) {
   }
 }
 
+// JSON.parse keeps the last of two equal keys, so only the raw text still shows a label written twice.
+function writtenLabels(text) {
+  const labels = [];
+  let depth = 0, inMapping = false;
+  for (const [token, string, colon] of text.matchAll(/("(?:\\.|[^"\\])*")(\s*:)?|[{}[\]]/g)) {
+    if (!string) depth += '{['.includes(token) ? 1 : -1;
+    else if (colon && depth === 1) inMapping = JSON.parse(string) === 'issueTypeLabels';
+    else if (colon && depth === 2 && inMapping) labels.push(JSON.parse(string));
+  }
+  return labels;
+}
+
+async function checkIssueTypeLabels(file, raw) {
+  if (!Object.hasOwn(raw, 'issueTypeLabels')) return;
+  const refuse = (problem) => refuseSetting(file, 'issueTypeLabels', problem);
+  if (!isPlainObject(raw.issueTypeLabels)) refuse('issueTypeLabels must be an object');
+  const labels = Object.keys(raw.issueTypeLabels);
+  const folded = labels.map((label) => label.toLowerCase());
+  for (const label of labels) {
+    if (label === '' || label !== label.trim()) refuse(`label "${label}" must be non-blank, without spaces at an end`);
+    if (!ISSUE_TYPES.includes(raw.issueTypeLabels[label])) refuse(`label "${label}" must map to one of ${ISSUE_TYPES.join(', ')}`);
+  }
+  const clash = labels.find((_, index) => folded.indexOf(folded[index]) !== index);
+  if (clash !== undefined) refuse(`label "${clash}" differs from another label only by case`);
+  const written = writtenLabels(await readFile(file, 'utf8'));
+  const twice = written.find((label, index) => written.indexOf(label) !== index);
+  if (twice !== undefined) refuse(`label "${twice}" is written twice`);
+}
+
 function checkLimits(file, raw) {
   if (!isPlainObject(raw.limits)) fail(file, 'limits must be an object');
   const unknown = Object.keys(raw.limits).filter((key) => !LIMIT_KEYS.includes(key));
@@ -295,6 +326,7 @@ export async function loadConfig({ root }) {
   checkAccountsAndApps(file, raw);
   checkTrustedAuthors(file, raw);
   checkLabelActors(file, raw);
+  await checkIssueTypeLabels(file, raw);
   checkLimits(file, raw);
   checkTestIntegrity(file, raw);
   checkLegacyEpics(file, raw);
