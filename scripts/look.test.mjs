@@ -135,7 +135,6 @@ test('a part gets the reader, the repository, the lists and the parsed labels', 
 // Installing a part takes its line out of this list.
 const UNDECIDED = { rows: [], complete: false };
 const NOT_INSTALLED = [
-  ['files', 'this version does not read workflow contents or the release path'],
   ['tree', 'this version does not compare files or look for a test command', UNDECIDED],
 ];
 
