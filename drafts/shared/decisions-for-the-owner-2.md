@@ -1,15 +1,15 @@
-# Decisions made for you on epic #334 (D-43 to D-140)
+# Decisions made for you on epic #334 (D-43 to D-145)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
 - Nothing here was switched on, no setting was changed, and your login was not used.
-- State on 2026-12-26T20:03Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. It comes as a message with links when it is ready.
+- State on 2026-12-26T20:54Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
 
 ## Worth a second look
 
-- Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125, D-133, D-134, D-136.
-- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137.
+- Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125, D-133, D-134, D-136, D-144.
+- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144.
 - One review round more than the limit: D-57, D-63, D-82, D-95, D-103, D-116, D-126.
 
 ## Tasks cut into smaller ones
@@ -36,6 +36,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-129: that drill was too large for one task and has two parts, the second after the first and after #399. Until both have proven everything, the drill says that it is not passed. To make room, the 40-line record that opens stage 6D (#433) moved into #397, the task that deletes the old checks. The record comes first there, and nothing is deleted before every one of its conditions is met.
 - D-131: the command that switches groundwork on in a project was too large as well and has two parts: first the checks (#416), then the command itself with its labels (#604). To make room, two tasks that only delete parts of the old admin runner became one (#434, with the former #435). So you look at one pull request instead of two: 19 files, about 6,400 deleted lines, one approval with one exception for the size and one that names the deleted tests.
 - D-136: a dependency update gets an issue of its own (#405). Closing that issue again when the update is closed or replaced did not fit into the same task, and no stage has a place left. So it became a small task of its own (#613), outside the stages, after the landing (#426) and before the switch-on (#389). Until then such an issue stays open and your inbox lists it; nothing merges wrongly because of it.
+- D-143: the second drill of switching groundwork on in a project (#609) came to 708 lines, and the limit is 400. It becomes two tasks. The first brings the command and tries the rules for the branches of epics; it can never say "passed". The second tries a forged Gate and a missing signal, and only after it can the drill say "passed". It comes before #419 and before anything happens on winzelle-projects. Every stage is full, so the record that closes the conversion (#432) moves with all its criteria into #431, as was done twice before (D-124, D-129). The issues change as soon as the texts are ready.
 
 ## How Gate judges
 
@@ -125,6 +126,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-127, second part: when a project switches groundwork on, pull requests that were already open may keep their branch name; an issue, evidence and a review are still needed. Rules are imported under names of their own that begin with `groundwork-`. The project's main branch gets no way around the rules; if Gate breaks, you switch the rule off. Missing labels are added, existing ones are never changed. Gate runs the project's own checks once, not twice, and may post results shortly before the rules are imported, right before the drill.
 - D-130: the rules a project gets when it switches groundwork on are worked out from groundwork's own rules, not kept in a second file, and a test holds the result for the main branch. If the project already has a rule set of the same name, the command only says so and does not compare the two; the drill has to prove that it works. The repository check took groundwork's own Gate workflow for one that deploys, which would have blocked every project; that is repaired in #409.
 - D-133: the contract for existing projects (#409) is written. Only a pull request of a trusted author from before the switch-on may keep its branch name. The repository check passes over groundwork's own Gate workflow only when it knows every line of it, and it asks you to look once whether the folder `scripts/gate/` really is groundwork's. Three limits are accepted: a pull request opened after the first run of the install needs the usual branch name, not only one opened after the switch-on; until the old checks are gone (#397) they read the date of the install from the branch a pull request goes to, and Gate reads it from `main`; and the check may call our hourly release step a deploy when a workflow of the project starts others without naming them. One rule of Gate for the sweep's own pull requests moved from #590 to #601.
+- D-142: **your visit for #419 changes.** The plan was that you copy groundwork itself into a new repository and switch it on there. A test showed that this cannot work: the install refuses a repository that already holds groundwork, and rightly. So one small public project without groundwork takes its place, which is also what a real project looks like. An agent tries the repository check on a repository that does hold groundwork, in the practice repository, without a click of yours. The new steps come with the text of #419, which is being written.
 - D-127, third part, for you to decide, at the visit for #419 at the latest and before #430: both Apps are private to the organization, so they cannot be installed on your personal account, where winzelle-projects lives. Recommended: make them public. That shares no key and gives nobody access to your repositories; it only allows others to install them on their own.
 
 ## Order of the work
@@ -136,6 +138,13 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-104: refreshing the drill repository for #392 and #396 needs two things that a real project does not: its copy changes the expected values in the tests that compare the keeper's name, App and workflows (nothing deleted or skipped, named in the evidence), and the owner adds `size-exception` before approving, because the refresh is about 18,000 lines. An agent creates that label in the drill and never applies it.
 - D-107: the rehearsal (#396) cannot show a pull request by the real release App, because the practice repository has no key of that App before the visit for #401. The rehearsal replays it from saved examples and says so; the visit for #401 shows it for real. Three of your steps leave the list for the switch-on (#389): the App's permission to post checks moves to the visit for #401, the environment and its key to the landing (#426).
 - D-132: the trial run of the sweep with the new rules (#395) started from a side branch of the practice repository, so that you did not have to approve another refresh. A side branch cannot show everything. Therefore the rehearsal (#396) shows two things right after the practice repository is refreshed, both on its `main`: one run of the sweep, and one judgement that starts by itself because something happens on a pull request. The hourly start by itself and the App's own key are shown only at the real switch-on (#389).
+- D-141: the sentences in the specification about how an approved plan makes tasks ready were planned for a task after stage 4B (#408). The closing task of stage 4B (#400) has to show that the documents agree, so it writes them for sections 1 to 7. The technical tables in sections 13 and 13.1 stay with #408.
+- D-144: four answers for trying each part of the hourly sweep in the practice repository (#408):
+  - The practice repository gets the environment `release`, limited to `main`, and one variable. You set both during the visits for #401. Without them no release could be tried there.
+  - The rule that no agent touches a dependency update before the landing (D-98) protects groundwork. In the practice repository our App may merge one, after Gate has passed it.
+  - If the rules there still equal the files on the epic's branch, you do not import them a second time. You only confirm who may go around them, because our App cannot read that list.
+  - The step list goes as comments on #408, where you can follow it, not into a pull request.
+- D-145: the hourly release step (#406) also gets one entry in the list of files an update carries, because existing projects would otherwise never receive it (see D-117). Two texts were put right as well: #400 corrects some of its criteria when it starts, and the open tasks of stage 5 got the right sizes, files and order. No criterion was dropped.
 - D-117: the draft of the hourly release step (#406) is accepted. It runs at minute 47 and merges a release only when the release notes are complete. If GitHub refuses the merge, you see a red run but get no alert. Existing projects do not get this step automatically.
 - D-118: the tidying of old settings (#423) waited for two tasks it did not need. It went first, and three others followed it.
 - D-121: the drill of #392 worked. Gate judged a Dependabot pull request there as an ordinary one, and rightly: a label is missing in the practice repository, and an agent adds it. Before the landing (#426) the finished work goes through GitHub's security scan once in the practice repository, so that nothing new shows up at your approval.
@@ -163,4 +172,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-141.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-146.

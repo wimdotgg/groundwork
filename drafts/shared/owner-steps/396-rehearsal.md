@@ -80,7 +80,7 @@ When the agent writes "read", import `2-epic-branches.json` again and write **"n
 You see: one **main** (Gate) and one **epic-branches** (Gate (epic)).
 If GitHub refuses the name at either import: write "refused name". The agent sends the link of the **epic-branches** that is there now. Open it, add `-old` to its name, save, import the file again, then delete the `-old` one with the same link. The links in 3.2 no longer work here.
 
-**3.6 Approve the landing**, when the agent writes "landing" (about 10 minutes after 3.2). [Open it](https://github.com/wimdotgg/groundwork-drill/pull/<N5>/files) → **Review changes** → **Approve** → **Submit review**.
+**3.6 Approve the landing**, when the agent writes "landing" (about 10 minutes after 3.2). [Open it](https://github.com/wimdotgg/groundwork-drill/pull/104/files) → **Review changes** → **Approve** → **Submit review**.
 You see: **Gate** turns green and it merges.
 Undo before the merge: **Request changes**.
 

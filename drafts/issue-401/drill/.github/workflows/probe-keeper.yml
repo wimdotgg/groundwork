@@ -43,7 +43,7 @@ jobs:
       - id: keeper
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
-          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
+          client-id: Iv23liaJleQs0W1ikljd
           private-key: ${{ secrets.KEEPER_APP_KEY }}
           permission-contents: write
           permission-pull-requests: write

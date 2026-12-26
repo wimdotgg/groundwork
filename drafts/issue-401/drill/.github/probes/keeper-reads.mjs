@@ -1,4 +1,4 @@
-// Probe A18 of wimdotgg/groundwork#420: one row per desired settings field, read with GET only.
+// Probe A18 of wimdotgg/groundwork#401: one row per desired settings field, read with GET only.
 // Prints shapes, never a value and never the name of a secret or variable.
 import { readFile, readdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';

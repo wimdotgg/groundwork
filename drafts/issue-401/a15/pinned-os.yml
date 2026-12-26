@@ -1,6 +1,6 @@
 name: probe-pinned-os
 
-# Probe A15 of wimdotgg/groundwork#420: the reusable workflow. The caller names it by commit SHA.
+# Probe A15 of wimdotgg/groundwork#401: the reusable workflow. The caller names it by commit SHA.
 on:
   workflow_call:
     inputs:

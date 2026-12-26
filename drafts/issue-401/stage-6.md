@@ -1,18 +1,14 @@
 # Stage 6 probes: A18 keeper reads, A15 pinned action
 
-**Status:** runbook ready, nothing has run. Record of [#420](https://github.com/wimdotgg/groundwork/issues/420). Uses the owner sitting of [#401](stage-5.md) and has no owner step of its own. Times are UTC.
+**Status:** runbook ready, nothing has run. Record of [#401](https://github.com/wimdotgg/groundwork/issues/401), AC7 to AC11 (the former #420). Uses the visits of [stage 5](stage-5.md) and has no owner step of its own. Times are UTC.
 
 `W` stands for `node scripts/agent/token.mjs exec --`, `D` for `wimdotgg/groundwork-drill` (public, GitHub Free). Keeper: the release App `wimdotgg-release`, App ID 5796650. The stage 6A re-check is skipped: these probes run before that stage exists.
 
 Stop at once when a secret value appears in a log, a request other than GET appears in A18, or a write lands outside the drill.
 
-## Before the sitting: the PR of #420
-
-After the claim, by its own session. The PR text links the merged #396 PR, says that this task has no owner step of its own and links the page of #401, shows the passing `W node scripts/agent/plan-lint.mjs 334 --json`, and holds a `Log entry` that #427 copies. Before ready: `git diff --check && node --test "scripts/**/*.test.mjs"`. #420 keeps `needs-decision` until both probes have a result or a fallback.
-
 ## A18: what the keeper can read
 
-Starts after the setup change of #401 is on the drill's `main`. No approval: the environment `main` has no reviewer. If the owner added one, the run waits; they open it, choose **Review deployments**, check that the token step asks only for `read`, and approve.
+Starts after the setup change S is on the drill's `main`. No approval: the environment `main` has no reviewer. If the owner added one, the run waits; they open it, choose **Review deployments**, check that the token step asks only for `read`, and approve.
 
 ```sh
 W gh api apps/wimdotgg-release --jq '{id,slug,permissions}'
@@ -23,7 +19,7 @@ W gh run watch RUN --repo $D --interval 30 --exit-status
 W gh run view RUN --repo $D --log
 ```
 
-The token asks for every permission the App holds, each as `read`: actions, checks, contents, issues, pull requests, and metadata. The script `.github/probes/keeper-reads.mjs` takes its field list from the drill's `settings.json` and `rulesets/`, sends GET only, and prints one row per field: `readable` with the shape, or `unreadable` with the HTTP status. For secrets and variables it prints a count, no name and no value. The one environment in the drill is `main`. Every desired item has its rows, also when a list is denied. An item that the drill does not have (`issue-branches`, the environments other than `main`) reads `not present`; whether its fields are readable follows from an item of the same kind that exists. A field that GitHub leaves out or sends as `null` is `unreadable`.
+The token asks for every permission the App holds, each as `read`: actions, checks, contents, issues, pull requests, and metadata. The script `.github/probes/keeper-reads.mjs` takes its field list from the drill's `settings.json` and `rulesets/`, sends GET only, and prints one row per field: `readable` with the shape, or `unreadable` with the HTTP status. For secrets and variables it prints a count, no name and no value. The drill has two environments, `main` and `release`. Every desired item has its rows, also when a list is denied. An item that the drill does not have (`issue-branches`, `production`, `admin`) reads `not present`; whether its fields are readable follows from an item of the same kind that exists. A field that GitHub leaves out or sends as `null` is `unreadable`.
 
 **Expected.** A run of the same script with the agent App on 2026-12-26, 11:13Z, against `groundwork` (which has environments) and the drill gave this table. That App also has Actions read and no Administration, Environments or Variables grant, so the keeper should get the same.
 
@@ -42,7 +38,7 @@ The token asks for every permission the App holds, each as `read`: actions, chec
 | event policy `protected-labels-events`: name, enforcement, conditions, rules | `/actions/policies`, `/actions/policies/ID` | unreadable, 403 | pending |
 | variables | `/actions/variables` | unreadable, 403 | pending |
 | environments: names, protection rules, admin bypass, branches | `/environments`, `/deployment-branch-policies` | readable through Actions read | pending |
-| environments: secret names, variable names | `/environments/main/secrets`, `/variables` | unreadable, 403 | pending |
+| environments: secret names, variable names | `/environments/NAME/secrets`, `/variables`, for `main` and `release` | unreadable, 403 | pending |
 | labels | `/labels` | readable | pending |
 | rulesets: target, enforcement, conditions, rules | `/rulesets`, `/rulesets/ID` | readable | pending |
 | rulesets: `bypass_actors` | `/rulesets/ID` | unreadable: absent from a 200 response | pending |
@@ -50,21 +46,21 @@ The token asks for every permission the App holds, each as `read`: actions, chec
 GitHub's permission list agrees: the 403 rows need Administration, Variables or Environments ([permissions for GitHub Apps](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps)). None of these grants is asked: an unreadable field is a valid result here, and Administration read on the App that merges and releases is a wider step for #416, #419 and #425 to decide.
 
 **Pass:** one row per desired field, only GET in the first line of the output, the reader is `wimdotgg-release`.
-**Fallback, per field:** the last line of the output, `owner verification required: FIELDNAMES`, goes on #420 as a comment and into this file. #425 reports each of those fields as `unreadable` with an owner step, never as `match`, `missing` or empty. #425 repeats the read if the App gets other grants later.
-**If the run cannot start** (token refused): the grants differ from #401's step 0.1. Record the message, repair the owner's step, run again.
+**Fallback, per field:** the last line of the output, `owner verification required: FIELDNAMES`, goes on #401 as a comment and into this file. #425 reports each of those fields as `unreadable` with an owner step, never as `match`, `missing` or empty. #425 repeats the read if the App gets other grants later.
+**If the run cannot start** (token refused): the grants differ from step 0.1. Record the message, repair the owner's step, run again.
 
 ## A15: the pinned reusable workflow on three systems
 
-No owner step, no merge and no keeper: it can run before or beside the sitting. The caller lives on a probe branch and starts on its push.
+No owner step, no merge and no keeper: it can run before the first visit. The caller lives on a probe branch and starts on its push.
 
 ```sh
 W gh cache list --repo $D --json id,key,ref,sizeInBytes          # save: on 2026-12-26 only 5 CodeQL caches, which CodeQL makes again
 W gh cache delete --all --repo $D
 W gh cache list --repo $D --json id                               # must print []
-git -C "$DRILL" switch -c probe/420-pinned origin/main
+git -C "$DRILL" switch -c probe/401-pinned origin/main
 # commit 1: .github/workflows/probe-pinned-os.yml            -> its SHA is CALLED_SHA
 # commit 2: .github/workflows/probe-pinned-caller.yml with CALLED_SHA and KIT_SHA filled in
-W git -C "$DRILL" push origin probe/420-pinned
+W git -C "$DRILL" push origin probe/401-pinned
 W gh run list --repo $D --workflow probe-pinned-caller.yml --json databaseId,headSha,conclusion,workflowName,createdAt
 W gh run view RUN --repo $D --json conclusion,jobs --jq '{conclusion,jobs:[.jobs[]|{name,conclusion,startedAt,completedAt}]}'
 W gh api repos/$D/actions/runs/RUN --jq '.referenced_workflows[]|{path,sha}'
@@ -79,7 +75,7 @@ W gh cache list --repo $D --json id,key                           # still no cac
 ```yaml
 name: probe-pinned-os
 
-# Probe A15 of wimdotgg/groundwork#420: the reusable workflow. The caller names it by commit SHA.
+# Probe A15 of wimdotgg/groundwork#401: the reusable workflow. The caller names it by commit SHA.
 on:
   workflow_call:
     inputs:
@@ -110,10 +106,10 @@ jobs:
 ```yaml
 name: probe-pinned-caller
 
-# Probe A15 of wimdotgg/groundwork#420. Lives on a probe branch only; a push to it starts the run.
+# Probe A15 of wimdotgg/groundwork#401. Lives on a probe branch only; a push to it starts the run.
 on:
   push:
-    branches: [probe/420-pinned]
+    branches: [probe/401-pinned]
 
 permissions:
   contents: read
@@ -147,7 +143,7 @@ jobs:
 **Fallback:** a protected copy under `.groundwork/**`, with its source SHA recorded; #430 uses it.
 **Limit:** GitHub's runner images may bring copies of common actions, which no repository can clear. The log line shows the SHA, not where the bytes came from. The repository's Actions cache is what this probe clears.
 
-**Cleanup:** `W git -C "$DRILL" push origin --delete probe/420-pinned`. Nothing else is left.
+**Cleanup:** `W git -C "$DRILL" push origin --delete probe/401-pinned`. Nothing else is left.
 
 ## Record fields
 

@@ -1,0 +1,287 @@
+diff --git a/docs/overhaul/06-stages-and-changeover.md b/docs/overhaul/06-stages-and-changeover.md
+index 999620b..274094f 100644
+--- a/docs/overhaul/06-stages-and-changeover.md
++++ b/docs/overhaul/06-stages-and-changeover.md
+@@ -60,7 +60,7 @@ stage:        <prev>-C -> <stage>-G (or opening probe/rehearsal) -> build tasks
+ - Dependency links sit on tasks only (never on stage issues). Every task holds a direct open blocker in the chain.
+ - `S0-2` acts as the gate for `S1A`.
+ - **Landing lock:** only `#426` and `#440` target `main`. `#389` follows `#426` and its sync; `#427` follows `#389`; `#440` follows `#438`. Every other task targets `epic/334`, and the next stage's first task stays blocked by the prior `-C`.
+-- **Gate duties** (`S1B-1`, `S3-1`, `S4B-G`, `S6A-1`, `S6D-G`, plus the gate check inside `S2-P`, `S4A-P1`, `S5-P`, `S6B-P`, `S6C-1`): append a dated entry to `docs/overhaul/log.md` verifying that (1) the prior stage issue closed `completed` and answered the 7 invariant questions, (2) every task in the entering stage was re-checked against current `epic/334` (Touches, line estimate, acceptance criteria, blockers), (3) every applicable bridge `B1`..`B35` is an acceptance criterion on its carrying task, (4) `plan-lint <epic>` passes, (5) upcoming owner steps and entry conditions are listed, and (6) one dated line is added to the Epic's `## Decisions` after merge.
++- **Gate duties** (`S1B-1`, `S3-1`, `S4B-A`, `S6A-1`, `S6D-G`, plus the gate check inside `S2-P`, `S4A-P1`, `S5-P`, `S6B-P`, `S6C-1`): append a dated entry to `docs/overhaul/log.md` (`S4B-A`: to its record `docs/overhaul/gates/stage-4b.md`) verifying that (1) the prior stage issue closed `completed` and answered the 7 invariant questions, (2) every task in the entering stage was re-checked against current `epic/334` (Touches, line estimate, acceptance criteria, blockers), (3) every applicable bridge `B1`..`B35` is an acceptance criterion on its carrying task, (4) `plan-lint <epic>` passes, (5) upcoming owner steps and entry conditions are listed, and (6) one dated line is added to the Epic's `## Decisions` after merge.
+ - **Closed-blocker rule:** closing a blocker (`completed` or `not planned`) unlocks dependent tasks (`issue-model.mjs`), so probe tasks stay open with `needs-decision` until every probe has a result or fallback.
+ 
+ ## Transition bridges (`B1` to `B35`)
+@@ -78,7 +78,7 @@ CI validators run from the PR base commit, so a PR is judged by existing base ru
+ | `B7` | Allowed PR base | `S2-3`, `S2-9`, `S4A-3` | Requiring `epic/E` base would reject this Epic's PRs | With `epic/E` present, children target it; only landing tasks target `main` | `S2-3`, `S2-9`, `S4A-3` |
+ | `B8` | Plan file and landing PR | `S2-1`, `S2-3`, `S2-9` | Could demand `docs/plans/E.md` on non-epic PRs | Epic plan rules apply only to `epic/E`; only `#426` and `#440` land on `main`, as `issue/426` and `issue/440`; a listed legacy Epic's landing needs no plan file because the Epic's `accepted` label, later `legacyEpics`, is its plan approval | `S2-3`, `S2-9` |
+ | `B9` | Protected `/docs/plans/` | `S2-1` | Putting Epic logs there would require owner review on every gate | Keep overhaul logs and records in `docs/overhaul/` | `S0-1`, `S2-1` |
+-| `B10` | Required check names | `S4B-8`, `S4B-A`, `S4B-9` | Removing old jobs or requiring `Gate` out of order blocks all PRs | Merge the rulesets into `epic/334` -> drill them in the drill repository (`S4B-A`) -> land (`#426`) -> switch on here (`#389`) -> delete the old jobs (`S4B-9`). No other PR is open into `epic/334` from `#426` until `#389` closes | `S4B-A`, `S4B-G` |
++| `B10` | Required check names | `S4B-8`, `S4B-A`, `S4B-9` | Removing old jobs or requiring `Gate` out of order blocks all PRs | Merge the rulesets into `epic/334` -> drill them in the drill repository (`S4B-A`) -> land (`#426`) -> switch on here (`#389`) -> delete the old jobs (`S4B-9`). No other PR is open into `epic/334` from `#426` until `#389` closes | `S4B-A` |
+ | `B11` | `Gate` fault after cutover | `S4B-A` onward | Broken `Gate` blocks its own repair PR | `Q3 = A`: owner temporarily disables ruleset for one recorded repair PR | `S4B-A` |
+ | `B12` | Merge queue retirement | `S5-3` | Docs/skills still say "enqueue" | Keep `gh pr merge --auto --squash` (arms auto-merge without queue); update docs in same PR | `S5-3`, `S5-C` |
+ | `B13` | Up-to-date `main` branches | `S5-3` | Advancing `main` invalidates reviews (`dismiss_stale_reviews_on_push`) | `S4A-Q1` encodes `A7` clean-update behavior and whether a landing approval survives a sync after `S5-C`; if `A7` fails, request approval again | `S4A-Q1`, `S5-3` |
+@@ -219,20 +219,20 @@ Line numbers in `Touches` (`X*` expands to `X.mjs` and `X.test.mjs`) are estimat
+ 
+ | ID | Task | Type, size | Lines | Blocked by | Touches | Source | Lands on |
+ |---|---|---|---|---|---|---|---|
+-| `S4B-G` | Stage 4B gate | Chore S | 40 | `S4A-C` | `docs/overhaul/log.md` | Gate (records widened keeper permissions) | `main` |
++| `S4B-G` | Stage 4B gate (#391), not planned: `S4B-A` (#396) writes the gate record, `S5-P` (#401) widens the release App | Chore S | 0 | none | none | Gate | none |
+ | `S4A-3c` | feat(gate): judge legacy epics and grouping issues in Gate (S4A-3c) (#484); built with stage 4A | Feature M | 315 | #382, #384 | `scripts/gate/metadata*`, `scripts/ci/pr-metadata.mjs`, `docs/spec.md` | #484 | `epic/334` |
+ | `S4A-4b` | feat(gate): add Gate owner approvals (S4A-4b) (#485); built with stage 4A | Feature S | 178 | #381, #383 | `scripts/gate/approvals*`, `scripts/ci/fixtures/gate-approvals.json` | #485 | `epic/334` |
+-| `S4B-6` | Keeper setup and shadow | Feature M | 360 | `S4B-G` | `.github/groundwork/settings.json`, `docs/setup.md`, `scripts/gate/sweep*`, `.github/workflows/gate-sweep.yml`, `scripts/ci/fixtures/gate-sweep.json` | 4 PR 6 | `main` |
++| `S4B-6` | Keeper setup and shadow | Feature M | 360 | `S4A-5` | `.github/groundwork/settings.json`, `docs/setup.md`, `scripts/gate/sweep*`, `.github/workflows/gate-sweep.yml`, `scripts/ci/fixtures/gate-sweep.json` | 4 PR 6 | `main` |
+ | `S4B-7` | Missing-result recovery and status | Feature M | 360 | `S4B-6` | `scripts/human/inbox*`, `scripts/gate/sweep*`, `docs/spec.md` | 4 PR 7 | `main` |
+ | `S4B-Q2` | Reviewer role and queue under `Gate` | Feature S | 120 | `S4B-7` | `scripts/agent/review-queue*`, `.claude/skills/groundwork-reviewer/SKILL.md`, `AGENTS.md` | `Q5 = B` PR b | `main` |
+ | `S4B-8` | Shadow record, then rulesets and settings (old jobs still run) | Chore M | 260 | `S4B-Q2` | `docs/overhaul/log.md`, `.github/groundwork/rulesets/main.json`, `epic-branches.json`, `.github/groundwork/settings.json`, `.github/groundwork/config.json`, `docs/setup.md`, `docs/spec.md` | 4 PR 8 | `main` |
+-| `S4B-A` | Owner apply, read-back, and drill | Chore S | 80 | `S4B-8` | `docs/overhaul/cutover-gate.md` | Cutover step b | `main` |
++| `S4B-A` | Gate record, owner apply, read-back, and drill | Chore S | 80 | `S4B-8` | `docs/overhaul/cutover-gate.md`, `docs/overhaul/gates/stage-4b.md` | Cutover step b | `main` |
+ | `S4B-9` | Remove old validator jobs | Chore M | 240 | `S4B-A` | `.github/workflows/ci.yml`, `.github/workflows/pr-metadata.yml`, `docs/spec.md`, `docs/workflow.md` | 4 PR 9 | `main` |
+ | `S4B-10` | Plan-based readiness and ranking | Feature M | 320 | `S4B-9` | `scripts/lib/issue-model*`, `scripts/agent/next*`, `scripts/human/inbox*` | 4 PR 10; `B1` | `main` |
+ | `S4B-11` | Delete label automation and fixture, remove event policy, guard kit deletions | Chore M | 1110! | `S4B-10` | `.github/workflows/protected-labels.yml`, `.github/groundwork/settings.json`, `scripts/ci/protected-labels*`, `scripts/ci/fixtures/protected-labels.json`, `scripts/kit-update*`, `docs/spec.md` | 4 PR 11+12; `C7`, `C10` | `main` |
+ | `S4B-C` | Stage 4 integration and drill (closes `S4B`) | Chore M | 200 | `S4B-11` | `docs/spec.md`, `docs/setup.md`, `docs/workflow.md`, `docs/overhaul/log.md` | 4 PR 13 | `main` |
+ 
+-- **Cutover sequence:** The owner widens the release App into the keeper App in `S4B-G`. After `S4B-6` merges, the owner sets `GATE_MODE=shadow` in the drill repository and reads it back. `S4B-8` records the clean shadow run and read-back before changing any drill ruleset. `S4B-A` then performs the manual import, read-back, and `main` and `epic/*` drills, and writes the runbook for `#389`. No live apply happens here; `#389` repeats the cutover after `#426`.
++- **Cutover sequence:** After `S4B-6` merges, the drill repository runs the sweep in `shadow`, with the mode written in its own copy. `S4B-8` records the clean shadow run before it changes a ruleset file. `S4B-A` writes the gate record, then performs the manual import, read-back, and `main` and `epic/*` drills, and writes the runbook for `#389`. A `GITHUB_TOKEN` stand-in posts Gate there: the owner widens the release App into the keeper App in `S5-P` (#401). No live apply happens here; `#389` repeats the cutover after `#426`.
+ - **Owner-label transition at `#389`:** `accepted` moves to `plan/E` review (kept for `legacyEpics` via `B1`/`B2`); `priority:*` moves to plan ordering and owner hotfix review; `size-exception`, `no-issue`, and `integrity-exception` are replaced by `Gate` current-head owner review and pre-judged dependency/release issues.
+ - **Back-out:** revert child squashes on `epic/334` in reverse. No live ruleset, setting or label machinery changes here, so there is nothing live to restore.
+ 
+diff --git a/docs/overhaul/log.md b/docs/overhaul/log.md
+index ace5299..2be37b4 100644
+--- a/docs/overhaul/log.md
++++ b/docs/overhaul/log.md
+@@ -408,3 +408,64 @@ Done at `a1331032` with attacks on each rule, a comparison with the agent script
+ 7. **Generated projects and PR #333:** generated projects get Gate from the release after [#426](https://github.com/wimdotgg/groundwork/issues/426), published in [#427](https://github.com/wimdotgg/groundwork/issues/427). [#333](https://github.com/wimdotgg/groundwork/pull/333) waits for [#426](https://github.com/wimdotgg/groundwork/issues/426) and is recovered in [#389](https://github.com/wimdotgg/groundwork/issues/389); until then no session pushes to, enqueues or merges a Dependabot PR.
+ 
+ **Next tasks:** [#588](https://github.com/wimdotgg/groundwork/issues/588), then [#393](https://github.com/wimdotgg/groundwork/issues/393); [#396](https://github.com/wimdotgg/groundwork/issues/396) writes the gate record of stage 4B ([#391](https://github.com/wimdotgg/groundwork/issues/391) is closed as not planned, its criteria moved there). **Owner steps:** none here; the protected diff is reviewed at [#426](https://github.com/wimdotgg/groundwork/issues/426). **Release:** none affected.
++
++## GAP-02 time of this entry, UTC: stage 4B closing
++
++Gate is built, drilled in `wimdotgg/groundwork-drill` [GAP-29 confirm: #396 closed as completed, drill passed] and off here: the three old checks decide until [#389](https://github.com/wimdotgg/groundwork/issues/389). This entry belongs to S4B-C [#400](https://github.com/wimdotgg/groundwork/issues/400), PR [GAP-03 number and link]. [#341](https://github.com/wimdotgg/groundwork/issues/341) closes after it merges. Entry conditions: [gate record](gates/stage-4b.md). Drill and live steps: [runbook and drill record](cutover-gate.md).
++
++### Tasks
++
++| Task | PR | Squash | Evidence |
++|---|---|---|---|
++| [#517](https://github.com/wimdotgg/groundwork/issues/517) | [#529](https://github.com/wimdotgg/groundwork/pull/529) | `744b9d15` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51881886009/job/160403067791) |
++| [#394](https://github.com/wimdotgg/groundwork/issues/394) | [#541](https://github.com/wimdotgg/groundwork/pull/541) | `e2b15e54` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51888416767/job/160424084136) |
++| [#398](https://github.com/wimdotgg/groundwork/issues/398) | [#547](https://github.com/wimdotgg/groundwork/pull/547) | `6d5e3f53` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51890223592/job/160429990969) |
++| [#542](https://github.com/wimdotgg/groundwork/issues/542) | [#553](https://github.com/wimdotgg/groundwork/pull/553) | `4bf8360b` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51911724793/job/160498483301) |
++| [#392](https://github.com/wimdotgg/groundwork/issues/392) | [#587](https://github.com/wimdotgg/groundwork/pull/587) | `854c73a8` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51946465645/job/160608643969) |
++| [#393](https://github.com/wimdotgg/groundwork/issues/393) | [#603](https://github.com/wimdotgg/groundwork/pull/603) | `5dc2efb7` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51970054985/job/160682856161) |
++| [#559](https://github.com/wimdotgg/groundwork/issues/559) | [#606](https://github.com/wimdotgg/groundwork/pull/606) | `2484b014` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51972358334/job/160690149033) |
++| [#395](https://github.com/wimdotgg/groundwork/issues/395) | [#608](https://github.com/wimdotgg/groundwork/pull/608) | `4c963b56` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51982286350/job/160721507410) |
++| [#564](https://github.com/wimdotgg/groundwork/issues/564) | [#612](https://github.com/wimdotgg/groundwork/pull/612) | `e0a73bfd` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51985542017/job/160731862527) |
++| [#578](https://github.com/wimdotgg/groundwork/issues/578) | [#614](https://github.com/wimdotgg/groundwork/pull/614) | `db512a58` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51987803017/job/160739040632) |
++| [#396](https://github.com/wimdotgg/groundwork/issues/396) | [#611](https://github.com/wimdotgg/groundwork/pull/611) | [GAP-04 squash] | [GAP-04 Check; closed as completed at] |
++| [#399](https://github.com/wimdotgg/groundwork/issues/399) | [GAP-05 PR] | [GAP-05 squash] | [GAP-05 Check; closed as completed at] |
++
++The ten merged PRs went into `epic/334`, their ten issues are closed as completed, and each PR passed `Check`, `PR metadata` and `pr-size` on its final head. For #396 and #399: [GAP-22 base, final head, three checks]. [#484](https://github.com/wimdotgg/groundwork/issues/484), [#485](https://github.com/wimdotgg/groundwork/issues/485), [#496](https://github.com/wimdotgg/groundwork/issues/496) and [#500](https://github.com/wimdotgg/groundwork/issues/500) belong to this stage and stand in the table of stage 4A. [#391](https://github.com/wimdotgg/groundwork/issues/391) was closed as not planned; [#396](https://github.com/wimdotgg/groundwork/issues/396) took its criteria. None of the ten merged PRs carries a `Log entry`, so the lines here come from the PRs themselves; from #396 and #399: [GAP-06 their `Log entry`, or none]. **Final run** on [GAP-07 sha]: [GAP-07 passed of total, files, skipped]; `actionlint` and `zizmor`: [GAP-07 jobs].
++
++### Drill of the switch (AC2)
++
++[GAP-30 from the drill record of #396: who posted Gate there and with which App ID, what the drill proved of the rules, the order and the refusals, and what it did not prove, with the task that takes it over]
++
++| Reading | Evidence |
++|---|---|
++| Clean shadow sweep and one event judgement on `main` | [GAP-08 both runs and their commit] |
++| Only `Gate` required on `main`, only `Gate (epic)` on `epic/*`, every other field as in the files | [GAP-09 read-back, time] |
++| A PR to `main` and a child of an Epic merge on Gate alone, project checks green | [GAP-10 both PRs] |
++| `Gate` from the wrong App and a missing result refused | [GAP-11 both PRs] |
++| A PR to `main` without a review of its current head by another session refused, then passed | [GAP-12 PR] |
++| Dependabot needs that review, a release PR only the owner | [GAP-13 what was live and what was replayed from fixtures] |
++| Size and integrity exceptions count only for the exact head and items | [GAP-14 PRs] |
++| Import over an existing name (A19) | [GAP-15 outcome] |
++| Way back: old rules imported, read back, new ones imported again | [GAP-16 times] |
++| Gate drill repeated with the kit change of #399 | [GAP-17 run] |
++| Smoke drill repeated for this entry on the drill's current head | [GAP-18 run, commit] |
++
++### Stage 5 tasks read again (AC6, B21)
++
++[GAP-19 time] against `epic/334` at [GAP-19 sha]: [GAP-19 the open tasks and what was corrected in each]. `plan-lint 334`: [GAP-20 exit code, tasks, time].
++
++### Review of the stage as one piece
++
++[GAP-21 reviewer, commit range, findings and where each went]
++
++### Seven invariant answers
++
++1. **Traceability:** [GAP-04, GAP-05 yes, once both rows are filled]. For the ten merged tasks the table maps each to its PR and squash on `epic/334`.
++2. **Current checks:** [GAP-22 yes, with #396, #399 and this PR]. On the final head of each of the ten merged PRs the three required checks succeeded. Earlier runs on nine of those heads failed or were cancelled: `PR metadata` on all nine, `pr-size` cancelled on #541, #547, #553 and #612, and `Check` failed once, on [#547](https://github.com/wimdotgg/groundwork/pull/547). The live rules of `epic/334` require a branch that is up to date.
++3. **Actionable blocks:** [GAP-23 yes, or the exceptions the drill found]. Every refusal names WHAT, WHY and NEXT; [#607](https://github.com/wimdotgg/groundwork/pull/607) and [#610](https://github.com/wimdotgg/groundwork/pull/610) made each next step lead past its refusal. The sweep reports a PR without a result ([#603](https://github.com/wimdotgg/groundwork/pull/603)), and the inbox and `gw status` show Gate's state and a sweep that is down ([#606](https://github.com/wimdotgg/groundwork/pull/606)).
++4. **One merge authority:** [GAP-24 yes, after the reading in the drill]. Here `Check`, `PR metadata` and `pr-size` decide, and no Gate workflow is on `main`, so none can start. In the drill: [GAP-24 the old three until the import, Gate alone after it: time of the import, and the merges on each side of it].
++5. **Approvals, permissions and rulesets:** [GAP-25 yes, after a reading at the claim: the five rulesets with their `updated_at`, the environments, the newest `admin-run`]. The files on `epic/334` require Gate from App ID 5796650; nothing was applied. The agent App has no right to change rules or settings. It cannot read bypass lists: the owner reads them in #389.
++6. **Restoration:** [GAP-16, GAP-26 yes, once both are filled]. The rules: [GAP-16 the walk back in the drill, by hand]; `apply-settings` with `{"requiredChecks":"old"}` does it in one approval ([#564](https://github.com/wimdotgg/groundwork/issues/564)), proven by tests only. It works because the old jobs run until [#397](https://github.com/wimdotgg/groundwork/issues/397). The code: in a throwaway clone at `db512a58`, reverting all 50 squashes back to `744b9d15` ([#529](https://github.com/wimdotgg/groundwork/pull/529)), newest first, gave tree `b0bd15bb`, the tree before the first commit of this stage. They include tasks of other stages that merged in between. [GAP-26 the same at the final head]
++7. **Generated projects and PR #333:** nothing reaches a project before a release, and `main` holds no change of this stage. A kit update holds `epic-branches.json` back until the project's own `main` rules require Gate ([#578](https://github.com/wimdotgg/groundwork/issues/578)), and `apply-settings` keeps the old checks until Gate has passed a PR there ([#564](https://github.com/wimdotgg/groundwork/issues/564)). [GAP-27 from #399: what an update carries and what it refuses to delete]. [#333](https://github.com/wimdotgg/groundwork/pull/333) is untouched; it waits for [#426](https://github.com/wimdotgg/groundwork/issues/426) and is recovered in [#389](https://github.com/wimdotgg/groundwork/issues/389).
++
++**Holds that remain:** no release may carry [#395](https://github.com/wimdotgg/groundwork/issues/395) without [#564](https://github.com/wimdotgg/groundwork/issues/564), [#578](https://github.com/wimdotgg/groundwork/issues/578) and [#399](https://github.com/wimdotgg/groundwork/issues/399); one landing brings them all. The release PR stays unmerged from the merge of [#426](https://github.com/wimdotgg/groundwork/issues/426) until [#427](https://github.com/wimdotgg/groundwork/issues/427) has merged. No session updates, enqueues or merges a Dependabot PR before #426, and none runs `apply-settings` here before it. **Next live action:** [#389](https://github.com/wimdotgg/groundwork/issues/389), after #426 and [#613](https://github.com/wimdotgg/groundwork/issues/613). **Next tasks:** [GAP-28 what `next` offers after #341 closed]. **Owner steps:** none for this entry; the protected diff is reviewed at #426. **Release:** none affected.
+diff --git a/docs/setup.md b/docs/setup.md
+index 2db0dc2..3bbe6f4 100644
+--- a/docs/setup.md
++++ b/docs/setup.md
+@@ -213,7 +213,7 @@ A project keeps the old checks until Gate has passed a PR there, on every route:
+ 
+ On `groundwork`, where the old checks are live, the switch has one order:
+ 
+-1. #396: both files are imported and drilled in the drill repository.
++1. #396: both files were imported and drilled in the drill repository [GAP-29 confirm: #396 closed as completed, drill passed]. The [runbook](overhaul/cutover-gate.md) holds the result, every step of item 3 with its way back, and the repair of a broken Gate.
+ 2. #426: the files land on `main`. The live rules stay as they are; a run of `apply-settings` or `check` before step 3 keeps the old checks and says so.
+ 3. #389: the owner does "Gate sweep: owner only" below and one sweep in `shadow` runs clean. Then `GATE_MODE` becomes `active` while the old checks still decide; the PR of #389 gets a passing `Gate (epic)` and a PR to `main` a posted `Gate` verdict. Only then you approve one `apply-settings` at #426's commit, and both rulesets are read back. Way back: before the apply, delete `GATE_MODE`; after it, approve one `apply-settings` run that requires the old checks again (#564). The old jobs still run, and neither needs a result of Gate.
+ 4. #397: the old jobs `Check`, `PR metadata` and `pr-size` are removed.
+diff --git a/docs/spec.md b/docs/spec.md
+index 2baabd1..5f44439 100644
+--- a/docs/spec.md
++++ b/docs/spec.md
+@@ -22,7 +22,7 @@ Its purpose: a solo human orchestrates, AI agents do the work (plan, implement,
+ | D2 | Owned by a free GitHub organization | Merge queue is only available for public repos owned by an organization. Needed for parallel agents. No personal-account fallback. |
+ | D3 | One repo for template, rules and control plane | A separate rules repo is deferred until 2-3 projects need updates. |
+ | D4 | Native issue types, sub-issues and dependencies | Available on GitHub; `gh` 2.102 supports `--type`, `--parent`, `--blocked-by`. |
+-| D5 | You accept once per epic | The planner posts the epic with its plan and sub-issues first; applying `accepted` then authorizes that decomposition. |
++| D5 | You approve each plan version of an epic | The planner posts the epic, its sub-issues and a `plan/E` PR; your approval of that PR authorizes the decomposition (7.1). An Epic in `legacyEpics` keeps its `accepted` label instead. |
+ | D6 | Status is derived, never stored in labels | Label writes by `GITHUB_TOKEN` do not trigger workflows; a label state machine fails silently. |
+ | D7 | No stacked PRs outside the Epic branch pairs (7.1) | Merge queue only serves `main`; Epic branches use checks without a queue. Contract-first planning plus `blocked-by` replaces other stacks. |
+ | D8 | Context lives in issue (intent), PR `## State` (current state), PR comments (journal) | No committed state files; Epic plans in `docs/plans/E.md` are the exception (7.1). |
+@@ -217,7 +217,7 @@ A standalone task is a parentless Feature, Bug, Chore or Spike with no sub-issue
+ 
+ - Depth 2 by default. Depth 3 only when an epic exceeds 12 tasks: an intermediate Feature groups tasks.
+ - At most 12 sub-issues per parent.
+-- Sub-issue order under the parent is execution priority within that epic.
++- The order in the approved plan is execution priority within an epic; sub-issue order decides for issues that the plan does not list.
+ - Dependencies use native "blocked by". The graph must be acyclic (`plan-lint`).
+ 
+ Decision records (`docs/decisions/<N>-<slug>.md`) hold spike output and any other decision that is hard to reverse, surprising without context and a real trade-off; a decision must meet all three. `<N>` is the issue where the decision was made (spike, task or epic); `<slug>` is lower-case words joined by `-`.
+@@ -276,16 +276,16 @@ No status labels. `scripts/lib/issue-model.mjs` computes status from facts; `nex
+ | in review | PR marked ready for review |
+ | claimed | `issue/N` ref exists (draft PR, or no PR yet within the claim window measured from the issue pointer comment or else the claim commit, 6.3) |
+ | orphaned | `issue/N` ref exists, the issue is open, and its PR is not open (closed unmerged); shown in `inbox`, cleared by deleting the branch |
+-| proposed | epic or child without a valid `accepted`, or a parentless task that fails the standalone rules |
++| proposed | epic or child whose nearest Epic is closed or has no approved plan (7.1; for `legacyEpics`: no valid `accepted`), or a parentless task that fails the standalone rules |
+ | blocked | an open issue in its `blocked-by` |
+-| ready | accepted ancestor, hotfix lane or standalone task; not blocked; no `issue/N` ref |
++| ready | nearest Epic open and approved, hotfix lane or standalone task; not blocked; no `issue/N` ref |
+ 
+-An Epic carrying a valid `accepted` is never `proposed`: it is `blocked` or `ready`. `next` excludes Epics from claim candidates. Only ancestors of type Epic supply `accepted`.
++An open Epic with an approved plan, or a listed one with a valid `accepted`, is never `proposed`: it is `blocked` or `ready`. `next` excludes Epics from claim candidates. Only the nearest Epic counts.
+ 
+ ### 4.5 Checklists
+ 
+ **Definition of Ready** (checked by `next` before claim)
+-- Accepted ancestor epic, hotfix lane, or standalone task
++- Nearest Epic open with an approved plan (for `legacyEpics`: a valid `accepted`), hotfix lane, or standalone task
+ - Required sections present; `needs-format` absent; parent and depth rules met; no task with sub-issues is ready, including children, standalone tasks and hotfixes
+ - Every AC is observable
+ - No open blockers
+@@ -327,8 +327,8 @@ GitHub default labels are deleted. `labels.json` is the source of truth; bootstr
+ 
+ | Label | Applied by | Meaning |
+ |---|---|---|
+-| `accepted` | you only | Epic authorized; for an `epic/E` landing, you read the merged `docs/plans/E.md` before applying it (7.1) |
+-| `priority:p0` ... `priority:p3` | you only | Epic priority; tasks inherit |
++| `accepted` | you only | Readiness of an Epic in `legacyEpics`. While `PR metadata` is a required check (here until #389), it asks for the label on every Epic as well |
++| `priority:p0` ... `priority:p3` | you only | Epic priority; tasks inherit. Epics listed in one approved plan keep its order, and an earlier one takes over the urgency of a later one (6.3) |
+ | `size-exception` | you only | PR may exceed size limits |
+ | `no-issue` | you only | PR needs no issue; honored only when applied after the head's arrival in the PR (8.3), so re-applied after each push |
+ | `integrity-exception` | you only | PR may trip `test-integrity` (8.2) |
+@@ -378,7 +378,7 @@ Roles are prompts packaged as `.claude/skills/groundwork-*` and described in `AG
+ 
+ Chat intake precedes this loop for a plain work request: reuse a suitable open issue with `node scripts/gw.mjs start --issue N`, or validate and create a draft from `.github/groundwork/templates/` with `node scripts/gw.mjs start --type <Feature|Bug|Chore|Spike> --size <S|M> --title <title> --body-file <path>`, then run the claim command it prints. A standalone task follows 4.1 and 4.2: parentless, empty `Serves` allowed, exactly one of `size:S` or `size:M`; a child names criteria of its nearest Epic. If the agent identity is missing, keep the validated draft, follow the setup instruction and `docs/setup.md`, and never use the owner login.
+ 
+-1. `node scripts/agent/token.mjs exec -- node scripts/agent/next.mjs` returns the next eligible task: ready status, Definition of Ready met, hotspot not held under the 6.2 rule. Takeover candidates (6.4) rank before fresh tasks. Order after that: `priority:p0` hotfixes, then epic priority (ties by epic number), then sub-issue order. Standalone tasks use their own valid priority, follow epics of equal priority, and tie by issue number. An open draft PR carrying `needs-decision` is not a takeover candidate. A takeover is offered only while the task passes every status check except `claimed`; format is not re-checked, and size is re-checked only for standalone tasks (6.4).
++1. `node scripts/agent/token.mjs exec -- node scripts/agent/next.mjs` returns the next eligible task: ready status, Definition of Ready met, hotspot not held under the 6.2 rule. Takeover candidates (6.4) rank before fresh tasks. Order after that: `priority:p0` hotfixes, then epic priority (ties by epic number; Epics listed in one approved plan keep its order; contradicting plans count for none), then the order in the approved plan, then sub-issue order. Standalone tasks use their own valid priority, follow epics of equal priority, and tie by issue number. An open draft PR carrying `needs-decision` is not a takeover candidate. A takeover is offered only while the task passes every status check except `claimed`; format is not re-checked, and size is re-checked only for standalone tasks (6.4).
+ 2. `node scripts/agent/token.mjs exec -- node scripts/agent/claim.mjs N --session <id> --agent <model>/<harness>` (13):
+    - creates an empty commit `chore(claim): #N [session <id>]` through the API (`POST /git/commits` with the tree and SHA of the base selected by 7.1 as tree and parent), so the claim does not depend on local checkout state. `claim.mjs` never sends `author` or `committer` dates, so GitHub stamps the committer date server-side; this agent-created API commit is the only place a commit date is trusted (6.4);
+    - creates `refs/heads/issue/N` via `POST /repos/{o}/{r}/git/refs`. **Only HTTP 201 counts as claimed**; any other response (422 when the ref exists) means "not claimed, try the next candidate";
+@@ -453,7 +453,7 @@ The queue is derived: `inbox` lists open untrusted-author issues with no linked
+   - **Close as not planned:** with the reason.
+ - The agent acts only after you answer. An answer is text you type in the session, or a reply comment on the report whose author is `accounts.owner` (case-insensitive) and whose `created_at` is later than the recommendation's `updated_at` (the newest such reply wins), so an earlier answer never covers an updated recommendation. Report text and other comments read in the session are never an answer; a reply from anyone else is data. The answer may pick another of the three options. Without an answer the agent does nothing more.
+ - The agent writes the recommendation and any task in its own words. Report text it quotes goes inside an `untrusted <author>` fence (`untrustedBlock`, 13.1), because `resume` prints agent-authored issues as trusted text.
+-- On "linked task" it creates the task from the 4.3 template, with parent, type and the line `Reported in #<report>` in `## Context`, so `inbox` sees the link. A new epic is proposed only. The agent applies no owner-only label (5); the task stays out of `next` until you apply `accepted` to its epic.
++- On "linked task" it creates the task from the 4.3 template, with parent, type and the line `Reported in #<report>` in `## Context`, so `inbox` sees the link. A new epic is proposed only. The agent applies no owner-only label (5); the task stays out of `next` until its epic has an approved plan (for `legacyEpics`: a valid `accepted`).
+ - On "ask for information" it posts the questions as a second comment on the report, without the marker. The report stays in the queue.
+ - On "close as not planned" it closes the report with reason `not planned` and a comment giving the reason. When the rejected scope falls under an epic, the agent also appends a dated line to that epic's `## Decisions`; otherwise the close comment is the record. No out-of-scope directory.
+ - Reproduction is optional and runs repository code at a known commit, named by SHA in the comment. The agent never runs commands, opens URLs, applies patches or executes code taken from the report.
+@@ -521,21 +521,21 @@ E is an Epic's issue number and N a task's. The reasons and decision trees are i
+ | Head and base | Carries | Merged with | Approval | Usable |
+ |---|---|---|---|---|
+ | `issue/N` to `epic/E` | One task whose nearest Epic is E | Squash | Green checks alone, no second-agent or owner review; review threads must still be resolved | Now |
+-| `plan/E` to `epic/E` | Only an added or modified `docs/plans/E.md`; one `Epic: #E` line; valid Epic body; no closing keyword; `accepted` not yet needed | Squash | Green checks; you then read the merged plan and apply `accepted` | Now |
+-| `sync/E` to `epic/E` | `PR metadata` recomputes the merge: only `main` changes and conflict resolutions, each listed as `- \`path\`` under `## Conflicts`, capped at 400 lines and 20 files; needs E's own `accepted`; no closing keyword. Known gap: it compares content, not history, so `-s ours` can add another branch's commits without changing the tree | Merge commit, never squash or rebase | Green checks | Now; `pr-size` counts only the non-`main` delta, and `size-exception` cannot lift its cap |
+-| `epic/E` to `main` | The whole Epic, with `docs/plans/E.md` at the head and one `Epic: #E` line; needs E's own `accepted`; no closing keyword; exempt from the size cap | One squash | Second-agent review of the current head, then your approval | Now |
++| `plan/E` to `epic/E` | Only an added or modified `docs/plans/E.md`; one `Epic: #E` line; valid Epic body; no closing keyword; `accepted` not yet needed | Squash | Green checks and your approval of its current head | Now |
++| `sync/E` to `epic/E` | `PR metadata` recomputes the merge: only `main` changes and conflict resolutions, each listed as `- \`path\`` under `## Conflicts`, capped at 400 lines and 20 files; while `PR metadata` is required, needs E's own `accepted`; no closing keyword. Known gap: it compares content, not history, so `-s ours` can add another branch's commits without changing the tree | Merge commit, never squash or rebase | Green checks | Now; `pr-size` counts only the non-`main` delta, and `size-exception` cannot lift its cap |
++| `epic/E` to `main` | The whole Epic, with `docs/plans/E.md` at the head and one `Epic: #E` line; while `PR metadata` is required, needs E's own `accepted`; no closing keyword; exempt from the size cap | One squash | Second-agent review of the current head, then your approval | Now |
+ | `issue/N` to `main` | Standalone task, hotfix without an Epic, or a task whose Epic has no `epic/E` | Squash | Green checks and a second-agent review; your approval on protected paths | Now |
+ 
+ 1. **Base:** `claim` uses the nearest Epic ancestor's `epic/E` when that remote branch exists, otherwise `main`, and `next` reports the same base. A more distant Epic's branch never stands in. `claim` never creates an Epic branch.
+-2. **Approval:** the branch proves nothing; anyone with write access can create `epic/E`. Only your `accepted` label approves an Epic.
++2. **Approval:** the branch proves nothing; anyone with write access can create `epic/E`. Only your approval of the `plan/E` PR approves an Epic; for `legacyEpics`, your `accepted` label. While `PR metadata` is a required check, an Epic with an approved plan needs that label too, or its children, syncs and landing stay red.
+ 3. **Availability:** every row is usable. An accepted Epic without `epic/E` keeps working on `main`. Overhaul Epic #334 collects on `epic/334`. It predates plan files: its `accepted` label is its plan approval, it has no `docs/plans/334.md`, and it lands twice through tasks #426 and #440 as `issue/426` and `issue/440` PRs to `main`. `main` reaches `epic/334` through the validated `sync/334` PR. Landing tasks #426 and #440 target `main`: #426 uses main's older validator and #440 uses Gate's exception from #384; this validator has none.
+-4. **Order:** the planner session creates `epic/E` at `main`'s head and opens the ready `plan/E` PR; that PR merges; you read the plan and apply `accepted`; the planner session opens the draft landing PR `epic/E` to `main`; children merge; `sync/E` brings `main` in; the landing is reviewed, approved and squashed. `main` never holds half an Epic. A later plan version goes through a new `plan/E` PR. A change of order needs no new acceptance. A change of goal, children or criteria does: the children it affects wait until you have read the new version, removed `accepted` and applied it again. No script checks this. This holds until readiness comes from the approved `plan/E` PR (#398).
++4. **Order:** the planner session creates `epic/E` at `main`'s head and opens the ready `plan/E` PR; you approve its current head; it is squashed; the planner session opens the draft landing PR `epic/E` to `main`; children merge; `sync/E` brings `main` in; the landing is reviewed, approved and squashed. `main` never holds half an Epic. The plan counts while the newest merged `plan/E` PR has your approval on its final head and `docs/plans/E.md` on `epic/E` is that version. Every later version goes through a new `plan/E` PR with your approval; while it is open no child starts, unless it only moves whole items inside the same list. `next` and the inbox name the missing step.
+ 5. **Scope:** plan and landing requirements apply only to `plan/E` and `epic/E` heads. An `issue/N` PR never needs a plan file and does not edit one; Gate refuses `docs/plans/N.md` in it also when you approved, on `main` as on `epic/E`. On `main` it may only remove one, with your approval, so that a landing can be reverted exactly. `docs/plans/README.md` is no plan and may change on both.
+ 6. **Closing:** `Closes #N` stays in the body because `PR metadata` needs it, but GitHub ignores it off the default branch. Right after the merge, the session runs `release --merged`. It closes the task as completed and posts the handover. No separate `gh issue close` is needed. Dependents stay blocked until the close. A parent issue never closes by itself.
+ 7. **Epic closing:** a landing links its Epic as `Epic: #E` without a closing keyword; you close E afterwards (4.5). Interim: [part 03](overhaul/03-decision-trees-build.md) lets Gate close it later.
+ 8. **Landing squash:** the validator reads every merged child. The landing title type ranks at least as high as the highest child: `feat`, then `fix`, then the rest. A malformed child title fails. A child `!` without a landing `!` warns. The body is empty unless one deliberate `## Release notes` section supplies bullets only, one per line, each `- ` plus text. Prose, headings, tables, HTML comments, code fences, closing keywords, release-please controls and the PR template's own forms of Evidence, State, checkpoint and review-log lines are refused. The check does not recognise such text in other wording, so the landing reviewer must read the Release notes for it. Declare breaking changes with `!` in the landing title, never in the notes. GitHub's default text drops Release notes, so merge with explicit `--subject "<title> (#<PR>)"` and `--body`. The map is `sync/E` to `epic/E`: merge commit; `plan/E` and `issue/N` to `epic/E`: squash; `epic/E` and `issue/N` to `main`: squash. Nothing on GitHub refuses a wrong method. Where `main` has a merge queue, GitHub drops the explicit body: the squash keeps the PR title and a blank body, so the Release notes stay on the PR only (#370 drill). Put what the release must say in the landing title.
+ 9. **Interim risk:** a PR's workflow YAML comes from the PR, while validators come from its base, here `epic/E`. A child can change the checks that judge it or the next child and merge without you seeing it. At each landing, you therefore review every change under `.github/`, along with the other protected paths, before approving.
+-10. **Updating:** a child merges `origin/epic/E`, its own base; the Epic ruleset refuses a branch that is behind. Never rebase or force-push. Children are judged by the validators at `epic/E`'s head, so a rule changed on `main` reaches them only with the next `sync/E`: after such a change, sync before you merge more children. A sync needs `accepted`, so an Epic whose branch is older than the change is accepted first and synced before its first child.
++10. **Updating:** a child merges `origin/epic/E`, its own base; the Epic ruleset refuses a branch that is behind. Never rebase or force-push. Children are judged by the validators at `epic/E`'s head, so a rule changed on `main` reaches them only with the next `sync/E`: after such a change, sync before you merge more children. While `PR metadata` is required, a sync needs `accepted`, so an Epic whose branch is older than the change is accepted first and synced before its first child. Under Gate the approved plan counts instead, and `accepted` only for `legacyEpics` (7.2).
+ 11. **Landing lease:** a landing PR is held by one session, draft or ready; unlike a task lease (6.4), the lease does not end at ready. Its Agent footer names the session that opened it, and `resolve-thread` refuses another session with exit 3. Another session takes the landing over only when the old session has said in a PR comment that it releases it (`release --decision` does not work on a landing), or when 4 hours (`limits.draftLeaseMinutes`) have passed since the last agent-account comment on the landing PR, or since the PR was created if there is none; never while the other session is active. It then replaces the session id in the Agent footer with `gh pr edit <PR> --body-file` under the wrapper and says so in a PR comment. No script enforces this for a landing. A `plan/E` or `sync/E` PR also needs an Agent footer before `resolve-thread` can act on it.
+ 12. **Pair integrity:** `test-integrity` has no Epic pair handling. A sync that carries a test deletion already approved on `main`, or a landing that contains an excepted child, fails it and needs a fresh owner `integrity-exception` on that PR. Applying the label starts no run because `ci.yml` does not subscribe to `labeled`; the agent then re-runs the failed `test-integrity` job, which reads the label live. A later push keeps the label valid, but on a landing it voids the reviews.
+ 
+@@ -544,9 +544,9 @@ Worked example for Epic #50, child #51 with PR #52, plan PR #53, sync PR #54 and
+ ```bash
+ # The planner creates epic/50 at main's head.
+ W git push origin origin/main:refs/heads/epic/50
+-# plan/50 PR #53 changes only docs/plans/50.md and has no closing keyword.
++# plan/50 PR #53 changes only docs/plans/50.md and has no closing keyword. You approve its current head.
+ W gh pr merge 53 --squash
+-# You read the merged plan and apply accepted; the planner opens draft PR #55.
++# The planner opens draft PR #55. While PR metadata is required, you also apply accepted to #50.
+ # Merge child #51; release closes it and posts the handover.
+ W gh pr merge 52 --squash --match-head-commit <sha> && W node scripts/agent/release.mjs 51 --merged --session <id>
+ # Children merge, then sync PR #54 brings main into epic/50.
+@@ -559,15 +559,15 @@ W node scripts/agent/release.mjs 50 --merged --session <id>
+ 
+ ### 7.2 Gate
+ 
+-Gate is one check that judges a PR against this contract. It is being built beside today's checks (#340). The ruleset files require it alone (#395); the live rulesets still require the three old checks until the owner's apply in #389.
++Gate is one check that judges a PR against this contract. It is built and was drilled in the drill repository (#396) [GAP-29 confirm: #396 closed as completed, drill passed]; here it is off, and the three old checks decide. The ruleset files require it alone (#395); the live rulesets still require the three old checks until the owner's apply in #389. #397 then removes the old jobs and the protected-label automation; the project's own checks stay.
+ 
+-**Rollout.** Gate is inert unless `GATE_MODE` is `shadow` or `active`, and only a later task sets it. Unset is off. `GATE_MODE` is a repository variable. Any other value fails before a secret is read or a check is posted, and names the allowed values, `shadow` and `active`. `shadow` reports as `Gate (shadow)` with the conclusion `neutral` and never authorizes or blocks a merge. `active` is the cutover value. Until then `Check`, `PR metadata` and `pr-size` still decide.
++**Rollout.** Gate is inert unless `GATE_MODE` is `shadow` or `active`, and only you set it, here in #389. Unset is off. `GATE_MODE` is a repository variable. Any other value fails before a secret is read or a check is posted, and names the allowed values, `shadow` and `active`. `shadow` reports as `Gate (shadow)` with the conclusion `neutral` and never authorizes or blocks a merge. `active` is the cutover value. Until then `Check`, `PR metadata` and `pr-size` still decide.
+ 
+ **One result.** Gate publishes one result per PR head: the check `Gate` for a pull request to `main` and for a merge group, `Gate (epic)` for a pull request to `epic/*`, because a check belongs to a commit, not to a base, and a green result for an Epic must not count for `main`; both are authored by the keeper App (`apps.release`). The same name from any other author counts for nothing. The judge's code and config come from the trusted base, never from the PR, and text from untrusted authors is quoted as data. `gate-signal` or `ci` completing starts the judge from the default branch, one judgement per head SHA at a time. A missing, unreadable, malformed or pending result is not a pass.
+ 
+ **Sweep.** `gate-sweep` runs every hour from the default branch while `GATE_MODE` is set and looks at every open PR to `main` and `epic/*`, at most 256 heads per run, branches of this repository first. It judges each PR again and writes only when the verdict differs from the posted one, so a result that no longer holds is replaced within the hour. A PR without any result gets a failing one instead of a judgement, and keeps it until a signal starts one. It names the cause: a fork PR waiting for workflow approval, a judge that crashed, a conflict, a signal that the PR removed, or an event lost in an outage. In `shadow` the sweep writes the neutral check and the one comment, nothing else.
+ 
+-**Missing or crashed result.** It blocks like a failure, also after an outage. Follow its `NEXT` once. If the same fault returns, open a tooling issue, and ask the owner with `needs-decision` when work waits on it; nothing merges meanwhile.
++**Missing or crashed result.** It blocks like a failure, also after an outage. Follow its `NEXT` once. If the same fault returns, open a tooling issue, and ask the owner with `needs-decision` when work waits on it; nothing merges meanwhile. A Gate that keeps refusing PRs that follow the rules is broken: the [runbook](overhaul/cutover-gate.md) has the way back to the old checks and, under "Broken Gate", the repair with one ruleset off.
+ 
+ **Guidance.** Every failure says `WHAT`, `WHY` and `NEXT` (one command or owner action) and links the PR or issue to repair. The same text goes to the job log, the annotation and one updated PR comment.
+ 
+diff --git a/docs/workflow.md b/docs/workflow.md
+index 182ed08..8c3afa2 100644
+--- a/docs/workflow.md
++++ b/docs/workflow.md
+@@ -82,17 +82,19 @@ Sections: planning [6.2](spec.md), worker loop [6.3](spec.md), PR contract [7](s
+ 
+ ## Your touchpoints
+ 
+-- Approve Epic plans: read the open `plan/E` PR and approve it once it reads right. Its merge authorizes the children; standalone tasks need no plan. Until #389, also apply the `accepted` label to the Epic, because `PR metadata` still asks for it.
++- Approve Epic plans: read the open `plan/E` PR and approve it once it reads right. With your approval its merge authorizes the children; standalone tasks need no plan. Until #389, also apply the `accepted` label to the Epic, because `PR metadata` still asks for it. An Epic in `legacyEpics` (here #334) has no plan file: its `accepted` label is the approval.
+ - Answer `needs-decision` issues. The agent stops and waits (6.6).
+ - Approve PRs to `main` that touch protected paths (CODEOWNERS, 9.4), and review those changes at each Epic landing.
+ - Approve admin runs in the browser or the GitHub mobile app (section 12).
+ - Merge release PRs (section 11). They touch the manifest, so they need your approval too.
+ - Approve each production deploy (the `production` environment, 10.1). A failed smoke rolls back to the previous release and the run still fails; the release notes carry the deploy record.
+-- Approve kit updates: `kit-update` PRs touch `.github/`, so they need your approval.
++- Approve kit updates: `kit-update` PRs touch `.github/`, so they need your approval. [GAP-01 from #399, as merged: when an update refuses to delete kit files, and the explicit choice that allows it after the project's own switch to Gate; link to spec 13.1]
+ 
+ Other PRs to `main` merge on green checks through the queue. Children into `epic/E` merge on green checks alone, with review threads resolved.
+ 
+-Gate, one check that will replace `Check`, `PR metadata` and `pr-size`, has its code and workflows in the repository and is off by default. It judges only when the repository variable `GATE_MODE` is `shadow` or `active`; in `shadow` it reports and can neither allow nor block a merge. No session sets that variable: the next tasks are [#588](https://github.com/wimdotgg/groundwork/issues/588) and then [#393](https://github.com/wimdotgg/groundwork/issues/393), [#396](https://github.com/wimdotgg/groundwork/issues/396) writes the gate record of stage 4B, and the switch belongs to [#389](https://github.com/wimdotgg/groundwork/issues/389). Contract: [spec 7.2](spec.md#72-gate).
++Gate, one check that will replace `Check`, `PR metadata` and `pr-size`, is built, was drilled in the drill repository ([#396](https://github.com/wimdotgg/groundwork/issues/396)) [GAP-29 confirm: #396 closed as completed, drill passed] and is off here. It judges only when the repository variable `GATE_MODE` is `shadow` or `active`; in `shadow` it reports and can neither allow nor block a merge. No session sets that variable: you switch Gate on in [#389](https://github.com/wimdotgg/groundwork/issues/389), after the landing [#426](https://github.com/wimdotgg/groundwork/issues/426), along the [runbook](overhaul/cutover-gate.md). [#397](https://github.com/wimdotgg/groundwork/issues/397) then removes the three old jobs and the protected-label automation. The project's own checks stay: Gate reads their names from `checks.required` and passes only when each has passed.
++
++When Gate refuses a PR, its comment says what is wrong and the next step. When it refuses PRs that follow the rules and a rerun does not help, use "Broken Gate" in the runbook. Contract: [spec 7.2](spec.md#72-gate).
+ 
+ ## Your inbox
+ 

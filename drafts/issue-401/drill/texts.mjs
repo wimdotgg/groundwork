@@ -6,9 +6,10 @@ import { pathToFileURL } from 'node:url';
 export const FIXTURES = {
   S: { type: 'Chore', title: 'ci(probes): let the keeper post Gate and add the probe workflows', does: 'The keeper App posts Gate in this drill, and three probe workflows can be started by hand.', files: '`.github/workflows/`, `.github/probes/`, `.github/groundwork/config.json`, `release-please-config.json`' },
   F0: { type: 'Chore', title: 'docs(probes): show that a foreign Gate does not count', does: '`docs/probe-401-foreign.md` exists.', files: '`docs/probe-401-foreign.md`' },
-  F1: { type: 'Bug', title: 'fix(probes): correct the pull request template comment', does: 'The comment above Release notes in the template reads correctly.', files: '`.github/pull_request_template.md`' },
+  F1: { type: 'Chore', title: 'docs(probes): correct the pull request template comment', does: 'The comment above Release notes in the template reads correctly.', files: '`.github/pull_request_template.md`' },
   F2: { type: 'Chore', title: 'docs(probes): move main with an armed PR', does: '`docs/probe-401-line.md` holds the line of the armed PR.', files: '`docs/probe-401-line.md`' },
   F3: { type: 'Chore', title: 'docs(probes): take a workflow change from main', does: '`docs/probe-401-base.md` exists.', files: '`docs/probe-401-base.md`' },
+  F4: { type: 'Bug', title: 'fix(probes): add the missing patch release note', does: '`docs/probe-401-patch.md` exists.', files: '`docs/probe-401-patch.md`' },
   F5: { type: 'Chore', title: 'build(deps): bump actions/setup-node in issue-format', does: '`issue-format.yml` uses actions/setup-node v7.2.0 by SHA.', files: '`.github/workflows/issue-format.yml`' },
   F6: { type: 'Chore', title: 'ci(probes): show a missing signal to the sweep', does: 'The branch has no `gate-signal.yml`.', files: '`.github/workflows/gate-signal.yml`' },
   F7: { type: 'Chore', title: 'docs(probes): conflict with main', does: '`docs/probe-401-line.md` holds another line than `main`.', files: '`docs/probe-401-line.md`' },
@@ -23,7 +24,7 @@ const TASK = 'wimdotgg/groundwork#401';
 
 export function issueText(key) {
   const { type, does, files, serves = '' } = FIXTURES[key];
-  const bug = type === 'Bug' ? '\n## Reproduction\nRead the comment above `## Release notes` in the template.\n\n## Expected vs actual\nExpected: one clear sentence. Actual: a wording kept for this probe.\n' : '';
+  const bug = type === 'Bug' ? '\n## Reproduction\nOpen `docs/probe-401-patch.md` on `main`.\n\n## Expected vs actual\nExpected: a note about the patch release. Actual: the file is missing.\n' : '';
   return `## Outcome\n${does}\n\n## Serves\n${serves}\n\n## Scope\nOnly the files below. Fixture ${key} of ${TASK}.\n\n## Touches\n${files}\n\n## Acceptance criteria\n- [ ] AC1 ${does}\n\n## Verification plan\nAC1: read the diff of the PR.\n\n## Risk\nlow: a disposable repository. Rollback: revert the squash commit.\n\n## Context\nThe procedure and the results are in ${TASK}.\n${bug}`;
 }
 

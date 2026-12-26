@@ -1,0 +1,91 @@
+# #401: every click, sorted
+
+Kinds: **O** only the owner's login, **A** moved to the agent or a workflow, **N** not needed as a click. Paper for the coordinating session; not part of the PR.
+A click is a press on a button, menu entry, link inside a page, list entry or field. Opening a link of the owner's page, typing, copy and paste are not counted, as before. A double click in the file window is one (the old page counted file and **Open** as two). Nobody has clicked through these pages for this count.
+
+## Result
+
+| | Before | After |
+|---|---|---|
+| Visit 1 (old steps 1, 2, 3, 4, 6) | 46 | 48, or 51 when repositories are picked one by one. 15 of them are the environment `release`, which the old page did not have |
+| Visit 2 (old steps 5, 8, 9) | 44; 50 when names stand twice; 54 when GitHub refuses them, which the old page left out | 33; 39; 43 |
+| Visit 3 (old part D) | 4 | 6, 3 of them `GROUNDWORK_READY`, also new |
+| Old part C, a visit of its own | 4 | 0: its approval is in visit 2 |
+| **Together** | **98 to 104 (108 with refused names), four visits** | **87 to 96 (100), three visits**; without the 18 new clicks 69 to 78 (82) |
+| Taking everything back | about 33, without the approval | 36; 42; 46, with the approval and the two new things |
+
+What stays is 9 approvals (27 clicks), 4 imports (18, plus 6 if names stand twice or 10 if refused) the App with its key in `main` (24 to 27), and the release setup for this task and #408 (18).
+
+## Click by click
+
+| Old step | Clicks | Kind | Now | Clicks |
+|---|---|---|---|---|
+| 1 Actions read, Checks write, save | 6 | O: only an owner or manager of the App changes it | 1.1 | 6 |
+| 2 Configure, review, accept | 4 | O: the account that installed the App has to accept | 1.2 | 3: **Configure**, **Review request**, **Accept**. The App's row in the list is no click; the old page counted it |
+| 2 add the drill, save | 4 | O when needed. Spec 2.1 and `docs/setup.md` say the App is installed on **All repositories**; then there is nothing to add | 1.2 | 0 or 3 |
+| 3 environment, one branch rule | 7 | O: Administration write | 1.3 | 7 |
+| 4 make the key | 1 | O | 1.4 | 1 |
+| 4 store the key as a secret | 4 | O: AC6 and `AGENTS.md`, secret values are owner-only | 1.4 | 4 |
+| 4 open the file, delete it for good | 2 | O | 1.4 | 3: opening it was not counted before |
+| 4 variable `KEEPER_APP_CLIENT_ID` | 3 | **A**: a line in three Gate files and three probe files of S | runbook, setup change S | 0 |
+| 4 variable `GATE_MODE` | 3 | **A**: the mode stays in the drill's copy, as #396 left it | runbook, setup change S | 0 |
+| new: environment `release` with one branch rule | | O: Administration write | 1.3 | 7 |
+| new: the same key as `RELEASE_APP_KEY` | | O: secret value | 1.4 | 4 |
+| new: variable `RELEASE_APP_CLIENT_ID` | | O: Environments write. Not a line in the file: it has to outlast the next refresh of the drill | 1.4 | 4 |
+| new: `GROUNDWORK_READY` | | O: Variables write | 3.1 | 3 |
+| 5 two tag rules | 14 | O: Administration write | 2.1 | 8 |
+| 6 three approvals | 12 | O; **N**: "Files changed", the link opens it | 1.5 | 9 |
+| 8 two rules | 14; 20; 24 | O; **N**: the folder is opened once for all four files, not four times | 2.1 | 10; 16; 20 |
+| 9 four approvals | 16 | O; **N** as in 6 | 2.2 | 12 |
+| C approval of the first release | 4 | O; **N** as in 6. The visit is gone | 2.2 | 3 |
+| D approval of the second release | 4 | O; **N** as in 6 | 3 | 3 |
+
+No click, but work of the owner that the agent now does: comparing permissions, environment, branch rule and rulesets after the fact. The owner still reads the bypass lists, on the import page.
+
+## Moved to the agent, and by which permission
+
+The agent App has Contents, Pull requests, Issues, Workflows and Actions write, Commit statuses and Metadata read (spec 2.2). It has no Administration, Secrets, Variables or Environments. Documentation: [permissions for GitHub Apps](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps), copy read 2026-12-26.
+
+| Step | Permission | Limit that stays |
+|---|---|---|
+| Mode and client ID in the drill's own files | Contents write and Workflows write, through the PR of S | `.github/` is protected: the owner approves S, and sees both lines there |
+| The first release PR before visit 2 | Agent: Actions write, `POST .../workflows/ID/dispatches`. The App itself writes the PR: Contents and Pull requests write, granted today | Merging it needs the owner's approval |
+| F4, the `fix` behind the first release | Contents and Pull requests write; merge through the queue on Gate | Unprotected docs file, second-agent review |
+| Read back the environment and its branch rule | Actions read: `GET .../environments`, `.../deployment-branch-policies` | Names and rules only |
+| Read back the rulesets | Metadata read | `bypass_actors` is missing in the answer (spec V20), so the owner reads it |
+| Read back the App's permissions | public `GET /apps/wimdotgg-release` | Shows the App, not the acceptance. The first Gate by the App proves that (0.3) |
+
+## Proofs: none dropped
+
+- **A8, A10, AC6:** every step keeps its expectation. Moved: the refused merge of a release PR without approval, from the first release PR to the second (10.7), because the first one now waits before the new rules are live. The refusal by Gate is read on both. F1 is no longer the `fix`; F4 is. F1 keeps its other uses.
+- **A15, A18:** unchanged. A18 reads variables only as "unreadable"; that there are none in the drill changes nothing.
+- **No longer shown in the drill:** that Gate reads its mode from a repository variable and the client ID from an environment variable. No criterion asks for it. `groundwork` does both for the first time at #426 and #389, whose first step is a run in `shadow`.
+- **The 15 minutes** stay for X, Y and the second release PR. The first release PR has one push before its approval.
+
+## Why `GROUNDWORK_READY` comes in visit 3
+
+The plan holds without it: `probe-release.yml` is a workflow of its own, runs from the environment `main` and asks for no variable. S does not change `release-please.yml`. Set earlier, the variable would let every merge update the first release PR, which ends its approval test, and tag on its own. In visit 3 only the second release is left, so its publication also proves the real workflow. From then on every merged PR from this repository into `main` starts it: it opens or updates a release PR and publishes a merged one. `deploy` stays off (`DEPLOY_ENABLED` is not set).
+
+**Open for #408:** the release lane drafted for #406 also reads `GATE_MODE` and `GATE_SWEEP_LANES` as repository variables. This plan sets neither, so #408 needs them from the owner, together about 6 clicks.
+
+## Looked at and not taken
+
+| Idea | Saves | Why not |
+|---|---|---|
+| `apply-settings` of the admin runner on the drill: one approval of the owner in place of the imports | about 15, or 21 | It is a sanctioned way (spec 12), but the runner is the code of `main`, which refuses the key `actions.eventPolicies` in the drill's settings after it has already changed other settings. It would also set repository options, team access and labels. #396 says the drill has no admin App; spec 2.1 says all repositories. The agent cannot read which is true |
+| A job creates the environment by naming it | 1 | It comes without protection until the owner sets the rule |
+| "Protected branches only" in place of the branch rule | 3 | GitHub's page speaks of branch protection rules, and the drill has rulesets. With none, every branch could get the key |
+| One tag ruleset in place of two | 4 | The bypass belongs to the whole ruleset: the App could then move and delete release tags, and 10.5 would fail |
+| Leave `epic-branches` with GitHub Actions as the source | 4 to 7 | The App posts `Gate (epic)`, so nothing would merge into `epic/*` |
+| Change the source on the page in place of an import | some | GitHub's picker asks for `statuses:write`, which the App does not have |
+| The old key of `groundwork` | 3 | Taking it back would then stop the releases of `groundwork` |
+| F1 without the owner | 3 | It is the only approved PR written by the agent, without a workflow change, that the App updates and merges. If GitHub refuses F5, nothing else shows it |
+| One Epic in place of two | 6 | AC2 asks for an armed and an unarmed Epic |
+
+## Not proven
+
+- The click counts and some button names (**Review request**, the place of **...**): read from GitHub's documentation, not clicked.
+- Whether the App is installed on all repositories, and whether GitHub takes an import that names an App without `statuses:write` (0.4).
+- Which of the three name lines applies: #396 finds it.
+- Two lines in the files in place of two variables: 70 of 70 tests in the four touched test files, actionlint and zizmor clean, on the old base only (S then has 374 changed lines). The full suite runs at the claim.
+- The times in the page are estimates.

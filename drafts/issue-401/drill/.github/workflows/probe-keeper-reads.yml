@@ -1,6 +1,6 @@
 name: probe-keeper-reads
 
-# Probe A18 of wimdotgg/groundwork#420: what the keeper can read of the desired settings. GET requests only.
+# Probe A18 of wimdotgg/groundwork#401: what the keeper can read of the desired settings. GET requests only.
 on:
   workflow_dispatch:
 
@@ -26,7 +26,7 @@ jobs:
       - id: keeper
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
-          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
+          client-id: Iv23liaJleQs0W1ikljd
           private-key: ${{ secrets.KEEPER_APP_KEY }}
           permission-actions: read
           permission-checks: read

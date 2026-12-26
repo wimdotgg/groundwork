@@ -1,9 +1,9 @@
 name: probe-pinned-caller
 
-# Probe A15 of wimdotgg/groundwork#420. Lives on a probe branch only; a push to it starts the run.
+# Probe A15 of wimdotgg/groundwork#401. Lives on a probe branch only; a push to it starts the run.
 on:
   push:
-    branches: [probe/420-pinned]
+    branches: [probe/401-pinned]
 
 permissions:
   contents: read

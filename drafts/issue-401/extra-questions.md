@@ -45,8 +45,8 @@ Each question is written as a probe; the steps stand in `stage-5.md`. Checked ag
 - Not known: the same with this App as the actor, and whether **Gate** accepts it. Those are two things. GitHub keeps the review; Gate recomputes the merge and checks what the owner had in view.
 - Probe: steps 8.5 and 8.6 on F1. Pass: the review is still `APPROVED`, Gate passes on the new head, no second click. Fallback: the owner approves again after an update, and the sweep handles one PR at a time (#404 AC3).
 - **Two limits found while preparing:**
-  1. Gate treats every head of the 15 minutes before an approval as seen. If the head changed in that time by anything but a clean update, the approval does not count. Release PRs and synced landings are such cases, so the sitting waits 15 minutes before parts B, C and D.
-  2. An approval given before `sync/E` did not count for Gate afterwards (open decision 2). The repair is in #572, which merges before #396. The sitting approves the landings in part B and keeps the longer way as fallback.
+  1. Gate treats every head of the 15 minutes before an approval as seen. If the head changed in that time by anything but a clean update, the approval does not count. Release PRs and synced landings are such cases, so the agent waits 15 minutes before visit 2 (landings) and visit 3 (second release).
+  2. An approval given before `sync/E` did not count for Gate afterwards (open decision 2). Repaired by #588, merged on 2026-12-26. The owner approves the landings in visit 2; step 8.12 shows it live.
 
 ## Also found: a possible fifth grant
 

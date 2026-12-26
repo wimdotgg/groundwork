@@ -1,23 +1,17 @@
-# #401 with #420: the keeper probes in the practice repository
+# #401: the keeper probes in the practice repository, with those of the former #420
 
-State: drafts, passed by Kimi after three rounds. No probe has run and nothing was written to GitHub. The sitting comes after #396 (D-111).
+State 2026-12-26T20:54Z: papers rewritten for three visits of the owner. No probe has run and nothing was written to the practice repository. **Start with `handover.md`, at the claim with `claim-401.md`.** The claim comes after #396.
+
+- Kimi read them three times. The third reading failed on one point (Cleanup 3 of `stage-5.md`); it is repaired and not read again. The fourth reading comes at the claim. **Until it has passed, the owner gets no page of this sitting.**
+- `drill/setup.diff` is out of date on purpose. Rebuild it at the claim; do not apply it.
 
 | File | For |
 |---|---|
-| `stage-5.md` | #401: runbook and record, becomes `docs/overhaul/probes/stage-5.md` |
-| `stage-6.md` | #420: runbook and record, becomes `docs/overhaul/probes/stage-6.md` |
-| `sitting.md` | the owner's page for both, about 100 clicks. Before it goes to the owner: look for steps that an agent can do |
-| `issue-401-note.md` | the note to post at the claim of #401 |
+| `claim-401.md` | what to read again at the claim, and how to rebuild |
+| `sitting.md`, `clicks.md` | the owner's page, 87 to 96 clicks, and every click sorted |
+| `stage-5.md`, `stage-6.md` | runbooks and records, become `docs/overhaul/probes/stage-5.md` and `stage-6.md`; 384 lines together |
+| `issue-401-note.md` | the note, written into #401 on 2026-12-26 |
 | `extra-questions.md` | the four extra questions and their answers (D-110) |
-| `drill/setup.diff` | the setup PR of the practice repository, 384 lines, 15 files |
-| `drill/.github/`, `drill/rulesets/`, `drill/texts.mjs` | its new files, the four rule files to import, the issue and PR texts |
-| `a15/` | two workflows for the probe branch of #420 |
-
-- Rebuild `drill/setup.diff` on the real `main` of the practice repository after #396 and run the full suite there.
-- **#420 is folded into #401 (D-127):** where these files give it its own session, PR or claim, read #401. A15 needs only the claim: no owner, no merge, no sitting.
-- Both records together have 380 lines: summarize raw output before a line is dropped.
-- **Where these files name #572 as the repair that keeps an approval across a sync, read #588** (D-109).
-- For #404: a merge with an empty message can still carry `Co-authored-by` lines, so its read-back must allow them.
-- For #389: if GitHub does not take the App as the source of a check, Commit statuses is the next permission to try. Step 0.4 shows it.
-
-Left out: the offline check script `check.mjs`, scratch trees and logs.
+| `drill/.github/`, `drill/rulesets/`, `drill/texts.mjs` | the new files of the setup PR, the rule files to import, the issue and PR texts |
+| `a15/` | two workflows for the probe A15 |
+| `check.mjs` | offline checks of these files; put your own session id in |
