@@ -7,7 +7,7 @@ import { findNearestEpic, loadIssueFacts, resolveBase } from '../lib/issue-model
 import { chooseNext, findHeldHotspots, formatOutput, parseArgs, rankCandidates, unmetReadiness } from './next.mjs';
 
 const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
-const config = await loadConfig({ root: configRoot });
+const config = { ...await loadConfig({ root: configRoot }), legacyEpics: [1, 5, 9, 10, 20, 30, 334, 335] };
 const repoRef = { owner: 'wimdotgg', repo: 'groundwork' };
 const BASE = '/repos/wimdotgg/groundwork';
 const NOW = new Date('2026-01-01T12:00:00Z');
@@ -54,7 +54,7 @@ function issueRoutes(issue) {
     [`GET ${BASE}/git/ref/heads/issue/${number}`]: ref ? { status: 200, data: { object: { sha: `sha${number}` } } } : { status: 404, data: {} },
     [`GET ${own}/comments?per_page=100`]: { status: 200, data: [] },
     [`GET ${BASE}/pulls?head=wimdotgg%3Aissue%2F${number}&per_page=100&state=all`]: { status: 200, data: pr ? [{
-      number: 900 + number, state: 'open', draft: pr.draft ?? true, head: { ref: `issue/${number}`, repo: { full_name: 'wimdotgg/groundwork' } },
+      number: 900 + number, state: pr.state ?? 'open', draft: pr.draft ?? true, head: { ref: `issue/${number}`, repo: { full_name: 'wimdotgg/groundwork' } },
       created_at: pr.createdAt, body: pr.released ? '<!-- groundwork:released -->' : '', labels: (pr.labels ?? []).map((name) => ({ name })),
     }] : [] },
   };
@@ -63,6 +63,20 @@ function issueRoutes(issue) {
   }
   if (pr) routes[`GET ${BASE}/issues/${900 + number}/comments?per_page=100`] = { status: 200, data: [] };
   return routes;
+}
+
+// `plan`: the text of the merged and approved plan, or null for an Epic without a plan PR.
+function planRoutes({ number, plan }) {
+  const ok = (data) => ({ status: 200, data });
+  const file = ok({ sha: 'blob', encoding: 'base64', content: Buffer.from(plan ?? '').toString('base64') });
+  const pull = { number: 800 + number, state: 'closed', merged_at: OLD, base: { ref: `epic/${number}` },
+    head: { ref: `plan/${number}`, sha: `plan${number}`, repo: { full_name: 'wimdotgg/groundwork' } } };
+  const contents = `GET ${BASE}/contents/docs%2Fplans%2F${number}.md?ref=`;
+  return {
+    [`GET ${BASE}/pulls?head=wimdotgg:plan/${number}&per_page=100&state=all`]: ok(plan === null ? [] : [pull]),
+    [`GET ${BASE}/pulls/${pull.number}/reviews?per_page=100`]: ok([{ state: 'APPROVED', commit_id: pull.head.sha, submitted_at: OLD, user: { login: OWNER } }]),
+    [`${contents}${pull.head.sha}`]: file, [`${contents}epic/${number}`]: file,
+  };
 }
 
 // `epics`: [{ number, labels, children: [issue] }]; `tasks` and `bugs` join the one open-issue listing.
@@ -100,10 +114,11 @@ function world({ epics = [], bugs = [], tasks = [], onCall, epicQuery }) {
     for (const child of parent.children) {
       const unloaded = child.state === 'closed' || child.type === 'Epic' || child.author;
       if (!unloaded) addIssue({ ...child, parent });
-      if (child.children) addChildren(child);
+      if (child.children) addChildren({ type: 'Feature', ...child });
     }
   };
   for (const epic of epics) {
+    if ('plan' in epic) Object.assign(routes, planRoutes(epic));
     routes[`GET ${BASE}/git/ref/heads/epic/${epic.number}`] = epic.ref ?? { status: 404, data: {} };
     addIssue({ ...epic, type: 'Epic' });
     addChildren(epic);
@@ -646,4 +661,53 @@ test('#412 AC3: native types with the mapping configured give the same result an
     runs.push({ result: await rank(spec, used), calls });
   }
   assert.deepEqual(runs[1], runs[0]);
+});
+
+const planned = (number, plan, children, labels = []) => ({ number, plan, labels, children });
+const byPlan = (spec, legacyEpics = []) => rank(spec, { ...config, legacyEpics });
+
+test('#398 AC3: children follow the approved plan, then the walk; no label moves a child', async () => {
+  const children = [task(11), task(12, { labels: sized(['priority:p0']) }), task(13), { number: 14, labels: [], children: [task(15), task(16), task(17)] }, task(18)];
+  const result = await byPlan({ epics: [planned(10, '1. #13\n2. #14\n3. #11\n4. #16\n', children)] });
+  assert.deepEqual(order(result), [13, 15, 17, 11, 16, 12, 18]);
+  assert.equal(result.ranked[0].pick.reason, 'approved plan');
+});
+
+test('#398 AC3: Epics listed in one plan keep its order and inherit urgency, a contradiction restores the labels, a p0 hotfix leads', async () => {
+  const cases = [
+    ['- #30\n- #20\n', '', [60, 31, 21, 22, 50, 41, 11]], ['- #20\n- #30\n', '', [60, 21, 22, 50, 41, 11, 31]],
+    ['- #30\n- #20\n', '- #20\n- #30\n', [60, 21, 22, 50, 41, 11, 31]],
+    // A listed Epic binds and pulls no other; #20 itself has no accepted label here.
+    ['- #30\n- #20\n', '', [60, 50, 41, 11, 31], [20]],
+  ];
+  for (const [first, second, expected, listed = []] of cases) {
+    const calls = [];
+    const epics = [planned(10, first, [task(11)]), planned(20, second, [task(21), task(22)], ['priority:p0']), planned(30, '', [task(31)]), planned(40, '', [task(41)], ['priority:p1'])];
+    const tasks = [standalone(50, 'Feature', { labels: sized(['priority:p0']) })];
+    assert.deepEqual(order(await byPlan({ epics, tasks, bugs: [hotfix(60)], onCall: (call) => calls.push(call) }, listed)), expected);
+    assert.equal(calls.filter(({ path }) => path.includes('head=wimdotgg%3Aplan')).length, epics.length - listed.length);
+  }
+});
+
+test('#398 AC4: every skip keeps its precedence with an approved and with an unready plan', async () => {
+  const claimed = { createdAt: minutesAgo(10) };
+  const children = [
+    task(11), task(12, { blockedBy: [{ number: 99, state: 'open' }] }), task(13, dependencySummary(1)), task(14, { ref: true, pr: claimed }),
+    task(15, { ref: true, pr: { ...claimed, draft: false } }), task(16, { labels: sized(['needs-decision']) }), task(17, { labels: ['size:L'] }),
+    task(18, { author: 'stranger' }), task(19, { subIssueCount: 1 }), task(20, { labels: sized(['needs-format']) }), task(22, { ref: true, pr: { ...claimed, state: 'closed' } }),
+  ];
+  const same = { 13: 'blocked', 14: 'claimed', 15: 'in-review', 16: 'needs-decision', 18: 'untrusted-author', 19: 'grouping', 22: 'orphaned' };
+  const cases = [['- #11\n', [11], { 12: 'blocked', 17: 'size', 20: 'needs-format' }], [null, [], { 11: 'proposed', 12: 'proposed', 17: 'proposed', 20: 'proposed' }]];
+  for (const [plan, ready, codes] of cases) {
+    const result = await byPlan({ epics: [planned(10, plan, children, ['accepted'])] });
+    assert.deepEqual(order(result), ready);
+    assert.deepEqual(Object.fromEntries(result.skipped.map(({ number, code }) => [number, code])), { ...same, ...codes });
+  }
+});
+
+test('#398 AC6: Epic #334 with a valid accepted label stays ready and causes no plan request', async () => {
+  const calls = [];
+  const result = await rank({ epics: [accepted(334, [task(12), task(11)])], onCall: ({ path }) => calls.push(path) }, { ...config, legacyEpics: [334] });
+  assert.deepEqual(result.ranked.map(({ pick }) => [pick.number, pick.reason]), [[12, 'accepted ancestor'], [11, 'accepted ancestor']]);
+  assert.ok(calls.every((path) => !path.includes('plan')));
 });
