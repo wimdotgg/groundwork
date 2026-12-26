@@ -243,3 +243,21 @@ test('#566 AC3: gw pick-up wraps itself without a token and previews with one, w
     assert.deepEqual([refused.code, refused.calls], [1, []], argv.join(' '));
   }
 });
+
+test('#552 AC6: install refuses in a project, checks its options, and runs itself through the wrapper with an absolute clone path', async () => {
+  const argv = ['install', 'o/r', '--clone', 'x', '--issue', '5', '--label', 'a', '--label', '-b'];
+  const project = await invoke(argv, undefined, { root: TEMP, env: {} });
+  assert.deepEqual([project.code, project.calls.length], [1, 0]);
+  assert.match(project.err, /^install runs from a groundwork checkout.*not from a project.*\n$/);
+  for (const wrong of [['install'], argv.slice(0, 4), argv.with(5, '0'), [...argv, '--write']]) {
+    const refused = await invoke(wrong, undefined, { env: {} });
+    assert.deepEqual([refused.code, refused.calls.length], [1, 0]);
+    assert.match(refused.err, /usage: gw\.mjs install OWNER\/REPO --clone DIR --issue N \[--label NAME\]\.\.\.\n$/);
+  }
+  const passed = await invoke(argv.with(8, '--label=-b').slice(0, 9), { code: 1, stdout: '', stderr: 'install refused ghs_abc123\nmore\n' }, { env: {} });
+  assert.deepEqual([passed.code, passed.err], [1, 'install refused [redacted]\nmore\n']);
+  assert.deepEqual(passed.calls[0].slice(3), [process.execPath, path.join(ROOT, 'scripts/gw.mjs'), 'install', 'o/r', '--clone', path.resolve('x'),
+    '--issue', '5', '--label=a', '--label=-b']);
+  const refused = await invoke(['install', 'o', '--clone', 'x', '--issue', '5'], undefined, { env: { GH_TOKEN: 'secret-value' }, client: createFixtureClient({}) });
+  assert.deepEqual([refused.code, refused.err.split('\n')[0]], [1, 'install refused']);
+});
