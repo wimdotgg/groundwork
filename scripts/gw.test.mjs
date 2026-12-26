@@ -243,3 +243,9 @@ test('#566 AC3: gw pick-up wraps itself without a token and previews with one, w
     assert.deepEqual([refused.code, refused.calls], [1, []], argv.join(' '));
   }
 });
+
+test('#552 AC6: install refuses in a project, which has no installer', async () => {
+  const project = await invoke(['install', 'o/r', '--clone', 'x', '--issue', '5'], undefined, { root: TEMP, env: {} });
+  assert.deepEqual([project.code, project.calls.length], [1, 0]);
+  assert.match(project.err, /^install runs from a groundwork checkout.*not from a project.*\n$/);
+});

@@ -7,9 +7,11 @@ import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { main } from '../gw.mjs';
 import { adoptionStateOf, parseAdoption } from '../lib/adoption.mjs';
 import { createClient } from '../lib/github.mjs';
-import { previewInstall } from './install-preview.mjs';
+import { findClosingRefs } from '../lib/markdown.mjs';
+import { previewInstall, refusalText } from './install-preview.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const TEMP = mkdtempSync(path.join(os.tmpdir(), 'gw-install-'));
@@ -81,15 +83,19 @@ function world({ target, base, tree, head }, { issues = [SETUP], lists = {}, rou
   return { calls, client: createClient({ env: {}, token: 'unused', fetchImpl }) };
 }
 
-const install = (shop, options = {}, root = KIT) =>
-  previewInstall({ target: shop.target, clone: shop.dir, issue: 9 }, { client: world(shop, options).client, root, now: NOW });
+const install = (shop, { request, root = KIT, ...options } = {}) => previewInstall({ target: shop.target, clone: shop.dir, issue: 9, labels: [], ...request },
+  { client: world(shop, options).client, root, now: NOW });
 const refuses = (promise, pattern) => assert.rejects(promise, (error) => {
-  assert.match(error.message, pattern);
+  assert.match(refusalText(error), pattern);
   return true;
 });
 
-async function decided(shop, options) {
+/** First run, the owner's edit of the decision file, second run. */
+async function decided(shop, { edit = () => {}, ...options } = {}) {
   await install(shop, options);
+  const decisions = JSON.parse(readFileSync(shop.decisions, 'utf8'));
+  edit(decisions);
+  writeFileSync(shop.decisions, JSON.stringify(decisions));
   return install(shop, options);
 }
 
@@ -120,9 +126,9 @@ describe('install preview', { concurrency: true }, () => {
   test('#563 AC1 refuses a groundwork checkout that is changed or not exactly at one release tag', async () => {
     const root = path.join(TEMP, 'other-kit');
     const [shop] = await Promise.all([scratchShop(), git(TEMP, 'clone', '-q', '--no-tags', KIT, root)]);
-    await refuses(install(shop, {}, root), /not at one release tag/);
+    await refuses(install(shop, { root }), /not at one release tag/);
     writeFileSync(path.join(root, 'extra.txt'), '');
-    await refuses(install(shop, {}, root), /groundwork checkout .* has uncommitted changes/);
+    await refuses(install(shop, { root }), /groundwork checkout .* has uncommitted changes/);
   });
 
   test('#563 AC2 the first run writes keep for every collision with head, tag and time, once; a moved head or a broken file refuses', async () => {
@@ -176,8 +182,113 @@ describe('install preview', { concurrency: true }, () => {
     utimesSync(path.join(shop.dir, 'a.txt'), NOW, NOW);
     const before = bytesOf(shop.dir);
     const { client, calls } = world(shop);
-    for (let turn = 0; turn < 2; turn += 1) await previewInstall({ target: shop.target, clone: shop.dir, issue: 9 }, { client, root: KIT, now: NOW });
+    const request = { target: shop.target, clone: shop.dir, issue: 9, labels: [] };
+    for (let turn = 0; turn < 2; turn += 1) await previewInstall(request, { client, root: KIT, now: NOW });
     assert.deepEqual(bytesOf(shop.dir), before);
     assert.deepEqual([existsSync(mark), ...new Set(calls)], [false, 'GET']);
+  });
+
+  test('#552 AC1 the installer comes from the checkout that holds gw.mjs, never from the clone', async () => {
+    const mark = path.join(TEMP, 'loaded');
+    const trap = `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(mark)}, '');\n`;
+    const names = ['scripts/gw.mjs', 'scripts/groundwork/install-preview.mjs', 'scripts/groundwork/install-tree.mjs'];
+    const shop = await scratchShop(Object.fromEntries(names.map((name) => [name, trap])));
+    const { client } = world(shop);
+    const out = [];
+    const argv = ['install', shop.target, '--clone', shop.dir, '--issue', '9'];
+    const run = () => main({ argv, root: KIT, env: { GH_TOKEN: 'secret-value' }, client, now: NOW, stdout: (text) => out.push(text) });
+    assert.deepEqual([await run(), await run()], [0, 0]);
+    assert.match(out[0], /^decision file written/);
+    assert.match(out[1], /^preview, nothing was written/);
+    assert.ok(!existsSync(mark));
+  });
+
+  // Here and not in gw.test.mjs: that file ships to projects, the installer does not.
+  test('#552 AC6 the command checks its options and runs itself through the wrapper with an absolute clone path', async () => {
+    const invoke = async (argv, { env = {}, result } = {}) => {
+      const [calls, err] = [[], []];
+      const runWrapped = async (args) => { calls.push(args); return result; };
+      const code = await main({ argv, root: KIT, env, client: {}, runWrapped, stdout: () => {}, stderr: (text) => err.push(text) });
+      return { code, calls, err: err.join('') };
+    };
+    const argv = ['install', 'o/r', '--clone', 'x', '--issue', '5', '--label', 'a', '--label=-b'];
+    for (const wrong of [['install'], argv.slice(0, 4), argv.with(5, '0'), argv.with(8, '--label').concat('-b'), [...argv, '--write']]) {
+      const refused = await invoke(wrong);
+      assert.deepEqual([refused.code, refused.calls.length], [1, 0]);
+      assert.match(refused.err, /usage: gw\.mjs install OWNER\/REPO --clone DIR --issue N \[--label NAME\]\.\.\.\n$/);
+    }
+    const passed = await invoke(argv, { result: { code: 1, stdout: '', stderr: 'install refused ghs_abc123\nmore\n' } });
+    assert.deepEqual([passed.code, passed.err], [1, 'install refused [redacted]\nmore\n']);
+    const silent = await invoke(argv, { result: { code: 3, stdout: '', stderr: '' } });
+    assert.deepEqual([silent.code, silent.err], [1, 'install exited 3 without a reason; run the same command again\n']);
+    assert.deepEqual(passed.calls[0].slice(3), [process.execPath, path.join(KIT, 'scripts/gw.mjs'), 'install', 'o/r', '--clone', path.resolve('x'),
+      '--issue', '5', '--label=a', '--label=-b']);
+    const refused = await invoke(['install', 'o', '--clone', 'x', '--issue', '5'], { env: { GH_TOKEN: 'secret-value' } });
+    assert.deepEqual([refused.code, refused.err.split('\n')[0]], [1, 'install refused']);
+  });
+
+  test('#552 AC3 a rerun counts the issues opened since, from the second of the baseline on, and refuses an issue that does not fit', async () => {
+    const shop = await scratchShop();
+    const issues = [issue(12, { state: 'closed' }), SETUP, issue(3), issue(5, { created_at: ADOPTED })];
+    const { baseline } = await decided(shop, { issues });
+    const later = await install(shop, { issues: [...issues, issue(20, { created_at: ADOPTED }), issue(21, { created_at: '2026-03-01T00:00:00Z' })] });
+    assert.equal(later.baseline, baseline);
+    assert.match(later.text, /issues opened since: 2 \(#20, #21\)/);
+    assert.match(later.body, /3 issues: 2 open, 1 closed/);
+    await refuses(install(shop, { issues: [...issues, issue(22, { created_at: '2026-01-31T23:59:59Z' })] }), /#22/);
+    await refuses(install(shop, { issues: issues.with(2, issue(3, { created_at: '2026-02-01T00:00:01Z' })) }), /#3 /);
+    await refuses(install(shop, { issues, request: { issue: 3 } }), /setup issue #3 .*baseline/);
+  });
+
+  test('#552 AC2, AC4 the preview shows every part, keeps target text inert and closes only the setup issue', async () => {
+    const shop = await scratchShop({ 'AGENTS.md': 'mine\n', '.gitignore': 'node_modules/\n', 'docs/CODEOWNERS': '* @other\n', 'readme.md': '' });
+    const pulls = [{ number: 7, head: { ref: 'fixes #3', repo: { full_name: shop.target } }, user: { login: 'x' } }];
+    const edit = ({ files, leaveOut }) => {
+      Object.assign(files, { 'AGENTS.md': 'merge', '.gitignore': 'merge' });
+      leaveOut.push('.github/workflows/deploy.yml');
+    };
+    const lists = { pulls, tags: ['v0.1.0'], labels: ['bug'] };
+    const { title, body, text, labels, pin } = await decided(shop, { edit, lists, request: { labels: ['bug'] } });
+    assert.equal(title, 'chore(adopt): install groundwork v9.9.9');
+    assert.deepEqual([labels, pin.head, pin.tag, pin.issue], [['bug'], shop.head, 'v9.9.9', 9]);
+    assert.ok(text.includes(body) && text.includes(title));
+    assert.ok(body.startsWith('Closes #9\n'));
+    assert.deepEqual(findClosingRefs(body).map(({ number }) => number), [9]);
+    for (const part of ['"AGENTS.md" | differs | merge | our marked block below their text', '".github/workflows/ci.yml"', 'start after the merge',
+      '".artifacts/"', '"LICENSE" | the project chooses its own license', '"version.txt" | the project has its own release files',
+      '".github/workflows/deploy.yml" | left out by decision', 'WHAT secrets WHY 403 hidden', '[blocks: ', '#7 | head: "fixes #3"', 'stay on their branches',
+      'not part of the baseline', 'Dependency graph', 'rules of the project', 'Revert this one pull request', 'line 1 "* @other"', 'until On']) {
+      assert.ok(body.includes(part), `${part}\n${body}`);
+    }
+    assert.ok(!body.includes('"node_modules/"'));
+  });
+
+  test('#552 AC5 a merged CODEOWNERS that gives a protected path away stops with its line, a kept one warns in the pull request text', async () => {
+    const edit = ({ files }) => { files['.github/CODEOWNERS'] = 'merge'; };
+    await Promise.all(['* @other', '/.github/'].map(async (line) => {
+      const shop = await scratchShop({ '.github/CODEOWNERS': `# mine\n${line}\n` });
+      const rule = RegExp.escape(JSON.stringify(line));
+      const { body } = await decided(shop);
+      assert.match(body, new RegExp(`## Code owners\\nWarning[^#]*line 2 ${rule}`));
+      rmSync(shop.decisions);
+      await refuses(decided(shop, { edit }), new RegExp(`line \\d+ ${rule}.*[^]*keep or add-beside`));
+    }));
+  });
+
+  test('#552 AC5 labels must exist, with one type and an area where the project has them, and the setup issue is open and has no sub-issues', async () => {
+    const shop = await scratchShop();
+    const withLabels = (...labels) => ({ lists: { labels: ['type:chore', 'type:bug', 'area:ci', 'x'] }, request: { labels } });
+    const withSetup = (setup) => install(shop, { issues: [setup] });
+    await Promise.all([
+      refuses(install(shop, withLabels('type:chore', 'area:ci', 'X')), /no label "X"/),
+      refuses(install(shop, withLabels('area:ci')), /exactly one type:\* label/),
+      refuses(install(shop, withLabels('type:chore', 'type:bug', 'area:ci')), /exactly one type:\* label/),
+      refuses(install(shop, withLabels('type:chore')), /at least one area:\* label/),
+      refuses(withSetup(issue(9, { state: 'closed' })), /is closed/),
+      refuses(withSetup(issue(9, { sub_issues_summary: { total: 1 } })), /sub-issues/),
+      refuses(withSetup(issue(9, { pull_request: {} })), /pull request/),
+      refuses(withSetup(issue(8)), /#9 .*not/),
+    ]);
+    assert.deepEqual((await decided(shop, withLabels('type:chore', 'area:ci'))).labels, ['type:chore', 'area:ci']);
   });
 });
