@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createFixtureClient } from './lib/github.mjs';
 import { loadConfig } from './lib/config.mjs';
 import { checkIssue, claimCommand, main, processOptions } from './gw.mjs';
+import { FLAG, fixture, issue, repoRef } from './human/fixtures/status-world.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const TEMP = await mkdtemp(path.join(os.tmpdir(), 'gw-start-'));
@@ -192,4 +193,28 @@ test('#413: check-issue compares --type with a label-mapped type and refuses a c
   assert.equal(await check('Feature', 'type:feature'), null);
   assert.match(await check('Feature', 'type:chore'), /^#5 is Chore, not Feature; /);
   assert.match(await check(undefined, 'type:feature', 'type:chore'), /^#5: issue #5 has type labels type:feature, type:chore; /);
+});
+
+const listLocalBranches = async () => [{ name: 'issue/7', committedAt: '2026-01-01T10:00:00Z' }];
+
+test('#403: status reads directly with the wrapper token, redacts tokens and exits 1 when GitHub fails', async () => {
+  const context = (client) => ({ env: { GH_TOKEN: 'secret-value' }, client, repo: repoRef, config, now: NOW, listLocalBranches });
+  const healthy = await invoke(['status'], undefined, context(fixture({ issues: [issue(20, { title: 'leak ghs_abc123', labels: [FLAG] })] }).client));
+  assert.deepEqual([healthy.code, healthy.calls.length], [0, 0]);
+  assert.match(healthy.out, /^Waiting on the owner \(1\)\n[\s\S]*#20 leak \[redacted\]\n/);
+  const failed = await invoke(['status', '--json'], undefined, context(createFixtureClient({})));
+  const report = JSON.parse(failed.out);
+  assert.deepEqual([failed.code, report.ok, report.local[0].branch], [1, false, 'issue/7']);
+});
+
+test('#403: status runs itself once through the wrapper and reports an outage when that prints nothing', async () => {
+  const context = { env: {}, now: NOW, listLocalBranches };
+  const passed = await invoke(['status', '--json'], { code: 1, stdout: 'report ghs_abc123\n', stderr: '' }, context);
+  const command = [process.execPath, path.join(ROOT, 'scripts/gw.mjs'), 'status', '--json'];
+  const wrapped = [path.join(ROOT, 'scripts/agent/token.mjs'), 'exec', '--', ...command];
+  assert.deepEqual([passed.code, passed.out, passed.calls], [1, 'report [redacted]\n', [wrapped]]);
+  const outage = await invoke(['status'], { code: 1, stdout: '', stderr: 'token: no key ghs_abc123\nmore\n' }, context);
+  assert.match(outage.out, /^Notices\n  github-unreachable: token: no key \[redacted\]; see docs\/setup\.md\n[\s\S]*issue\/7; last commit 2h ago/);
+  const refused = await invoke(['status', '--yaml'], undefined, context);
+  assert.deepEqual([outage.code, refused.code, refused.calls.length, refused.err], [1, 1, 0, 'usage: gw.mjs status [--json]\n']);
 });
