@@ -2,16 +2,16 @@
 
 **The owner lifted the pause on 2026-12-26 at about 10:50Z ("The pause is lifted."). Work runs again**, in fast mode, with at most 4 claimed tasks. One coordinating session grants the claims; read the live claims from GitHub.
 
-State of 2026-12-26T16:21Z. Where texts differ: live GitHub and the code first, then the issue, then this file, then the handovers and the READMEs of the drafts. Those were saved at about 10:00Z, during the pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
+State of 2026-12-26T16:45Z. Where texts differ: live GitHub and the code first, then the issue, then this file, then the handovers and the READMEs of the drafts. Those were saved at about 10:00Z, during the pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
 
 Read this file, then one handover file per line of work. A thread reads its handover, then its issue, then the draft folders named there. Nothing else is needed to start.
 
-- `epic/334` is 2484b014, `main` is ea455381. 106 of 144 planned tasks are done; count again on GitHub.
-- Merged since the pause: #552, #388, #576, #392, #570, #591, #571, #423, #572, #415, #390, #588, #393, #559. Claimed: #395 (PR #608) and #575 (PR #607).
+- `epic/334` is 632827a4, `main` is ea455381. 107 of 144 planned tasks are done; count again on GitHub.
+- Merged since the pause: #552, #388, #576, #392, #570, #591, #571, #423, #572, #415, #390, #588, #393, #559, #575. Claimed: #395 (PR #608) and #600 (PR #610).
 - Dependabot's PR #333 is open too. Nobody touches it before #570 is on `main` with #426 (D-98).
 - Gate, the new single merge check, is merged in parts and switched off. The old three checks decide.
 - Stages 0 to 4A are closed. Stages 4B, 5 and 6A to 6D are open.
-- Newer than the folders here, and only in the worktrees of the first computer: the rebuilt drafts of #395, #564 and #578 (s4b-6), and the drafts of #575 (p575-1), of #416, #604 and #605 (p416-1) and of #594, #404, #598, #601 and #590 (s5-3).
+- Newer than the folders here, and only in the worktrees of the first computer: the draft of #395 (s4b-6), and the drafts of #416, #604 and #605 (p416-1).
 
 Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archive FETCH_HEAD drafts | tar -x -C .artifacts`
 
@@ -19,10 +19,10 @@ Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archiv
 
 | Line | Tasks | State | Read | Waits for |
 |---|---|---|---|---|
-| s4b-6 | #395, #564, #578 | all rebuilt and reviewed | `handover/s4b-6.md` | #395: claimed, then in the order below |
-| p575-1 | #575, #600 | both written and reviewed | the issues | #575: claimed. #600: #575 |
+| s4b-6 | #395, #564, #578 | #395 claimed; #564 and #578 rebuilt and reviewed | `handover/s4b-6.md` | #564: #395. #578: #564 |
+| p575-1 | #600 | claimed, PR #610; reviewed | the PR | nothing |
 | s4b-11 | #399 | reviewed, needs a rebuild | `handover/s4b-11.md` | #396, #575, #578 |
-| s5-3 | #594, #404, #598, #601, #590 | #594 and #404 reviewed; #598 in repair; #601 and #590 written as one, being cut in two | `handover/s5-3.md` | #594: #399, #600. #404: #401, #594. Then one after the other |
+| s5-3 | #594, #404, #598, #601, #590 | all written and reviewed | `handover/s5-3.md` | #594: #399, #600. #404: #401, #594. Then one after the other |
 | none yet | #396 | record, runbook and owner list reviewed | `issue-396/README.md` | #395 |
 | none yet | #401, with the probes of the former #420 | reviewed runbooks and owner page | `issue-401/README.md` | #396 |
 | none yet | #406 | reviewed draft | `issue-406/README.md` | #405; the release lane also needs #401 |
@@ -31,11 +31,11 @@ Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archiv
 
 ## Order
 
-1. Side by side: #575, then #600; and #395.
+1. Side by side: #600 and #395.
 2. After #395: #564, then #578. Beside them #396, the rehearsal in the practice repository, then #401.
 3. #399 after #396, #575 and #578, then #400, which closes stage 4B.
 4. #594 after #399 and #600. Then #404 (also after #401), #598, #601 and #590, in that order.
-5. #405 (also after #400), #406, then #408 and #409. #416 after #598, then #604 and #605.
+5. #405 (also after #400), #406, then #408 and #409. #416 after #598, then #604 and #605; #609 after #605, #399 and #409.
 
 The rest of #416: #604 (the subcommand `gw on`), then #605 (the first drill), then #609 (the second drill, also after #399) (D-127, D-129, D-131). #434 deletes both first parts of the admin runner; #435 is folded into it (D-131).
 
@@ -74,6 +74,19 @@ Later owner steps (the conversion in stage 6C) stand in the issues; the older li
 ## What is proven, and what is not
 
 - Every draft needs, after its claim: a rebuild on the live epic, the full suite, and an outside reading of what changed.
+- The handovers of s4b-6 and s5-3 are current; the other four are from the pause.
+
+Finished drafts, base and what the claim still needs:
+
+| Task | Files | Base | The claim still needs |
+|---|---|---|---|
+| #564 | `issue-564/564-decision.diff` | applies after #395 on 632827a4 | AC2 and AC7 changed for the 30 most recent PRs (D-102); no line free of 400 |
+| #578 | `issue-578/578-rebuilt.diff` (replaces `578.diff`) | applies after #564 on 632827a4 | the PR texts named in the handover |
+| #594 | `issue-594/`: tests, then change | `epic/334` 7764cde with #570, #571, #392, #393, #559 and #395 | rebuild after #399 and #600; spec text for #408 and log entry |
+| #404 | `issue-404/404-tests.diff`, `404-change.diff` | #594 | the same, and the results of #401 |
+| #598 | `issue-598/` | #404 | the same; it carries the ruleset without a merge queue |
+| #601 | `issue-601/` | #598 | the same |
+| #590 | `issue-590/` | #601 | the same; run its proof with the live `clean-update.mjs`; two lines in `gate-sweep.yml` |
 - The drafts of #388, #392, #570, #571, #393, #559, #395, #564, #578 and #399 were stacked in this order on ff438840 (`decision-8/report-proposed.md`). With the repair of the test data of #571 the full suite passed after #395, #564, #578 and #399. #572, #575, #576, #552, #415 and #588 were not in that stack, and nobody outside reviewed the merges made by hand. Since then s4b-6 has rebuilt its five drafts on the newer epic with #572 and #588: 3,199 of 3,199, and Kimi passed them.
 
 Conflicts known in that order, for the folders here:
@@ -99,7 +112,8 @@ Conflicts known in that order, for the folders here:
 | `issue-401/` | drafts for #401; where they name #420, read #401 (D-127) |
 | `issue-406/` | the draft of #406: patches, contract, notes for its claim |
 | `issue-409/` | the draft of #409: patch, evidence, findings, text for its PR. Start with `handover.md` |
-| `issue-575/part-b.patch` | the draft of #600. It applies on #575 as merged into its branch (d50287f); its tests have not run there yet |
+| `issue-575/part-b.patch` | an older draft of #600; PR #610 replaces it |
+| `issue-594/`, `issue-598/`, `issue-601/`, `issue-590/` | the drafts of the sweep, with `issue-404/`; base and order in the table above |
 
 ## Also worth knowing
 

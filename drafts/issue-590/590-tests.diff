@@ -1,0 +1,333 @@
+diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
+index dedc142..2a20c03 100644
+--- a/scripts/gate/lanes.test.mjs
++++ b/scripts/gate/lanes.test.mjs
+@@ -113,7 +113,6 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
+     [{ auto_merge: {} }, /armed/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
+     [{ mergeable: null, mergeable_state: 'unknown' }, /`unknown`/], [{ mergeable: false, mergeable_state: 'dirty' }, /`dirty`/],
+     [{ ...BEHIND, mergeable: null }, /not computed/], [{ ...BEHIND, ref: 'epic/9' }, /lane `sync` is off/],
+-    [{ ref: 'epic/9' }, /it is a landing.* \(#590\)\. With the approval of the owner a session runs `node \S+ exec -- gh pr merge 3 --auto --squash --subject /],
+     [{ changed_files: 2 }, /#401/], [{ changed_files: undefined }, /#401/], [{}, /#401/, { 'GET pulls/3/files': files(WORKFLOW) }],
+     [{}, /#401/, { 'GET pulls/3/files': gives([{ filename: 'a', previous_filename: WORKFLOW }]) }], [{}, /#401.*socket/, { 'GET pulls/3/files': lost }],
+     [BEHIND, /#401/, { [BROUGHT]: gives({ files: [{ filename: WORKFLOW }] }) }], [BEHIND, /#401/, { [BROUGHT]: gives({ files: Array(300).fill({ filename: 'a' }) }) }],
+@@ -174,6 +173,20 @@ test('AC1: the oldest current PR is merged with its title and an empty message,
+   }
+ });
+ 
++test('#590 AC7: the lane merges a landing with exactly its release notes, and a merge that says anything else ends red', async () => {
++  const [notes, text] = ['- Added a board.\n- Fixed a lane.', 'Epic: #9\n\n## Release notes\n- Added a board.\n- Fixed a lane.\n\n## State\nx'];
++  const spoil = (change) => ({ commits }) => { commits[MERGED].commit.message = change(commits[MERGED].commit.message); };
++  // The keeper asks for no issue type, so an Epic and a stage landing differ in nothing but their number.
++  for (const [ref, body, expected] of [['epic/9', text, notes], ['epic/8', text, notes], ['epic/9', 'Epic: #9', ''], ['epic/9', null, ''], ['issue/3', text, '']]) {
++    for (const [after, code] of [[undefined, 0], [spoil((old) => old.split('\n\nCo-')[0]), 0], [spoil((old) => `${old}\n- More.`), 1], [spoil((old) => old.replace(/Added|chore/, 'x')), 1]]) {
++      const world = gitHub([pull(3, { ref, body })], { after });
++      const { code: found } = await sweep(world);
++      const [{ key, body: request }, comment] = world.writes();
++      assert.deepEqual([found, key, request.commit_title, request.commit_message, Boolean(comment)], [code, 'PUT pulls/3/merge', 'chore: 3 (#3)', expected, code === 1]);
++    }
++  }
++});
++
+ test('AC8: act writes nothing once the mode, the lane or the rules do not fit any more', async () => {
+   const { steps } = await start('choose', gitHub([pull(3)]));
+   for (const extra of [{ GATE_MODE: undefined }, { GATE_MODE: 'shadow' }, { GATE_SWEEP_LANES: '' }, { GATE_SWEEP_LANES: 'update' }]) {
+@@ -300,7 +313,7 @@ test('AC5: a stopped PR is left alone at its head, and judged and merged as usua
+ test('malformed steps and a missing keeper token end act before any request', async () => {
+   const { steps } = await start('choose', gitHub([pull(3)]));
+   const [step] = JSON.parse(steps);
+-  for (const bad of [[], {}, [null], [step, step], [{ ...step, lane: 'sync' }], [{ ...step, number: 0 }], [{ ...step, number: '3' }], [{ ...step, headSha: 'main' }],
++  for (const bad of [[], {}, [null], [step, step], [{ ...step, lane: 'sync' }], [{ ...step, sync: {} }], [{ ...step, number: 0 }], [{ ...step, number: '3' }], [{ ...step, headSha: 'main' }],
+     [{ ...step, digest: undefined }], [{ ...step, force: true }]].map((value) => JSON.stringify(value)).concat('', 'x', undefined)) {
+     const world = gitHub([pull(3)]);
+     await assert.rejects(actOn(world, bad), /malformed|JSON/);
+@@ -340,7 +353,7 @@ test('AC3: one PR at a time: a keeper update that is still open holds back every
+     [blocked, []], [blocked, ['PUT pulls/3/update-branch'], byPerson], [{ parents, draft: true }, ['PUT pulls/3/update-branch']], [{ parents, base: { ref: 'epic/9' } }, ['PUT pulls/3/update-branch']],
+     [{ parents, from: 'stranger/groundwork' }, ['PUT pulls/3/update-branch']], [{ parents, user: { login: 'stranger' } }, ['PUT pulls/3/update-branch']],
+     [{ parents, user: { login: 'dependabot[bot]' } }, ['PUT pulls/3/update-branch']],
+-    [{ parents, ref: 'epic/9' }, ['PUT pulls/3/update-branch']], [{ ...blocked, ref: 'sync/9' }, ['PUT pulls/3/update-branch']],
++    [{ parents, ref: 'epic/9' }, ['PUT pulls/4/merge', 'PUT pulls/3/update-branch']], [{ ...blocked, ref: 'sync/9' }, ['PUT pulls/3/update-branch']],
+     [refused(what, 'A check failed'), ['PUT pulls/3/update-branch']],
+     [{ gate: null }, ['PUT pulls/3/update-branch']], [{ parents }, ['PUT pulls/4/merge', 'PUT pulls/3/update-branch']], [{ parents, ...BEHIND }, ['PUT pulls/4/update-branch']]]) {
+     const world = gitHub([pull(3, BEHIND), pull(4, change)], { routes });
+diff --git a/scripts/gate/sync-lane.test.mjs b/scripts/gate/sync-lane.test.mjs
+index 153d1a2..01caf50 100644
+--- a/scripts/gate/sync-lane.test.mjs
++++ b/scripts/gate/sync-lane.test.mjs
+@@ -1,8 +1,14 @@
+ import assert from 'node:assert/strict';
++import { execFileSync } from 'node:child_process';
++import { mkdir, mkdtemp, rm } from 'node:fs/promises';
++import os from 'node:os';
++import path from 'node:path';
+ import { test } from 'node:test';
+ import { fileURLToPath } from 'node:url';
+ import { loadConfig } from '../lib/config.mjs';
+ import { createClient } from '../lib/github.mjs';
++import { findClosingRefs } from '../lib/markdown.mjs';
++import { judgePull } from './judge.mjs';
+ import { run } from './lanes.mjs';
+ 
+ const config = await loadConfig({ root: fileURLToPath(new URL('../../', import.meta.url)) });
+@@ -10,6 +16,9 @@ const [OWN, APP, KEEPER, AGENT] = ['wimdotgg/groundwork', 77, { login: `${config
+ const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: OWN, GITHUB_TOKEN: 'read', GITHUB_OUTPUT: 'output', GATE_MODE: 'active', GATE_SWEEP_LANES: 'sync' };
+ const sha = (number) => String(number).padStart(40, '0');
+ const [ROOT, MAIN_BEFORE, MAIN, EPIC_BEFORE, EPIC, SYNC] = [1, 2, 3, 11, 12, 21].map(sha);
++const [FRESH, MERGED, UPDATED] = [31, 41, 51].map(sha);
++const [CREATE, MAKE, OPEN, MERGE, CLOSE, DELETE, COMMENT] = ['POST git/refs', 'POST merges', 'POST pulls', 'PUT pulls/7/merge', 'PATCH pulls/7',
++  'DELETE git/refs/heads/sync/9', 'POST issues/3/comments'];
+ const WORKFLOW = '.github/workflows/ci.yml';
+ const commit = (parents, author = KEEPER) => ({ author, parents: parents.map((parent) => ({ sha: parent })), commit: { message: 'x' } });
+ const pull = (number, [ref, head, base], change) => ({ number, state: 'open', title: `chore: ${number}`, body: null, draft: false, user: AGENT, base: { ref: base },
+@@ -22,18 +31,41 @@ const status = (code) => () => Response.json({ message: 'no' }, { status: code }
+ const gives = (data) => () => Response.json(data);
+ const lost = () => { throw new Error('socket closed'); };
+ 
+-/** GitHub over HTTP, below the real client, with real parents. `answer` replaces an answer. */
+-function gitHub({ sync = null, made = commit([EPIC, MAIN]), pulls = [], first = landing(), files = ['docs/b.md'], answer = () => {} } = {}) {
++/** GitHub over HTTP, below the real client, with real parents. `answer` replaces an answer and `after` spoils what a write left. */
++function gitHub({ sync = null, made = commit([EPIC, MAIN]), pulls = [], first = landing(), files = ['docs/b.md'], answer = () => {}, after = () => {} } = {}) {
+   const refs = { main: MAIN, 'epic/9': first.head.sha, ...(sync && { 'sync/9': sync }) };
+   const commits = { [ROOT]: commit([]), [MAIN_BEFORE]: commit([ROOT]), [MAIN]: commit([MAIN_BEFORE]), [EPIC_BEFORE]: commit([ROOT]), [EPIC]: commit([EPIC_BEFORE]), [SYNC]: made };
+-  const world = { refs, commits, pulls: [first, ...pulls], comments: [], calls: [], answer };
++  const world = { refs, commits, pulls: [first, ...pulls], comments: [], calls: [], answer, after };
+   const at = (id) => world.pulls.find((each) => [String(each.number), each.head.sha].includes(id));
+   const reaches = (from, to) => from === to || commits[from].parents.some((parent) => reaches(parent.sha, to));
+   const compare = (base, head) => ({ behind_by: reaches(refs[head] ?? head, refs[base] ?? base) ? 0 : 1, files: files.map((filename) => ({ filename })) });
+   const checks = ({ gate, base }) => (gate ? [{ id: 1, name: base.ref === 'main' ? 'Gate' : 'Gate (epic)', app: { id: APP, slug: config.apps.release }, output: { title: gate } }] : []);
+   const rule = { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'Gate', integration_id: APP }] } };
+   const tips = (branches) => Object.entries(branches).map(([name, tip]) => ({ ref: `refs/heads/${name}`, object: { sha: tip } }));
+-  const routes = [
++  const open = ({ head, base, ...body }) => {
++    world.pulls.push(syncPull({ ...body, number: 17, ...syncHead({ ref: head, sha: refs[head] }), base: { ref: base }, gate: null }));
++    return { number: 17 };
++  };
++  const mergePull = (id, { merge_method: method, commit_title: message }) => {
++    const { base, head } = at(id);
++    commits[MERGED] = { ...commit([refs[base.ref], ...(method === 'merge' ? [head.sha] : [])]), commit: { message: message ?? 'x' } };
++    refs[base.ref] = MERGED;
++    Object.assign(at(id), { state: 'closed', merged: true, merge_commit_sha: MERGED });
++  };
++  const writeRoutes = [
++    [/^POST git\/refs/, (body) => { refs[body.ref.replace('refs/heads/', '')] = body.sha; }], [/^DELETE git\/refs\/heads\/(.+)/, (name) => { delete refs[name]; }],
++    [/^POST merges/, ({ base, head }) => {
++      commits[FRESH] = commit([refs[base], head]);
++      refs[base] = FRESH;
++    }],
++    [/^POST pulls/, open], [/^PATCH pulls\/(\d+)/, (id, body) => Object.assign(at(id), body)], [/^PUT pulls\/(\d+)\/merge/, mergePull],
++    [/^PUT pulls\/(\d+)\/update-branch/, (id) => {
++      commits[UPDATED] = commit([at(id).head.sha, refs.main]);
++      at(id).head = { ...at(id).head, sha: UPDATED };
++    }],
++    [/^POST issues\/(\d+)\/comments/, (number, body) => { world.comments.push({ id: 5, number, user: KEEPER, ...body }); }],
++  ];
++  const routes = [...writeRoutes,
+     [/^GET rules/, () => [rule]], [/^GET pulls\?(?:head=wimdotgg:(\S+?)&)?.*state=open/, (ref) => world.pulls.filter((each) => each.state === 'open' && (!ref || each.head.ref === ref))],
+     [/^GET pulls\/(\d+)$/, at],
+     [/^GET pulls\/(\d+)\/files/, (id) => [{ filename: id === '3' ? WORKFLOW : 'docs/a.md', status: 'modified', additions: 1, deletions: 0, patch: '@@ -1 +1,2 @@\n a\n+b' }]],
+@@ -49,7 +81,9 @@ function gitHub({ sync = null, made = commit([EPIC, MAIN]), pulls = [], first =
+     const replaced = world.answer(key, world);
+     if (replaced) return replaced();
+     const [pattern, read] = routes.find(([each]) => each.test(key));
+-    return Response.json(read(...pattern.exec(key).slice(1), body) ?? {});
++    const data = read(...pattern.exec(key).slice(1), body);
++    if (method !== 'GET') world.after(key, world);
++    return Response.json(data ?? {});
+   };
+   return world;
+ }
+@@ -57,18 +91,30 @@ function gitHub({ sync = null, made = commit([EPIC, MAIN]), pulls = [], first =
+ async function start(name, world, { judge = () => ({ result: 'pass' }), ...extra } = {}) {
+   let [log, output] = ['', ''];
+   const code = await run(name, { env: { ...env, ...extra }, stdout: (text) => { log += text; }, appendFile: async (_file, text) => { output += text; }, wait: async () => {},
+-    createClient: (options) => createClient({ ...options, fetchImpl: world.fetchImpl }), evaluators: { judgePull: async (_context, { live }) => judge(live) } });
++    createClient: (options) => createClient({ ...options, fetchImpl: world.fetchImpl }), evaluators: { judgePull: async (context, { live }) => judge(live, context) } });
+   return { code, log, steps: /^steps=(.*)\n$/.exec(output)?.[1] };
+ }
+ 
+-/** The job without the keeper key. Whatever a test does, it only reads, and it hands no step of this lane over. */
++/** The job without the keeper key. Whatever a test does, it only reads, and it hands over what it names. */
+ async function choose(world, extra = {}) {
+   const from = world.calls.length;
+   const chosen = await start('choose', world, extra);
+   assert.deepEqual(world.calls.slice(from).filter(({ key, token }) => !key.startsWith('GET ') || token !== 'read'), []);
+-  assert.equal(chosen.steps, undefined);
++  assert.equal(Boolean(chosen.steps), /names|chosen/.test(chosen.log) && extra.GATE_MODE !== 'shadow');
+   return chosen;
+ }
++const act = (world, steps, extra) => start('act', world, { STEPS: steps, KEEPER_TOKEN: 'keeper', ...extra });
++const writes = (world) => world.calls.filter(({ key }) => !key.startsWith('GET '));
++const written = (world) => writes(world).map(({ key }) => key);
++
++/** Both jobs of one run. No write may go to `main` or `epic/N` other than a merge of a PR, whatever a test does. */
++async function sweep(world, { between = () => {}, ...extra } = {}) {
++  const chosen = await choose(world, extra);
++  between(world);
++  const acted = chosen.steps ? await act(world, chosen.steps, extra) : { code: 0, log: '' };
++  assert.ok(writes(world).every(({ key, body }) => (key !== CREATE || body.ref === 'refs/heads/sync/9') && (key !== MAKE || body.base === 'sync/9')));
++  return { ...chosen, ...acted, log: chosen.log + acted.log };
++}
+ const lineOf = (log, number) => log.split('\n').filter((line) => line.startsWith(`#${number}: `)).join('\n');
+ const names = (step, head = EPIC) => `lane \`sync\` names step \`${step}\` at ${head}`;
+ 
+@@ -173,3 +219,161 @@ test('#601 AC7: a read that fails, or has a missing part, never ends in a step',
+     assert.doesNotMatch(log, /names/, `${index} ${key}`);
+   })));
+ });
++
++const MADE = [CREATE, MAKE, OPEN];
++const WRITTEN = [MADE, [MAKE, OPEN], [OPEN], [MERGE], [MERGE], [CLOSE, DELETE, ...MADE], [DELETE, ...MADE], [MERGE]];
++const [ABSENT, , , GREEN, , OLD] = STATES;
++const BODIES = { [CREATE]: { ref: 'refs/heads/sync/9', sha: EPIC }, [MAKE]: { base: 'sync/9', head: MAIN, commit_message: 'chore: merge main into epic/9' },
++  [MERGE]: { sha: SYNC, merge_method: 'merge' }, [CLOSE]: { state: 'closed' }, [DELETE]: undefined };
++
++test('#590 AC1, AC2: each step is carried out from the head of epic/N, and a PR of another repository gets no write', async () => {
++  for (const [index, [name, options]] of STATES.entries()) {
++    const expected = WRITTEN[index];
++    const line = `${expected.includes(DELETE) ? '`sync/9` remade .*' : ''}sync PR ${expected.includes(MERGE) ? '#7 merged as' : '#17 opened'}`;
++    for (const forks of [[], FORKS]) {
++      const world = build([name, { ...options, pulls: [...(options.pulls ?? []), ...forks] }]);
++      const { code, log } = await sweep(world);
++      assert.deepEqual([code, written(world)], [0, expected], `${name}: ${log}`);
++      assert.match(log, new RegExp(line));
++      const opened = writes(world).find(({ key }) => key === OPEN)?.body;
++      for (const { key, body } of writes(world).filter((call) => call.body !== opened)) assert.deepEqual(body, BODIES[key]);
++      if (!opened) continue;
++      const { title, head, base, body } = opened;
++      assert.deepEqual([title, head, base, findClosingRefs(body), body.split('\n')[0]], ['chore: sync epic/9 with main', 'sync/9', 'epic/9', [], 'Epic: #9']);
++    }
++  }
++});
++
++test('#590 AC3: a conflict or a refused sync gives one comment on the landing, and the second run writes nothing', async () => {
++  const unmergeable = (tip) => ({ answer: (key, { refs }) => (key === MAKE && Object.assign(refs, { 'sync/9': tip }) ? status(409) : undefined) });
++  const conflict = 'it conflicts with `main`';
++  for (const [options, expected, cause] of [...STOPS.map(([options, cause]) => [options, [COMMENT], cause]), [unmergeable(EPIC), [CREATE, MAKE, DELETE, COMMENT], conflict],
++    [unmergeable(SYNC), [CREATE, MAKE, COMMENT], conflict]]) {
++    const world = gitHub(options);
++    assert.equal((await sweep(world)).code, 0);
++    assert.deepEqual([written(world), world.comments[0].body], [expected, `The sweep stopped at commit ${EPIC}: ${cause}.\n\n\`say: continue #9\`\n\n<!-- groundwork:gate-lanes -->\n`]);
++    await sweep(world);
++    assert.deepEqual(written(world), expected);
++  }
++});
++
++test('#590 AC5: no value of the switch but `sync`, and no mode but active, gives a sync write', async () => {
++  const { steps } = await choose(gitHub());
++  for (const [extra, count] of [[{}, 3], [{ GATE_SWEEP_LANES: 'merge, sync' }, 3], ...[undefined, '', 'synch', 'merge, update'].map((GATE_SWEEP_LANES) => [{ GATE_SWEEP_LANES }, 0]),
++    ...[undefined, '', 'shadow'].map((GATE_MODE) => [{ GATE_MODE }, 0])]) {
++    const [world, late] = [gitHub(), gitHub()];
++    await sweep(world, extra);
++    await act(late, steps, extra);
++    assert.deepEqual([writes(world).length, writes(late).length], [count, count], JSON.stringify(extra));
++  }
++});
++
++const mainMoves = ({ refs, commits }) => {
++  commits[MERGED] = commit([MAIN]);
++  refs.main = MERGED;
++};
++test('#590 AC6: a sync that changed after it was judged gets no write, and neither does any step once main has moved', async () => {
++  const changes = [({ refs }) => { refs['epic/9'] = MAIN; }, ({ refs }) => { refs['sync/9'] = EPIC; }, ({ commits }) => { commits[SYNC] = OUTDATED; },
++    ({ pulls }) => Object.assign(pulls[0], { title: 'x' }), ...[{ state: 'closed' }, { body: 'x' }, { gate: 'refused' }, { user: AGENT }].map((change) => ({ pulls }) => Object.assign(pulls[1], change))];
++  const rows = [...changes.map((between) => [GREEN, between]), ...[...STATES, ...STOPS.map(([options]) => ['stop', options])].map((state) => [state, mainMoves])];
++  for (const [state, between] of rows) {
++    const world = build(state);
++    assert.deepEqual([(await sweep(world, { between })).code, written(world)], [0, []], `${state[0]}: ${between}`);
++  }
++});
++
++const LANES = { GATE_SWEEP_LANES: 'merge, update, sync' };
++const other = (number, head, change) => pull(number, [`issue/${number}`, head, 'main'], change);
++test('#590 AC6: a merge of the same run moves main, so the sync is skipped and the next run plans it afresh', async () => {
++  const world = gitHub({ pulls: [other(4, MAIN)] });
++  const { code, log } = await sweep(world, LANES);
++  assert.deepEqual([code, written(world)], [0, ['PUT pulls/4/merge']]);
++  assert.match(lineOf(log, 3), /names step `make`.*\n#3: skipped, it is not what was judged any more$/);
++  await sweep(world, LANES);
++  assert.deepEqual([written(world).slice(1), writes(world)[2].body.head], [MADE, MERGED]);
++});
++
++test('#590 AC6: a stop, or a merge that did not happen, holds the sync back, and an update that was only skipped does not', async () => {
++  const [merge, update, retitle] = ['PUT pulls/4/merge', 'PUT pulls/4/update-branch', ({ pulls }) => Object.assign(pulls[1], { title: 'x' })];
++  const [current, behind] = [other(4, MAIN), other(4, MAIN_BEFORE, { mergeable_state: 'behind' })];
++  const comment = 'POST issues/4/comments';
++  for (const [first, code, expected, { between, answer }] of [[current, 1, [merge, comment], { answer: (key) => (key === merge ? status(403) : undefined) }], [current, 0, [], { between: retitle }],
++    [{ ...behind, mergeable: false }, 0, [comment], {}], [behind, 0, MADE, { between: retitle }], [behind, 0, [update, ...MADE], {}]]) {
++    const world = gitHub({ pulls: [structuredClone(first)], answer });
++    const { code: found, log } = await sweep(world, { between, ...LANES });
++    assert.deepEqual([found, written(world)], [code, expected], log);
++    if (!expected.includes(OPEN)) assert.match(lineOf(log, 3), /skipped, the (merge|update) before it did not happen$/);
++  }
++});
++
++test('#590 AC6: a read that fails before a write ends without one, and whatever fails after it ends every further write but the comment', async () => {
++  for (const state of STATES) {
++    const good = build(state);
++    await sweep(good);
++    const keys = good.calls.map(({ key }) => key);
++    const firstWrite = keys.findIndex((key) => !key.startsWith('GET '));
++    // The reads before the first write are the same for every state, so one state shows them all.
++    const indexes = [...keys.keys()].filter((index) => index >= firstWrite || state === GREEN);
++    await Promise.all(indexes.flatMap((index) => [status(500), status(404), gives({}), lost].map(async (bad) => {
++      const world = build(state, { answer: only(index, bad) });
++      const { code } = await sweep(world).catch(() => ({ code: 0 }));
++      const until = keys.slice(0, index + 1).filter((key) => !key.startsWith('GET '));
++      assert.deepEqual([code, written(world)], until.length > 0 ? [1, [...until, COMMENT]] : [0, []], `${state[0]}, ${index} ${keys[index]}`);
++    })));
++  }
++});
++
++test('#590 AC6: a write that did something else than was asked for is named, and nothing but the comment follows', async () => {
++  const onPull = (change) => ({ pulls }) => Object.assign(pulls.at(-1), change);
++  const parents = (id, ...list) => ({ commits }) => { commits[id] = commit(list); };
++  await Promise.all([
++    [ABSENT, CREATE, ({ refs }) => { refs['sync/9'] = ROOT; }], [ABSENT, MAKE, parents(FRESH, EPIC, MAIN_BEFORE)], [ABSENT, MAKE, parents(FRESH, MAIN, EPIC)], [ABSENT, MAKE, parents(FRESH, EPIC)],
++    ...[{ user: AGENT }, { base: { ref: 'main' } }, { draft: true }, syncHead({ sha: ROOT }), syncHead({ sha: FRESH, ref: 'sync/8' }), syncHead({ sha: FRESH, repo: null })]
++      .map((change) => [ABSENT, OPEN, onPull(change)]),
++    [GREEN, MERGE, onPull({ merged: false })], [GREEN, MERGE, onPull({ base: { ref: 'epic/8' } })], [GREEN, MERGE, parents(MERGED, EPIC)], [GREEN, MERGE, parents(MERGED, ROOT, SYNC)],
++    [GREEN, MERGE, parents(MERGED, SYNC, EPIC)],
++    [OLD, CLOSE, onPull({ state: 'open' })], [OLD, CLOSE, ({ refs }) => { refs['sync/9'] = ROOT; }], [OLD, DELETE, ({ refs }) => { refs['sync/9'] = SYNC; }],
++  ].map(async ([state, key, spoil]) => {
++    const world = build(state, { after: (done) => done === key && spoil(world) });
++    const { code, log } = await sweep(world);
++    const expected = WRITTEN[STATES.indexOf(state)];
++    assert.deepEqual([code, written(world)], [1, [...expected.slice(0, expected.indexOf(key) + 1), COMMENT]], log);
++    assert.match(log, /#3: stopped, the sync failed: /);
++  }));
++});
++
++/** A remote in which main and epic/9 each added a file and sync/9 merged them, for the part of Gate that measures a sync with Git. */
++async function remoteWithSync(t) {
++  const root = await mkdtemp(path.join(os.tmpdir(), 'sync-lane-'));
++  t.after(() => rm(root, { recursive: true, force: true }));
++  const dir = path.join(root, `${OWN}.git`);
++  await mkdir(dir, { recursive: true });
++  const git = (command) => execFileSync('git', command.split(' '), { cwd: dir, encoding: 'utf8' }).trim();
++  ['init -qb main', 'config user.name t', 'config user.email t@t.invalid', 'config commit.gpgsign false', 'commit -qm a --allow-empty', 'switch -qc epic/9', 'commit -qm b --allow-empty',
++    'switch -q main', 'commit -qm c --allow-empty', 'switch -qc sync/9 epic/9', 'merge -q --no-edit main'].forEach(git);
++  return { root, head: git('rev-parse HEAD') };
++}
++
++test('#590 AC4: Gate itself, without a stub, passes the sync PR that the lane opened for an Epic, and the next run merges it', async (t) => {
++  const { root, head } = await remoteWithSync(t);
++  const world = gitHub();
++  await sweep(world);
++  const opened = world.pulls.at(-1);
++  world.commits[head] = world.commits[FRESH];
++  world.refs['sync/9'] = head;
++  Object.assign(opened, { gate: 'passed', head: { ...opened.head, sha: head } });
++  const [accepted, time] = [{ name: 'accepted' }, '2026-01-03T00:00:00Z'];
++  const answers = {
++    'GET issues/17': { labels: [], title: opened.title, body: opened.body }, 'GET issues/9/timeline': [{ event: 'labeled', label: accepted, actor: { login: config.accounts.owner }, created_at: time }],
++    'GET issues/9': { number: 9, title: 'Epic', state: 'open', user: AGENT, type: { name: 'Epic' }, labels: [accepted], body: '## Success criteria\n- [ ] E1 done', sub_issues_summary: { total: 0 },
++      html_url: `https://github.com/${OWN}/issues/9` },
++    [`GET actions/runs?event=pull_request&head_sha=${head}`]: { workflow_runs: [
++      { id: 1, event: 'pull_request', head_sha: head, created_at: time, head_branch: 'sync/9', head_repository: { full_name: OWN } }] },
++    'GET actions/runs/1/jobs': { jobs: config.checks.required.map((name) => ({ name, status: 'completed', conclusion: 'success', html_url: null })) },
++  };
++  world.answer = (key) => (['GET issues/9/parent', 'GET git/ref/heads/issue/9'].includes(key) ? status(404) : answers[key] && gives(answers[key]));
++  const judge = (live, context) => (live.number === 3 ? { result: 'pass' } : judgePull({ ...context, repoUrl: `https://github.com/${OWN}`, config: { ...context.config, legacyEpics: [9] },
++    env: { ...context.env, GITHUB_SERVER_URL: root } }, { live, openPulls: context.openPulls }));
++  const { code, log } = await sweep(world, { judge });
++  assert.deepEqual([code, written(world).at(-1)], [0, 'PUT pulls/17/merge'], log);
++});

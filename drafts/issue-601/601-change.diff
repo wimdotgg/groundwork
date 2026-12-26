@@ -1,0 +1,323 @@
+diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
+index e40d3b2..753c3e0 100644
+--- a/scripts/gate/lanes.mjs
++++ b/scripts/gate/lanes.mjs
+@@ -1,4 +1,4 @@
+-// The lanes `merge` and `update` of the sweep (spec 7.2, #404). `choose` judges and writes nothing; `act` holds the keeper token and judges nothing.
++// The lanes of the sweep (spec 7.2, #404); sync-lane.mjs has the steps of `sync`. `choose` judges and writes nothing; `act` holds the keeper token and judges nothing.
+ import { createHash } from 'node:crypto';
+ import { appendFile as appendFileDefault } from 'node:fs/promises';
+ import path from 'node:path';
+@@ -17,10 +17,12 @@ import { parseMode, renderCrash } from './main.mjs';
+ import { TITLES, findOwnComment, inert, readPull, saveComment } from './post.mjs';
+ import { readOpenPulls, readPullEvidence } from './read-pr.mjs';
+ import { pullKind } from './requirements.mjs';
++import { describePlan, planSync } from './sync-lane.mjs';
+ 
+-const LANES = ['merge', 'update']; // act keeps this order: an update is chosen as if the merge had happened.
++const LANES = ['merge', 'update', 'sync']; // act keeps this order: an update is chosen as if the merge had happened.
+ const MARKER = 'gate-lanes';
+-const EPIC_HEAD = 'epic/';
++export const EPIC_HEAD = 'epic/';
++export const CONFLICT = 'it conflicts with `main`';
+ const LANDING = 'it is a landing, which this lane does not merge yet (#590). With the approval of the owner a session runs';
+ const WRAPPER = 'node scripts/agent/token.mjs exec --';
+ const WORKFLOWS = '.github/workflows/';
+@@ -36,19 +38,19 @@ const CO_AUTHOR = 'co-authored-by: ';
+ const OTHER_LANES = { dependabot: 'a dependency update waits for lane `dependency` (#405)', release: 'a release PR waits for lane `release` (#406)' };
+ const COMMANDS = { choose, act };
+ 
+-const pathOf = ({ repo }, template, values) => apiPath(`/repos/{owner}/{repo}/${template}`, { ...values, ...repo });
+-const get = async (context, template, values) => (await context.client.request('GET', pathOf(context, template, values))).data;
++export const pathOf = ({ repo }, template, values) => apiPath(`/repos/{owner}/{repo}/${template}`, { ...values, ...repo });
++export const get = async (context, template, values) => (await context.client.request('GET', pathOf(context, template, values))).data;
+ const put = (context, template, { number, body }) => context.writer.request('PUT', pathOf(context, template, { number }), { body });
+ /** A read that fails is a reason to do nothing, like any other. */
+ const orReason = (read) => read().catch((error) => ({ reason: `a read failed: ${quote(error.message)}` }));
+ 
+-async function readBehind(context, base, head) {
++export async function readBehind(context, base, head) {
+   const behind = (await get(context, 'compare/{base}...{head}', { base, head }))?.behind_by;
+   if (!Number.isSafeInteger(behind)) throw new Error('GitHub did not say how far a branch is behind');
+   return behind;
+ }
+ 
+-async function readCommit(context, sha) {
++export async function readCommit(context, sha) {
+   const { author, parents, commit } = (await get(context, 'commits/{sha}', { sha })) ?? {};
+   if (!isList(parents, (parent) => isSha(parent?.sha)) || !isText(commit?.message)) throw new Error(`commit ${sha} is malformed`);
+   return { author: author?.login, parents: parents.map((parent) => parent.sha), message: commit.message.replaceAll('\r\n', '\n') };
+@@ -85,7 +87,7 @@ async function readSettled(context, number) {
+   return readPull(context, number);
+ }
+ 
+-const readPosted = (context, { head, base }) => readGateResult(context, { headSha: head.sha, baseRef: base.ref, modes: ['active'] });
++export const readPosted = (context, { head, base }) => readGateResult(context, { headSha: head.sha, baseRef: base.ref, modes: ['active'] });
+ 
+ async function gateProblem(context, live) {
+   const posted = await readPosted(context, live);
+@@ -101,6 +103,8 @@ async function isStopped(context, { number, head }) {
+   return comment?.body.includes(head.sha) ?? false;
+ }
+ 
++const laneBehind = ({ head }) => (head.ref.startsWith(EPIC_HEAD) ? 'sync' : 'update');
++
+ /** The lane of a PR, or the first reason against any. */
+ async function place(context, number) {
+   const live = await readSettled(context, number);
+@@ -109,28 +113,29 @@ async function place(context, number) {
+   if (await isStopped(context, live)) return { reason: 'the keeper stopped at this head, as its comment says' };
+   const reason = await gateProblem(context, live);
+   if (reason) return { reason };
+-  return { live, lane: await readBehind(context, 'main', live.head.sha) === 0 ? 'merge' : 'update' };
++  return { live, lane: await readBehind(context, 'main', live.head.sha) === 0 ? 'merge' : laneBehind(live) };
+ }
+ 
++const conflictUnread = ({ mergeable }) => (typeof mergeable === 'boolean' ? null : 'GitHub has not computed whether it conflicts');
+ const LANE_PROBLEMS = {
+   merge({ number, head, auto_merge: armed, mergeable_state: state }) {
+     if (armed !== null) return armed ? 'its auto-merge is armed, so GitHub merges it' : 'GitHub did not say whether its auto-merge is armed';
+     if (state !== 'clean') return `GitHub gives its merge state as ${quote(state)}`;
+     return head.ref.startsWith(EPIC_HEAD) ? `${LANDING} \`${WRAPPER} gh pr merge ${number} --auto --squash --subject "<title> (#${number})" --body "<release notes or empty>"\`` : null;
+   },
+-  update({ head, mergeable }) {
+-    if (head.ref.startsWith(EPIC_HEAD)) return `it is a landing, and ${quote(`sync/${head.ref.slice(EPIC_HEAD.length)}`)} brings \`main\` in`;
+-    return typeof mergeable === 'boolean' ? null : 'GitHub has not computed whether it conflicts';
+-  },
++  update: conflictUnread,
++  sync: conflictUnread,
+ };
+ 
+ const isWorkflow = ({ filename, previous_filename: previous }) => [filename, previous].some((name) => name?.startsWith(WORKFLOWS));
+ 
+-async function touchesWorkflows(context, { live, lane }) {
+-  const own = await context.client.paginate(pathOf(context, 'pulls/{number}/files', { number: live.number }));
+-  const brought = lane === 'update' ? (await get(context, 'compare/{head}...main', { head: live.head.sha }))?.files : [];
++async function touchesWorkflows(context, { live, lane, plan }) {
++  // A sync writes only what `main` brings; the files of the landing are in `epic/N` already.
++  const own = plan ? [] : await context.client.paginate(pathOf(context, 'pulls/{number}/files', { number: live.number }));
++  const range = { head: live.head.sha, main: plan?.mainSha ?? 'main' };
++  const brought = lane === 'merge' ? [] : (await get(context, 'compare/{head}...{main}', range))?.files;
+   if (![own, brought].every((files) => isList(files, (file) => isText(file?.filename)))) throw new Error('GitHub returned a malformed file');
+-  const isWhole = own.length >= live.changed_files && brought.length < MAX_COMPARED_FILES;
++  const isWhole = (plan || own.length >= live.changed_files) && brought.length < MAX_COMPARED_FILES;
+   return !isWhole || [...own, ...brought].some(isWorkflow);
+ }
+ 
+@@ -154,9 +159,13 @@ async function digestOf(context, live) {
+ /** Everything a step needs besides a fresh judgement. act repeats it before its write. */
+ async function prepare(context, found) {
+   const { live, lane } = found;
+-  const reason = LANE_PROBLEMS[lane](live) ?? await workflowProblem(context, found);
++  const unfit = LANE_PROBLEMS[lane](live);
++  if (unfit) return { reason: unfit };
++  const plan = lane === 'sync' ? await planSync(context, live) : null;
++  const reason = plan?.reason ?? await workflowProblem(context, { ...found, plan });
+   if (reason) return { reason };
+-  return { live, step: { lane, number: live.number, headSha: live.head.sha, digest: await digestOf(context, live) } };
++  const step = { lane, number: live.number, headSha: live.head.sha, digest: await digestOf(context, live) };
++  return { live, plan, step };
+ }
+ 
+ /** One PR at a time: the oldest keeper update that has not merged, unless it is stopped or its Gate refuses it for more than an approval. */
+@@ -173,6 +182,11 @@ async function findHolder(context, pulls) {
+   return {};
+ }
+ 
++async function judgementProblem(context, live) {
++  const { result, failures = [] } = await context.judge(context, { live, openPulls: context.openPulls }, context.rules);
++  return result === 'pass' ? null : `a fresh judgement gives ${quote(result)}: ${quote(failures[0]?.what)}`;
++}
++
+ async function decide(context, { live, lane, holder }) {
+   if (!context.lanes.includes(lane)) return { reason: `lane \`${lane}\` is off` };
+   if (holder?.reason) return holder;
+@@ -180,11 +194,17 @@ async function decide(context, { live, lane, holder }) {
+   const ready = await prepare(context, { live, lane });
+   if (ready.reason) return ready;
+   // After the digest, so that a change between the two makes act refuse.
+-  const { result, failures = [] } = await context.judge(context, { live, openPulls: context.openPulls }, context.rules);
+-  return result === 'pass' ? ready : { reason: `a fresh judgement gives ${quote(result)}: ${quote(failures[0]?.what)}` };
++  const problem = await judgementProblem(context, live);
++  if (problem) return { reason: problem };
++  const { step, pull } = ready.plan ?? {};
++  const syncProblem = step === 'merge' ? await judgementProblem(context, pull) : null;
++  return syncProblem ? { reason: `sync PR #${pull.number} waits: ${syncProblem}` } : ready;
+ }
+ 
+-const describeChoice = ({ live, lane }) => `chosen for lane \`${lane}\`${live.mergeable === false ? ', only to comment on its conflict,' : ''} at ${live.head.sha}`;
++function describeChoice({ live, plan, step: { lane } }) {
++  if (plan) return describePlan(plan);
++  return `chosen for lane \`${lane}\`${live.mergeable === false ? ', only to comment on its conflict,' : ''} at ${live.head.sha}`;
++}
+ 
+ /** Offers a lane to its PRs, oldest first, until one takes it. */
+ async function takeLane(context, offers) {
+@@ -192,7 +212,7 @@ async function takeLane(context, offers) {
+   for (const offer of offers) {
+     const next = taken ? { reason: `lane \`${taken.lane}\` goes to #${taken.number} in this run` } : await orReason(() => decide(context, offer));
+     taken ??= next.step;
+-    context.say(`#${offer.live.number}: ${next.reason ? `skipped, ${next.reason}` : describeChoice(offer)}`);
++    context.say(`#${offer.live.number}: ${next.reason ? `skipped, ${next.reason}` : describeChoice(next)}`);
+   }
+   return taken;
+ }
+@@ -209,7 +229,7 @@ async function choose({ appendFile, ...input }) {
+   }
+   const openPulls = (await readOpenPulls(input.client, input.repo)).toSorted(byAge);
+   const context = { ...input, gateApp, openPulls };
+-  const offers = { merge: [], update: [] };
++  const offers = { merge: [], update: [], sync: [] };
+   for (const pull of openPulls) {
+     const passed = passedOver(context, pull);
+     const found = passed ? { reason: passed } : await orReason(() => place(context, pull.number));
+@@ -219,13 +239,15 @@ async function choose({ appendFile, ...input }) {
+   const merge = await takeLane(context, offers.merge);
+   const others = openPulls.filter((pull) => pull.number !== merge?.number);
+   const holder = offers.update.length > 0 && context.lanes.includes('update') ? await orReason(() => findHolder(context, others)) : {};
+-  const steps = [merge, await takeLane(context, offers.update.map((offer) => ({ ...offer, holder })))].filter(Boolean);
++  const update = await takeLane(context, offers.update.map((offer) => ({ ...offer, holder })));
++  await takeLane(context, offers.sync); // It only names a step until #590 writes, so nothing of it is handed over.
++  const steps = [merge, update].filter(Boolean);
+   if (steps.length > 0 && context.mode === 'active') await appendFile(context.env.GITHUB_OUTPUT, `steps=${JSON.stringify(steps)}\n`);
+   if (context.mode === 'shadow') context.say('Nothing was written, because Gate is in mode `shadow`.');
+   return 0;
+ }
+ 
+-const isStep = (step) => isDeepStrictEqual(Object.keys(step ?? {}).sort(), ['digest', 'headSha', 'lane', 'number']) && LANES.includes(step.lane)
++const isStep = (step) => isDeepStrictEqual(Object.keys(step ?? {}).sort(), ['digest', 'headSha', 'lane', 'number']) && Object.hasOwn(WRITES, step.lane)
+   && Number.isSafeInteger(step.number) && step.number > 0 && isSha(step.headSha) && DIGEST.test(step.digest);
+ 
+ function readSteps(text) {
+@@ -325,7 +347,7 @@ async function overtaken(context, { lane, live, error }) {
+ async function carryOut(context, step) {
+   const { reason, live } = await orReason(() => lookAgain(context, step));
+   if (reason) return { code: 0, line: `skipped, ${reason}` };
+-  if (live.mergeable === false) return stop(context, { ...step, cause: 'it conflicts with `main`', code: 0 });
++  if (live.mergeable === false) return stop(context, { ...step, cause: CONFLICT, code: 0 });
+   try {
+     return { code: 0, isDone: true, line: await WRITES[step.lane](context, live) };
+   } catch (error) {
+diff --git a/scripts/gate/requirements.mjs b/scripts/gate/requirements.mjs
+index c41ea9a..1f0cebf 100644
+--- a/scripts/gate/requirements.mjs
++++ b/scripts/gate/requirements.mjs
+@@ -32,7 +32,7 @@ export const isReleaseApp = (login, config) => sameLogin(login, resolveActor('ap
+ export function pullKind(pull, config) {
+   const { author, baseRef } = pull;
+   if (!isText(author)) return 'unknown';
+-  if (isReleaseApp(author, config)) return isReleasePull(pull, config) ? 'release' : 'unknown';
++  if (isReleaseApp(author, config)) return releaseAppKind(pull, config);
+   if (sameLogin(author, DEPENDABOT)) return 'dependabot';
+   if (EPIC_BASE.test(baseRef)) return 'child';
+   return baseRef === 'main' ? 'main' : 'unknown';
+@@ -43,6 +43,15 @@ export function requiredEvaluators({ kind, landing }) {
+   return [...COMMON_EVALUATORS, ...review, ...(landing === null ? [] : ['landing'])];
+ }
+ 
++// The sweep syncs an Epic branch as the release App. It is a child like any other sync, so the metadata rule measures what it brings.
++const isKeeperSync = ({ headRef, headRepo, baseRef, repo }) => sameLogin(headRepo, repo)
++  && EPIC_BASE.test(baseRef) && headRef === `sync/${epicOf(baseRef)}`;
++
++function releaseAppKind(pull, config) {
++  if (isReleasePull(pull, config)) return 'release';
++  return isKeeperSync(pull) ? 'child' : 'unknown';
++}
++
+ const isChangedFile = (file) => isText(file?.filename) && isNullOr(file.previousFilename, isText);
+ const epicOf = (baseRef) => EPIC_BASE.exec(baseRef)?.[1];
+ const namesOf = ({ filename, previousFilename }) => [filename, previousFilename].filter((name) => name !== null);
+@@ -89,7 +98,7 @@ function kindProblems({ kind, isReleaseApp: byReleaseApp, pr, prUrl }) {
+   if (byReleaseApp) return [{
+     kind: 'base-release',
+     what: `The release App opened a PR from ${quote(pr.headRef)} into ${quote(pr.baseRef)}`,
+-    why: 'It is trusted only for release PRs: from a release-please branch of this repository into main.',
++    why: 'It is trusted only for release PRs, from a release-please branch of this repository into main, and for sync PRs, from sync/N of this repository into epic/N.',
+     next: `Close it with \`node scripts/agent/token.mjs exec -- gh pr close ${prUrl}\`.`,
+   }];
+   return [{
+diff --git a/scripts/gate/sync-lane.mjs b/scripts/gate/sync-lane.mjs
+new file mode 100644
+index 0000000..60cb4f0
+--- /dev/null
++++ b/scripts/gate/sync-lane.mjs
+@@ -0,0 +1,79 @@
++// The lane `sync` of the sweep (spec 7.1, #590, #601): `main` reaches a landing only through a PR from `sync/N` into `epic/N`.
++// lanes.mjs and this module use each other's functions only while they run.
++import { sameLogin } from '../lib/trust.mjs';
++import { isList, isNullOr, isSha, isText } from './facts.mjs';
++import { quote } from './guidance.mjs';
++import { CONFLICT, EPIC_HEAD, get, pathOf, readBehind, readCommit, readPosted } from './lanes.mjs';
++import { TITLES, readPull } from './post.mjs';
++
++/** The commit a branch is at, or null. GitHub lists every branch whose name starts like it, so only a list without it shows that it is absent. */
++async function readTip(context, folder, epic) {
++  const refs = await context.client.paginate(pathOf(context, 'git/matching-refs/heads/{folder}/{epic}', { folder, epic }));
++  if (!isList(refs, (each) => isText(each?.ref) && isSha(each.object?.sha))) throw new Error('GitHub returned a malformed branch');
++  return refs.find(({ ref }) => ref === `refs/heads/${folder}/${epic}`)?.object.sha ?? null;
++}
++
++async function readMain(context) {
++  const sha = (await get(context, 'commits/{sha}', { sha: 'main' }))?.sha;
++  if (!isSha(sha)) throw new Error('GitHub did not say where `main` is');
++  return sha;
++}
++
++const isHere = ({ repo }, head) => sameLogin(head.repo?.full_name, `${repo.owner}/${repo.repo}`);
++
++// A branch of the same name in another repository is not `sync/N`. Its PR is dropped here, or a stranger could hold back every sync.
++async function readSyncPulls(context, epic) {
++  const query = { state: 'open', head: `${context.repo.owner}:sync/${epic}` };
++  const listed = await context.client.paginate(pathOf(context, 'pulls'), { query });
++  const isRead = isList(listed, (pull) => isText(pull?.head?.ref) && isNullOr(pull.head.repo, (repo) => isText(repo?.full_name)));
++  if (!isRead) throw new Error('GitHub returned a malformed PR');
++  return Promise.all(listed.filter(({ head }) => isHere(context, head)).map(({ number }) => readPull(context, number)));
++}
++
++const isOwnPull = (context, { state, user, head, base, draft }, { epic, syncSha }) => state === 'open' && sameLogin(user?.login, context.keeper)
++  && isHere(context, head) && head.ref === `sync/${epic}` && head.sha === syncSha && base.ref === `epic/${epic}` && draft === false;
++
++/** What `sync/N` is to the keeper: nothing yet, its own single merge of `main` into this or an earlier head of `epic/N`, or foreign. */
++async function shapeOf(context, { epicSha, syncSha }) {
++  if (syncSha === null) return 'absent';
++  if (syncSha === epicSha) return 'started';
++  const { author, parents: [first, second, ...others] } = await readCommit(context, syncSha);
++  const isKeeperMerge = sameLogin(author, context.keeper) && isSha(second) && others.length === 0 && await readBehind(context, second, 'main') === 0;
++  if (!isKeeperMerge) return 'foreign';
++  if (first === epicSha) return 'current';
++  return await readBehind(context, first, epicSha) === 0 ? 'outdated' : 'foreign';
++}
++
++async function stepWithPull(context, pull) {
++  const title = (await readPosted(context, pull))?.title;
++  if (title === TITLES.pass) return { step: 'merge' };
++  if (title === TITLES.fail) return { cause: `\`Gate (epic)\` refuses sync PR #${pull.number}` };
++  return { reason: `sync PR #${pull.number} waits: its \`Gate (epic)\` is ${title ? quote(title) : 'missing'}` };
++}
++
++// Merging an outdated sync would cost the landing its approval (#588), so that one is only ever made again.
++const unlessConflict = (step) => (_context, { live }) => (live.mergeable ? { step } : { cause: CONFLICT });
++const NEXT = {
++  absent: unlessConflict('make'),
++  started: unlessConflict('make'),
++  current: (context, { pull }) => (pull ? stepWithPull(context, pull) : { step: 'open' }),
++  outdated: unlessConflict('remake'),
++};
++
++/** What a landing behind `main` needs now, with every fact that says so: a `step`, the `cause` of a stop, or the `reason` for neither. */
++export async function planSync(context, live) {
++  const [epic, epicSha] = [live.head.ref.slice(EPIC_HEAD.length), live.head.sha];
++  if (await readTip(context, 'epic', epic) !== epicSha) return { reason: `its head is not the head of ${quote(live.head.ref)} any more` };
++  const syncSha = await readTip(context, 'sync', epic);
++  const pulls = await readSyncPulls(context, epic);
++  const shape = await shapeOf(context, { epicSha, syncSha });
++  // An unfinished branch has no PR yet, so one that is there belongs to somebody.
++  const isOwn = pulls.length <= (['current', 'outdated'].includes(shape) ? 1 : 0) && pulls.every((pull) => isOwnPull(context, pull, { epic, syncSha }));
++  if (!isOwn || shape === 'foreign') {
++    return { reason: `${quote(`sync/${epic}`)} or its PR ${pulls.map(({ number }) => `#${number} `).join('')}is not the keeper's, so it is left alone as somebody's work` };
++  }
++  const [pull = null] = pulls;
++  return { epic, epicSha, syncSha, pull, mainSha: await readMain(context), ...await NEXT[shape](context, { live, pull }) };
++}
++
++export const describePlan = ({ step, cause, epicSha }) => `lane \`sync\` names ${step ? `step \`${step}\`` : `no step, because ${cause}`} at ${epicSha}`;

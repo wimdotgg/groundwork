@@ -1,0 +1,319 @@
+diff --git a/.github/workflows/gate-sweep.yml b/.github/workflows/gate-sweep.yml
+index cfa4bc8..9205ced 100644
+--- a/.github/workflows/gate-sweep.yml
++++ b/.github/workflows/gate-sweep.yml
+@@ -81,6 +81,8 @@ jobs:
+       contents: read
+       issues: read
+       pull-requests: read
++    outputs:
++      steps: ${{ steps.choose.outputs.steps }}
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -90,9 +92,48 @@ jobs:
+         with:
+           node-version: 24
+           package-manager-cache: false
+-      - name: Choose
++      - id: choose
+         env:
+           GITHUB_TOKEN: ${{ github.token }}
+           GATE_MODE: ${{ needs.plan.outputs.mode }}
+           GATE_SWEEP_LANES: ${{ vars.GATE_SWEEP_LANES }}
+         run: node scripts/gate/lanes.mjs choose
++
++  # The only job here with the key: it repeats every read before a write, and reads with the built-in token.
++  # Without !cancelled() a failed or skipped sweep job would skip this one too.
++  act:
++    needs: [plan, choose]
++    if: needs.plan.outputs.mode == 'active' && needs.choose.outputs.steps != '' && !cancelled()
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    environment: main
++    permissions:
++      actions: read
++      checks: read
++      contents: read
++      issues: read
++      pull-requests: read
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          ref: ${{ github.event.repository.default_branch }}
++          persist-credentials: false
++      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
++        with:
++          node-version: 24
++          package-manager-cache: false
++      - id: keeper
++        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
++        with:
++          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
++          private-key: ${{ secrets.KEEPER_APP_KEY }}
++          permission-contents: write
++          permission-pull-requests: write
++      - name: Merge
++        env:
++          GITHUB_TOKEN: ${{ github.token }}
++          KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}
++          STEPS: ${{ needs.choose.outputs.steps }}
++          GATE_MODE: ${{ needs.plan.outputs.mode }}
++          GATE_SWEEP_LANES: ${{ vars.GATE_SWEEP_LANES }}
++        run: node scripts/gate/lanes.mjs act
+diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
+index 55a3ab8..96c66b2 100644
+--- a/scripts/gate/lanes.mjs
++++ b/scripts/gate/lanes.mjs
+@@ -1,30 +1,38 @@
+-// The choice of the sweep (spec 7.2): which PR to `main` could be merged now, and why no other. It only reads.
++// The lane `merge` of the sweep (spec 7.2, #404). `choose` judges and writes nothing; `act` holds the keeper token and judges nothing.
++import { createHash } from 'node:crypto';
++import { appendFile as appendFileDefault } from 'node:fs/promises';
+ import path from 'node:path';
+ import { setTimeout as waitDefault } from 'node:timers/promises';
+ import { fileURLToPath } from 'node:url';
++import { isDeepStrictEqual } from 'node:util';
+ import { loadConfig, repoRoot } from '../lib/config.mjs';
+ import { apiPath, createClient as createClientDefault, repoFromEnv } from '../lib/github.mjs';
+-import { isTrustedAuthor, sameLogin } from '../lib/trust.mjs';
+-import { isList, isText, isTime } from './facts.mjs';
++import { addMarker } from '../lib/markdown.mjs';
++import { isTrustedAuthor, resolveActor, sameLogin } from '../lib/trust.mjs';
++import { isList, isSha, isText, isTime } from './facts.mjs';
+ import { readGateResult } from './gate-result.mjs';
+ import { quote } from './guidance.mjs';
+ import { judgePull } from './judge.mjs';
+ import { parseMode, renderCrash } from './main.mjs';
+-import { TITLES, inert, readPull } from './post.mjs';
+-import { readOpenPulls } from './read-pr.mjs';
++import { TITLES, findOwnComment, inert, readPull, saveComment } from './post.mjs';
++import { readOpenPulls, readPullEvidence } from './read-pr.mjs';
+ import { pullKind } from './requirements.mjs';
+ 
+ const LANES = ['merge'];
++const MARKER = 'gate-lanes';
+ const EPIC_HEAD = 'epic/';
+ const LANDING = 'it is a landing, which this lane does not merge yet (#590). With the approval of the owner a session runs';
+ const WRAPPER = 'node scripts/agent/token.mjs exec --';
+ const WORKFLOWS = '.github/workflows/';
+ const PAUSE_MS = 5000;
++const DIGEST = /^[0-9a-f]{64}$/;
++const CO_AUTHOR = 'co-authored-by: ';
+ const OTHER_LANES = { dependabot: 'a dependency update waits for lane `dependency` (#405)', release: 'a release PR waits for lane `release` (#406)' };
+-const COMMANDS = { choose };
++const COMMANDS = { choose, act };
+ 
+ const pathOf = ({ repo }, template, values) => apiPath(`/repos/{owner}/{repo}/${template}`, { ...values, ...repo });
+ const get = async (context, template, values) => (await context.client.request('GET', pathOf(context, template, values))).data;
++const put = (context, template, { number, body }) => context.writer.request('PUT', pathOf(context, template, { number }), { body });
+ /** A read that fails is a reason to do nothing, like any other. */
+ const orReason = (read) => read().catch((error) => ({ reason: `a read failed: ${quote(error.message)}` }));
+ 
+@@ -34,6 +42,12 @@ async function readBehind(context, base, head) {
+   return behind;
+ }
+ 
++async function readCommit(context, sha) {
++  const { author, parents, commit } = (await get(context, 'commits/{sha}', { sha })) ?? {};
++  if (!isList(parents, (parent) => isSha(parent?.sha)) || !isText(commit?.message)) throw new Error(`commit ${sha} is malformed`);
++  return { author: author?.login, parents: parents.map((parent) => parent.sha), message: commit.message.replaceAll('\r\n', '\n') };
++}
++
+ async function readRules(context) {
+   const rules = await context.client.paginate(pathOf(context, 'rules/branches/main'));
+   if (!isList(rules, (rule) => isText(rule?.type))) throw new Error('the rules of main are malformed');
+@@ -83,6 +97,8 @@ async function place(context, number) {
+   const live = await readSettled(context, number);
+   const passed = passedOver(context, live);
+   if (passed) return { reason: passed };
++  const stopped = await findOwnComment(context, number, MARKER);
++  if (stopped?.body.includes(live.head.sha)) return { reason: 'the keeper stopped at this head, as its comment says' };
+   const reason = await gateProblem(context, live);
+   if (reason) return { reason };
+   if (await readBehind(context, 'main', live.head.sha) > 0) return { reason: `it is behind \`main\` and waits for ${updaterOf(live)}` };
+@@ -115,17 +131,26 @@ async function workflowProblem(context, found) {
+   }
+ }
+ 
+-/** Everything a step needs besides a fresh judgement. */
++async function digestOf(context, live) {
++  const evidence = await readPullEvidence(context.client, context.repo, live);
++  if (evidence.unread.length > 0) throw new Error(`${evidence.unread[0].fact}: ${evidence.unread[0].message}`);
++  const { state, head, base, title, body, draft, auto_merge: armed } = live;
++  const facts = [state, head.sha, head.ref, base.ref, title, body, draft, armed !== null, evidence, await readPosted(context, live)];
++  return createHash('sha256').update(JSON.stringify(facts)).digest('hex');
++}
++
++/** Everything a step needs besides a fresh judgement. act repeats it before its write. */
+ async function prepare(context, found) {
+   const { live, lane } = found;
+   const reason = LANE_PROBLEMS[lane](live) ?? await workflowProblem(context, found);
+   if (reason) return { reason };
+-  return { step: { lane, number: live.number } };
++  return { live, step: { lane, number: live.number, headSha: live.head.sha, digest: await digestOf(context, live) } };
+ }
+ 
+ async function decide(context, { live, lane }) {
+   const ready = await prepare(context, { live, lane });
+   if (ready.reason) return ready;
++  // After the digest, so that a change between the two makes act refuse.
+   const { result, failures = [] } = await context.judge(context, { live, openPulls: context.openPulls }, context.rules);
+   return result === 'pass' ? ready : { reason: `a fresh judgement gives ${quote(result)}: ${quote(failures[0]?.what)}` };
+ }
+@@ -140,13 +165,14 @@ async function takeLane(context, offers) {
+     taken ??= next.step;
+     context.say(`#${offer.live.number}: ${next.reason ? `skipped, ${next.reason}` : describeChoice(offer)}`);
+   }
++  return taken;
+ }
+ 
+ // An unreadable time is a skip, so here it only must not disturb the order of the others.
+ const createdAt = ({ created_at: time }) => (isTime(time) ? Date.parse(time) : 0);
+ const byAge = (a, b) => createdAt(a) - createdAt(b) || a.number - b.number;
+ 
+-async function choose(input) {
++async function choose({ appendFile, ...input }) {
+   const { reason, gateApp } = await readRules(input);
+   if (reason) {
+     input.say(`No lane works in this run: ${reason}.`);
+@@ -161,24 +187,97 @@ async function choose(input) {
+     if (found.reason) context.say(`#${pull.number}: skipped, ${found.reason}`);
+     else offers[found.lane].push(found);
+   }
+-  await takeLane(context, offers.merge);
+-  context.say('Nothing was written: this job only reads.');
++  const steps = [await takeLane(context, offers.merge)].filter(Boolean);
++  if (steps.length > 0 && context.mode === 'active') await appendFile(context.env.GITHUB_OUTPUT, `steps=${JSON.stringify(steps)}\n`);
++  if (context.mode === 'shadow') context.say('Nothing was written, because Gate is in mode `shadow`.');
+   return 0;
+ }
+ 
+-export async function run(name, { env, createClient = createClientDefault, wait = waitDefault,
++const isStep = (step) => isDeepStrictEqual(Object.keys(step ?? {}).sort(), ['digest', 'headSha', 'lane', 'number']) && LANES.includes(step.lane)
++  && Number.isSafeInteger(step.number) && step.number > 0 && isSha(step.headSha) && DIGEST.test(step.digest);
++
++function readSteps(text) {
++  const steps = JSON.parse(text);
++  if (!isList(steps, isStep) || steps.length !== 1) throw new Error('the steps are malformed');
++  return steps;
++}
++
++async function lookAgain(context, step) {
++  const { reason, gateApp } = await readRules(context);
++  if (reason) return { reason };
++  const now = { ...context, gateApp };
++  const found = await place(now, step.number);
++  const ready = found.reason ? found : await prepare(now, found);
++  return ready.reason || isDeepStrictEqual(ready.step, step) ? ready : { reason: 'it is not what was judged any more' };
++}
++
++// GitHub adds the Co-authored-by lines itself.
++function isMessage(message, subject) {
++  const [first, ...rest] = message.split('\n');
++  return first === subject && rest.every((line) => line === '' || line.toLowerCase().startsWith(CO_AUTHOR));
++}
++
++async function merge(context, live) {
++  const { number, head, title } = live;
++  const subject = `${title} (#${number})`;
++  // GitHub takes no base with this request, so one that changed since the last read can only be noticed below, not prevented.
++  await put(context, 'pulls/{number}/merge', { number, body: { sha: head.sha, merge_method: 'squash', commit_title: subject, commit_message: '' } });
++  const merged = await readPull(context, number);
++  if (merged.merged !== true || merged.head.sha !== head.sha) throw new Error('GitHub does not show the PR as merged at this head');
++  if (merged.base.ref !== 'main') {
++    const stopCause = `the PR was merged into ${quote(merged.base.ref)}, not into \`main\``;
++    throw Object.assign(new Error(stopCause), { stopCause });
++  }
++  const { parents, message } = await readCommit(context, merged.merge_commit_sha);
++  const isExpected = parents.length === 1 && isMessage(message, subject);
++  if (!isExpected) throw new Error(`merge commit ${merged.merge_commit_sha} has another parent or message than asked for`);
++  if (await readBehind(context, merged.merge_commit_sha, 'main') !== 0) throw new Error(`merge commit ${merged.merge_commit_sha} is not on main`);
++  return `merged as ${merged.merge_commit_sha}`;
++}
++
++async function stop(context, { number, headSha, cause }) {
++  const body = addMarker(`The sweep stopped at commit ${headSha}: ${cause}.\n\n\`say: continue #${number}\``, MARKER);
++  try {
++    const own = await findOwnComment(context, number, MARKER);
++    await saveComment({ ...context, client: context.writer }, number, { own, body });
++    return { code: 1, line: `stopped, ${cause}` };
++  } catch (error) {
++    return { code: 1, line: `stopped, ${cause}; the comment about it was not written: ${quote(error.message)}` };
++  }
++}
++
++async function carryOut(context, step) {
++  const { reason, live } = await orReason(() => lookAgain(context, step));
++  if (reason) return { code: 0, line: `skipped, ${reason}` };
++  try {
++    return { code: 0, line: await merge(context, live) };
++  } catch (error) {
++    return stop(context, { ...step, cause: error.stopCause ?? `the merge failed: ${quote(error.message)}` });
++  }
++}
++
++async function act(input) {
++  const [step] = readSteps(input.env.STEPS);
++  // An absent token would make the client fall back to GITHUB_TOKEN, so it is passed as empty and refused.
++  const context = { ...input, writer: input.createClient({ env: input.env, token: input.env.KEEPER_TOKEN ?? '' }) };
++  const { code, line } = await carryOut(context, step);
++  context.say(`#${step.number}: ${line}`);
++  return code;
++}
++
++export async function run(name, { env, appendFile = appendFileDefault, createClient = createClientDefault, wait = waitDefault,
+   stdout = (text) => process.stdout.write(text), evaluators: { judgePull: judge = judgePull, ...rules } = {} }) {
+   if (!Object.hasOwn(COMMANDS, name)) throw new Error(`the lanes take one of ${Object.keys(COMMANDS).join(', ')}`);
+   const mode = parseMode(env.GATE_MODE);
+   const named = (env.GATE_SWEEP_LANES ?? '').split(',').map((lane) => lane.trim());
+   const lanes = LANES.filter((lane) => named.includes(lane));
+-  if (mode === 'off' || lanes.length === 0) {
++  if (mode === 'off' || lanes.length === 0 || (name === 'act' && mode !== 'active')) {
+     stdout(`Nothing to do: Gate is ${mode}, and GATE_SWEEP_LANES turns on ${lanes.join(' and ') || 'no lane'}.\n`);
+     return 0;
+   }
+   const root = repoRoot(import.meta.url), config = await loadConfig({ root });
+-  return COMMANDS[name]({ env, rules, judge, root, config, wait, client: createClient({ env }), repo: repoFromEnv(env),
+-    repoUrl: `${env.GITHUB_SERVER_URL ?? 'https://github.com'}/${env.GITHUB_REPOSITORY}`, say: (line) => stdout(inert([line])) });
++  return COMMANDS[name]({ env, mode, rules, judge, root, config, appendFile, createClient, wait, client: createClient({ env }), repo: repoFromEnv(env),
++    repoUrl: `${env.GITHUB_SERVER_URL ?? 'https://github.com'}/${env.GITHUB_REPOSITORY}`, keeper: resolveActor('app:release', config), say: (line) => stdout(inert([line])) });
+ }
+ 
+ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+diff --git a/scripts/gate/post.mjs b/scripts/gate/post.mjs
+index b871fd8..1e15be3 100644
+--- a/scripts/gate/post.mjs
++++ b/scripts/gate/post.mjs
+@@ -148,17 +148,25 @@ async function postChecks({ client, repo }, report, { runUrl }) {
+   return report.names;
+ }
+ 
+-async function upsertComment({ client, repo, keeper }, number, report) {
+-  const commentsPath = apiPath('/repos/{owner}/{repo}/issues/{number}/comments', { ...repo, number }), comments = await client.paginate(commentsPath);
+-  const own = comments.findLast((comment) => sameLogin(comment.user?.login, keeper) && hasMarker(comment.body ?? '', MARKER));
+-  const body = addMarker(renderReport(report), MARKER);
+-  if (!own && report.result !== 'fail') return;
+-  if (!own) return client.request('POST', commentsPath, { body: { body } });
++const commentsPath = (repo, number) => apiPath('/repos/{owner}/{repo}/issues/{number}/comments', { ...repo, number });
++
++export async function findOwnComment({ client, repo, keeper }, number, marker) {
++  const comments = await client.paginate(commentsPath(repo, number));
++  return comments.findLast((comment) => sameLogin(comment.user?.login, keeper) && hasMarker(comment.body ?? '', marker));
++}
++
++export async function saveComment({ client, repo }, number, { own, body }) {
++  if (!own) return client.request('POST', commentsPath(repo, number), { body: { body } });
+   if (own.body.replaceAll('\r\n', '\n').trimEnd() === body.trimEnd()) return;
+   const ownPath = apiPath('/repos/{owner}/{repo}/issues/comments/{id}', { ...repo, id: own.id });
+   await client.request('PATCH', ownPath, { body: { body } });
+ }
+ 
++async function upsertComment(github, number, report) {
++  const own = await findOwnComment(github, number, MARKER);
++  if (own || report.result === 'fail') await saveComment(github, number, { own, body: addMarker(renderReport(report), MARKER) });
++}
++
+ // A number besides the judged PR is only the verdict's word, so GitHub has to show it open with the judged head.
+ async function postComments(github, report) {
+   const errors = [];
