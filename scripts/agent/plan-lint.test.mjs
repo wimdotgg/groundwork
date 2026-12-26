@@ -591,9 +591,10 @@ test('#504 AC1: --skip-non-epic passes a non-Epic with one line and posts nothin
 });
 
 test('#504 AC1: --skip-non-epic hides no other error, a run without it still refuses, and --close refuses it', async () => {
-  for (const routes of [{}, rootOnly(null, 'type:epic')]) {
+  for (const [routes, unread] of [[{}, issueRoute(EPIC)], [rootOnly(null, 'type:epic'), subIssuesRoute(EPIC)]]) {
     const broken = await runMain(SKIP_ARGV, routes, labelConfig);
     assert.deepEqual([broken.exitCode, JSON.parse(broken.out[0]).ok], [1, false]);
+    assert.ok(broken.err[0].includes(unread), broken.err[0]);
   }
   assert.equal((await runMain([String(EPIC), '--post'], rootOnly(null), labelConfig)).exitCode, 1);
   assert.throws(() => parseArguments(['75', '--close', '--skip-non-epic']), PlanLintError);
