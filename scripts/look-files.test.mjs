@@ -194,3 +194,58 @@ test('a very long line of each costly shape is read in time', async () => {
     assert.ok(process.cpuUsage(started).user < 2_500_000, piece);
   }
 });
+
+test('only event keys of a plain `on:` mapping name a follow-up event', async () => {
+  const dispatch = 'on:\n  workflow_dispatch:\n    inputs:\n      id:\n        description: >-\n          The last deployment to restore.';
+  for (const trigger of [dispatch, `"on":\n${dispatch.slice(4)}`]) assert.deepEqual(lines(await one(workflow(trigger))), [], trigger);
+  const reached = [`${dispatch}\n  deployment:`, `${dispatch}\n  deployment_status:`, 'on:\n  "deployment": {}', 'on: [workflow_dispatch, deployment]',
+    'on:\n    workflow_dispatch:\n  deployment:', 'on:\n  - deployment', 'on:\n  workflow_dispatch:\n  ? deployment', 'on:\n  !!str deployment:',
+    'on:\n\tworkflow_dispatch:\n\t\tx: deployment', 'on:\nworkflow_dispatch:\n  x: deployment', 'on: {workflow_dispatch: {}, deployment: {}}'];
+  for (const trigger of reached) assert.ok(lines(await one(workflow(trigger))).includes(deploy()), trigger);
+});
+
+test('`deployment: false` is no deploy hint, and nothing else about environments changes', async () => {
+  const release = (line) => `jobs:\n  release-please:\n    environment:\n      name: release\n      ${line}\n    steps:\n`
+    + '      - uses: googleapis/release-please-action@v5';
+  const compatible = `note release-please workflow "${CHECK}" is compatible`;
+  const flow = 'jobs:\n  a:\n    environment: {name: release, deployment: false}\n    steps:\n      - uses: googleapis/release-please-action@v5';
+  for (const body of [release('deployment: false'), release('"deployment": \'false\''), release('deployment: "false"'), flow])
+    assert.deepEqual(lines(await one(workflow('on: push', body))), [plain(), compatible], body);
+  const caught = [release('deployment: true'), release('deployment: falsely'), release('deployment: false-not'),
+    `permissions: {}\n${release('deployment: true')}`,
+    `${release('deployment: false')}\n      - run: vercel --prod`, job('run: make deployment:false'),
+    'jobs:\n  a:\n    environment:\n      name: prod\n      deployment: false'];
+  for (const body of caught) assert.ok(lines(await one(workflow('on: push', body))).includes(deploy()), body);
+});
+
+const guarded = (script, top = 'permissions:\n  contents: read') => workflow(`on: push\n${top}`, `jobs:\n  a:\n    steps:\n      - run: |\n          ${script}`);
+const unsure = [`deployment by workflow "${CHECK}"`];
+
+test('a deploy word in a workflow that shows no access is neither a blocker nor cleared', async () => {
+  const scripts = ['echo "A deploy failed; check the run."', 'if [ "$NAME" = "Deploy production" ]; then exit 0; fi',
+    'echo "x" && vercel --prod', 'echo "deploy" | sh', 'printf "%s" "$(vercel --prod)"', 'echo "vercel --prod" >go.sh && sh go.sh'];
+  const bodies = ['jobs:\n  deploy:\n    steps: []', job('name: Deploy'), job('uses: a/deploy-action@v1')];
+  for (const text of [...scripts.map((script) => guarded(script)), ...bodies.map((body) => workflow('on: push\npermissions: {}', body))]) {
+    const result = await one(text);
+    assert.deepEqual([lines(result), fields(result)], [[plain()], unsure], text);
+  }
+  const [{ reason, next }] = (await one(guarded('vercel --prod'))).unreadable;
+  assert.equal(reason, 'Look cannot tell whether it deploys: a word in it names a deploy, but the file shows no access to make one');
+  assert.equal(next, `check by hand that "${CHECK}" neither deploys nor releases; Look keeps this line`);
+  const tagged = (step) => one(workflow('on:\n  push:\n    tags: [v1]\npermissions: {}', job(step)));
+  const published = await tagged('run: npm publish');
+  assert.deepEqual([lines(published), fields(published)], [[], unsure]);
+  assert.deepEqual(lines(await tagged('run: gh release create v1 && vercel')), [`BLOCK tag-only release workflow "${CHECK}"`]);
+});
+
+test('a deploy word stays a blocker with access, an environment or no top-level permissions key', async () => {
+  const message = 'echo "A deploy failed"';
+  const blocked = [guarded(message, 'env: {}'), guarded(message, 'permissions: write-all'), guarded(`${message} $\{{ secrets.KEY }}`),
+    guarded(`${message}\n    runs-on: self-hosted`), guarded(`${message}\n    environment: prod`),
+    guarded(`vercel --prod\n      - uses: googleapis/release-please-action@v5`, 'permissions:\n  contents: write'),
+    workflow('on: push', `jobs:\n  a:\n    permissions: {}\n    steps:\n      - run: ${message}`)];
+  for (const text of blocked) {
+    const result = await one(text);
+    assert.deepEqual([lines(result), fields(result)], [[deploy()], []], text);
+  }
+});
