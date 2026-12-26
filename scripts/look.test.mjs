@@ -135,8 +135,6 @@ test('a part gets the reader, the repository, the lists and the parsed labels', 
 // Installing a part takes its line out of this list.
 const UNDECIDED = { rows: [], complete: false };
 const NOT_INSTALLED = [
-  ['rules', 'this version does not check visibility, the default branch, the dependency graph, App installation, issue types, '
-    + 'the merge queue or merge settings'],
   ['lists', 'this version does not list issues, pull requests, labels, rulesets, workflows or tags, or compare their names', UNDECIDED],
   ['files', 'this version does not read workflow contents or the release path'],
   ['tree', 'this version does not compare files or look for a test command', UNDECIDED],
