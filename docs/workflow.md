@@ -82,7 +82,7 @@ Sections: planning [6.2](spec.md), worker loop [6.3](spec.md), PR contract [7](s
 
 ## Your touchpoints
 
-- Approve Epic plans: read the open `plan/E` PR and approve it once it reads right. With your approval its merge authorizes the children; standalone tasks need no plan. Until #389, also apply the `accepted` label to the Epic, because `PR metadata` still asks for it. An Epic in `legacyEpics` (here #334) has no plan file: its `accepted` label is the approval.
+- Approve Epic plans: read the open `plan/E` PR and approve it once it reads right. With your approval its merge authorizes the children; standalone tasks need no plan. While `PR metadata` is a required check (here until #389, in a project until its own switch to Gate), also apply the `accepted` label to the Epic, because that check asks for it. An Epic in `legacyEpics` (here #334) has no plan file: its `accepted` label is the approval.
 - Answer `needs-decision` issues. The agent stops and waits (6.6).
 - Approve PRs to `main` that touch protected paths (CODEOWNERS, 9.4), and review those changes at each Epic landing.
 - Approve admin runs in the browser or the GitHub mobile app (section 12).

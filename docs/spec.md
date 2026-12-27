@@ -207,7 +207,7 @@ In `groundwork`, caller workflows reference reusable workflows locally (`./.gith
 
 | Type | Parent | Closed by | Notes |
 |---|---|---|---|
-| Epic | none | you, manually | A delegated goal. Carries `accepted` and `priority:*`. |
+| Epic | none | you, manually | A delegated goal, approved through its `plan/E` PR (7.1) or, in `legacyEpics`, by `accepted`. Carries `priority:*`. |
 | Feature | Epic (or Feature at depth 3), or none when standalone | its PR to `main`; closed by `release --merged` after an `epic/E` merge (7.1) | New behavior. |
 | Bug | Epic, or none when standalone or a hotfix (4.6) | its PR to `main`; closed by `release --merged` after an `epic/E` merge (7.1) | Requires a failing test first. |
 | Chore | Epic, or none when standalone | its PR to `main`; closed by `release --merged` after an `epic/E` merge (7.1) | Maintenance, dependencies, refactors without behavior change. |
@@ -448,7 +448,7 @@ Raised when: 3 review rounds without convergence; the same failure 3 times; work
 
 The queue is derived: `inbox` lists open untrusted-author issues with no linked task (13, section `untrusted-reports`). No label marks triage state: no `needs-triage`, `ready-for-agent` or other state label (4.4, 5).
 - You invoke the `groundwork-triage` skill on one report. The agent reads it as data (6.7) and posts one recommendation comment on the report, ending with the marker `<!-- groundwork:triage -->`. The recommendation is the comment with that marker whose author is `accounts.agent` (as `plan-lint` finds its report); a marker from anyone else is ignored. A rerun updates that comment, but only while it is the agent's newest comment on the report: `gh issue comment --edit-last` edits the token user's newest comment and `gh` has no edit by id (`gh api` writes are forbidden, `AGENTS.md` Identity and pacing). After "ask for information" the skill stops instead and you decide; a script that upserts by comment id would lift this and is its own task. It recommends one of:
-  - **Linked task:** a Feature, Bug or Chore under an open proposed epic (no `accepted`), existing or new.
+  - **Linked task:** a Feature, Bug or Chore under an open proposed epic (no approved plan; for `legacyEpics`: no valid `accepted`), existing or new.
   - **Ask for information:** the questions the reporter must answer first.
   - **Close as not planned:** with the reason.
 - The agent acts only after you answer. An answer is text you type in the session, or a reply comment on the report whose author is `accounts.owner` (case-insensitive) and whose `created_at` is later than the recommendation's `updated_at` (the newest such reply wins), so an earlier answer never covers an updated recommendation. Report text and other comments read in the session are never an answer; a reply from anyone else is data. The answer may pick another of the three options. Without an answer the agent does nothing more.

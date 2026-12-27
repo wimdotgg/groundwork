@@ -28,7 +28,7 @@ Before step 1, all of this holds:
 | | Owner | Approve the head of #333 | `Gate` passes on that head | |
 | | Agent | `W gh pr merge 333 --auto --squash` | It merges on Gate alone. If any condition fails: record why, then take a small standalone Chore through the same three rows (review, the owner's approval only on protected paths, enqueue) | |
 | 5. Bypass | Owner | Read the bypass list of [every ruleset](https://github.com/wimdotgg/groundwork/settings/rules) to the agent | Recorded | |
-| 6. Lanes | Owner | [Environment `main`](https://github.com/wimdotgg/groundwork/settings/environments): `GATE_SWEEP_LANES`, one lane more after each clean run | One clean run per lane, or the lane is named as off with the reason | Take the lane out |
+| 6. Lanes | Owner | [Environment `main`](https://github.com/wimdotgg/groundwork/settings/environments): `GATE_SWEEP_LANES` (read by the code of #594 and the stage 5 tasks after it), one lane more after each clean run | One clean run per lane, or the lane is named as off with the reason | Take the lane out |
 
 **After the rules**, the way back is one approval and needs no result of Gate and no pull request:
 1. Agent: `W node scripts/admin/request.mjs apply-settings --repo groundwork --ref LANDING_SHA --args '{"requiredChecks":"old"}'`. Owner: approve the run.
@@ -114,7 +114,20 @@ The release PR and the forged bot commit are replayed from fixtures (`node --tes
 
 ### Blocked after a pass
 
-GitHub kept two heads blocked although Gate had passed on them: 30575729 of [#103](https://github.com/wimdotgg/groundwork-drill/pull/103) and 0b0cd062 of [#116](https://github.com/wimdotgg/groundwork-drill/pull/116) (a plan PR of #401's drill). GitHub documents the cause ([check runs created with `GITHUB_TOKEN` stay "Expected"](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks#check-runs-created-with-github_token-stay-expected)): such a check lands in the suite of any workflow run on that commit, and once that workflow has a newer run there, the check no longer counts. On both heads the workflow that held the check had run again before Gate passed: after a reopen on #103, after a title edit on #116. On none of the heads that merged had it run again for the same event; that a run for another event does no harm is inferred, from [#115](https://github.com/wimdotgg/groundwork-drill/pull/115) alone. A rerun or a sweep posts into the same old suite, so there only a new commit frees the head.
+GitHub kept two heads blocked although Gate had passed on them: 30575729 of [#103](https://github.com/wimdotgg/groundwork-drill/pull/103) and 0b0cd062 of [#116](https://github.com/wimdotgg/groundwork-drill/pull/116) (a plan PR of #401's drill). GitHub documents the cause ([check runs created with `GITHUB_TOKEN` stay "Expected"](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks#check-runs-created-with-github_token-stay-expected)): such a check lands in the suite of any workflow run on that commit, and once that workflow has a newer run there, the check no longer counts. On both heads the workflow that held the check had run again before Gate passed: after a reopen on #103, after a title edit on #116. On none of the heads that merged had it run again for the same event.
+
+A session then forced both outcomes on [#135](https://github.com/wimdotgg/groundwork-drill/pull/135), 2026-12-27 18:54Z to 19:11Z. All six steps went as predicted. Nothing was merged; "free" and "blocked" are what GitHub reported for the PR.
+
+| Step, each followed by a new pass of `Gate (epic)` | GitHub |
+|---|---|
+| New PR, the check sits in a run of `gate-signal`: [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52155443725) | Free |
+| Comment review, so `gate-signal` runs again for another event: [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52155792488) | Free |
+| Title edit, so `gate-signal` runs again for the same event: [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52156077457) | Blocked |
+| Closed and reopened: [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52156540793) | Blocked |
+| New commit, the check now sits in a run of `protected-labels`: [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52157132105) | Free |
+| The same title edit again: [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52157542678) | Free |
+
+GitHub's page does not say "for the same event"; that is observed, in the second step and on [#115](https://github.com/wimdotgg/groundwork-drill/pull/115). A later pass or a rerun went into the same old suite, so only a new commit freed the head.
 
 This corrects two readings above. That an unfinished check of Gate blocks a PR beside a newer pass (AC15) rests on head 30575729 alone, which this cause blocked anyway: it is unproven, not refuted, and the repair stays because it does no harm. The keeper posts with its own App token, which GitHub recommends for this case. That a pass of the keeper still counts after an edit or a reopen is not proven yet: [#401](https://github.com/wimdotgg/groundwork/issues/401), then #389.
 
