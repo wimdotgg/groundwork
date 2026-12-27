@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/gate-sweep.yml b/.github/workflows/gate-sweep.yml
-index cfa4bc8..9205ced 100644
+index cfa4bc8..ebadb02 100644
 --- a/.github/workflows/gate-sweep.yml
 +++ b/.github/workflows/gate-sweep.yml
 @@ -81,6 +81,8 @@ jobs:
@@ -11,7 +11,7 @@ index cfa4bc8..9205ced 100644
      steps:
        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
          with:
-@@ -90,9 +92,48 @@ jobs:
+@@ -90,9 +92,47 @@ jobs:
          with:
            node-version: 24
            package-manager-cache: false
@@ -23,8 +23,7 @@ index cfa4bc8..9205ced 100644
            GATE_SWEEP_LANES: ${{ vars.GATE_SWEEP_LANES }}
          run: node scripts/gate/lanes.mjs choose
 +
-+  # The only job here with the key: it repeats every read before a write, and reads with the built-in token.
-+  # Without !cancelled() a failed or skipped sweep job would skip this one too.
++  # The only job here with the key: it repeats every read before a write. Without !cancelled() a failed or skipped sweep job would skip it too.
 +  act:
 +    needs: [plan, choose]
 +    if: needs.plan.outputs.mode == 'active' && needs.choose.outputs.steps != '' && !cancelled()
@@ -62,7 +61,7 @@ index cfa4bc8..9205ced 100644
 +          GATE_SWEEP_LANES: ${{ vars.GATE_SWEEP_LANES }}
 +        run: node scripts/gate/lanes.mjs act
 diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
-index 7a0419a..86c0927 100644
+index 5f820d8..49f162f 100644
 --- a/scripts/gate/lanes.mjs
 +++ b/scripts/gate/lanes.mjs
 @@ -1,30 +1,39 @@
@@ -134,7 +133,16 @@ index 7a0419a..86c0927 100644
    const reason = await gateProblem(context, live);
    if (reason) return { reason };
    if (await readBehind(context, 'main', live.head.sha) > 0) return { reason: `it is behind \`main\` and waits for ${updaterOf(live)}` };
-@@ -117,17 +134,26 @@ async function workflowProblem(context, found) {
+@@ -94,7 +111,7 @@ const LANE_PROBLEMS = {
+   merge({ number, head, auto_merge: armed, mergeable_state: state }) {
+     // GitHub does not start an auto-merge that was armed while a rule blocked, so an armed PR is taken like any other.
+     if (armed === undefined) return 'GitHub did not say whether its auto-merge is armed';
+-    if (state !== 'clean') return `GitHub gives its merge state as ${quote(state)}`;
++    if (!['clean', 'unstable'].includes(state)) return `GitHub gives its merge state as ${quote(state)}`;
+     return head.ref.startsWith(EPIC_HEAD) ? `${LANDING} \`${WRAPPER} gh pr merge ${number} --auto --squash --subject "<title> (#${number})" --body "<release notes or empty>"\`` : null;
+   },
+ };
+@@ -117,22 +134,31 @@ async function workflowProblem(context, found) {
    }
  }
  
@@ -163,6 +171,12 @@ index 7a0419a..86c0927 100644
    const { result, failures = [] } = await context.judge(context, { live, openPulls: context.openPulls }, context.rules);
    return result === 'pass' ? ready : { reason: `a fresh judgement gives ${quote(result)}: ${quote(failures[0]?.what)}` };
  }
+ 
+-const describeChoice = ({ live, lane }) => `chosen for lane \`${lane}\` at ${live.head.sha}`;
++const describeChoice = ({ live, lane }) => `chosen for lane \`${lane}\` at ${live.head.sha}${live.mergeable_state === 'unstable' ? ', beside a check that does not decide and is not green' : ''}`;
+ 
+ /** Offers a lane to its PRs, oldest first, until one takes it. */
+ async function takeLane(context, offers) {
 @@ -142,13 +168,14 @@ async function takeLane(context, offers) {
      taken ??= next.step;
      context.say(`#${offer.live.number}: ${next.reason ? `skipped, ${next.reason}` : describeChoice(offer)}`);
@@ -179,7 +193,7 @@ index 7a0419a..86c0927 100644
    const { reason, gateApp } = await readRules(input);
    if (reason) {
      input.say(`No lane works in this run: ${reason}.`);
-@@ -163,24 +190,99 @@ async function choose(input) {
+@@ -163,24 +190,98 @@ async function choose(input) {
      if (found.reason) context.say(`#${pull.number}: skipped, ${found.reason}`);
      else offers[found.lane].push(found);
    }
@@ -228,8 +242,7 @@ index 7a0419a..86c0927 100644
 +    throw Object.assign(new Error(stopCause), { stopCause });
 +  }
 +  const { parents, message } = await readCommit(context, merged.merge_commit_sha);
-+  const isExpected = parents.length === 1 && isMessage(message, subject);
-+  if (!isExpected) throw new Error(`merge commit ${merged.merge_commit_sha} has another parent or message than asked for`);
++  if (parents.length !== 1 || !isMessage(message, subject)) throw new Error(`merge commit ${merged.merge_commit_sha} has another parent or message than asked for`);
 +  if (await readBehind(context, merged.merge_commit_sha, 'main') !== 0) throw new Error(`merge commit ${merged.merge_commit_sha} is not on main`);
 +  return `merged as ${merged.merge_commit_sha}`;
 +}
@@ -286,7 +299,7 @@ index 7a0419a..86c0927 100644
  
  if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 diff --git a/scripts/gate/post.mjs b/scripts/gate/post.mjs
-index 280b107..6044b9a 100644
+index 4d527e8..2b8b8d0 100644
 --- a/scripts/gate/post.mjs
 +++ b/scripts/gate/post.mjs
 @@ -173,17 +173,25 @@ async function postChecks({ client, repo }, { headSha, names }, check) {

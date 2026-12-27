@@ -6,9 +6,11 @@ Common steps: `../issue-594/claim-notes-common.md`. Waits for #594 and #401.
 
 **Touches** (as in the issue): `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `scripts/gate/post.mjs`, `scripts/gate/sweep.test.mjs`, `scripts/groundwork/check.test.mjs`, `.github/workflows/gate-sweep.yml`.
 
-**Size:** 391 changed lines in 6 files; 9 are free. **Tree** before: `aae7add6b322`, after the tests: `b1f6a86b6452`, after the change: `b22e0e8883e2`.
+**Size:** 400 changed lines in 6 files; none is free. **Tree** before: `1b32c1ebac77` (#594 as merged), after the tests: `ac64da094b08`, after the change: `6ba326a44931`.
 
-**Tests, before #396 and #399 merged:** touched tests 839 of 839, 0 failed. The claim runs the full suite.
+**Merge state `unstable` (ADR-131):** the lane takes `clean` and `unstable`; the words of AC1 and AC5 are in `criteria-unstable.md`. GitHub gives `unstable` when a check that is not required is not green, a red required one gives `blocked`. The fresh judgement still refuses a red, missing or unfinished check of `checks.required`. Live reading: the throwaway PR of p-blocked into `epic/109` in the drill repository.
+
+**Tests:** 77 of 77 in `lanes`, `sweep`, `post` and `check.test.mjs`. Kimi read the difference: pass, no findings. The claim runs the full suite.
 
 **Read again: results of #401** (`docs/overhaul/probes/stage-5.md`)
 | Result | If it differs |

@@ -1,12 +1,14 @@
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
-index 9ca0552..3c26755 100644
+index 9ca0552..fc0884a 100644
 --- a/scripts/gate/lanes.test.mjs
 +++ b/scripts/gate/lanes.test.mjs
-@@ -3,57 +3,80 @@ import { test } from 'node:test';
+@@ -3,57 +3,82 @@ import { test } from 'node:test';
  import { fileURLToPath } from 'node:url';
  import { loadConfig } from '../lib/config.mjs';
  import { createClient } from '../lib/github.mjs';
 +import { assertVoice } from './assert-voice.mjs';
++import fixtures from '../ci/fixtures/gate.json' with { type: 'json' };
++import { evaluateChecks } from './checks.mjs';
  import { run } from './lanes.mjs';
  
  const config = await loadConfig({ root: fileURLToPath(new URL('../../', import.meta.url)) });
@@ -102,18 +104,35 @@ index 9ca0552..3c26755 100644
      assert.deepEqual([3, 4, 5, 6].map((number) => lineOf(log, number)), [['#3: skipped, its `Gate` is missing'], [`#4: chosen for lane \`merge\` at ${sha(4)}`],
        ['#5: skipped, lane `merge` goes to #4 in this run'], ['#6: skipped, it is a draft']]);
    }
-@@ -132,3 +155,120 @@ test('a read that fails, is missing or says nothing never ends in a choice', asy
+@@ -80,7 +105,7 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
+     [{ user: { login: 'dependabot[bot]' } }, /#405/], [{ user: KEEPER, ref: 'release-please--branches--main' }, /#406/],
+     [{ user: KEEPER }, /no lane/], [{ user: { login: 'stranger' } }, /no lane/],
+     [{ gate: null }, /`Gate` is missing/], [{ gate: 'refused' }, /`Gate` is `refused`/], [{ gate: 'waiting for project checks' }, /waiting/],
+-    [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
++    [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'has_hooks' }, /`has_hooks`/],
+     [{ mergeable: null, mergeable_state: 'unknown' }, /`unknown`/], [{ mergeable: false, mergeable_state: 'dirty' }, /`dirty`/],
+     [BEHIND, /waits for lane `update`/], [{ ...BEHIND, ref: 'epic/9' }, /waits for `sync\/9` \(#590\)/],
+     [{ ref: 'epic/9' }, /it is a landing.* \(#590\)\. With the approval of the owner a session runs `node \S+ exec -- gh pr merge 3 --auto --squash --subject /],
+@@ -132,3 +157,123 @@ test('a read that fails, is missing or says nothing never ends in a choice', asy
      });
    }
  });
 +
-+test('AC1: the oldest current PR, here an armed one, is merged with its title and an empty message, and lines for co-authors may follow or not', async () => {
-+  for (const after of [undefined, ({ commits }) => { commits[MERGED].commit.message = 'chore: 3 (#3)'; }]) {
-+    const world = gitHub([pull(4), pull(3, { auto_merge: {}, body: '## Release notes\n- Added a board.' })], { after });
++test('AC1: the oldest current PR, here an armed one, is merged with its title and an empty message, also beside a red check that does not decide, and co-author lines may follow or not', async () => {
++  for (const [state, after] of [['clean', undefined], ['unstable', ({ commits }) => { commits[MERGED].commit.message = 'chore: 3 (#3)'; }]]) {
++    const world = gitHub([pull(4), pull(3, { mergeable_state: state, auto_merge: {}, body: '## Release notes\n- Added a board.' })], { after });
 +    const { code, log } = await sweep(world);
-+    const request = { sha: sha(3), merge_method: 'squash', commit_title: 'chore: 3 (#3)', commit_message: '' };
-+    assert.deepEqual([code, world.writes().map(({ key, body }) => [key, body])], [0, [['PUT pulls/3/merge', request]]]);
++    assert.deepEqual([code, world.writes().map(({ key, body }) => [key, body])], [0, [['PUT pulls/3/merge', { sha: sha(3), merge_method: 'squash', commit_title: 'chore: 3 (#3)', commit_message: '' }]]]);
 +    assert.equal(lineOf(log, 3).at(-1), `#3: merged as ${MERGED}`);
++  }
++});
++
++test('AC5: beside a merge state of `unstable` a red, missing or unfinished project check of `checks.required` still refuses the merge', async () => {
++  const green = { ...fixtures.run, workflowId: 1, runNumber: 1, runId: 1, runConclusion: 'success' };
++  for (const [runs, line] of [[[green], /^#3: chosen .*, beside a check that does not decide and is not green$/m], [[{ ...green, conclusion: 'failure' }], /`fail`.*failure/],
++    [[], /`fail`.*has no run/], [[{ ...green, status: 'in_progress', conclusion: null }], /skipped, .* is not completed/]]) {
++    const { conclusion: result, failures } = evaluateChecks({ ...fixtures, runs, config: { checks: { required: ['test'] } }, baseChangedAt: null });
++    assert.match((await start('choose', gitHub([pull(3, { mergeable_state: 'unstable' })]), { judge: () => ({ result, failures }) })).log, line);
 +  }
 +});
 +
@@ -183,17 +202,13 @@ index 9ca0552..3c26755 100644
 +  // As if the base had changed between the last read of act and the merge, which the request cannot prevent.
 +  const world = gitHub([pull(3), pull(4, BEHIND)], { after: ({ pull: first }) => Object.assign(first, { base: { ref: 'epic/9' } }) });
 +  const { code, log } = await sweep(world);
-+  const cause = 'the PR was merged into `epic/9`, not into `main`';
-+  assert.deepEqual([code, written(world), lineOf(log, 3).at(-1)], [1, ['PUT pulls/3/merge', 'POST issues/3/comments'], `#3: stopped, ${cause}`]);
-+  assert.ok(world.comments[0].body.startsWith(`WHAT: The sweep stopped at commit ${sha(3)}: ${cause}.\n`), world.comments[0].body);
++  assert.deepEqual([code, written(world), lineOf(log, 3).at(-1)], [1, ['PUT pulls/3/merge', 'POST issues/3/comments'], '#3: stopped, the PR was merged into `epic/9`, not into `main`']);
++  assert.ok(world.comments[0].body.startsWith(`WHAT: The sweep stopped at commit ${sha(3)}: the PR was merged into \`epic/9\`, not into \`main\`.\n`), world.comments[0].body);
 +});
 +
 +test('a refused merge is a stop at the judged head, whatever its PR has become', async () => {
 +  for (const change of [{ ...BEHIND, state: 'closed' }, { ...BEHIND, head: { ...pull(3).head, sha: sha(33) } }, BEHIND]) {
-+    const world = gitHub([pull(3)], { routes: { 'PUT pulls/3/merge': () => {
-+      Object.assign(world.pulls[0], change);
-+      return status(409)();
-+    } } });
++    const world = gitHub([pull(3)], { routes: { 'PUT pulls/3/merge': () => { Object.assign(world.pulls[0], change); return status(409)(); } } });
 +    assert.deepEqual([(await sweep(world)).code, written(world)], [1, ['PUT pulls/3/merge', 'POST issues/3/comments']]);
 +    for (const part of [`at commit ${sha(3)}: `, '409 no']) assert.ok(world.comments[0].body.includes(part), world.comments[0].body);
 +  }
@@ -206,8 +221,7 @@ index 9ca0552..3c26755 100644
 +  assert.match((await sweep(world)).log, /^#3: skipped, the keeper stopped at this head/m);
 +  world.pulls[0].head = { ...world.pulls[0].head, sha: sha(33) };
 +  assert.equal((await sweep(world)).code, 0);
-+  const [merge, comment] = ['PUT pulls/3/merge', 'POST issues/3/comments'];
-+  assert.deepEqual(world.writes().map(({ key, body }) => [key, body.sha]), [[merge, sha(3)], [comment, undefined], [merge, sha(33)]]);
++  assert.deepEqual(world.writes().map(({ key, body }) => [key, body.sha]), [['PUT pulls/3/merge', sha(3)], ['POST issues/3/comments', undefined], ['PUT pulls/3/merge', sha(33)]]);
 +});
 +
 +test('malformed steps and a missing keeper token end act before any request', async () => {

@@ -2,10 +2,10 @@
 
 # #404: the sweep merges approved green PRs
 
-State 2026-12-27T15:01Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #594 and #401. The order of the five is #594, #404, #598, #601, #590.
+State 2026-12-27, 21:30 SAST: `unstable` merges too (ADR-131), reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #594 and #401. The order of the five is #594, #404, #598, #601, #590.
 
-- **Applies on** `epic/334` 6d14a50c, where #399 has merged, and then #594 on it: tree `aae7add6b322`. After `404-tests.diff` the tree is `b1f6a86b6452`, after `404-change.diff` `b22e0e8883e2`. Applied again on that base on 2026-12-27, with these trees; the repair patch falls away. Use `git apply --index`, never `git am`.
-- 391 changed lines in 6 files, 9 are free. Before #396 and #399 merged: touched tests 839 of 839. Kimi read what changed in the rebuild: pass, no findings. The claim runs the full suite.
+- **Applies on** the merged #594: tree `1b32c1ebac77`. After `404-tests.diff` the tree is `ac64da094b08`, after `404-change.diff` `6ba326a44931`. Use `git apply --index`, never `git am`.
+- 400 changed lines in 6 files, none is free. Touched tests 77 of 77. Kimi read what changed: pass, no findings. The claim runs the full suite.
 - These patches replace the ones for the older base 7764cde, which are in commit e7a51ad of this branch.
 
 | File | For |

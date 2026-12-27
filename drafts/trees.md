@@ -1,5 +1,7 @@
 # The row of drafts from #594 to #615 on the merged #399, with every tree
 
+**2026-12-27, 21:30 SAST: #594 has merged as f8227739, tree `1b32c1ebac77`** (398 lines: three texts softened at the claim). #404 is new on it (ADR-131, `unstable` merges): 400 lines, tree after the tests `ac64da094b08`, after the change `6ba326a44931`. Every row from #598 on is old: `598-tests.diff` conflicts in `lanes.test.mjs`, so #598, #601 and #590 are rebuilt after #404, and all trees behind them change.
+
 State 2026-12-27T19:05Z. Base: `epic/334` at 6d14a50c, tree `161e90d5d760`: #396 has merged with its repair of Gate (D-151), and #399 with Gate in the kit. Then `git apply --index <patch>`, one commit per patch, in this order, which is the order of the merges. Paths are from `drafts/`. All of it was applied again on that base, without `--3way`, with these trees.
 
 **#399 is merged and out of the row; `0-repair-gate-3.diff` is merged too: apply neither.** The merged #399 is its draft and one sentence more, in `docs/spec.md` 13.1 (`gate-folder` may end its caller); 383 lines. The patches are the ones of 15:01Z, only the trees are new. The tests ran before both merges, on the same code without the two documents of #396 and without that sentence. With #400, #401 and #408 in between, the trees at the claims differ again: compare the diff, not the tree. Older trees are in the commits 9a3110b8 (on b285611) and f1953fa3 of this branch, older patches in 7000195b.
