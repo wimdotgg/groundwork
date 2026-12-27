@@ -76,7 +76,7 @@ The judge of the drill repository is a stand-in: a workflow on its default branc
 
 ## Keys and environments
 
-The drill repository has no keeper key and no keeper environment at this gate; it lists no environment at all (read 2026-12-26T17:38Z). The key in a `main`-only environment of the drill belongs to #401. The environment `main` of this repository belongs to #426 and does not exist yet: the repository lists `admin` and `release` (read 2026-12-26T17:38Z).
+The drill repository has no keeper key and no keeper environment at this gate; it lists no environment at all (read 2026-12-26T17:38Z). The key in a `main`-only environment of the drill belongs to #401. The environment `main` of this repository belongs to #401 as well (moved there from #426 on 2026-12-27): the owner creates it in the first visit. It does not exist yet: the repository lists `admin` and `release` (read 2026-12-26T17:38Z).
 
 ## Order of the switch
 
@@ -94,10 +94,10 @@ Until step 6 the old three checks decide here. No `apply-settings` run was reque
 
 | When | Step |
 |---|---|
-| #396 | Drill repository only: two short visits with approvals, then one sitting with two ruleset exports, five imports, three approvals and the close of the practice Epic |
-| #401 | Widen the release App; the drill's key and environment |
-| #426 | Environment `main` with the keeper key; approve the landing |
-| #389 | `GATE_MODE`, one `apply-settings` approval, PR #333, the sweep lanes |
+| #396 | Drill repository only: two short visits with approvals, then one sitting with exports, imports, approvals and the close of the practice Epic. An agent carried out that sitting on 2026-12-27 in the owner's signed-in browser session, on their explicit one-off order: [runbook](../cutover-gate.md#drill-record) |
+| #401 | Widen the release App; the drill's key and environment; environment `main` here with the keeper key |
+| #426 | Approve the landing |
+| #389 | `GATE_MODE`, approval of one `check` run and one `apply-settings` run, PR #333, the sweep lanes |
 
 ## Way back
 
