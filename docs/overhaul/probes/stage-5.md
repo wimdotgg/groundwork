@@ -1,8 +1,8 @@
 # Stage 5 probes: A8 sweep, A10 keeper release
 
-**Status:** visit 1, parts A to C, done on 2026-12-27; the probes have not run. Record of [#401](https://github.com/wimdotgg/groundwork/issues/401). A15 and A18 belong to the same task and have [their own record](stage-6.md). Times are UTC.
+**Status:** visit 1 done on 2026-12-27; the probes have not run. Record of [#401](https://github.com/wimdotgg/groundwork/issues/401). A15 and A18 belong to the same task and have [their own record](stage-6.md). Times are UTC.
 
-Repository: `wimdotgg/groundwork-drill` (public, GitHub Free). In `groundwork` the owner makes one environment, `main`, in visit 1; nothing uses it before #426. Keeper: the release App `wimdotgg-release`, App ID 5796650. No test App. Starts after #396: Gate alone decides in the drill, posted by GitHub Actions (15368) until visit 1. The owner has three visits: two at a computer, one approval from the phone.
+Repository: `wimdotgg/groundwork-drill` (public, GitHub Free). `groundwork` has the environment `main` since visit 1, for the branch `main` only; nothing uses it before #426. Keeper: the release App `wimdotgg-release`, App ID 5796650. No test App. Starts after #396: Gate alone decides in the drill, posted by GitHub Actions (15368) until visit 1. The owner has three visits: two at a computer, one approval from the phone.
 
 ## Before the sitting: the PR of #401
 
@@ -76,10 +76,11 @@ The run makes one write and prints its status, the PR, the commit, its parents a
 5. Post the second-agent review of S. All checks of `checks.required` are green on its head. Require: S has only the owner's approval missing, both plan PRs the same.
 6. Put six files into `Downloads\groundwork-visit` on the owner's computer: the four of the visit (`1-main.json`, `2-epic-branches.json`, `3-release-tag-creation.json`, `4-release-tag-immutability.json`) and in its folder `back` the two that #396 left live, taken from the drill's `main` before S and compared with the live rules. Post the owner's page once on #401, with the real links.
 
-**Parts A and B were done by an agent in the owner's signed-in browser session on 2026-12-27, on the owner's order for these two parts only (ADR-125).** The owner confirmed access themselves. **Part C was done together (ADR-126):** the agent made the key, opened the pages, typed the names and deleted the file; the owner opened the file, pasted the key and pressed **Add secret** three times. The agent never saw the key. The App has two keys since; the older one releases `groundwork`. Part D is the owner's own.
+**Parts A and B were done by an agent in the owner's signed-in browser session on 2026-12-27, on the owner's order for these two parts only (ADR-125).** The owner confirmed access themselves. **Part C was done together (ADR-126):** the agent made the key, opened the pages, typed the names and deleted the file; the owner opened the file, pasted the key and pressed **Add secret** three times. The agent never saw the key. The App has two keys since; the older one releases `groundwork`. **Part D was done by an agent in the owner's session, on the owner's "A" to exactly these three heads (ADR-128):** S 6522914174, X 6522917555, Y 6522918608, 18:05 to 18:06Z. So these approvals prove that Gate accepts the owner's account, not that the owner looked at the page. Visits 2 and 3 still need the owner's login: before each part the coordinating session asks whether an agent does exactly the named steps in the signed-in browser or the owner is walked through them (D-155).
 
 **Owner, visit 1:** parts A to D of the page: grants, installation; the environments `main` and `release` here and `main` in `groundwork`; the key in all three; approval of S and of both plans. After part B read 0.2 at once and answer "B is right", or name the difference; the key is made only then. S and the two plans merge only when A to D are done and 0.1 and 0.2 are right.
 
+   **Seen in this step, 2026-12-27:** plan Y (116, head 0b0cd062) stayed `BLOCKED` from 18:09 to 18:24Z with `Gate (epic)` passed, the owner's approval and nothing unfinished; plan X merged in the same state. A rerun of Gate, close and reopen, and arming changed nothing. Cause unknown. New head 35dc09f0, same text, approved again. A sweep has to report such a PR (#404).
 7. While GitHub Actions still posts `Gate (epic)`, for X and then Y: merge the plan, build the child from the new Epic branch, open the draft landing, merge the child.
    ```sh
    W gh pr merge PLAN_PR --repo $D --squash --match-head-commit SHA
