@@ -33,7 +33,7 @@ You see: `wianvdm/gw-fresh-419`, Public, with one file.
 You see: after a reload both are still there.
 
 **1.5 Get a key.**
-[Open the release App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release) → Private keys → **Generate a private key**. A file downloads; open it with Notepad. The older keys keep working. Note the first characters of the new key's fingerprint: visit 4 deletes this one. Leave this page open, it also shows the Client ID.
+[Open the release App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release) → **Credentials** → **Key pairs** → **New key**. A file downloads; open it with Notepad. The older keys keep working. Note the first characters of the new key's fingerprint: visit 4 deletes this one. Leave this page open, it also shows the Client ID.
 
 **1.6 Make a protected place for the key, and put it there.**
 [New environment](https://github.com/wianvdm/gw-fresh-419/settings/environments/new) → name **main** → **Configure environment**. On the page that opens:
@@ -94,7 +94,7 @@ The repository then stays as it is: #397 uses it once more.
 ## Visit 4: clean up, after #397
 
 **4.1** [Settings](https://github.com/wianvdm/gw-fresh-419/settings) → Danger Zone → **Delete this repository** → follow the two questions → type the name → **Delete**. The address must say **gw-fresh-419**.
-**4.2** [Release App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release) → Private keys → **Delete** the key from 1.5, by its fingerprint. The others stay: `groundwork` works with them.
+**4.2** [Release App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release) → **Credentials** → **Key pairs** → **Delete** the key from 1.5, by its fingerprint. The others stay: `groundwork` works with them.
 Both Apps stay public.
 
 If you think anybody saw the key: do 4.2 at once, whatever visit you are in, and tell the agent.
@@ -107,8 +107,8 @@ At the computer, about 30 minutes and 90 clicks more. Leave the Apps of 1.1 publ
 **F2. Keeper App.** The same with the name `wianvdm-gw-keeper`, these permissions: Contents, Pull requests, Issues and Checks **Read and write**, Actions **Read-only**, and "**Any account**" at the end. The agent has to look up its number, and GitHub hides a private App from it.
 You see: both under [your Apps](https://github.com/settings/apps). GitHub gave one another address than its name: tell the agent.
 **F3. Install both:** on each App's page **Install App** → your account → **Only select repositories** → `gw-fresh-419` → **Install**.
-**F4. Key of the agent App.** On its page: **Generate a private key**. Then, in a PowerShell window of your own, not in an agent session, the three lines of ["agent-key-store" in setup.md](https://github.com/wimdotgg/groundwork/blob/main/docs/setup.md#agent-key-store--wizard) with `wianvdm-gw-agent`, its App ID and its Client ID. Delete the downloaded file.
-**F5. Key of the keeper App.** In 1.6 you stored the key of `wimdotgg-release`; it has to go. On the page of `wianvdm-gw-keeper`: **Generate a private key**. In [the environment `main`](https://github.com/wianvdm/gw-fresh-419/settings/environments) replace the value of `KEEPER_APP_KEY` with this file, and the value of `KEEPER_APP_CLIENT_ID` with its Client ID. Delete the file. Then delete the key from 1.5, as in 4.2.
+**F4. Key of the agent App.** On its page: **Credentials** → **Key pairs** → **New key**. Then, in a PowerShell window of your own, not in an agent session, the three lines of ["agent-key-store" in setup.md](https://github.com/wimdotgg/groundwork/blob/main/docs/setup.md#agent-key-store--wizard) with `wianvdm-gw-agent`, its App ID and its Client ID. Delete the downloaded file.
+**F5. Key of the keeper App.** In 1.6 you stored the key of `wimdotgg-release`; it has to go. On the page of `wianvdm-gw-keeper`: **Credentials** → **Key pairs** → **New key**. In [the environment `main`](https://github.com/wianvdm/gw-fresh-419/settings/environments) replace the value of `KEEPER_APP_KEY` with this file, and the value of `KEEPER_APP_CLIENT_ID` with its Client ID. Delete the file. Then delete the key from 1.5, as in 4.2.
 Tell the agent: "own Apps ready", and the App ID of `wianvdm-gw-keeper` (not secret). In visit 3 the bypass entry then says **wianvdm-gw-keeper**.
 
 Clean-up later: delete both Apps on their **Advanced** pages, and the two files `wianvdm-gw-agent.*` in `%APPDATA%\groundwork`.

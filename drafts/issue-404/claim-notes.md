@@ -6,7 +6,7 @@ Common steps: `../issue-594/claim-notes-common.md`. Waits for #594, #399 and #40
 
 **Touches** (as in the issue): `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `scripts/gate/post.mjs`, `scripts/gate/sweep.test.mjs`, `scripts/groundwork/check.test.mjs`, `.github/workflows/gate-sweep.yml`.
 
-**Size:** 391 changed lines in 6 files; 9 are free. **Tree** before: `6c5e79ceb9a8`, after the tests: `6ca1d352a7a4`, after the change: `73673394510e`.
+**Size:** 391 changed lines in 6 files; 9 are free. **Tree** before: `3156671363f8`, after the tests: `66ada2dd7300`, after the change: `30d3939236fc`.
 
 **Tests on that tree:** touched tests 839 of 839, 0 failed. The claim runs the full suite.
 

@@ -1,10 +1,21 @@
-> Saved 2026-12-27T15:01Z from the worktree of the thread. `.artifacts/out/` is this folder. `review-brief-7.md` lies here; the other briefs, `scratch/` and the tools exist only in that worktree. The note stands in #401 since 2026-12-27.
+> Saved 2026-12-27T17:58Z from the worktree of the thread, while #401 is claimed (PR #616): that copy is newer. `.artifacts/out/` is this folder. The briefs, `scratch/` and the tools exist only in that worktree. The note stands in #401 since 2026-12-27. ADR-125 and ADR-126 are D-154; who does the steps that are left is asked for each part (D-155).
 
-# Handover p401-1 (#401 with the probes of the former #420; papers only, no claim)
+# Handover p401-1 (#401 with the probes of the former #420)
 
-State 2026-12-27: the user lifted the pause on 2026-12-26 at 19:58Z. Papers and rebuild are prepared, nothing is written to GitHub or either repository. Waits for `CLAIM 401` from the coordinating session, after #396 has merged.
+State 2026-12-27, 17:55Z: **#401 is claimed** (PR #616, branch issue/401, claim 17:44Z, lease 4 hours after the last agent comment). No clean restart.
 
-**First step at CLAIM 401:** `claim-401.md`: read again, merge F4, `drill/rebuild.mjs`, `drill/test.sh`, then one review by Kimi with `.artifacts/review-brief-7.md`. The owner gets no page before that review has passed. S merges only after the drill run of #399 (D-150). All owner steps stay with the owner: the visit of #396 done by an agent was a one-off.
+**Drill, all as the agent App** (clone `.artifacts/drill401/repo`, texts beside it):
+| Letter | Issue | PR | Head |
+|---|---|---|---|
+| F4 | 107 | 111 | 97306ee71e4a7760d76ba0ba9206e4c3d421832a |
+| S | 108 | 112 | 0b3cbfc0fb46bfd2b34edca0781ebfa14831891e, tree 7ae1f8ad as reviewed |
+| X | Epic 109, child X1 113 | plan 115 | 6ac29b20eda476da5218526a46e378d8407c1c7b |
+| Y | Epic 110, child Y1 114 | plan 116 | 0b0cd0626a3617ffdb2d0e0d64d8e2dd731718c1 |
+
+Next: the reviewer delegate posts on 111 and 112 (`review-brief-s2.md`); F4 merges through the queue; 112, 115 and 116 lack only the owner: then "CHECKPOINT p401-1: part D ready". Push nothing to 112, 115, 116.
+**Order:** S merges and visit 2 begins only when s4b-11 (#399, PR #617) says its run is recorded (D-150). Its PR A moves the drill's main by docs/drill-399/note.md.
+**Owner's login (ADR-127):** only the overseer asks the user, for each part; use it only on a yes passed on for exactly those steps.
+**No `accepted` needed** for X and Y: Gate asks for it only on #334; the plan approval is enough.
 
 Files, all under `.artifacts/out/`:
 - `sitting.md` owner page, 115 clicks, 118 if repositories are picked: visit 1 66/69 in four parts, visit 2 43, visit 3 6; taking back 46
@@ -14,10 +25,10 @@ Files, all under `.artifacts/out/`:
 - `issue-401-note.md` note to post at the claim; `extra-questions.md` the four questions
 - `drill/rulesets/`: four files for visit 2, and `main-with-queue.json` for a failed A8
 - `drill/.github/` new files of S, `drill/texts.mjs` issue and PR texts, `a15/` two workflows, `check.mjs` offline checks
-- `drill/setup.diff` rehearsal on 991156d, never apply it; `drill/visit/` the owner's six files, also from the rehearsal
+- `drill/setup.diff` S, 378 lines in 16 files; `drill/visit/` the owner's six files, the two in `back` equal the live rules
 - `drill/rebuild.mjs`, `drill/test.sh`, `drill/integrity.mjs`: make and test S
 
-Repair of #396 (unfinished "waiting" check, overseer 2026-12-27): S keeps the drill's five repaired files; `rebuild.mjs` stops when they are missing or differ. Probe PRs start from fresh commits after S (rule in `stage-5.md`).
+Repair of #396 (unfinished "waiting" check, overseer 2026-12-27): S keeps the drill's seven repaired files; `rebuild.mjs` stops when they are missing or differ. Probe PRs start from fresh commits after S (rule in `stage-5.md`).
 
 Changed on 2026-12-27: A19 is answered (an import over an existing name is refused), so visit 2 renames, imports, waits for the read-back and deletes. The page names the bypass lists. S takes its files from the epic commit of the drill's last refresh, not from today's `epic/334`. The two D-150 lines of `drafts/334` are in the local papers.
 
@@ -29,9 +40,9 @@ What changed in the plan:
 - The owner creates the environment `release` in visit 1 and sets `GROUNDWORK_READY` in visit 3. The plan does not need them before: `probe-release.yml` runs alone. Both stay for #408.
 - #588 is merged: landings approved in visit 2 need no second approval.
 
-Review: four rounds by Kimi, the last one fail with two MUST, both repaired and not read again. Those places and everything of 2026-12-27 are read once, with `setup.diff`.
+Review: Kimi (k-pro) on 2026-12-27, briefs `review-brief-7.md` and `-8.md`: round 1 fail with one MUST ("back" in the middle of visit 2 left the `-old` rulesets), round 2 pass. It read `setup.diff`, the whole page, `stage-5.md` 10.8 and all changes since round 4.
 
-Tested: Full suite 3205 of 3205 in 86 files, the 99 tests of the five touched files, actionlint, zizmor, `verify`, size and integrity pass. `rebuild.mjs` also ran against a local copy with a fake F4, and stopped as it should on a second `fix` and on an unknown edit.
+Tested on S: full suite 3209 of 3209 in 86 files, actionlint, zizmor, `verify`, size and integrity.
 
 Not proven: click counts and button names (read, not clicked); whether the App is installed on all repositories; whether GitHub takes an import that names an App without statuses:write (0.4); the words on the import form for an App that may always bypass.
 
@@ -41,3 +52,5 @@ Facts for other tasks:
 - #406: a release PR reuses its branch name, so older heads of that branch count as seen for 15 minutes before an approval.
 - #404: a keeper merge can carry Co-authored-by lines although the message is empty.
 - #389: GitHub's picker for a check's App asks for statuses:write; importing the rule by App number avoids it, if 0.4 passes. The two variables of Gate are used for the first time in groundwork.
+
+**Visit 1: parts A, B and C are done** (2026-12-27, 16:17 to 16:38Z, ADR-125 and ADR-126; both permissions have ended). Three secrets stored, one per place, read on the pages. Key file deleted, no copy found. The App has two keys: the older one releases `groundwork`, never delete it. That the key works shows only in 0.3 (drill `main`), 10.8 (drill `release`) and #389 (`groundwork`). Next: part D, after the question of D-155. Never the owner's login again without a new order from the user.

@@ -4,7 +4,7 @@
 
 **No claim is granted.** Wait for `CLAIM N`. Order: #594, #404, #598, #601, #590, then #405. One at a time, because they change the same files.
 
-1. **Still true?** Blockers closed as completed. `git fetch origin`, read the issue live, `git log --oneline db512a5..origin/epic/334 -- <Touches>`. Nothing but the merged tasks before this one and #399: go to 3.
+1. **Still true?** Blockers closed as completed. `git fetch origin`, read the issue live, `git log --oneline b285611..origin/epic/334 -- <Touches>`. Nothing but the merged tasks before this one and #399: go to 3.
 2. Otherwise read what changed. Look first at `judge.mjs`, `post.mjs`, `gate-result.mjs`, `read-pr.mjs`, `requirements.mjs`, `gate-sweep.yml`.
 3. Claim, then in the worktree on `issue/N`:
    ```sh
@@ -21,4 +21,4 @@
 6. PR text: evidence per AC, the failing run, `Spec text for #408` (from `issue-408/spec-text-sweep.md` on `drafts/334`, with the corrections in `issue-408/spec-differences.md`), and `log-entry.md`. No closing words beside other issue numbers.
 7. Checkpoint, ready, checks green, chained merge command (`AGENTS.md`, "Commands").
 
-The tree of a step holds only when `epic/334` is db512a5, then exactly `0-repair-gate-3.diff`, #399 and these patches. #396 brings two record files as well, so the trees at the claims differ: compare the diff and not the tree.
+The tree of a step holds only when `epic/334` is b285611, then exactly #399 and these patches. #400, #401 or #408 in between change it: compare the diff and not the tree then.

@@ -458,14 +458,14 @@ index 0000000..7a5315d
 +        with:
 +          token: ${{ steps.keeper.outputs.token }}
 diff --git a/release-please-config.json b/release-please-config.json
-index d4fe846..784029d 100644
+index d4fe846..c06c2a7 100644
 --- a/release-please-config.json
 +++ b/release-please-config.json
 @@ -4,5 +4,6 @@
    "bump-minor-pre-major": true,
    "initial-version": "0.1.0",
    "extra-label": "automated",
-+  "bootstrap-sha": "72c8c524ede7f11db8dd31703378b1445b1c017e",
++  "bootstrap-sha": "6453653cc9f266f3a8766858534ee030af2b8563",
    "packages": { ".": {} }
  }
 diff --git a/scripts/gate/judge.test.mjs b/scripts/gate/judge.test.mjs
@@ -495,10 +495,10 @@ index 8e5ada2..1babb9d 100644
  const file = (filename, previousFilename = null) => ({ filename, previousFilename });
  
 diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
-index 2e434b9..e88b6bb 100644
+index 2f3ad53..4390d4e 100644
 --- a/scripts/gate/sweep.test.mjs
 +++ b/scripts/gate/sweep.test.mjs
-@@ -118,7 +118,7 @@ test('a closed PR and a head that moved before or after the judgement get no wri
+@@ -120,7 +120,7 @@ test('a closed PR and a head that moved before or after the judgement get no wri
  });
  
  test('a whole shadow sweep writes only neutral shadow checks and the one keeper comment', async () => {
@@ -507,7 +507,7 @@ index 2e434b9..e88b6bb 100644
    for (const { sha } of JSON.parse((await start('plan', world)).output.heads)) await sweepHead(sha, world);
    const check = `keeper: POST ${REPO}/check-runs`;
    assert.deepEqual(world.writes().map(({ method, path, token }) => `${token}: ${method} ${path}`), [check, check, check, `keeper: POST ${REPO}/issues/9/comments`,
-@@ -275,24 +275,22 @@ function below(text, header) {
+@@ -293,24 +293,22 @@ function below(text, header) {
  const entries = (text, header) => below(text, header).split('\n').map((line) => line.trim());
  
  test('the sweep starts hourly or by hand, on the default branch with a mode set, and shares the group of a judged event', () => {

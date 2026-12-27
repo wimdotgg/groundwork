@@ -2,10 +2,10 @@
 
 # #399 at the claim
 
-**No claim is granted.** `CLAIM 399` comes when #396 has merged. Paths are under `.artifacts/issue-399/`. Commands in full, no variable or alias in front.
+**Claimed on 2026-12-27, PR #617.** The thread works from its own copy of these papers. Paths are under `.artifacts/issue-399/`. Commands in full, no variable or alias in front.
 
 ## 1. Check (minutes)
-1. `git fetch origin`, then `git diff --stat db512a58 origin/epic/334`. Expected: only #396, that is its two record files and the repair of Gate (`0-repair-gate-3.diff` on `drafts/334`, D-151). These patches are rebuilt on that repair and apply as they are. Anything else: read it against `touches.md`, and the difference goes to Kimi.
+1. `git fetch origin`, then `git diff --stat db512a58 origin/epic/334`. Expected: only #396, that is its two record files and the repair of Gate (D-151); so it is at b2856110. These patches are rebuilt on that repair and apply as they are. Anything else: read it against `touches.md`, and the difference goes to Kimi.
 2. `node scripts/agent/token.mjs exec -- gh issue view 399 --comments`: read notes newer than 2026-12-26.
 3. #396 closed as completed; the record of its visit 3 read.
 
@@ -24,7 +24,7 @@
    git log -2 --format='%an %ae | %cn %ce'
    ```
    Red is expected after the first commit: keep the output (`claim/red.log` is the draft's). Both commits end with the attribution line of the session. Never `git am`.
-   Trees on db512a58 with the repair: tests `b0353b03d43e`, final `5c1e5b78e2e4`. On the merged #396 they differ, because of its record files; then compare `git diff origin/epic/334` with `claim/399-final.diff`.
+   Trees on b2856110, the merged #396: tests `59117a094ecb`, final `72611f1363ca`. If they differ, compare `git diff origin/epic/334` with `claim/399-final.diff`.
 4. Push, then the suite as in `suite-final.sh`, with the checkout of the worktree: two groups, `edit-guard` alone. About 4 minutes on a quiet machine.
 
 ## 3. Drill

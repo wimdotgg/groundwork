@@ -1,6 +1,6 @@
 # What differs from the reviewed drafts, per changed task
 
-Saved 2026-12-27T15:01Z. "Before" is commit 7000195b of this branch, "now" the patches here (`trees.md`). The cause is the repair of Gate in #396 (D-151). Read in full by Kimi: pass, no findings, round 1. Writer: Claude.
+Saved 2026-12-27T15:01Z, before #396 merged; the patches are the same since. "Before" is commit 7000195b of this branch, "now" the patches here (`trees.md`). The cause is the repair of Gate in #396 (D-151). Read in full by Kimi: pass, no findings, round 1. Writer: Claude.
 
 | Task | Lines before, now | Difference |
 |---|---|---|

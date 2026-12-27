@@ -15,15 +15,15 @@ Part A alone (`a1`, `a2`) is 93 lines in 3 files. The fallback goes on part A on
 **Touches**, A10 passed: the six files of the live issue, as they are. A10 failed: `.github/workflows/reusable-security.yml`, `scripts/groundwork/bootstrap-tree.test.mjs`, `docs/spec.md`; take the other three out, and AC8 with them, because the file it lists does not exist.
 
 ## Trees
-Base: `epic/334` db512a5, `0-repair-gate-3.diff`, #399, the ten sweep patches, the two of #405: `3a2d11deb021`.
+Base: `epic/334` b285611, #399, the ten sweep patches, the two of #405: `4690a2f995d0`.
 
 | After | Tree |
 |---|---|
-| `a1-tests` | `2c11ec8f4231` |
-| `a2-change` | `7fc48663e85c` |
-| `b1-tests` | `26fe85dab8ab` |
-| `b2-change` | `c188014b5383` |
-| `a2` + fallback | `fe95ff9c756d` |
+| `a1-tests` | `ccb3c3035acb` |
+| `a2-change` | `221d7382d900` |
+| `b1-tests` | `b33b36916d08` |
+| `b2-change` | `3aa7bfcf5a76` |
+| `a2` + fallback | `7d05a30b6421` |
 
 If anything merged differently, compare the diff and not the tree.
 
@@ -32,7 +32,7 @@ One file: `docs/spec.md`, in other sections. #405 merges first. All four patches
 
 ## Commands
 ```sh
-git fetch origin && git log --oneline db512a5..origin/epic/334 -- <Touches>
+git fetch origin && git log --oneline b285611..origin/epic/334 -- <Touches>
 git apply --index a1-tests.diff      # moved base: git apply --index -3
 node --test --test-name-pattern='#406' scripts/groundwork/bootstrap-tree.test.mjs       # red, below
 node scripts/agent/token.mjs exec -- git commit -m "test(security): cover the commit range of the secret scan (#406)"
@@ -81,4 +81,4 @@ A10 failed: after `a2-change.diff` apply `fallback-if-a10-fails.diff` and commit
 The steps stand in `README.md`. In short: the grants of #401 before A10; for the lane, `GATE_MODE` = `active` as a repository variable and `release` in `GATE_SWEEP_LANES` of environment `main`, only after `main` has no merge queue and strict updates are on (#598, #389), and in groundwork not before #427 has merged; approve each release PR.
 
 ## Evidence on these trees
-On `c188014b5383`: the touched tests, 1,035 of 1,035. The full suite ran after #409 on top of it, 3,344 of 3,344. With the fallback no tests have run since the rebuild. Kimi: pass, no findings. Before the rebuild: full suite 3,321 of 3,321 for A and B, 3,288 of 3,288 for A and the fallback; actionlint, shellcheck and zizmor without a finding.
+On `c188014b5383` (a tree from before the merge of #396: the same code without its two documents): the touched tests, 1,035 of 1,035. The full suite ran after #409 on top of it, 3,344 of 3,344. With the fallback no tests have run since the rebuild. Kimi: pass, no findings. Before the rebuild: full suite 3,321 of 3,321 for A and B, 3,288 of 3,288 for A and the fallback; actionlint, shellcheck and zizmor without a finding.

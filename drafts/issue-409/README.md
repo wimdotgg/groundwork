@@ -4,8 +4,8 @@
 
 State 2026-12-27T15:01Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #408.
 
-- **Applies on** `epic/334` db512a5 with `0-repair-gate-3.diff` and then #399, #594, #404, #598, #601, #590, #405, #406 on it: tree `c188014b5383`. After `409-tests.diff` the tree is `eb17c38c0460`, after `409-change.diff` `076e6acbdc3e`. Applied again when saved here, with the same trees. Once #396 has merged, leave the repair patch out. Use `git apply --index`, never `git am`.
-- **#425 may merge before or after it:** both ways the tree is `269e938c0f8d`. #425 has nothing to add to the list of known lines in `look-files.mjs`.
+- **Applies on** `epic/334` b285611, where #396 has merged, and then #399, #594, #404, #598, #601, #590, #405, #406 on it: tree `3aa7bfcf5a76`. After `409-tests.diff` the tree is `5cffe56c157a`, after `409-change.diff` `054f2ada2890`. Applied again on that base on 2026-12-27, with these trees; the repair patch falls away. Use `git apply --index`, never `git am`.
+- **#425 may merge before or after it:** both ways the tree is `f8c07ed824fe`. #425 has nothing to add to the list of known lines in `look-files.mjs`.
 - 400 changed lines in 17 files, none is free. On the last tree: full suite 3,344 of 3,344. Kimi read what changed in the rebuild: pass, no findings. The claim runs the full suite.
 - Trees at the claim: compare the diff, not the tree, because #408 merges before.
 - These patches replace `part-409.patch`, which is in commit b2c0257 of this branch, and `../issue-609/patches/3-409.diff`.

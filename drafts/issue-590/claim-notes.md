@@ -6,7 +6,7 @@ Common steps: `../issue-594/claim-notes-common.md`. Waits for #601. Unlocks #405
 
 **Touches** (as in the issue): `scripts/gate/sync-lane.mjs`, `scripts/gate/sync-lane.test.mjs`, `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `.github/workflows/gate-sweep.yml`.
 
-**Size:** 382 changed lines in 5 files; 18 are free. **Tree** before: `ffbcff104cc5`, after the tests: `469cc0a558c6`, after the change: `467b866a0fc5`.
+**Size:** 382 changed lines in 5 files; 18 are free. **Tree** before: `af7af99bba31`, after the tests: `e588566dce12`, after the change: `6764782fb192`.
 
 **Tests on that tree:** full suite 3,288 of 3,288, 0 failed. The claim runs the full suite.
 

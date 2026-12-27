@@ -7,14 +7,14 @@
 **Touches**, to change at the claim, then `plan-lint` once. Add: `scripts/gate/drift.mjs` (new), `scripts/gate/drift.test.mjs` (new), `scripts/ci/fixtures/settings-drift.json` (new), `.github/workflows/gate-sweep.yml`, `scripts/groundwork/check.test.mjs`. Remove: `scripts/ci/fixtures/settings-plan.json`, `.github/workflows/ci.yml`. Stay: `scripts/gate/sweep.mjs` and its test, `scripts/ci/settings-plan.mjs` and its test. The verification commands with `sweep.test.mjs` then also name `drift.test.mjs`.
 
 **Size:** 400 changed lines (390 + 10) in 9 files. **Nothing is free**: a repair needs a line back elsewhere.
-**Trees:** base `3a2d11deb021` (epic db512a5 + `0-repair-gate-3.diff` + #399, #594, #404, #598, #601, #590, #405), after the tests `56201937ea5f`, after the change `c405f5962fb0`; with the A18 switch `d71c4a2664bc`.
+**Trees:** base `4690a2f995d0` (epic b285611 + #399, #594, #404, #598, #601, #590, #405), after the tests `ae8b70f8450b`, after the change `6f6274edb66c`; with the A18 switch `800998a865b9`.
 **Red run** on the tests tree: 67 of 71 pass, 4 fail (`drift.test.mjs` as one, for the missing module; one each in the other three).
-**Tests:** touched tests on `c405f5962fb0` 907 of 907, without the A18 switch. At the end of the whole row (`4da024684faf`) the full suite, 3,383 of 3,383.
+**Tests:** touched tests on `c405f5962fb0` (a tree from before the merge of #396: the same code without its two documents) 907 of 907, without the A18 switch. At the end of the whole row (`4da024684faf`) the full suite, 3,383 of 3,383.
 **Review:** Kimi: pass on the first rebuild; its lines did not change since. The A18 switch was read, not applied by the reviewer. Not checked: live GitHub, App grants, a real import.
 **Lint:** actionlint 1.7.12 and zizmor 1.31.1 (offline): no finding in either A18 state.
 
 ## Steps
-1. `git fetch origin`; read #425 live; `git log --oneline db512a5..origin/epic/334 -- <Touches> scripts/lib/settings.mjs scripts/kit-update.mjs .github/groundwork`. Only #396, #399, the five sweep tasks and #405: the trees above can hold. Anything else: compare the diff, not the tree.
+1. `git fetch origin`; read #425 live; `git log --oneline b285611..origin/epic/334 -- <Touches> scripts/lib/settings.mjs scripts/kit-update.mjs .github/groundwork`. Only #399, the five sweep tasks and #405: the trees above can hold. Anything else: compare the diff, not the tree.
 2. Read the A18 result of #401 and choose the state (below).
 3. After the claim, on `issue/425`, from the folder of these files:
    ```sh

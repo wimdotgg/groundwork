@@ -4,7 +4,7 @@
 
 State 2026-12-27T15:01Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #400 and #590.
 
-- **Applies on** `epic/334` db512a5 with `0-repair-gate-3.diff` and then #399, #594, #404, #598, #601, #590 on it: tree `467b866a0fc5`. After `405-tests.diff` the tree is `dd391529379f`, after `405-change.diff` `3a2d11deb021`. Applied again when saved here, with the same trees. Once #396 has merged, leave the repair patch out. Use `git apply --index`, never `git am`.
+- **Applies on** `epic/334` b285611, where #396 has merged, and then #399, #594, #404, #598, #601, #590 on it: tree `6764782fb192`. After `405-tests.diff` the tree is `60e87b1e8696`, after `405-change.diff` `4690a2f995d0`. Applied again on that base on 2026-12-27, with these trees; the repair patch falls away. Use `git apply --index`, never `git am`.
 - 399 changed lines in 15 files, 1 is free. On the last tree: touched tests 1,204 of 1,204. Kimi read what changed in the rebuild: pass, no findings. The claim runs the full suite.
 - These patches replace `6a-405-tests.diff` and `6b-405-change.diff`, which are in commit 59ba574 of this branch.
 

@@ -12,11 +12,10 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 |---|---|---|
 | `handover/` | one file per line of work | current |
 | `shared/` | rules, decisions, open points, owner steps | current, except the files its README calls history |
-| `issue-396` | rehearsal of the switch | claimed; the drill is finished, PR #611 holds the newer papers |
-| `issue-399` | Gate in the kit | ready for the claim; `trees.md` beside the folders has the trees of all drafts after it |
-| `trees.md`, `row-differences.md`, `0-repair-gate-3.diff` | files, not folders | the row of all drafts from #399 on: order and trees, what changed on 2026-12-27, and the base until #396 has merged |
+| `issue-399` | Gate in the kit | claimed, PR #617; `trees.md` beside the folders has the trees of all drafts after it |
+| `trees.md`, `row-differences.md`, `0-repair-gate-3.diff` | files, not folders | the row of all drafts from #399 on: order and trees, what changed on 2026-12-27, and the repair of Gate, merged with #396 |
 | `issue-400` | closes stage 4B | reviewed, with marked gaps |
-| `issue-401` | keeper probes | rewritten, one way for the rulesets; read once more at the claim |
+| `issue-401` | keeper probes | claimed, PR #616; reviewed, visit 1 done up to part D |
 | `issue-594`, `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | rebuilt on the repaired Gate of #396, reviewed |
 | `issue-405` | dependency updates | rebuilt on the sweep drafts, reviewed; the part for #613 rests on the older one |
 | `issue-406` | release lane, first-push scan | rebuilt on the sweep drafts, reviewed |
@@ -33,7 +32,7 @@ In each: `README.md` first; `criteria.md` is a copy of the live issue's criteria
 
 ## History, because the task has merged
 
-`issue-379`, `issue-380`, `issue-381`, `issue-382`, `issue-383`, `issue-384`, `issue-385`, `issue-387`, `issue-388`, `issue-390`, `issue-392`, `issue-393`, `issue-395`, `issue-410`, `issue-415`, `issue-421`, `issue-424`, `issue-481`, `issue-484`, `issue-485`, `issue-552`, `issue-559`, `issue-564`, `issue-570`, `issue-571`, `issue-572`, `issue-575`, `issue-576`, `issue-578` and `gate-series`. The drafts of #550, #558 and #563 were in `issue-415` and are taken out, because they have merged.
+`issue-379`, `issue-380`, `issue-381`, `issue-382`, `issue-383`, `issue-384`, `issue-385`, `issue-387`, `issue-388`, `issue-390`, `issue-392`, `issue-393`, `issue-395`, `issue-396`, `issue-410`, `issue-415`, `issue-421`, `issue-424`, `issue-481`, `issue-484`, `issue-485`, `issue-552`, `issue-559`, `issue-564`, `issue-570`, `issue-571`, `issue-572`, `issue-575`, `issue-576`, `issue-578` and `gate-series`. The drafts of #550, #558 and #563 were in `issue-415` and are taken out, because they have merged.
 
 ## How the files got here
 

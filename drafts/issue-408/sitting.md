@@ -93,7 +93,7 @@ You see: it is gone. Nothing merges by itself any more.
 - At any moment: delete **GATE_SWEEP_LANES**. From the next run on the App writes nothing. A run that has already started may finish its one step.
 - Stronger: [Actions](https://github.com/wimdotgg/groundwork-drill/actions) → **gate-sweep** → **...** → **Disable workflow**, and the same with **release-sweep**. The App then starts nothing by itself; its check on pull requests goes on.
 - Rules back: import the exported files the agent links, as in visit 1.
-- The key may have been seen: App page → Private keys → delete the newest one, then tell the agent.
+- The key may have been seen: App page → **Credentials** → **Key pairs** → delete the newest one, then tell the agent.
 
 ## If a probe of #401 failed
 

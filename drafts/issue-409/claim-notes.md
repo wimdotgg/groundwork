@@ -9,19 +9,19 @@ Order: #399, #594, #404, #598, #601, #590, #405, #406, #408, then #409. After it
 ## Patches
 | Step | Tree |
 |---|---|
-| Base: `epic/334` db512a5, `0-repair-gate-3.diff`, #399, the five sweep drafts, #405, #406 with part B | `c188014b5383` |
-| `409-tests.diff` | `eb17c38c0460` |
-| `409-change.diff` | `076e6acbdc3e` |
+| Base: `epic/334` b285611, #399, the five sweep drafts, #405, #406 with part B | `3aa7bfcf5a76` |
+| `409-tests.diff` | `5cffe56c157a` |
+| `409-change.diff` | `054f2ada2890` |
 
 400 changed lines in 17 files: **no line is free.** If the live rebuild needs one, save it in `scripts/look-files.test.mjs` without losing a row: put "the code of another repository" on the line of "the code of another branch" (286 and 287), then "an action by tag" on the line of "another action" (279 and 280). That frees two. The trees hold only on exactly this base. #408 merges in between, so expect another tree and compare the diff.
 
-**If A10 of #401 failed**, #406 has only part A and `release-sweep.yml` does not exist. The same two patches apply; nothing to change. Base tree `fe95ff9c756d` (#405, #406 with its fallback), final tree `190ac11c346e`.
+**If A10 of #401 failed**, #406 has only part A and `release-sweep.yml` does not exist. The same two patches apply; nothing to change. Base tree `7d05a30b6421` (#405, #406 with its fallback), final tree `feb96c67d9f7`.
 
-**#425 may merge before or after this task.** Both orders apply cleanly and give the same tree, `269e938c0f8d` (without `release-sweep.yml`: `eb196e7cd824`). Look already knows its job `drift`; #425 has nothing to add to the list.
+**#425 may merge before or after this task.** Both orders apply cleanly and give the same tree, `f8c07ed824fe` (without `release-sweep.yml`: `a7a7e0cf20d4`). Look already knows its job `drift`; #425 has nothing to add to the list.
 
 ## Commands
 ```sh
-git log --oneline db512a5..origin/epic/334 -- <Touches>
+git log --oneline b285611..origin/epic/334 -- <Touches>
 git apply --index 409-tests.diff      # on a moved base: git apply --index -3
 node --test scripts/look-files.test.mjs scripts/look-lists.test.mjs scripts/look-report.test.mjs scripts/look-tree.test.mjs scripts/lib/adoption.test.mjs scripts/ci/pr-metadata.test.mjs   # red: keep the output
 node scripts/agent/token.mjs exec -- git commit -m "test: cover the pre-adoption branch rule and Gate's own workflows in Look"
@@ -61,6 +61,6 @@ No new refusal. Every refusal that the #409 test in `pr-metadata.test.mjs` gets 
 AC1 (#342 closed as completed) and AC2 (facts of the target) are read again; `log-entry.md` has the blanks. PR text: `pr-draft.md`.
 
 ## Proven
-- Full suite on `076e6acbdc3e`: 3,344 of 3,344. Before the rebuild, with the same lines of this task: 3,336 of 3,336, with #425 3,345 of 3,345, without `release-sweep.yml` 3,303 of 3,303.
+- Full suite on `076e6acbdc3e` (a tree from before the merge of #396: the same code without its two documents): 3,344 of 3,344. Before the rebuild, with the same lines of this task: 3,336 of 3,336, with #425 3,345 of 3,345, without `release-sweep.yml` 3,303 of 3,303.
 - Red run before the change: `logs/red-look.log` (#405 and #406), `logs/red-drift.log` (#425); green: `logs/green-look.log` and `logs/green-look-stateA.log`.
 - Read on 2026-12-26: `plan-lint 334` exit 0, 144 tasks, no failures; #342 and #343 open; no `epic/343` or `sync/343`; the target is public, personal, default branch `main`, last push 2026-12-19, last release v0.4.0.

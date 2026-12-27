@@ -1,20 +1,20 @@
 # #401: the keeper probes in the practice repository, with those of the former #420
 
-State 2026-12-27T15:01Z: papers for three visits of the owner. No probe has run and nothing was written to the practice repository. **Start with `handover.md`, at the claim with `claim-401.md`.** The claim comes after #396.
+State 2026-12-27T17:58Z: claimed, PR #616. **Start with `handover.md`, then `claim-401.md`.** The worktree of the thread holds the newest copy; the PR wins over both. In `sitting.md`, `stage-5.md` and `claim-401.md` this branch corrects what the thread's copy said about parts A to C and about who does the steps that are left.
 
-- **One way for the rulesets (D-153):** GitHub refuses to import a name that exists. So in visit 2 the owner renames the two old rulesets, imports the four files, and deletes the old two after the agent has read the new ones back. 115 clicks, 118 if repositories have to be picked.
-- Kimi read the papers four times. The fourth reading failed on two points; both are repaired and not read again, and neither is what changed on 2026-12-27. `claim-401.md` lists the places that are read at the claim, together with the rebuilt `setup.diff`; `review-brief-7.md` is the brief. **Until that has passed, the owner gets no page of this sitting.**
-- Visit 1 has four parts that can lie on different days, and also prepares the environment `main` of `groundwork` (D-146).
+- **Done:** parts A, B and C of visit 1 on 2026-12-27: two permissions of the release App, the environments `main` and `release` in the practice repository and `main` in `groundwork`, and one key in all three. An agent did A and B in the browser the owner had signed in to, C was done together; no agent saw the text of the key (D-154). What was read back stands in `stage-5.md`, 0.1 and 0.2.
+- **Left for the owner:** part D of visit 1 (three approvals, 9 clicks), visit 2 (43), visit 3 (6). The coordinating session asks before each part who does it (D-155).
+- **Review:** Kimi passed `setup.diff`, the whole page and every changed place on 2026-12-27, in the second round. The opening of part C and the results in 0.1 and 0.2 came after it.
+- **One way for the rulesets (D-153):** GitHub refuses to import a name that exists. So in visit 2 the owner renames the two old rulesets, imports the four files, and deletes the old two after the agent has read the new ones back.
 - The setup PR merges, and visit 2 begins, only after the drill run of #399 is recorded (D-150).
-- All owner steps stay with the owner. The visit of #396 that an agent did was a one-off and has ended (D-152).
-- Never tell the owner to delete `GROUNDWORK_READY` in `groundwork`: its release job uses it.
-- `drill/setup.diff` and `drill/visit/` are a rehearsal and out of date on purpose. `drill/rebuild.mjs` makes the real ones at the claim.
+- Never tell the owner to delete `GROUNDWORK_READY` in `groundwork`: its release job uses it. Never delete the older key of the App: `groundwork` releases with it.
+- `drill/setup.diff` and `drill/visit/` are the real ones now, on the practice repository's `main` 6453653. If that has moved, `drill/rebuild.mjs` makes them again.
 
 | File | For |
 |---|---|
-| `claim-401.md`, `review-brief-7.md` | what to read again at the claim, how to rebuild, and the brief of the one review |
+| `claim-401.md` | what to read again at the claim, how to rebuild, what the review covered |
 | `sitting.md`, `clicks.md` | the owner's page, and every click sorted |
-| `stage-5.md`, `stage-6.md` | runbooks and records, become `docs/overhaul/probes/stage-5.md` and `stage-6.md`; 385 lines together |
+| `stage-5.md`, `stage-6.md` | runbooks and records, become `docs/overhaul/probes/stage-5.md` and `stage-6.md` |
 | `issue-401-note.md` | the note, written into #401 on 2026-12-27 |
 | `extra-questions.md` | the four extra questions and their answers (D-110) |
 | `drill/rebuild.mjs`, `drill/test.sh`, `drill/integrity.mjs` | make and test the setup PR |

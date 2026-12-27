@@ -7,12 +7,12 @@
 **Touches:** the 15 files the issue names, no more: `scripts/gate/{dependency-lane.mjs,lanes.mjs,lanes.test.mjs,judge.mjs,judge.test.mjs}`, `scripts/ci/pr-metadata.mjs`, `scripts/agent/review-queue.mjs` and its test, `scripts/human/inbox.mjs` and its test, `scripts/groundwork/check.test.mjs`, `.github/workflows/gate-sweep.yml`, `docs/spec.md`, `AGENTS.md`, `.claude/skills/groundwork-worker/SKILL.md`.
 
 **Size:** 399 changed lines (340 + 59) in 15 files; 1 is free.
-**Trees:** base `467b866a0fc5` (epic db512a5 + `0-repair-gate-3.diff` + #399 + the five sweep drafts), after the tests `dd391529379f`, after the change `3a2d11deb021`.
+**Trees:** base `6764782fb192` (epic b285611 + #399 + the five sweep drafts), after the tests `60e87b1e8696`, after the change `4690a2f995d0`.
 **Tests on the last tree:** touched tests 1,204 of 1,204. The full suite ran later in the row, after #409 (3,344 of 3,344). One test row is new: an armed Dependabot PR is merged like any other.
 **Review:** Kimi: pass on the first rebuild and on what changed in this one, no findings. Not checked: live GitHub, App grants.
 
 ## Steps
-1. `git fetch origin`; read #405 live; `git log --oneline db512a5..origin/epic/334 -- <Touches>`. Only #396, #399 and the five sweep tasks: the trees above can hold. Anything else, #400 above all: compare the diff, not the tree.
+1. `git fetch origin`; read #405 live; `git log --oneline b285611..origin/epic/334 -- <Touches>`. Only #399 and the five sweep tasks: the trees above can hold. Anything else, #400 above all: compare the diff, not the tree.
 2. After the claim, on `issue/405`, from the folder of these files:
    ```sh
    git apply --index 405-tests.diff      # on a moved base: git apply --index -3

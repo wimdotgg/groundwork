@@ -1,15 +1,15 @@
-# Decisions made for you on epic #334 (D-43 to D-153)
+# Decisions made for you on epic #334 (D-43 to D-155)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
-- Nothing here was switched on in `groundwork` and no setting was changed there. Your login was used once, on your own order, in the practice repository only: D-152.
-- State on 2026-12-27T15:01Z: Gate's rules are merged into the epic's branch and switched off. The rehearsal (#396) is finished with all three visits; it found a fault in Gate, which the same task repairs (D-151). It merges after about 17:23Z today. You have nothing to do now. Next comes visit 1 of #401, at the computer, when you get its page.
+- Nothing here was switched on in `groundwork`. One thing was added there: the environment `main` with the App's key, which nothing uses before the landing (D-154); the App's two new permissions reach `groundwork` too. An agent used your signed-in browser only on your own orders: for #396 (D-152), and with two separate permissions for parts A and B and for part C of #401 (D-154).
+- State on 2026-12-27T17:58Z: Gate's rules are merged into the epic's branch and switched off. The rehearsal (#396) has merged, with the repair of the fault it found (D-151). Of your visits for #401 the parts A, B and C of the first are done. Next comes its part D, three approvals, when you get the links.
 
 ## Worth a second look
 
 - Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125, D-133, D-134, D-136, D-144.
-- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146, D-148, D-149, D-153.
+- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146, D-148, D-149, D-153, D-155.
 - One review round more than the limit: D-57, D-63, D-82, D-95, D-103, D-116, D-126.
 
 ## Tasks cut into smaller ones
@@ -193,8 +193,18 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 - D-140, your decision in the same message: a task that only waits for you is never cancelled because its maximum time is over.
 - D-152, your decision, for one time and ended: you let an agent do visit 3 of the rehearsal (#396) in the browser you had signed in to. After the fault of D-151 you allowed one approval more there: only for a pull request that held nothing but the repair, and only after its tests, all other tests and the review by another vendor had passed.
   - Its limits: only the practice repository, only the steps of that visit and that one approval, only through your browser. Not `groundwork`, no other visit, no key or program under your login, and no rule against using it was loosened.
-  - It ended on 2026-12-27 at 14:08Z. The rule holds again: nobody uses your login. The record of #396 says that an agent did these steps on your order.
+  - It ended on 2026-12-27 at 14:08Z. Since then you have changed the rule itself: D-155. The record of #396 says that an agent did these steps on your order.
+- D-154, your decision, two permissions and both ended: the first three parts of visit 1 of #401 are done.
+  - Parts A and B: an agent did them in the browser you had signed in to, after your words "you have my permission to continue using my personal account for both part a and b that needs to be completed". The App may now post checks and read runs. The practice repository has the places `main` and `release` for the key, `groundwork` has `main`; only the branch `main` can use them. You confirmed the access yourself.
+  - Part C, together: the agent made one key, opened the three places, typed the names and deleted the file. You opened the file, pasted the key and pressed **Add secret** three times. No agent saw the text of the key.
+  - Not included: part D, the visits 2 and 3, any other setting, any program under your login.
+  - The App has two keys now. The older one releases `groundwork`: never delete it. Whether the new one is whole shows in the next runs in the practice repository, and for `groundwork` in the first trial run of Gate (#389).
+- D-155, your decision, the new rule for your login: "i want you to continue using my account, but just ask me everytime when you do if you have permission to use my account, or to walk me through on what to do". It replaces "Never use my login".
+  - Before every part that needs your login you get one question. It names exactly what would be done and where, and has two choices: an agent does it in your signed-in browser, or you are walked through it.
+  - Your yes covers only the steps it names. No answer is a no. Only the session that coordinates the work asks; no other session may use your login by itself or ask for it.
+  - What stays: only the browser, no program under your login, no passwords, cookies or tokens. Password prompts and the text of a key are yours. No rule is passed by as administrator. The record always says that an agent did it.
+  - Sometimes your approval is itself the proof or your own judgement, as at a landing or an exception. The question then says so.
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-154.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-156.

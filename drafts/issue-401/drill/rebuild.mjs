@@ -25,7 +25,7 @@ const STAND_IN = [
   'scripts/gate/workflows.test.mjs', 'scripts/groundwork/check.test.mjs',
 ];
 // #396 repairs the check that Gate left unfinished by a PR of its own in the drill. S must keep that repair.
-const REPAIRED = ['scripts/gate/post.mjs', 'scripts/gate/post.test.mjs', 'scripts/gate/gate-result.mjs', 'scripts/gate/observe.mjs'];
+const REPAIRED = ['scripts/gate/post.mjs', 'scripts/gate/post.test.mjs', 'scripts/gate/gate-result.mjs', 'scripts/gate/observe.mjs', 'scripts/gate/main.mjs', 'scripts/gate/main.test.mjs'];
 // The repair and the stand-in edits meet in this one file, so S takes only the stand-in edits out of it.
 const MIXED = 'scripts/gate/sweep.test.mjs';
 // main of the drill before the repair, and the refresh it came from: the difference of the two is the stand-in edits.
