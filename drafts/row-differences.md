@@ -1,5 +1,27 @@
 # What differs from the reviewed drafts, per changed task
 
+## Second rebuild, 2026-12-27 evening: on the merged #594 and the new #404
+Cause: ADR-131 (the lane `merge` takes `unstable` too) and ADR-130 (why GitHub kept the drill PRs blocked). "Before" is commit afe8193 of this branch.
+
+| Task | Lines before, now | Difference |
+|---|---|---|
+| #404 | 391, 400 | `unstable` merges; the line of the chosen PR says "beside a check that does not decide and is not green"; a test of its own for red, missing and unfinished project checks. Some of its own lines are joined |
+| #598 | 392, 393 | Carries both over. `observe.mjs:129` and the sentence in `inbox.mjs` say "may block"; the second also "a new commit frees it". One file more, 8 |
+| #601 | 392, 392 | `describeChoice` carries the new words. The comment in `review-queue.mjs` says "may block" |
+| #590 | 382, 383 | The lane takes `unstable` for a landing too. #404's new test stays beside its own |
+| #405 | 399, 399 | Carried lines only |
+| #406 | 400, 400 | The wait line of `release-sweep.yml` says "may block". The lane stays on `CLEAN` |
+| #409, #416, #604, #605 | 400, 383, 394, 370 | None |
+| #609 | 399, 400 | A pass of the keeper counts, also beside an older unfinished check. A newest result that is unfinished stays FAILED, with a row of its own |
+| #615 | 399, 398 | Step 5: the same pass is "merged without this proof"; a tried head whose only result is unfinished stays FAILED |
+| #425 | 400, 400 | One comment in `gate-sweep.yml`, joined as in #404 |
+
+**Why the release lane does not take `UNSTABLE`:** it reads the posted `Gate` and judges nothing afresh. A project check that turns red after the pass gives `unstable` as well, and nothing there would see it. The lane `merge` judges the project checks again.
+
+**Why #609 changed:** "no rule can have held it" rested on the unproven claim. That a missing and a forged `Gate` are refused is proven in steps 4 and 5 by the merges that the drill tries itself.
+
+## First rebuild, on the repair of #396
+
 Saved 2026-12-27T15:01Z, before #396 merged; the patches are the same since. "Before" is commit 7000195b of this branch, "now" the patches here (`trees.md`). The cause is the repair of Gate in #396 (D-151). Read in full by Kimi: pass, no findings, round 1. Writer: Claude.
 
 | Task | Lines before, now | Difference |

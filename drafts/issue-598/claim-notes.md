@@ -4,7 +4,7 @@
 
 Common steps: `../issue-594/claim-notes-common.md`. Waits for #404. #416 waits for this task because of `main.json`.
 
-**Touches** (as in the issue): `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `.github/workflows/gate-sweep.yml`, `.github/groundwork/rulesets/main.json`, `scripts/groundwork/check.test.mjs`, `scripts/human/inbox.mjs`, `scripts/human/inbox.test.mjs`.
+**Touches** (add `scripts/gate/observe.mjs` to the issue, then `plan-lint` once): `scripts/gate/observe.mjs`, `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `.github/workflows/gate-sweep.yml`, `.github/groundwork/rulesets/main.json`, `scripts/groundwork/check.test.mjs`, `scripts/human/inbox.mjs`, `scripts/human/inbox.test.mjs`.
 
 **Size:** 392 changed lines in 7 files; 8 are free. **Tree** before: `b22e0e8883e2`, after the tests: `c57f096369cf`, after the change: `2001ee301695`.
 
@@ -23,12 +23,9 @@ A10 changes nothing here.
 
 **Read again: #396:** the live rules of the drill after its import. A19 is answered: GitHub refuses to import a name that exists, so a live ruleset is renamed first (D-153). `rulesets/main.json` may have changed since db512a5.
 
-**Rebuild first:** #404 changed (ADR-131, 400 lines), so `598-tests.diff` conflicts in `lanes.test.mjs`, at the test of a refused merge. The trees and sizes above are the old ones. #601 and #590 are made again after it.
-
 **Unproven claim (2026-12-27, p-blocked):** "GitHub blocks a PR on an unfinished check of Gate beside a newer pass" rests on one head of the drill of #396 (PR 103, 30575729), and that head was blocked for another reason. It is unproven, not refuted. Source: GitHub, "Troubleshooting required status checks", section "Check runs created with GITHUB_TOKEN stay Expected" (https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks): a check posted with the workflow token hangs in the suite of some workflow run, and stops counting once that workflow has a newer run on the commit, although it reads green.
-- Say "may block" wherever this task repeats the claim, in `inbox.mjs` too: this wins over the words in the next paragraph. "A new commit frees it" is right for a check posted with the workflow token.
-- `observe.mjs:129` states the claim as fact and found no room in #594 or #404. It costs 2 lines here and needs `scripts/gate/observe.mjs` in Touches.
+- Done in the patches: `observe.mjs:129` and `inbox.mjs` say "may block".
 
-**One sentence to repair (AC12, D-151):** `UNFINISHED` in `inbox.mjs` says "blocks the PR until the next hourly gate-sweep run". The drill of #396 does not bear that out: after a sweep had closed the check, GitHub still called the PR blocked 2 minutes and 20 seconds later, and only a new commit was free. New words: "; an older Gate check is unfinished and blocks the PR; a new commit frees it". The test in `inbox.test.mjs` quotes the old ones: change it too. No line more. Kimi reads both with the difference at the claim.
+**The sentence in `inbox.mjs` (AC12) is repaired in the patches:** "; an older Gate check is unfinished and may block the PR; a new commit frees it". The test quotes it.
 
 **Refusals:** a conflict and a failed update use the stop comment of #404, checked by the same helper.

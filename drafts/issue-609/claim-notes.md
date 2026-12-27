@@ -39,14 +39,13 @@ It is not in the patch yet.
 8. The squash text on `main` has no trailers that GitHub adds by itself.
 9. `epic/<issue>` can be created under the live Epic rules, and the owner can remove it.
 
-## Settle before the claim
+## A merge beside an unfinished check
 **Unproven claim (2026-12-27, p-blocked):** "GitHub blocks a PR on an unfinished check of Gate beside a newer pass" rests on one head of the drill of #396 (PR 103, 30575729), and that head was blocked for another reason. It is unproven, not refuted. Source: GitHub, "Troubleshooting required status checks", section "Check runs created with GITHUB_TOKEN stay Expected" (https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks): a check posted with the workflow token hangs in the suite of some workflow run, and stops counting once that workflow has a newer run on the commit, although it reads green.
 
-The drill calls a PR that merged with a pass beside an unfinished check FAILED, "because no rule can have held it" (D-151). That conclusion must not stand on this claim: GitHub may allow such a merge under a rule that works. Decide it again, for #609 and #615, before #609 runs.
+Decided on 2026-12-27 and built: a pass of the keeper counts, also beside an older unfinished check. It is no failure of Gate. FAILED stays for a merged PR whose newest result is unfinished, refused or missing. That a missing or forged `Gate` is refused is proven in steps 4 and 5 by the merges that the drill tries itself.
 
 ## Known limits and decisions
-- The drill reads such a pass as "passed, beside an unfinished check", which does not count; a PR that merged in that state is FAILED, because no rule can have held it (D-151).
-- Room: #609 and #615 have 1 line left each. A rebuild that needs more has to cut first: in #609 the rows with denied reads of step 6 can move to #615 only if those move something out as well.
+- Room: #609 has no line left, #615 has 2. A rebuild that needs more has to cut first: in #609 the rows with denied reads of step 6 can move to #615 only if those move something out as well.
 - A refused deletion of `plan/N` is no failure: creating the branches is the proof, and the owner gets the branch by name with its rulesets.
 - A forged merge whose answer was lost shows as FAILED while its workflow is on `main`. Once somebody has removed the file, the next run starts a new forge and judges the rules again (finding R5 of Kimi, declined).
 - A merge of the add PR on a head that the drill tried is FAILED only while Gate has not passed that head; after a pass it can be legitimate, and the step stays "not proven".
