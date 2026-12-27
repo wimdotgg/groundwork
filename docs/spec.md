@@ -1081,7 +1081,7 @@ Configuration lives in `.github/groundwork/config.json` (org, control repo, acco
 Conventions for every module under `scripts/lib/` and `scripts/ci/`:
 
 - ESM, `node:` built-ins only, Node 24+ (`path.posix.matchesGlob` for globs; it may print an experimental warning, which is harmless, and a unit test asserts `**/x` matches a root-level `x`). Types are JSDoc over plain JSON-compatible objects.
-- Library modules never call `process.exit`, never write to stdout or stderr, and read the environment only through an `env` argument. They throw; every thrown error is a `GitHubError`, `ConfigError` or `SettingsError` with a one-line `message`. Content problems (an invalid body, a missing heading) are return values, not throws.
+- Library modules never call `process.exit`, never write to stdout or stderr, and read the environment only through an `env` argument. They throw; every thrown error is a `GitHubError`, `ConfigError` or `SettingsError` with a one-line `message`. Only `gate-folder` ends its caller itself, with one line on stderr and exit 1: it runs before anything that could catch an error is loaded. Content problems (an invalid body, a missing heading) are return values, not throws.
 - Logins are compared only through `trust.sameLogin`. URL path segments built from caller input go through `github.apiPath`, never string concatenation.
 - Internal dependencies (no cycles): `github`, `config`, `markdown` depend on nothing internal; `trust` → `config`; `issue-model` → `github`, `markdown`, `trust`; `settings` → `github`, `config`, `trust` (`resolveActor` for reviewer `owner`); `ci` → `github`, `config`, `trust`. Validators import `ci` plus what their row names.
 
