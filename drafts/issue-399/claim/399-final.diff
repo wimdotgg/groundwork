@@ -27,7 +27,7 @@ index f1811e8..2976ef7 100644
        "prevent_self_review": false,
        "can_admins_bypass": true,
 diff --git a/docs/setup.md b/docs/setup.md
-index 2db0dc2..618c110 100644
+index 2db0dc2..458c989 100644
 --- a/docs/setup.md
 +++ b/docs/setup.md
 @@ -202,7 +202,7 @@ Both files require Gate alone: `Gate` on `main`, `Gate (epic)` on `epic/*`, from
@@ -61,7 +61,7 @@ index 2db0dc2..618c110 100644
 +1. Agent: a PR that adds two things. In `.github/groundwork/settings.json`, the environment `main` as the control repository has it (a project made before this release lacks it, and `kit-update` never writes that file). In `.github/groundwork/config.json`, `checks.required`: the names of the project checks that run on every PR. Gate refuses every PR without that list.
 +2. You: approve that PR. After the merge the agent requests `apply-settings --repo <name>`; approve the run. It creates the environment, so do not skip it: GitHub would create it without protection.
 +3. You: https://github.com/<org>/<name>/settings/environments, `main`. Environment secret `KEEPER_APP_KEY`: the full `<release-app>` `.pem`. Environment variable `KEEPER_APP_CLIENT_ID`: its client ID.
-+4. You: https://github.com/<org>/<name>/settings/variables/actions, new repository variable `GATE_MODE` = `shadow`. Verify with a PR open: Actions, `gate-sweep`, "Run workflow" on `main` ends green.
++4. You: https://github.com/<org>/<name>/settings/variables/actions, new repository variable `GATE_MODE` = `shadow`. Verify: with a PR open that has not changed for 30 minutes and has no result of Gate, Actions, `gate-sweep`, "Run workflow" on `main`. The key is proven when the job `post` of that PR is green: without the key its App token step fails. A green run that skipped every `post` proves nothing.
 +5. You: set `GATE_MODE` to `active`. The old checks still decide. Wait until the check `Gate` of one PR shows `passed`.
 +6. Agent: a PR that takes `.github/groundwork/rulesets/main.json` from the control repository and adds `.github/groundwork/gate-cutover.json` with `{ "schemaVersion": 1, "issue": <number of the Chore> }`. You approve it, then `apply-settings --repo <name>` once more: `main` now requires Gate.
 +7. Close the Chore as completed only after that run. From then on `kit-update.mjs <vX.Y.Z> --allow-deletions` may delete the kit files that a release drops.

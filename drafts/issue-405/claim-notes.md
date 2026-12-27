@@ -1,3 +1,5 @@
+> 2026-12-27: #399 got one corrected line. Its patches are in `issue-399/claim/` now; the `399-rebuilt.diff` named below is `issue-609/patches/1-399.diff`. The patches here are unchanged. The trees below are the older ones, on which the suites ran; the new ones are in `trees.md`.
+
 # #405 at the claim
 
 **No claim is granted.** Wait for `CLAIM 405`. It waits for #400 and #590; the order before it is #399, #594, #404, #598, #601, #590.

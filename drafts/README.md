@@ -13,7 +13,7 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `handover/` | one file per line of work | current |
 | `shared/` | rules, decisions, open points, owner steps | current, except the files its README calls history |
 | `issue-396` | rehearsal of the switch | claimed, running |
-| `issue-399` | Gate in the kit | rebuilt, reviewed |
+| `issue-399` | Gate in the kit | ready for the claim; `trees.md` beside the folders has the trees of all drafts after it |
 | `issue-400` | closes stage 4B | reviewed, with marked gaps |
 | `issue-401` | keeper probes | rewritten; three repaired places not read yet |
 | `issue-594`, `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | rebuilt with #399, reviewed |

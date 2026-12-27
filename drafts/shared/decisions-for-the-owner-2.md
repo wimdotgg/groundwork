@@ -1,10 +1,10 @@
-# Decisions made for you on epic #334 (D-43 to D-149)
+# Decisions made for you on epic #334 (D-43 to D-150)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
 - Nothing here was switched on, no setting was changed, and your login was not used.
-- State on 2026-12-27T00:18Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
+- State on 2026-12-27T00:23Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
 
 ## Worth a second look
 
@@ -162,6 +162,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
   - The repository check has to learn the new lines of our own hourly run (#409). Otherwise it takes that run for one that deploys, and a project could not switch groundwork on when a workflow that a push starts there (to `main` or of a version tag) calls that run, starts it by name, or starts others without naming them.
   - What you will be asked for, always with a list of what goes and where it is proven afterwards: in #397, #434 and #436 an exception for the size and one for deleted tests; in #437 one for two test files; in #438 one for the size; in the last landing #440 both, and your approval.
 - D-118: the tidying of old settings (#423) waited for two tasks it did not need. It went first, and three others followed it.
+- D-150: two tasks start side by side after the rehearsal: Gate for other projects (#399) and your visits for the App (#401). Both use the practice repository, so there is an order in it. The trial run of #399 comes first; only then the setup of #401 is merged there and your visit 2 begins. You may do visit 1 earlier. The trial run needs nothing from you.
 - D-121: the drill of #392 worked. Gate judged a Dependabot pull request there as an ordinary one, and rightly: a label is missing in the practice repository, and an agent adds it. Before the landing (#426) the finished work goes through GitHub's security scan once in the practice repository, so that nothing new shows up at your approval.
 - D-110: the hourly sweep does not merge the parts of an epic, because closing a part needs a step the App cannot do. The visit for #401 answers three more questions: whether the App needs the right to change workflow files, what GitHub writes when a merge has no text, and whether your approval survives an update by the App. A fourth is answered by GitHub's documentation: the setting that asks for an extra approval does nothing while a rule requires no approval, as ours do. If the App needs that right, giving it is your choice at the switch-on (#389).
 - D-111: in the visit for #401 and #420 you import the rules as files instead of editing them on the page. The pull request that looks like a dependency update is written by our agent App, so Dependabot's own stays untouched. The environment, the key and the permissions stay in place until #408, with a list for taking them back. The practice epics stay open, because only you close an epic.
@@ -187,4 +188,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-150.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-151.

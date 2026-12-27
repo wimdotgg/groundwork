@@ -3,7 +3,7 @@
 State 2026-12-26T21:42Z: both written, reviewed and tested, no claim. **Start with `handover.md`, then `claim-notes.md`.** #609 comes after #399, #409 and #605; #615 after #609.
 
 - **At the claim of #615** add the sentence of its AC4 (`claim-notes.md`, "Read again after the merges"): no lane of the sweep before the drill has said "passed" (D-148). `answer-615.md` has the reasons.
-- **The base is a new one** since 2026-12-27: `base.md`. Both drafts apply on it unchanged. `patches/3-409.diff` is replaced by the two patches in `../issue-409/`.
+- **The base is a new one** since 2026-12-27: `../trees.md`. Both drafts apply on it unchanged. `patches/3-409.diff` is replaced by the two patches in `../issue-409/`.
 
 | File | For |
 |---|---|

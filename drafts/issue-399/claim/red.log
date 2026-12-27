@@ -1,0 +1,665 @@
+✖ settings.json declares the keeper environment for main only, and GATE_MODE neither there nor as drift (41.2697ms)
+✔ plan lists each head of a PR to main or an Epic once, names what it skips, and fails on an unreadable base (59.2138ms)
+✔ a flood of fork PRs is cut at the 256 heads of one matrix, never pushes out a branch of this repository, and is named (8.2736ms)
+✔ a good PR to main and a good child of an Epic pass, in active mode under the name of their base (218.0467ms)
+✔ a closed PR and a head that moved before or after the judgement get no write (128.3441ms)
+✔ a whole shadow sweep writes only neutral shadow checks and the one keeper comment (173.0831ms)
+✔ a head without a result gets one failing keeper check that names what is missing, never a pass (52.1271ms)
+✔ each cause of a missing result has its own next step, and a judgement that can still come is left alone (249.4411ms)
+✔ a result under the name of the other mode shows that signal and judge work, so the PR is judged (136.0432ms)
+✔ every sweep judges again and writes only a verdict that differs from the posted one (416.9122ms)
+✔ a missing refusal follows its cause and is never judged away, whatever changes on the PR or in the mode (61.8015ms)
+✔ an unset mode ends every command before any read, and an unknown mode or command is refused (582.6893ms)
+✔ the sweep starts hourly or by hand, on the default branch with a mode set, and shares the group of a judged event (1.3944ms)
+✔ only post can use the keeper key: the caller passes that one secret by name (0.4647ms)
+✔ judge and post are those of gate.yml apart from the listed replacements, and no expression stands in a run (0.676ms)
+✔ applies only the protected-labels event policy (92.1679ms)
+✔ denied or ambiguous event policy reads stop before every write (169.8337ms)
+✔ an empty event policy list sends no policy request and reports endpoints only (22.7688ms)
+✔ exports the admin op contract (0.3887ms)
+✔ validateArgs accepts an empty object and rejects unknown keys and non-objects (0.4605ms)
+✔ control repo: full apply in spec order with rulesets last and controlRepository sent (117.8731ms)
+✔ control repo: every step is logged once, in order, before its calls (24.4697ms)
+✖ project repo: no controlRepository fields and project environments only (136.5944ms)
+✔ variables: asserted only while the signal holds, otherwise left alone (98.0576ms)
+✔ variables: deploy none keeps deployReady variables alone even when CodeQL is configured (54.8433ms)
+✔ labels: missing created, differing updated, matching kept, defaults deleted (51.5936ms)
+✔ rulesets: updated by id when present, created otherwise, placeholders resolved (41.8396ms)
+✔ rulesets: code_scanning is stripped before pass 2 and kept after it (42.4503ms)
+✔ a second run against matching live state creates and deletes nothing (22.2427ms)
+✔ deployment refs: missing refs are added, then extras deleted by id (20.99ms)
+✔ the first failed call stops the run and the error names the step (33.0583ms)
+✔ a missing release value throws before any step runs (6.9859ms)
+✔ gh gets argument arrays, the value on stdin and the installation token only (11.9184ms)
+✔ a failing gh call throws a GitHubError with its first stderr line (31.9166ms)
+✔ recordCall gets one row per gh write, with the exit status and no value (16.2925ms)
+✔ recordCall gets a null-status row when the gh spawn itself fails, then rethrows (15.6865ms)
+✔ no log line or summary holds a secret value (65.5522ms)
+✔ unknown security and actions keys fail before a call is made for that step (10.7688ms)
+✔ a missing target repository is rejected before any call (12.235ms)
+✔ security: a false switch sends DELETE and a true switch sends PUT (14.192ms)
+✔ rulesets: undeclared repository rulesets are deleted, organization rulesets and a second run are left alone (19.0706ms)
+✔ rulesets: an unreadable pass-2 signal with code_scanning desired throws before any ruleset write (29.984ms)
+✔ rulesets: after pass 2 a desired main without code_scanning throws before any ruleset write (18.2533ms)
+✔ rulesets: the pass-2 gate runs after reading signals and before step 1, with no write of any kind (11.6719ms)
+✔ rulesets: no desired main ruleset throws whatever the signals say (19.9144ms)
+✔ rulesets: an unreadable main ruleset with a desired main lacking code_scanning throws before any write (11.1208ms)
+✔ rulesets: a live name differing from a desired name only by case throws before any ruleset write (12.2105ms)
+✔ rulesets: a live summary without source_type is kept, not deleted (11.1656ms)
+✔ #564 AC1-AC2: a control apply writes the old checks until Gate has passed a pull request, then the files, after a way back too (83.9537ms)
+✔ #564: the way back creates missing branch rulesets without a deferred rule, and refuses when no file requires Gate (45.8796ms)
+✔ #564 AC3: a keeper with another App ID stops the run before any ruleset write (38.902ms)
+✔ applySections: the labels group makes only its own calls (40.0476ms)
+✖ applySections: the settings group makes only its own calls (37.5502ms)
+✔ applySections: the variables group makes only its own calls (31.825ms)
+✔ applySections: the rulesets group makes only its own calls (29.3402ms)
+✔ applySections: groups run in the step order of run, whatever order they are named in (28.191ms)
+✔ applySections: every group together makes the calls of run (68.6942ms)
+✔ applySections: unknown or empty groups throw before any call (8.4332ms)
+✔ applySections: the pass 2 gate guards only a rulesets run (18.1281ms)
+✔ applySections: a settings run needs the release values, a labels run does not (9.4317ms)
+✔ AC1 run updates kit files, keeps project files and merges config.json by key (1802.2848ms)
+✔ #423 AC2: an update drops untouched legacy limits and keeps a changed one, which still loads (942.8302ms)
+✔ run on the tag in kit-version.txt changes nothing and reads no release (763.6753ms)
+✔ AC2 run refuses a malformed tag before any write (663.2568ms)
+✔ AC2 run refuses a tag that does not exist in the control repository before any write (730.3572ms)
+✔ AC2 run refuses a dirty working tree before any write (693.8687ms)
+✔ run refuses a tag lower than kit-version.txt and a branch other than issue/N (1255.4849ms)
+✔ AC3 main --json prints one object with ok on failure and on success (676.8534ms)
+✔ mergeConfig takes theirs for unchanged keys, keeps ours for changed or deleted keys and adds new keys (0.3811ms)
+✔ mergeConfig keeps a project change to an array and a project deletion (0.2167ms)
+✖ KIT_PATHS match the kit and never the project, stub or deploy paths (0.9239ms)
+✔ #366 run delivers the epic ruleset and preserves project-owned settings files (830.4066ms)
+✔ #578 AC1 run holds back an epic ruleset that requires Gate when the project has no main ruleset file (808.9141ms)
+✔ #578 AC1 run holds back an epic ruleset that requires Gate when the project has an unreadable main ruleset (844.2442ms)
+✔ #578 AC1 run holds back an epic ruleset that requires Gate when the project has a main ruleset of another shape (805.6538ms)
+✔ #578 AC1 run holds back an epic ruleset that requires Gate when the project requires the old checks and has an epic ruleset (809.967ms)
+✔ #578 AC1 a project that keeps its own epic ruleset is not told that a later update writes it (801.7334ms)
+✔ #578 AC1 run writes the epic ruleset when the project requires Gate on main (814.2075ms)
+✔ #578 AC1 run writes the epic ruleset when the incoming file does not require Gate (823.2044ms)
+✔ #290 AC1 run writes the worker skill and no path under the control-only groundwork-setup skill (814.6938ms)
+✔ #290 isKitPath is false for the control-only groundwork-setup skill (0.216ms)
+✔ #290 run removes a groundwork-setup copy a project already holds, whether or not the tags carry it (1141.0418ms)
+✔ mergeConfig recurses into an object key that both sides added (0.2685ms)
+✔ R1 a failed commit restores the tree so the run can be repeated (1056.4998ms)
+✔ R1 a rerun after a failed push pushes the local commit (919.1451ms)
+✔ R4 symlink entries are dropped and a path that leaves the project is refused (1460.4803ms)
+✔ R8 untracked files are seen when status.showUntrackedFiles is no and survive the refusal (677.2767ms)
+✔ R9 the equal-tag path succeeds and pushes when the remote-tracking ref is missing (747.0406ms)
+✔ R10 a failed restore keeps the original failure in the message (820.2519ms)
+✔ AC1 rewritePins moves the reusable-workflow pins and leaves other uses lines unchanged (0.6538ms)
+✔ AC1 AC3 run rewrites the pins in the project workflows to the tag in kit-version.txt (938.6793ms)
+✔ AC2 an annotated tag resolves to its commit, not the tag object (893.9651ms)
+✔ a plan path the project gitignores is still committed (878.936ms)
+✔ a failed commit removes an ignored file the plan created and keeps other ignored files (832.9943ms)
+✔ rewritePins keeps the quotes around a quoted pin (0.3746ms)
+✔ R6 run leaves a project workflow that calls its own local reusable workflow unchanged (897.4507ms)
+✔ R1 run copies the new tag ci.yml with its local reusable-workflow references pinned (910.0033ms)
+✔ AC6 run copies deploy.yml into a project that has none (977.6197ms)
+✔ AC6 run leaves an existing deploy.yml untouched (877.1457ms)
+✔ SS-7 removes an ignored excluded file without staging its absent path (1148.1166ms)
+✔ a failed write puts an untracked kit file back byte for byte (842.3244ms)
+✔ a failed add puts an untracked kit file back byte for byte (953.1594ms)
+✔ a failed commit puts an untracked kit file back byte for byte (1082.493ms)
+✔ a failed publish after its commit landed puts an untracked kit file back byte for byte (1132.1322ms)
+✔ an ignored excluded file is kept when git add fails (993.4138ms)
+✔ a bracket in a kit path never names an ignored project file when the run succeeds (979.5904ms)
+✔ a bracket in a kit path never names an ignored project file when the run fails (888.639ms)
+✔ a file that cannot be put back is reported with the original failure (934.9769ms)
+✔ rollback never deletes a file or directory that turned up at a planned new path (1532.4952ms)
+✔ every conflict is listed in one refusal and nothing changes (788.9576ms)
+✔ a directory in place of config.json or kit-version.txt is refused like any other conflict (1128.597ms)
+✔ a directory at an excluded path is left in place with a notice (864.5969ms)
+✔ nothing is written or removed through a directory link that leaves the project (946.9328ms)
+✔ a CRLF checkout of an unchanged file is updated, not skipped (820.1719ms)
+✔ an ignored ci.yml as the old kit pinned it is updated, not refused (815.8276ms)
+✔ a CRLF checkout is unchanged and only real edits get a notice, ci.yml edits: 0 (841.1795ms)
+✔ a CRLF checkout is unchanged and only real edits get a notice, ci.yml edits: 1 (849.2606ms)
+✔ a project never gains the control repo config keys and is told they were left out (877.4673ms)
+✔ #412: a kit update leaves out every key the config loader lists as groundwork-only (864.5138ms)
+✔ mergeProjectConfig never changes or removes a project value of the control repo keys (0.4701ms)
+✔ main prints a failure without the credentials in its URLs (697.2559ms)
+✔ main reports a kit file it could not delete as a notice, flags: 0 (1287.1181ms)
+✔ main reports a kit file it could not delete as a notice, flags: 1 (1246.1858ms)
+✔ an untracked kit file changed during the commit is left in place, and a vanished one is not reported (918.423ms)
+✔ KIT_PATHS ships the updater with its test (0.3645ms)
+✔ #403: KIT_PATHS ships every file that gw and its test load (22.8987ms)
+✔ #551 AC1 AC2 files on the default branch list stay as they are, whatever the branch says (1052.4739ms)
+✔ #551 AC1 a kept .github/workflows/ci.yml keeps the text of the project (922.1325ms)
+✔ #551 AC1 a kept .github/workflows/pr-metadata.yml keeps the text of the project (891.716ms)
+✔ #551 AC3 a list that cannot be read or used refuses before any write (1712.687ms)
+✔ #551 AC3 a 404 for the list refuses while the branch holds one or the repository cannot be read (1275.2621ms)
+✔ #551 AC2 main refuses to read the list of the repository of another directory (634.146ms)
+✔ #551 AC4 auditPlan and commitPlan put a plan without tag trees into a clone, or put the clone back (1085.5549ms)
+✖ #399 AC5 a kit deletion is refused before any write without the flag (916.0363ms)
+✖ #399 AC5 a kit deletion is refused before any write without a record (974.9255ms)
+✖ #399 AC5 a kit deletion is refused before any write with a record that names no issue (971.431ms)
+✖ #399 AC5 a kit deletion is refused before any write with an open Chore (924.0109ms)
+✖ #399 AC5 a kit deletion is refused before any write with a Chore closed as not planned (842.5669ms)
+✖ #399 AC5 a kit deletion is refused before any write with a pull request in place of the Chore (838.9817ms)
+✖ #399 AC5 a kit deletion is refused before any write with a finished Feature in place of the Chore (842.4311ms)
+✖ #399 AC5 a kit deletion is refused before any write with an issue without a type (822.6105ms)
+✖ #399 AC5 AC6 after the cutover only the files the kit dropped go, each with a line, and a rerun changes nothing (829.8836ms)
+✖ #399 AC5 an update without a kit deletion needs neither the flag nor a record (1712.1007ms)
+✖ #399 AC4 an update brings the Gate workflows unchanged but for pins, and says where the owner switches Gate on (862.6269ms)
+✔ #399 AC8 the new updater ships every module that a shipped script or test imports (97.9249ms)
+✖ #399 AC8 after an update with the updater of v0.11.1 each script that needs Gate stops with one line (1178.2256ms)
+✖ #399 an update names the CODEOWNERS lines that are new in the kit and leaves the file alone (853.8185ms)
+✔ loadDesiredState loads the real repository files (64.2014ms)
+✔ loadDesiredState accepts a minimal valid tree (42.4285ms)
+✔ loadDesiredState rejects an unknown top-level key (78.5763ms)
+✔ loadDesiredState rejects an unknown assertWhen (74.1339ms)
+✔ loadDesiredState rejects a ruleset with an id (46.2573ms)
+✔ loadDesiredState rejects a ruleset name that differs from its file (45.183ms)
+✔ loadDesiredState rejects duplicate labels case-insensitively (33.5127ms)
+✔ loadDesiredState rejects a placeholder outside bypass actor ids (25.0117ms)
+✔ loadDesiredState rejects a missing settings file (8.6326ms)
+✔ loadDesiredState refuses any broadened protected-labels event policy (113.6587ms)
+✔ resolvePlaceholders resolves an app id through the fixture client and copies (16.0446ms)
+✔ resolvePlaceholders throws SettingsError for an unknown key and a failed lookup (0.9791ms)
+✔ repoKind compares the control repo name case-insensitively (0.1678ms)
+✔ appliesToKind selects environments by repo kind (0.138ms)
+✔ assertionState: kitInstalled holds, defers or is unreadable by signal (0.4178ms)
+✔ assertionState: deployReady follows deploy mode and the pass 2 signals (0.2175ms)
+✔ assertionState throws on an unknown assertWhen (0.616ms)
+✔ compareStates: event policies match by content and fail closed on drift or ambiguous identity (7.9936ms)
+✔ compareStates: everything matching yields only match rows, tolerant of OrganizationAdmin null id (1.8431ms)
+✔ compareStates: Integration bypass with a different id is differ (0.5241ms)
+✔ compareStates: OrganizationAdmin bypass mode mismatch is differ (0.4133ms)
+✔ compareStates: variables are deferred when their signal does not hold (0.3757ms)
+✔ compareStates: variables are compared while their signal holds (0.4162ms)
+✔ compareStates: deployReady is deferred when deploy is none (0.4663ms)
+✔ compareStates: code_scanning rule and default setup are deferred before pass 2 (0.5098ms)
+✔ compareStates: after pass 2 an unconfigured default setup and a missing rule fail closed (0.4196ms)
+✔ compareStates: DEPLOY_ENABLED unset after pass 2 is missing, not deferred (0.4284ms)
+✔ compareStates: a null signal makes the dependent rows unreadable (0.3646ms)
+✔ compareStates: an unreadable section yields unreadable rows (0.4689ms)
+✔ compareStates: environment reviewer logins compare case-insensitively (0.4ms)
+✔ compareStates: can_admins_bypass mismatch is differ and missing secrets are missing (0.2807ms)
+✔ compareStates: environments and controlRepository are selected by repo kind (0.4638ms)
+✔ compareStates: repository, team and label mismatches (0.4277ms)
+✔ compareStates: a missing ruleset, an extra live ruleset and an extra rule type (0.4785ms)
+✔ compareStates: an unresolved placeholder never matches a live actor id (0.3618ms)
+✔ compareStates: a live ruleset without a bypass_actors array is unreadable, never a match (0.388ms)
+✔ compareStates: weaker live rule parameters, dropped checks and extra bypass actors are differ (0.4543ms)
+✔ compareStates: a live rule with extra keys still matches (0.3407ms)
+✔ compareStates: extra team reviewer and extra user reviewer are differ (0.4791ms)
+✔ compareStates: prevent_self_review defaults to false when the live value is absent (0.2989ms)
+✔ compareStates: kitInstalled that is not a boolean makes GROUNDWORK_READY unreadable (0.2892ms)
+✔ compareStates: a weaker live code_scanning rule is differ even before pass 2 (0.3335ms)
+✔ compareStates: deferred variable rows carry the live value (0.3109ms)
+✔ compareStates: security keys that only share the default-setup prefix are not deferred (1.0946ms)
+✔ compareStates: a non-array live array section is unreadable (0.43ms)
+✔ loadDesiredState rejects a missing rulesets directory (33.3984ms)
+✔ loadDesiredState rejects an invalid environment repos value (24.1257ms)
+✔ loadDesiredState rejects a non-boolean can_admins_bypass (18.619ms)
+✔ loadDesiredState rejects a label without a string color (13.8574ms)
+✔ loadDesiredState rejects bypass_actors that is not an array of objects (23.5748ms)
+✔ loadDesiredState rejects a teamAccess that is not an array (61.6991ms)
+✔ loadDesiredState rejects a null teamAccess entry (29.9362ms)
+✔ loadDesiredState rejects a null ruleset rule (42.6324ms)
+✔ loadDesiredState rejects environment reviewers that are not an array of strings (55.1599ms)
+✔ loadDesiredState rejects environment deployment_refs holding a null (56.9161ms)
+✔ loadDesiredState rejects a string actor_id that is not a placeholder (25.7717ms)
+✔ readLiveState: every section is readable and has the documented shape (38.4759ms)
+✔ readLiveState output feeds compareStates unchanged and matches the real desired state (54.8541ms)
+✔ readLiveState: desired state without eventPolicies yields only match rows (35.4302ms)
+✔ #366 AC5: GitHub read-back exposes only the enabled undeclared parameter and unreadable bypass actors (1.636ms)
+✔ #366 AC5: an undeclared zero is extra while empty and off parameters stay silent (0.8477ms)
+✔ #366 AC5: merge-method, strictness and repository drift stay visible beside the read-back row (0.6245ms)
+✔ #366 AC5: denied ruleset reads are unreadable (0.3236ms)
+✔ #366 AC5: the complete owner-decision sentence reaches settings-plan (1.7966ms)
+✔ readLiveState: 403 on repository makes only that section unreadable (33.2754ms)
+✔ readLiveState: 404 on repository makes only that section unreadable (15.437ms)
+✔ readLiveState: 500 on repository throws (13.6004ms)
+✔ readLiveState: 403 on teamAccess makes only that section unreadable (16.3613ms)
+✔ readLiveState: 404 on teamAccess makes only that section unreadable (13.8017ms)
+✔ readLiveState: 500 on teamAccess throws (11.9472ms)
+✔ readLiveState: 403 on security makes only that section unreadable (15.2088ms)
+✔ readLiveState: 404 on security makes only that section unreadable (16.6971ms)
+✔ readLiveState: 500 on security throws (11.7993ms)
+✔ readLiveState: 403 on actions makes only that section unreadable (12.806ms)
+✔ readLiveState: 404 on actions makes only that section unreadable (11.3193ms)
+✔ readLiveState: 500 on actions throws (10.2549ms)
+✔ readLiveState: 403 on variables makes only that section unreadable (10.6479ms)
+✔ readLiveState: 404 on variables makes only that section unreadable (16.0913ms)
+✔ readLiveState: 500 on variables throws (11.6602ms)
+✔ readLiveState: 403 on environments makes only that section unreadable (14.2059ms)
+✔ readLiveState: 404 on environments makes only that section unreadable (14.435ms)
+✔ readLiveState: 500 on environments throws (15.3324ms)
+✔ readLiveState: 403 on labels makes only that section unreadable (12.022ms)
+✔ readLiveState: 404 on labels makes only that section unreadable (10.8482ms)
+✔ readLiveState: 500 on labels throws (11.6168ms)
+✔ readLiveState: 403 on rulesets makes only that section unreadable (10.6864ms)
+✔ readLiveState: 404 on rulesets makes only that section unreadable (10.1548ms)
+✔ readLiveState: 500 on rulesets throws (10.5093ms)
+✔ readLiveState: denied policy lists and details leave Actions readable but policy rows unreadable (49.4556ms)
+✔ readLiveState: no eventPolicies option means no policy request (8.8473ms)
+✔ readLiveState: vulnerability-alerts 404 is disabled, 204 is enabled (19.629ms)
+✔ readLiveState: vulnerability-alerts 403 and 500 are not treated as disabled (18.3057ms)
+✔ readLiveState: automated_security_fixes is false when disabled or paused (22.0598ms)
+✔ readLiveState: lists rulesets with includes_parents=false then reads each by id (12.0237ms)
+✔ readLiveState: only the requested sections are read, and an unknown one is a SettingsError (9.6639ms)
+✔ readLiveState: team and user reviewers are encoded, and no required_reviewers rule means no self-review prevention (11.9427ms)
+✔ readLiveState: environment names are encoded in request paths (0.929ms)
+✔ readLiveState: paginates labels across pages (11.4687ms)
+✔ readSignals: a project with the kit file and everything configured (1.1132ms)
+✔ readSignals: kitInstalled is true for the control repo without any request, false for a project 404 (0.6096ms)
+✔ readSignals: kit-version errors other than 404 throw (0.3583ms)
+✔ readSignals: pass2Ran is read from the ruleset named main only (0.4533ms)
+✔ readSignals: codeScanningConfigured is false for any state other than configured (0.3429ms)
+✔ readSignals: 403 makes the code scanning and ruleset signals null (0.6694ms)
+✔ readSignals: other errors throw (0.4475ms)
+✔ readSignals: 404 gives null for default-setup, the ruleset list and rulesets/{id} (0.7228ms)
+✔ readSignals: a tag ruleset named main does not count for pass2Ran (0.2886ms)
+✔ readLiveState: an absent can_admins_bypass is not read as false and differs from desired false (23.4839ms)
+✔ readLiveState: branch policies are read only for custom_branch_policies environments (15.8315ms)
+✔ readLiveState: environmentNames limits sub-requests and lists other environments by name only (9.4453ms)
+✔ readLiveState: automated-security-fixes 404 is disabled, not unreadable (50.8579ms)
+✔ readLiveState: 403 and 404 on default-setup leave the rest of security readable with an empty setup (61.2677ms)
+✔ readSignals output feeds compareStates: null signals make dependent rows unreadable (17.4549ms)
+✔ #421 AC1 rulesetNameLiteral escapes a ASCII name (0.3427ms)
+✔ #421 AC1 rulesetNameLiteral escapes a quote and backslash name (0.1905ms)
+✔ #421 AC1 rulesetNameLiteral escapes a non-ASCII and astral name (0.2112ms)
+✔ #421 AC1 rulesetNameLiteral escapes a backtick name (0.0975ms)
+✔ #421 AC1 rulesetNameLiteral escapes a angle brackets and pipe name (0.0711ms)
+✔ #421 AC1 rulesetNameLiteral escapes a long name (0.0495ms)
+✔ #421 AC3 the real settings load with and without teamAccess matches the raw JSON files (70.3654ms)
+✔ #423 AC3: the control repo settings have no teamAccess key (1.2759ms)
+✔ #423 AC3: a non-empty legacy teamAccess loads unchanged (9.6972ms)
+✔ #421 AC3 an empty and an absent teamAccess compare identically against a live team (1.2107ms)
+✔ #421 AC3 a non-empty teamAccess reports match, differ and missing (0.7789ms)
+✔ #421 AC3 loadDesiredState rejects teamAccess as null (17.3442ms)
+✔ #421 AC3 loadDesiredState rejects teamAccess as a string (7.9543ms)
+✔ #421 AC3 loadDesiredState rejects teamAccess as a list of names (8.3137ms)
+✔ #421 AC3 loadDesiredState rejects teamAccess as a nested list (8.5332ms)
+✔ #421 AC3 an extra-approval pull_request parameter loads unchanged and is compared (11.81ms)
+✔ C3 reports writable required_reviewers drift (1.1771ms)
+✔ C3 ignores read-only keys only at the top level of a rule (1.7862ms)
+✔ C3 still matches the empty and off values GitHub reads back (0.3765ms)
+✔ C3 reports an unknown writable value at any depth as differ (1.3926ms)
+✔ C6 reports redacted security_and_analysis as unreadable (1.8209ms)
+✔ C6 separates present secret-scanning values from hidden and absent ones (1.3228ms)
+✔ C6 names the missing permission in the rendered settings-plan row (0.9ms)
+✔ C6 shows the raw blocking value for other hidden parents (0.5434ms)
+✔ C6 keeps a deferred or undecidable default setup under a hidden parent (0.64ms)
+✖ #399: the keeper values of environment main are due once GATE_MODE is set (2.2423ms)
+ℹ tests 286
+ℹ suites 0
+ℹ pass 268
+ℹ fail 18
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 72885.6487
+
+✖ failing tests:
+
+test at scripts\gate\sweep.test.mjs:80:1
+✖ settings.json declares the keeper environment for main only, and GATE_MODE neither there nor as drift (41.2697ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+  
+    {
+      can_admins_bypass: true,
+      deployment_refs: [
+        {
+          name: 'main',
+  ...
+      prevent_self_review: false,
+  +   repos: 'control',
+  -   repos: 'all',
+      reviewers: [],
+      secrets: [
+        'KEEPER_APP_KEY'
+      ],
+      variables: [
+  
+      at TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/gate/sweep.test.mjs:84:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { repos: 'control', reviewers: [], prevent_self_review: false, can_admins_bypass: true, deployment_refs: [ [Object] ], secrets: [ 'KEEPER_APP_KEY' ], variables: [ 'KEEPER_APP_CLIENT_ID' ] },
+    expected: { repos: 'all', reviewers: [], prevent_self_review: false, can_admins_bypass: true, deployment_refs: [ [Object] ], secrets: [ 'KEEPER_APP_KEY' ], variables: [ 'KEEPER_APP_CLIENT_ID' ] },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\groundwork\apply-settings.test.mjs:270:1
+✖ project repo: no controlRepository fields and project environments only (136.5944ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+  
+    [
+      'PATCH /repos/wimdotgg/widget',
+      'PUT /repos/wimdotgg/widget/private-vulnerability-reporting',
+      'PUT /repos/wimdotgg/widget/vulnerability-alerts',
+      'PUT /repos/wimdotgg/widget/automated-security-fixes',
+  ...
+      'POST /repos/wimdotgg/widget/environments/production/deployment-branch-policies',
+  -   'PUT /repos/wimdotgg/widget/environments/main',
+  -   'POST /repos/wimdotgg/widget/environments/main/deployment-branch-policies',
+      'gh secret set RELEASE_APP_KEY --env release --repo wimdotgg/widget',
+      'gh variable set RELEASE_APP_CLIENT_ID --env release --repo wimdotgg/widget',
+      'POST /repos/wimdotgg/widget/labels',
+      'POST /repos/wimdotgg/widget/rulesets',
+      'POST /repos/wimdotgg/widget/rulesets',
+  
+      at TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/groundwork/apply-settings.test.mjs:299:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'PATCH /repos/wimdotgg/widget', 'PUT /repos/wimdotgg/widget/private-vulnerability-reporting', 'PUT /repos/wimdotgg/widget/vulnerability-alerts', 'PUT /repos/wimdotgg/widget/automated-security-fixes', 'PUT /repos/wimdotgg/widget/actions/permissions', 'PUT /repos/wimdotgg/widget/actions/permissions/workflow', 'PUT /repos/wimdotgg/widget/actions/permissions/fork-pr-contributor-approval', 'POST /repos/wimdotgg/widget/actions/variables', 'PUT /repos/wimdotgg/widget/environments/release', 'POST /repos/wimdotgg/widget/environments/release/deployment-branch-policies', 'PUT /repos/wimdotgg/widget/environments/production', 'POST /repos/wimdotgg/widget/environments/production/deployment-branch-policies', 'gh secret set RELEASE_APP_KEY --env release --repo wimdotgg/widget', 'gh variable set RELEASE_APP_CLIENT_ID --env release --repo wimdotgg/widget', 'POST /repos/wimdotgg/widget/labels', 'POST /repos/wimdotgg/widget/rulesets', 'POST /repos/wimdotgg/widget/rulesets', 'POST /repos/wimdotgg/widget/rulesets', 'POST /repos/wimdotgg/widget/rulesets', 'POST /repos/wimdotgg/widget/rulesets' ],
+    expected: [ 'PATCH /repos/wimdotgg/widget', 'PUT /repos/wimdotgg/widget/private-vulnerability-reporting', 'PUT /repos/wimdotgg/widget/vulnerability-alerts', 'PUT /repos/wimdotgg/widget/automated-security-fixes', 'PUT /repos/wimdotgg/widget/actions/permissions', 'PUT /repos/wimdotgg/widget/actions/permissions/workflow', 'PUT /repos/wimdotgg/widget/actions/permissions/fork-pr-contributor-approval', 'POST /repos/wimdotgg/widget/actions/variables', 'PUT /repos/wimdotgg/widget/environments/release', 'POST /repos/wimdotgg/widget/environments/release/deployment-branch-policies', 'PUT /repos/wimdotgg/widget/environments/production', 'POST /repos/wimdotgg/widget/environments/production/deployment-branch-policies', 'PUT /repos/wimdotgg/widget/environments/main', 'POST /repos/wimdotgg/widget/environments/main/deployment-branch-policies', 'gh secret set RELEASE_APP_KEY --env release --repo wimdotgg/widget', 'gh variable set RELEASE_APP_CLIENT_ID --env release --repo wimdotgg/widget', 'POST /repos/wimdotgg/widget/labels', 'POST /repos/wimdotgg/widget/rulesets', 'POST /repos/wimdotgg/widget/rulesets', 'POST /repos/wimdotgg/widget/rulesets', 'POST /repos/wimdotgg/widget/rulesets', 'POST /repos/wimdotgg/widget/rulesets' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\groundwork\apply-settings.test.mjs:785:3
+✖ applySections: the settings group makes only its own calls (37.5502ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+  
+    [
+      'PATCH /repos/wimdotgg/widget',
+      'PUT /repos/wimdotgg/widget/private-vulnerability-reporting',
+      'PUT /repos/wimdotgg/widget/vulnerability-alerts',
+      'PUT /repos/wimdotgg/widget/automated-security-fixes',
+  ...
+      'POST /repos/wimdotgg/widget/environments/production/deployment-branch-policies',
+  -   'PUT /repos/wimdotgg/widget/environments/main',
+  -   'POST /repos/wimdotgg/widget/environments/main/deployment-branch-policies',
+      'gh secret set RELEASE_APP_KEY --env release --repo wimdotgg/widget',
+      'gh variable set RELEASE_APP_CLIENT_ID --env release --repo wimdotgg/widget'
+    ]
+  
+      at TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/groundwork/apply-settings.test.mjs:787:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'PATCH /repos/wimdotgg/widget', 'PUT /repos/wimdotgg/widget/private-vulnerability-reporting', 'PUT /repos/wimdotgg/widget/vulnerability-alerts', 'PUT /repos/wimdotgg/widget/automated-security-fixes', 'PUT /repos/wimdotgg/widget/actions/permissions', 'PUT /repos/wimdotgg/widget/actions/permissions/workflow', 'PUT /repos/wimdotgg/widget/actions/permissions/fork-pr-contributor-approval', 'PUT /repos/wimdotgg/widget/environments/release', 'POST /repos/wimdotgg/widget/environments/release/deployment-branch-policies', 'PUT /repos/wimdotgg/widget/environments/production', 'POST /repos/wimdotgg/widget/environments/production/deployment-branch-policies', 'gh secret set RELEASE_APP_KEY --env release --repo wimdotgg/widget', 'gh variable set RELEASE_APP_CLIENT_ID --env release --repo wimdotgg/widget' ],
+    expected: [ 'PATCH /repos/wimdotgg/widget', 'PUT /repos/wimdotgg/widget/private-vulnerability-reporting', 'PUT /repos/wimdotgg/widget/vulnerability-alerts', 'PUT /repos/wimdotgg/widget/automated-security-fixes', 'PUT /repos/wimdotgg/widget/actions/permissions', 'PUT /repos/wimdotgg/widget/actions/permissions/workflow', 'PUT /repos/wimdotgg/widget/actions/permissions/fork-pr-contributor-approval', 'PUT /repos/wimdotgg/widget/environments/release', 'POST /repos/wimdotgg/widget/environments/release/deployment-branch-policies', 'PUT /repos/wimdotgg/widget/environments/production', 'POST /repos/wimdotgg/widget/environments/production/deployment-branch-policies', 'PUT /repos/wimdotgg/widget/environments/main', 'POST /repos/wimdotgg/widget/environments/main/deployment-branch-policies', 'gh secret set RELEASE_APP_KEY --env release --repo wimdotgg/widget', 'gh variable set RELEASE_APP_CLIENT_ID --env release --repo wimdotgg/widget' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\kit-update.test.mjs:317:1
+✖ KIT_PATHS match the kit and never the project, stub or deploy paths (0.9239ms)
+  AssertionError [ERR_ASSERTION]: .github/workflows/gate.yml
+      at TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:327:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts\kit-update.test.mjs:1142:3
+✖ #399 AC5 a kit deletion is refused before any write without the flag (916.0363ms)
+  AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type undefined (undefined)
+      at <worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1151:14
+      at async withProject (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:109:5)
+      at async TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1147:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /--allow-deletions was not given/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\kit-update.test.mjs:1142:3
+✖ #399 AC5 a kit deletion is refused before any write without a record (974.9255ms)
+  AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type undefined (undefined)
+      at <worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1151:14
+      at async withProject (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:109:5)
+      at async TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1147:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /gate-cutover\.json is not on the default branch/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\kit-update.test.mjs:1142:3
+✖ #399 AC5 a kit deletion is refused before any write with a record that names no issue (971.431ms)
+  AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type undefined (undefined)
+      at <worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1151:14
+      at async withProject (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:109:5)
+      at async TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1147:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /gate-cutover\.json on the default branch cannot be used/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\kit-update.test.mjs:1142:3
+✖ #399 AC5 a kit deletion is refused before any write with an open Chore (924.0109ms)
+  AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type undefined (undefined)
+      at <worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1151:14
+      at async withProject (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:109:5)
+      at async TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1147:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /#12 is not closed as completed/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\kit-update.test.mjs:1142:3
+✖ #399 AC5 a kit deletion is refused before any write with a Chore closed as not planned (842.5669ms)
+  AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type undefined (undefined)
+      at <worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1151:14
+      at async withProject (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:109:5)
+      at async TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1147:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /#12 is not closed as completed/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\kit-update.test.mjs:1142:3
+✖ #399 AC5 a kit deletion is refused before any write with a pull request in place of the Chore (838.9817ms)
+  AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type undefined (undefined)
+      at <worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1151:14
+      at async withProject (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:109:5)
+      at async TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1147:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /#12 is not closed as completed/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\kit-update.test.mjs:1142:3
+✖ #399 AC5 a kit deletion is refused before any write with a finished Feature in place of the Chore (842.4311ms)
+  AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type undefined (undefined)
+      at <worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1151:14
+      at async withProject (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:109:5)
+      at async TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1147:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /#12 in .*gate-cutover\.json is not a Chore/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\kit-update.test.mjs:1142:3
+✖ #399 AC5 a kit deletion is refused before any write with an issue without a type (822.6105ms)
+  AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type undefined (undefined)
+      at <worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1151:14
+      at async withProject (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:109:5)
+      at async TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1147:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /#12 in .*gate-cutover\.json is not a Chore/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\kit-update.test.mjs:1158:1
+✖ #399 AC5 AC6 after the cutover only the files the kit dropped go, each with a line, and a rerun changes nothing (829.8836ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + undefined
+  - [
+  -   'scripts/lib/edited.mjs',
+  -   'scripts/lib/gone.mjs'
+  - ]
+  
+      at <worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1166:12
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async withProject (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:109:5)
+      at async TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1161:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: [ 'scripts/lib/edited.mjs', 'scripts/lib/gone.mjs' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\kit-update.test.mjs:1177:1
+✖ #399 AC5 an update without a kit deletion needs neither the flag nor a record (1712.1007ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + undefined
+  - [
+  -   '.claude/skills/groundwork-setup/SKILL.md'
+  - ]
+  
+      at <worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1185:14
+      at async withProject (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:109:5)
+      at async TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1181:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: [ '.claude/skills/groundwork-setup/SKILL.md' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\kit-update.test.mjs:1190:1
+✖ #399 AC4 an update brings the Gate workflows unchanged but for pins, and says where the owner switches Gate on (862.6269ms)
+  Error: ENOENT: no such file or directory, open '<temp>\kit-update-vfXInO\.github\workflows\gate.yml'
+      at async open (node:internal/fs/promises:1345:25)
+      at async readFile (node:internal/fs/promises:2003:14)
+      at async <worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1196:18
+      at async withProject (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:109:5)
+      at async TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1194:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    errno: -4058,
+    code: 'ENOENT',
+    syscall: 'open',
+    path: '<temp>\\kit-update-vfXInO\\.github\\workflows\\gate.yml'
+  }
+
+test at scripts\kit-update.test.mjs:1235:1
+✖ #399 AC8 after an update with the updater of v0.11.1 each script that needs Gate stops with one line (1178.2256ms)
+  AssertionError [ERR_ASSERTION]: scripts/human/inbox.mjs
+      at <worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1244:14
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async withProject (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:109:5)
+      at async TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1240:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: "node:internal/modules/esm/resolve:272\r\n    throw new ERR_MODULE_NOT_FOUND(\r\n          ^\r\n\r\nError [ERR_MODULE_NOT_FOUND]: Cannot find module '<temp>\\kit-update-ORYYVU\\scripts\\gate\\gate-result.mjs' imported from <temp>\\kit-update-ORYYVU\\scripts\\human\\inbox.mjs\r\n    at finalizeResolution (node:internal/modules/esm/resolve:272:11)\r\n    at moduleResolve (node:internal/modules/esm/resolve:879:10)\r\n    at defaultResolve (node:internal/modules/esm/resolve:1006:11)\r\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)\r\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)\r\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)\r\n    at #resolve (node:internal/modules/esm/loader:687:17)\r\n    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)\r\n    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33)\r\n    at ModuleJob.link (node:internal/modules/esm/module_job:381:17) {\r\n  code: 'ERR_MODULE_NOT_FOUND',\r\n  url: '<temp>/kit-update-ORYYVU/scripts/gate/gate-result.mjs'\r\n}\r\n\r\nNode.js v24.22.1\r\n",
+    expected: /^scripts\/gate\/ is missing.*scripts\/kit-update\.mjs.*\n$/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\kit-update.test.mjs:1249:1
+✖ #399 an update names the CODEOWNERS lines that are new in the kit and leaves the file alone (853.8185ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^\.github\/CODEOWNERS: add a line with the owner for \/scripts\/gate\/ in this pull request/. Input:
+  
+  ''
+  
+      at <worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1255:12
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async withProject (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:109:5)
+      at async TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/kit-update.test.mjs:1252:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /^\.github\/CODEOWNERS: add a line with the owner for \/scripts\/gate\/ in this pull request/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\lib\settings.test.mjs:1288:1
+✖ #399: the keeper values of environment main are due once GATE_MODE is set (2.2423ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'missing',
+  +   'missing'
+  -   'deferred',
+  -   'deferred'
+    ]
+  
+      at TestContext.<anonymous> (<worktree>/.artifacts/issue-399/red/scripts/lib/settings.test.mjs:1298:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'missing', 'missing' ],
+    expected: [ 'deferred', 'deferred' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+exit 1

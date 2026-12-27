@@ -1,0 +1,6 @@
+## Log entry
+
+#399 (S4B-11), PR #<PR>, squash `<SHA>`. A kit update carries Gate: `scripts/gate/` (since #403) and the four Gate workflows, switched off. It refuses to delete a kit file until the project has a cutover record on its default branch, `.github/groundwork/gate-cutover.json`, that names a Chore closed as completed; then `--allow-deletions` removes the listed files and nothing else. After an update with the updater of `v0.11.1`, the scripts that need Gate stop with one line that names the step (copy `scripts/kit-update.mjs` from the tag first). The environment `main` is declared for every repository; `check` calls its two keeper values `deferred` until `GATE_MODE` is set. `docs/setup.md` has the owner's order, "Gate in a project". Nothing is deleted here and no project is touched.
+- Drill of AC6, code from `probe/399` at `<PROBE SHA>`: sweeps <RUN 1> and <RUN 2>; a refusal posted by the new code on <PR B>; <PR A> refused without a review and merged on Gate alone after it.
+- Holds: no release may carry #395 without #564, #578 and this task; one landing brings them all (#426).
+- Not proven: a live update of a real project; the event judge with this code on a default branch (#389).

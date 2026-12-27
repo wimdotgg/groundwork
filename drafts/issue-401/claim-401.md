@@ -20,6 +20,7 @@ Give the reviewer this reason with 2 and 4: the owner must not delete `GROUNDWOR
 | What | Where | Why |
 |---|---|---|
 | Is #396 closed as completed, and its PR merged | issue, PR #611 | Nothing starts before |
+| Is the drill run of #399 recorded | the PR of #399, AC6 | S merges, and visit 2 begins, only after it (D-150): it posts Gate as App 15368. Parts A to D of visit 1 may come earlier. It merges a practice PR, so `main` of the drill moves: if S was approved before, update S and check that the approval still counts |
 | `main` of the drill, open PRs, armed or queued PRs, open issues | the drill | Base of S; every practice PR must be closed |
 | Rulesets: IDs, names, one per name, every rule | the drill | `<OLD-MAIN>`, `<OLD-EPIC>`; the two files for `back` |
 | A19: updated in place, twice, or refused | `docs/overhaul/cutover-gate.md` | Which of three lines stays in 2.1 |

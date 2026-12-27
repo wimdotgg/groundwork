@@ -1,8 +1,26 @@
-> Older than RESUME.md, which wins (2026-12-26).
+> Older than RESUME.md, which wins.
 
 # #399 Gate in the kit, and the cutover guard
 
-**Newer than the rest of this file (2026-12-26T20:03Z):** the draft is `399-rebuilt.diff`, 381 lines in 15 files on `epic/334` db512a5, with #395, #564 and #578 merged below it. `since-kimi.diff` shows what changed after the older reviews; Kimi has passed the whole draft since. It waits for #396 alone. The drill run is in `drill/`, the rest in `../handover/s4b-11.md`. `399.diff` and the section "Apply" are history.
+State 2026-12-27T00:23Z: ready for the claim, no claim. **Start with `claim/README.md`.** Waits for #396 alone. Handover: `../handover/s4b-11.md`.
+
+- `claim/399-tests.diff`, then `claim/399-change.diff`, on `epic/334` db512a5: trees `bff6db55` and `3507e421`, applied again when saved here. `399-final.diff` is both together. 381 changed lines in 15 files. Full suite 3,242 of 3,242; Kimi: pass.
+- They replace `399-rebuilt.diff`. The two differ in one line, step 4 of "Gate in a project" in `docs/setup.md`: which run proves the key. The older file is still in `../issue-609/patches/1-399.diff`.
+- The trees of every later draft changed with that line: `../trees.md`.
+- The drill run of AC6 comes before the setup PR of #401 merges and before visit 2 of #401 (D-150).
+
+| Path | For |
+|---|---|
+| `claim/` | steps at the claim, both patches, PR text, log entry, Touches, the failing run |
+| `drill/` | the drill run of AC6 after #396: steps, the patch for the drill, texts of its two issues, `dry.mjs` (reads only) |
+| `proof2/` | builds a project from `v0.11.1` and updates it; step 12 of the drill runs it |
+| `suite-final.sh` | the full suite; it expects the checkout in `suite-co` beside it |
+
+---
+
+# History: the first draft
+
+`399.diff`, `since-kimi.diff`, `red-tests.diff`, `red.txt`, `red-review-1.txt` and `proof/` belong to it.
 
 - State: draft complete, not claimed. Waits for #396 and #415. Handover: `../handover/s4b-11.md`.
 - `399.diff`: 369 lines, 13 files. Written by Claude. Kimi: fail, then pass on the final code, no findings.
@@ -15,7 +33,7 @@
 - **The links and this draft disagree.** On GitHub #564 and #578 wait for #399, but this draft was built on both. Without #578 it conflicts in `kit-update.mjs`, the setup skill, `docs/setup.md` and `docs/spec.md`; with #578 and without #564 it applies. See `../RESUME.md`, decision 8.
 - Needed for their content: #388, #392 and #578. The others only so that those apply.
 
-## Left at the claim
+## Left at the claim (done since)
 - #559: see point 2 of `../issue-559/README.md`.
 - Touches to add: `scripts/lib/gate-folder.mjs`, `scripts/lib/settings.mjs` and its test, `.github/groundwork/settings.json`, `docs/setup.md`, `scripts/groundwork/apply-settings.test.mjs`, `scripts/gate/main.mjs`, `scripts/gate/sweep.test.mjs`, `.claude/skills/groundwork-setup/SKILL.md`.
 

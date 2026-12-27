@@ -86,7 +86,7 @@ The run makes one write and prints its status, the PR, the commit, its parents a
    W gh pr create --repo $D --base epic/E --head issue/C --title TITLE --body-file FILE
    W gh pr merge CHILD_PR --repo $D --squash --match-head-commit SHA && W gh issue close C --repo $D --reason completed
    ```
-   Then S: `W gh pr merge PR --repo $D --auto --squash`. Require both children closed before S merges: afterwards nothing merges anywhere until visit 2.
+   Then S, only after the drill run of #399 is recorded in its PR (D-150): `W gh pr merge PR --repo $D --auto --squash`. Require both children closed before S merges: afterwards nothing merges anywhere until visit 2.
 8. After S is on `main`, branch the others from it and open their PRs, one push each:
 
 | PR | Change | Owner | Use |
