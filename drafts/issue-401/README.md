@@ -1,12 +1,13 @@
 # #401: the keeper probes in the practice repository, with those of the former #420
 
-State 2026-12-27T17:58Z: claimed, PR #616. **Start with `handover.md`, then `claim-401.md`.** The worktree of the thread holds the newest copy; the PR wins over both. In `sitting.md`, `stage-5.md` and `claim-401.md` this branch corrects what the thread's copy said about parts A to C and about who does the steps that are left.
+State 2026-12-27T19:05Z: claimed, PR #616. **Start with `handover.md`, then `claim-401.md`.** The worktree of the thread holds the newest copy; the PR wins over both.
 
-- **Done:** parts A, B and C of visit 1 on 2026-12-27: two permissions of the release App, the environments `main` and `release` in the practice repository and `main` in `groundwork`, and one key in all three. An agent did A and B in the browser the owner had signed in to, C was done together; no agent saw the text of the key (D-154). What was read back stands in `stage-5.md`, 0.1 and 0.2.
-- **Left for the owner:** part D of visit 1 (three approvals, 9 clicks), visit 2 (43), visit 3 (6). The coordinating session asks before each part who does it (D-155).
+- **Done:** visit 1 on 2026-12-27: two permissions of the release App, the environments `main` and `release` in the practice repository and `main` in `groundwork`, and one key in all three. An agent did A and B in the browser the owner had signed in to, C was done together; no agent saw the text of the key (D-154). Part D, three approvals in the practice repository, was done by an agent after the owner's "A" (D-155). What was read back stands in `stage-5.md`, 0.1 and 0.2.
+- **Left for the owner:** visit 2 (43 clicks) and visit 3 (6). The coordinating session asks before each part who does it (D-155).
 - **Review:** Kimi passed `setup.diff`, the whole page and every changed place on 2026-12-27, in the second round. The opening of part C and the results in 0.1 and 0.2 came after it.
 - **One way for the rulesets (D-153):** GitHub refuses to import a name that exists. So in visit 2 the owner renames the two old rulesets, imports the four files, and deletes the old two after the agent has read the new ones back.
-- The setup PR merges, and visit 2 begins, only after the drill run of #399 is recorded (D-150).
+- The drill run of #399 is recorded, so D-150 no longer holds the setup PR back. The coordinating session holds it until a test in the practice repository has run. Visit 2 comes after that merge.
+- Open: plan Y (drill PR 116) stayed `BLOCKED` although Gate had passed and the owner had approved, and merged with a new head at 18:44Z. Drill PR 103 behaved the same in #396. `stage-5.md` holds what the thread found; no decision about it is recorded yet.
 - Never tell the owner to delete `GROUNDWORK_READY` in `groundwork`: its release job uses it. Never delete the older key of the App: `groundwork` releases with it.
 - `drill/setup.diff` and `drill/visit/` are the real ones now, on the practice repository's `main` 6453653. If that has moved, `drill/rebuild.mjs` makes them again.
 

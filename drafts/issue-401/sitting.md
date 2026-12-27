@@ -15,7 +15,7 @@ Use the browser. Every pause is safe, also overnight. The agent writes when a vi
 
 ## Visit 1 (computer): the App and its key
 
-**Parts A, B and C are done (2026-12-27). Do not repeat A1 to C3: go on with part D.** Their text stays here for "Undo" and "Taking everything back".
+**Visit 1 is done, parts A to D (2026-12-27). Do not repeat any of it: go on with visit 2.** Its text stays here for "Undo" and "Taking everything back".
 
 Four parts. Each stands alone: stop after any of them and go on another day. The order is free, only C needs B. The agent merges the setup only when all four are done.
 **Two repositories appear here.** `groundwork-drill` is for practice, `groundwork` is the real one. Every link opens the right one; look at the address before you type.
@@ -70,17 +70,27 @@ Write **"C done"** and the names you saw, page by page, for example "drill main:
 You see on the App's page: one key more than before; the old one keeps working.
 Undo: on the App's page delete the **newest** key; all three copies are then dead. Never the older one: `groundwork` releases with it. After that delete the three secrets, or leave them: they open nothing.
 
-### Part D: three approvals (about 2 minutes, 9 clicks; the phone is fine)
+### Part D, done: three approvals (about 3 minutes, 9 clicks; the phone is fine)
 
-[The setup](https://github.com/wimdotgg/groundwork-drill/pull/<S>/files), [plan X](https://github.com/wimdotgg/groundwork-drill/pull/<PLAN-X>/files), [plan Y](https://github.com/wimdotgg/groundwork-drill/pull/<PLAN-Y>/files), all in groundwork-**drill**. Each: **Review changes** → **Approve** → **Submit review**.
-You see: "approved these changes". Each plan is one new file under `docs/plans/`.
+All three are in the practice repository groundwork-**drill**. Each time: open the link, look, then **Submit review** → **Approve** → **Submit review**.
+
+| Open | What you approve | You see that it is right |
+|---|---|---|
+| [The setup](https://github.com/wimdotgg/groundwork-drill/pull/112/files) | The release App takes over the check **Gate** in the practice repository, and three test workflows are added that only start by hand. **Starts by itself:** the regular check of Gate, every hour | 16 files. In `gate.yml`, green lines with `environment: main` and `client-id: Iv23liaJleQs0W1ikljd`. The key itself appears nowhere, only its name |
+| [Plan X](https://github.com/wimdotgg/groundwork-drill/pull/115/files) | One practice Epic with one small task | One new file, `docs/plans/109.md`, with one task, #113 |
+| [Plan Y](https://github.com/wimdotgg/groundwork-drill/pull/116/files) | A second practice Epic, whose landing becomes the second test release | One new file, `docs/plans/110.md`, with one task, #114 |
+
+You see after each: "approved these changes". Before it a red **Gate** or **Gate (epic)** is normal: it waits for you. On the two plans an older red **Gate** stays; it does not count there.
+Nothing changes at once. The agent merges the plans soon, and the setup only after another test run in the practice repository. You merge nothing.
 
 Write **"D done"**.
-Undo before the merge: **Review changes** → **Request changes**. Once the setup is merged, write **"back"** and follow "Taking everything back".
+Undo before the merge: **Submit review** → **Request changes**. Once the setup is merged, write **"back"** and follow "Taking everything back".
 
 ## Visit 2 (computer): the rules
 
 Start when the agent writes "visit 2 ready". Your files are in `Downloads\groundwork-visit`.
+
+**What changes in this visit:** in the practice repository, `main` and the Epic branches accept only a **Gate** from the release App, `main` loses its merge queue, and release tags can be made only by the release App and never moved or deleted. **Starts by itself:** nothing. The real `groundwork` is not touched.
 
 **2.1 Rename two rulesets, then import four files.** GitHub takes no file whose name exists already, so the two old ones step aside first.
 Open [old main](https://github.com/wimdotgg/groundwork-drill/settings/rules/30628001): in the name field make **main** into `main-old` → **Save changes**. Then [old epic-branches](https://github.com/wimdotgg/groundwork-drill/settings/rules/30631692): `epic-branches-old` → **Save changes**. Change nothing else: both stay **Active**, so no branch is without rules.
@@ -99,14 +109,19 @@ Write **"imported"** and go on with 2.2.
 "Name must be unique": that old ruleset still has its old name. Rename it and import the file again. Any other error: stop and send the agent its text.
 Undo: write **"back"**. The agent answers which rulesets to delete and which to rename.
 
-**2.2 Approve five pull requests**, each with **Review changes** → **Approve** → **Submit review**:
-- [a comment in the PR template](https://github.com/wimdotgg/groundwork-drill/pull/<F1>/files)
-- [a dependency update](https://github.com/wimdotgg/groundwork-drill/pull/<F5>/files): one line in `issue-format.yml`
-- [Epic X](https://github.com/wimdotgg/groundwork-drill/pull/<X>/files) and [Epic Y](https://github.com/wimdotgg/groundwork-drill/pull/<Y>/files): one plan and one note each
-- [the first release](https://github.com/wimdotgg/groundwork-drill/pull/<R1>/files): version 0.11.2, its notes hold one bug fix
+**2.2 Approve five pull requests**, each with **Submit review** (top right) → **Approve** → **Submit review**. GitHub renamed the first button; it was "Review changes".
 
-You see: "approved these changes". **Gate** on the release is red until you approve: that is part of the test.
-Undo before the merge: **Request changes**.
+| Open | What you approve | You see that it is right | Starts by itself |
+|---|---|---|---|
+| [Template](https://github.com/wimdotgg/groundwork-drill/pull/<F1>/files) | A corrected comment in the pull request template | One file, one line | nothing |
+| [Dependency](https://github.com/wimdotgg/groundwork-drill/pull/<F5>/files) | A newer version of one GitHub Action | One file, `issue-format.yml`, one line | nothing new |
+| [Epic X](https://github.com/wimdotgg/groundwork-drill/pull/121/files) | The landing of the first practice Epic | Two files: a plan and a note | nothing |
+| [Epic Y](https://github.com/wimdotgg/groundwork-drill/pull/124/files) | The landing of the second practice Epic | Two files: a plan and a note | nothing |
+| [Release](https://github.com/wimdotgg/groundwork-drill/pull/<R1>/files) | The first test release, 0.11.2 | `version.txt` says 0.11.2, and the notes hold one bug fix | nothing: the agent publishes it later |
+
+You see after each: "approved these changes". **Gate** on the release is red until you approve: that is part of the test.
+Nothing merges while you do this. After "visit 2 done" the agent lets the release App update and merge these five; that is what this visit tests.
+Undo before the merge: the same button → **Request changes**.
 
 **2.3 Delete the two old rulesets**, when the agent has written "the new rules are right". It reads them while you do 2.2.
 First open [main-old](https://github.com/wimdotgg/groundwork-drill/settings/rules/30628001) and [epic-branches-old](https://github.com/wimdotgg/groundwork-drill/settings/rules/30631692) and look: the name ends in `-old`, and the source of the required check is **GitHub Actions**. Anything else: delete nothing and tell the agent.
@@ -125,7 +140,7 @@ You see: `GROUNDWORK_READY` under repository variables.
 From now on every merge into `main` of the practice repository starts its own release workflow: it opens or updates a release PR, and publishes a release when such a PR was merged. It still merges nothing, and nothing is deployed.
 Undo: [Variables](https://github.com/wimdotgg/groundwork-drill/settings/variables/actions) → `GROUNDWORK_READY` → **Delete**.
 
-**3.2 Approve [the second release](https://github.com/wimdotgg/groundwork-drill/pull/<R2>/files)**, after 3.1: **Review changes** → **Approve** → **Submit review**.
+**3.2 Approve [the second release](https://github.com/wimdotgg/groundwork-drill/pull/<R2>/files)**, after 3.1: **Submit review** → **Approve** → **Submit review**.
 You see: version 0.12.0, its notes hold one feature. **Gate** turns green and the App merges. Some minutes later there are [two releases](https://github.com/wimdotgg/groundwork-drill/releases), v0.11.2 and v0.12.0, both by wimdotgg-release.
 If the page says the content changed since you looked, look again before you approve.
 Undo before the merge: **Request changes**. After it nothing needs undoing: it is a practice release.
@@ -139,7 +154,7 @@ Only if you want it gone earlier (46 clicks), at the computer:
    **Only if visit 2 stopped in the middle:**
    - You have deleted neither old ruleset: wait for the agent's answer. It names every new ruleset to delete, and which old ones get their names **main** and **epic-branches** again. Delete first, then rename. Then approve the PR below and go on with number 4; numbers 2 and 3 fall away.
    - You have deleted one of the two: delete the other one as in 2.3, then go on here as usual.
-   The agent sends one PR that puts the old check back. Approve it as in part D and wait until the agent writes "old check is back". If visit 2 has not begun, go on with number 4: the old rules are still there. After visit 2 nothing merges until number 2 is done; that is safe.
+   The agent sends one PR that puts the old check back. Approve it as in part D and wait until the agent writes "old check is back". If visit 2 has not begun, go on with number 4: the old rules are still there. After visit 2 this PR still merges, under the new rules; then nothing merges until number 2 is done. That is safe.
 2. The same way as in 2.1 and 2.3, with the files `1-main.json` and `2-epic-branches.json` from the folder `back`: open the links <NEW-MAIN> and <NEW-EPIC> from the agent and add `-new` to each name, save, then import the two files. The bypass lists before **Create** are the same as in 2.1. Write **"imported"**. When the agent answers "old rules are back", look at the two links once more: the name ends in `-new`, and the source of the check is **wimdotgg-release**. Then delete these two from their rows in the list.
    You see: one **main**, with a merge queue, and one **epic-branches**, both Active, none with `-new`.
 3. On the same page, in the row of **release-tag-creation**: **...** → **Delete ruleset** → confirm. The same in the row of **release-tag-immutability**.

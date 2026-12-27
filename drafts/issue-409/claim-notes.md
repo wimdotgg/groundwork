@@ -4,24 +4,24 @@
 
 **No claim is granted.** Wait for `CLAIM 409`. Common steps: `../issue-594/claim-notes-common.md`.
 
-Order: #399, #594, #404, #598, #601, #590, #405, #406, #408, then #409. After it: #416, #604, #605, #609, #615.
+Order: #594, #404, #598, #601, #590, #405, #406, #408, then #409. After it: #416, #604, #605, #609, #615.
 
 ## Patches
 | Step | Tree |
 |---|---|
-| Base: `epic/334` b285611, #399, the five sweep drafts, #405, #406 with part B | `3aa7bfcf5a76` |
-| `409-tests.diff` | `5cffe56c157a` |
-| `409-change.diff` | `054f2ada2890` |
+| Base: `epic/334` 6d14a50c, the five sweep drafts, #405, #406 with part B | `b68f261be6da` |
+| `409-tests.diff` | `8b1b2c0434da` |
+| `409-change.diff` | `b19d493d7dc1` |
 
 400 changed lines in 17 files: **no line is free.** If the live rebuild needs one, save it in `scripts/look-files.test.mjs` without losing a row: put "the code of another repository" on the line of "the code of another branch" (286 and 287), then "an action by tag" on the line of "another action" (279 and 280). That frees two. The trees hold only on exactly this base. #408 merges in between, so expect another tree and compare the diff.
 
-**If A10 of #401 failed**, #406 has only part A and `release-sweep.yml` does not exist. The same two patches apply; nothing to change. Base tree `7d05a30b6421` (#405, #406 with its fallback), final tree `feb96c67d9f7`.
+**If A10 of #401 failed**, #406 has only part A and `release-sweep.yml` does not exist. The same two patches apply; nothing to change. Base tree `2ae91c737b89` (#405, #406 with its fallback), final tree `d9e7db23348f`.
 
-**#425 may merge before or after this task.** Both orders apply cleanly and give the same tree, `f8c07ed824fe` (without `release-sweep.yml`: `a7a7e0cf20d4`). Look already knows its job `drift`; #425 has nothing to add to the list.
+**#425 may merge before or after this task.** Both orders apply cleanly and give the same tree, `9abc23bc1a09` (without `release-sweep.yml`: `f0c2c80352a1`). Look already knows its job `drift`; #425 has nothing to add to the list.
 
 ## Commands
 ```sh
-git log --oneline b285611..origin/epic/334 -- <Touches>
+git log --oneline 6d14a50c..origin/epic/334 -- <Touches>
 git apply --index 409-tests.diff      # on a moved base: git apply --index -3
 node --test scripts/look-files.test.mjs scripts/look-lists.test.mjs scripts/look-report.test.mjs scripts/look-tree.test.mjs scripts/lib/adoption.test.mjs scripts/ci/pr-metadata.test.mjs   # red: keep the output
 node scripts/agent/token.mjs exec -- git commit -m "test: cover the pre-adoption branch rule and Gate's own workflows in Look"

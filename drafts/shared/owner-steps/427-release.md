@@ -5,11 +5,12 @@ One visit, about 3 minutes, phone, and one minute more when the new version is o
 **1** `<LINK RELEASE PR>` → read the version and the entry.
 You see: written by **wimdotgg-release**; version `<VERSION, expected 0.12.0>`; one entry with the title of the landing, and perhaps later small ones.
 
-**2** `<LINK RELEASE PR/files>` → **Review changes** → **Approve** → **Submit review**.
-You see: **Gate** is green.
-Undo: **Review changes** → **Request changes**.
+**2** `<LINK RELEASE PR/files>` → **Submit review** (top right) → **Approve** → **Submit review**.
+You see: **Gate** is green. **Starts by itself:** nothing; you merge in step 3.
+Undo: **Submit review** → **Request changes**.
 
 **3** Back on the PR: the green merge button `<NAME OF THE BUTTON>` → confirm.
+**Starts by itself:** the release App makes the tag and publishes the version.
 You see, after some minutes, on [Releases](https://github.com/wimdotgg/groundwork/releases): the new version, marked "Latest".
 **No undo:** a released version number cannot be taken back. Projects change only when they update, so a mistake is repaired by the next release.
 

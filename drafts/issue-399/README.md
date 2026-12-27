@@ -1,3 +1,5 @@
+> **#399 merged on 2026-12-27 at 18:34Z as 6d14a50c (PR #617). This folder is history: do not apply its patches.** The PR body has the table of the drill run (AC6); the log entry is the last comment on that PR.
+
 > Older than RESUME.md, which wins.
 
 # #399 Gate in the kit, and the cutover guard

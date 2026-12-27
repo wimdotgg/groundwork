@@ -3,8 +3,8 @@
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
-- Nothing here was switched on in `groundwork`. One thing was added there: the environment `main` with the App's key, which nothing uses before the landing (D-154); the App's two new permissions reach `groundwork` too. An agent used your signed-in browser only on your own orders: for #396 (D-152), and with two separate permissions for parts A and B and for part C of #401 (D-154).
-- State on 2026-12-27T17:58Z: Gate's rules are merged into the epic's branch and switched off. The rehearsal (#396) has merged, with the repair of the fault it found (D-151). Of your visits for #401 the parts A, B and C of the first are done. Next comes its part D, three approvals, when you get the links.
+- Nothing here was switched on in `groundwork`. One thing was added there: the environment `main` with the App's key, which nothing uses before the landing (D-154); the App's two new permissions reach `groundwork` too. An agent used your signed-in browser only on your own orders: for #396 (D-152), with two separate permissions for parts A and B and for part C of #401 (D-154), and for approvals in the practice repository that you were asked about one by one (D-155).
+- State on 2026-12-27T19:05Z: Gate's rules are merged into the epic's branch and switched off. The rehearsal (#396) has merged, with the repair of the fault it found (D-151), and so has the update that carries Gate to projects (#399). Of your visits for #401 the first is done. Next comes the second, at the computer; you are asked before it.
 
 ## Worth a second look
 
@@ -204,6 +204,8 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
   - Your yes covers only the steps it names. No answer is a no. Only the session that coordinates the work asks; no other session may use your login by itself or ask for it.
   - What stays: only the browser, no program under your login, no passwords, cookies or tokens. Password prompts and the text of a key are yours. No rule is passed by as administrator. The record always says that an agent did it.
   - Sometimes your approval is itself the proof or your own judgement, as at a landing or an exception. The question then says so.
+  - The rule in `AGENTS.md`, that no agent acts under your login, stays for every session and goes to projects unchanged. This is your own exception for this epic only.
+  - Asked so far, both times you chose "A", an agent: at about 18:05Z three approvals in the practice repository (the pull requests 112, 115 and 116, the end of visit 1 of #401), done and ended; at about 18:32Z one more approval of 116, because it had to get a new version. It was given at 18:41Z, so that yes has ended too.
 
 ## Open when the work was paused
 

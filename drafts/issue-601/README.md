@@ -4,8 +4,8 @@
 
 State 2026-12-27T15:01Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #598. The order of the five is #594, #404, #598, #601, #590.
 
-- **Applies on** `epic/334` b285611, where #396 has merged, and then #399, #594, #404, #598 on it: tree `ad19bfc37a6b`. After `601-tests.diff` the tree is `8e51c84c3bee`, after `601-change.diff` `af7af99bba31`. Applied again on that base on 2026-12-27, with these trees; the repair patch falls away. Use `git apply --index`, never `git am`.
-- 392 changed lines in 8 files, 8 are free. On the last tree: touched tests 855 of 855. Kimi read what changed in the rebuild: pass, no findings. The claim runs the full suite.
+- **Applies on** `epic/334` 6d14a50c, where #399 has merged, and then #594, #404, #598 on it: tree `2001ee301695`. After `601-tests.diff` the tree is `ee0789a506d9`, after `601-change.diff` `427fbec30fb0`. Applied again on that base on 2026-12-27, with these trees; the repair patch falls away. Use `git apply --index`, never `git am`.
+- 392 changed lines in 8 files, 8 are free. Before #396 and #399 merged: touched tests 855 of 855. Kimi read what changed in the rebuild: pass, no findings. The claim runs the full suite.
 - These patches replace the ones for the older base 7764cde, which are in commit e7a51ad of this branch.
 
 | File | For |

@@ -60,7 +60,7 @@ Undo: 4.1 and 4.2, then uninstall both Apps under your installations. After that
 
 [Open the pull request](https://github.com/wianvdm/gw-fresh-419/pull/<N1>) → **Squash and merge** → **Confirm**.
 Before that, read two things: "Files with a decision" (no file of the project may be replaced), and the agent's comment about its second commit, which names the project's own test so that nothing merges without it.
-You see: Merged.
+You see: Merged. **Starts by itself:** from now on the new checks run on every pull request here, and Gate judges them, also once an hour, because of 1.7. They block nothing until visit 3.
 Undo: **Revert** on the same page, and merge that pull request.
 
 ## Visit 3: import the rules and try the way back
@@ -76,14 +76,15 @@ Begin only when the agent says "ready". It has put five files into **Downloads**
 Before each **Create**, look at the bypass list: only `release-tag-creation` has an entry, **wimdotgg-release**. The other four are empty.
 You see at the end: five rulesets, all **Active**, each name beginning with `groundwork-`.
 "Name must be unique": a ruleset of that name is there already, from an earlier try. Open it, add `-old` to its name → **Save changes**, and import the file again. Delete the one with `-old` when the agent has read the new one.
+**Starts by itself:** the rules hold as soon as each file is imported. Nothing merges by itself.
 GitHub shows any other error: stop and send the agent its text.
 
 **3.3 Try the way back.** [Rules](https://github.com/wianvdm/gw-fresh-419/settings/rules) → **groundwork-main** → Enforcement status **Disabled** → **Save changes**. Tell the agent "off" and wait about a minute for "read". Then the same field → **Active** → **Save changes**.
 You see: Active again. Now you know the switch, in case the test fails.
 
 **3.4 Approve a plan.**
-[Open its changes](https://github.com/wianvdm/gw-fresh-419/pull/<N2>/files) → **Review changes** → **Approve** → **Submit review**.
-You see: "approved these changes". The agent merges it later.
+[Open its changes](https://github.com/wianvdm/gw-fresh-419/pull/<N2>/files) → **Submit review** (top right) → **Approve** → **Submit review**.
+You see: "approved these changes". The agent merges it later. **Starts by itself:** nothing.
 
 Tell the agent: "visit 3 done". It starts the test at once and writes "passed" when it is through.
 

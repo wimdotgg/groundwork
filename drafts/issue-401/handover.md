@@ -1,4 +1,4 @@
-> Saved 2026-12-27T17:58Z from the worktree of the thread, while #401 is claimed (PR #616): that copy is newer. `.artifacts/out/` is this folder. The briefs, `scratch/` and the tools exist only in that worktree. The note stands in #401 since 2026-12-27. ADR-125 and ADR-126 are D-154; who does the steps that are left is asked for each part (D-155).
+> Saved 2026-12-27T19:05Z from the worktree of the thread, while #401 is claimed (PR #616): that copy is newer. Where the last paragraph says that part D comes next: visit 1 is done. `.artifacts/out/` is this folder. The briefs, `scratch/` and the tools exist only in that worktree. ADR-125 and ADR-126 are D-154, ADR-127 is D-155, ADR-128 stands under it.
 
 # Handover p401-1 (#401 with the probes of the former #420)
 
@@ -12,8 +12,10 @@ State 2026-12-27, 17:55Z: **#401 is claimed** (PR #616, branch issue/401, claim 
 | X | Epic 109, child X1 113 | plan 115 | 6ac29b20eda476da5218526a46e378d8407c1c7b |
 | Y | Epic 110, child Y1 114 | plan 116 | 0b0cd0626a3617ffdb2d0e0d64d8e2dd731718c1 |
 
-Next: the reviewer delegate posts on 111 and 112 (`review-brief-s2.md`); F4 merges through the queue; 112, 115 and 116 lack only the owner: then "CHECKPOINT p401-1: part D ready". Push nothing to 112, 115, 116.
-**Order:** S merges and visit 2 begins only when s4b-11 (#399, PR #617) says its run is recorded (D-150). Its PR A moves the drill's main by docs/drill-399/note.md.
+**Merged:** 111 F4 (d9821787), 115 plan X, 122 X1, 116 plan Y (dd8c0159, ADR-129), 123 Y1 (eb58e4e3). Issues 113, 114 closed. Draft landings: X 121, Y 124. S 112 is approved (6522914174), reviewed (6522870832), Gate green.
+**S IS ON HOLD** until the overseer releases it, at the latest 20:30Z on 2026-12-27 (smoke drill of #400, experiment of p-blocked). No push, label, reopen or title edit on 112, 121, 124: a second run of protected-labels on a head makes GitHub stop counting Gate there.
+**After the release:** `gh pr merge 112 --auto --squash` (queue), then `sh .artifacts/drill401/practice.sh F0` and so on for F1 F2 F3 F5 F6 F7 (issue numbers in drill401/numbers.json), a reviewer session for F1 F2 F3 F5 and both landings (ready first), 0.3, 10.1, 8.15; links of F1, F5, R1 into sitting.md; files of drill/visit into Downloads\groundwork-visit; page to the overseer, who asks the user.
+Review of the page for visit 2: `review-brief-9.md`, Kimi, started 18:48Z.
 **Owner's login (ADR-127):** only the overseer asks the user, for each part; use it only on a yes passed on for exactly those steps.
 **No `accepted` needed** for X and Y: Gate asks for it only on #334; the plan approval is enough.
 
@@ -53,4 +55,4 @@ Facts for other tasks:
 - #404: a keeper merge can carry Co-authored-by lines although the message is empty.
 - #389: GitHub's picker for a check's App asks for statuses:write; importing the rule by App number avoids it, if 0.4 passes. The two variables of Gate are used for the first time in groundwork.
 
-**Visit 1: parts A, B and C are done** (2026-12-27, 16:17 to 16:38Z, ADR-125 and ADR-126; both permissions have ended). Three secrets stored, one per place, read on the pages. Key file deleted, no copy found. The App has two keys: the older one releases `groundwork`, never delete it. That the key works shows only in 0.3 (drill `main`), 10.8 (drill `release`) and #389 (`groundwork`). Next: part D, after the question of D-155. Never the owner's login again without a new order from the user.
+**Visit 1: parts A, B and C are done** (2026-12-27, 16:17 to 16:38Z, ADR-125 and ADR-126; both permissions have ended). Three secrets stored, one per place, read on the pages. Key file deleted, no copy found. The App has two keys: the older one releases `groundwork`, never delete it. That the key works shows only in 0.3 (drill `main`), 10.8 (drill `release`) and #389 (`groundwork`). Next: CLAIM 401, then part D. Never the owner's login again without a new order from the user.

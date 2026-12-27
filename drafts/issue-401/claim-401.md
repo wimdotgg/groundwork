@@ -1,10 +1,10 @@
-> Saved 2026-12-27T17:58Z from the worktree of the thread, while #401 is claimed: that copy is newer. `.artifacts/out/` is this folder `issue-401/`. ADR-125 and ADR-126 there are D-154 here. Who does the owner's steps that are left is asked for each part (D-155).
+> Saved 2026-12-27T19:05Z from the worktree of the thread, while #401 is claimed: that copy is newer. `.artifacts/out/` is this folder `issue-401/`. ADR-125 and ADR-126 there are D-154 here, ADR-128 stands under D-155.
 
 # At CLAIM 401: read again, then rebuild
 
 `drill/setup.diff` is S on the drill's `main` 6453653, with its final `bootstrap-sha`. Make it again with `drill/rebuild.mjs` when that `main` has moved; if the new diff differs only in the hashes of its `index` lines, the review still counts.
 
-**Parts A, B and C are done** (2026-12-27, in the owner's session, ADR-125 and ADR-126, who did what stands in `stage-5.md`; before and after in `.artifacts/scratch/visit1-before.txt` and `stage-5.md` 0.1, 0.2). Both orders have ended. Part D and visits 2 and 3 still need the owner's login: before each part the coordinating session asks whether an agent does exactly the named steps in the signed-in browser or the owner is walked through them (D-155).
+**Parts A, B and C are done** (2026-12-27, in the owner's session, ADR-125 and ADR-126, who did what stands in `stage-5.md`; before and after in `.artifacts/scratch/visit1-before.txt` and `stage-5.md` 0.1, 0.2). Both orders have ended. Part D is done too (ADR-128). Visits 2 and 3 still need the owner's login: before each part the coordinating session asks whether an agent does exactly the named steps in the signed-in browser or the owner is walked through them (D-155).
 
 ## Reviews
 
@@ -47,7 +47,7 @@ Why 3.1 of the page and 10.8 say "delete nothing": `groundwork` releases with it
 5. Compare `drill/visit/back/` with the live rulesets, field by field.
 6. Only what differs from the reviewed `setup.diff` goes to Kimi again.
 7. Fill the links of `sitting.md`, then the page. The note `issue-401-note.md` stands in the issue already.
-8. Both records stay under 400 lines together when filled in: 385 now. Results replace `pending` in place; raw output becomes a link.
+8. Both records stay under 400 lines together when filled in: 389 now. Results replace `pending` in place; raw output becomes a link.
 
 **Order with #399 (D-150):** S may be opened, reviewed and approved before the drill run of #399 is recorded. It merges, and visit 2 begins, only after it. That run merges one `chore`, which the release notes do not show.
 

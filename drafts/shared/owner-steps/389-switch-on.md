@@ -13,17 +13,18 @@ Start when the agent sends the link for 1.2.
 **1.1** [Environments](https://github.com/wimdotgg/groundwork/settings/environments) → **main**. Only look, and tell the agent.
 You see: no `GATE_SWEEP_LANES`. If it is there, stop.
 
-**1.2** A small clean-up for Gate (#613); its files need your approval since the landing: `<LINK PR 613/files>` → **Review changes** → **Approve** → **Submit review**.
-You see: "approved these changes". The agent merges.
-Undo before the merge: **Review changes** → **Request changes**. After it: tell the agent "back"; it sends a PR that reverts it.
+**1.2** A small clean-up for Gate (#613); its files need your approval since the landing: `<LINK PR 613/files>` → **Submit review** (top right) → **Approve** → **Submit review**.
+You see: "approved these changes". The agent merges. **Starts by itself:** nothing; the change works only once Gate and its helpers are on.
+Undo before the merge: **Submit review** → **Request changes**. After it: tell the agent "back"; it sends a PR that reverts it.
 
 **1.3** [Repository variables](https://github.com/wimdotgg/groundwork/settings/variables/actions) → **New repository variable** → name `GATE_MODE` → value `shadow` → **Add variable**.
-You see: `GATE_MODE` with `shadow`. Nothing is blocked or merged by it. You need not wait for the merge of 1.2. The agent now runs the sweep until it is clean.
+You see: `GATE_MODE` with `shadow`. **Starts by itself:** Gate judges every open pull request, when something changes on it and once an hour, and writes only a check named `Gate (shadow)`. Nothing is blocked or merged by it. You need not wait for the merge of 1.2. The agent now runs the sweep until it is clean.
 Undo: delete `GATE_MODE`.
 
 ## Visit 2 (phone): Gate answers, the old checks still decide
 
 **2.1** [The same page](https://github.com/wimdotgg/groundwork/settings/variables/actions) → pencil at `GATE_MODE` → `active` → **Update variable**.
+**Starts by itself:** Gate now writes its real result on every pull request, and the hourly run looks for missing results and for settings that differ. It merges nothing.
 You see, after the next hourly run: an issue **Settings drift**. Leave it open and follow none of its steps. The switch in visit 3 repairs what it lists.
 Undo: delete `GATE_MODE`. No rule has changed yet.
 
@@ -39,10 +40,10 @@ You see: the run finishes, perhaps red. Red is expected here: it means "somethin
 The agent now sends a list of everything the switch will change, and the link for 3.1. Expected: the required checks of two rulesets, the merge queue if the agent says so, and perhaps small settings. Something on the list you do not want: do not approve 3.1, tell the agent.
 
 **3.1** `<LINK RUN>` → read the summary of `plan` and compare four entries: **Op** `apply-settings`; **Target** groundwork; **Ref** `<LANDING_SHA>`; **Args** `{}`. One differs: do not approve, tell the agent. Then → **Review deployments** → tick **admin** → **Approve and deploy**.
-You see: a green run. From now on Gate decides.
+You see: a green run. From now on Gate decides. **Starts by itself:** GitHub refuses a merge without Gate's yes. Nothing merges by itself yet; that is visit 4.
 Undo: tell the agent "back". It sends you a second run. The same four entries, but **Args** holds `"requiredChecks": "old"`. Approve it, and the old checks decide again.
 
-**3.2** [PR 333](https://github.com/wimdotgg/groundwork/pull/333/files) → **Review changes** → **Approve** → **Submit review**.
+**3.2** [PR 333](https://github.com/wimdotgg/groundwork/pull/333/files) → **Submit review** → **Approve** → **Submit review**.
 You see: **Gate** turns green, and the agent merges. If the agent wrote that PR 333 cannot be saved, skip this.
 Undo before the merge: **Request changes**.
 
@@ -70,6 +71,8 @@ Undo: **Reopen issue**.
 | 2 | `merge,update` | updates one PR that is behind |
 | 3 | `merge,update,sync` | brings `main` into an Epic |
 | 4 | `merge,update,sync,dependency` | handles Dependabot |
+
+**Starts by itself:** once an hour, the helpers that you have named here, and no others.
 
 When the agent says that a test of these helpers failed in #401, skip this visit. Otherwise it writes after each clean run. It may leave a helper out and send another value; take the agent's. Never add `release` here.
 Undo: put the previous value back. All off: delete the variable.

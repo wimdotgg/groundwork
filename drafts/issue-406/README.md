@@ -4,8 +4,8 @@
 
 State 2026-12-27T15:01Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #405; the lane also needs probe A10 (#401).
 
-- **Applies on** `epic/334` b285611, where #396 has merged, and then #399, #594, #404, #598, #601, #590, #405 on it: tree `4690a2f995d0`. In the order below the trees are `ccb3c3035acb`, `221d7382d900`, `b33b36916d08` and `3aa7bfcf5a76`. Applied again on that base on 2026-12-27, with these trees; the repair patch falls away. Use `git apply --index`, never `git am`.
-- 400 changed lines in 6 files, none is free. On the last tree: touched tests 1,035 of 1,035. Kimi read what changed in the rebuild: pass, no findings. The claim runs the full suite.
+- **Applies on** `epic/334` 6d14a50c, where #399 has merged, and then #594, #404, #598, #601, #590, #405 on it: tree `ac3ac00b4017`. In the order below the trees are `439916a38fc1`, `50b9eb4960a4`, `374b4d10ea7b` and `b68f261be6da`. Applied again on that base on 2026-12-27, with these trees; the repair patch falls away. Use `git apply --index`, never `git am`.
+- 400 changed lines in 6 files, none is free. Before #396 and #399 merged: touched tests 1,035 of 1,035. Kimi read what changed in the rebuild: pass, no findings. The claim runs the full suite.
 - These patches replace the five in `patches/`, which are in commit 59ba574 of this branch.
 
 | Patch, in this order | What | Needs |

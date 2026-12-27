@@ -31,8 +31,9 @@ Why two: the PR is far over the size limit, and GitHub leaves out the text of ve
 You see: both labels. **Check** stays red until the agent has started it again; that takes a few minutes and is not your problem.
 Undo: untick them.
 
-**2.3** `<LINK P/files>` → **Review changes** → **Approve** → **Submit review**.
+**2.3** `<LINK P/files>` → **Submit review** (top right) → **Approve** → **Submit review**.
 You see: "approved these changes". The agent merges when everything is green.
-Undo before the merge: **Review changes** → **Request changes**. After it: tell the agent "back". It sends you one PR that takes everything out again; it needs the same two labels and your approval.
+**Starts by itself after the merge:** a release PR appears; leave it alone. Gate and its hourly run stay off, because `GATE_MODE` is not set.
+Undo before the merge: **Submit review** → **Request changes**. After it: tell the agent "back". It sends you one PR that takes everything out again; it needs the same two labels and your approval.
 
 **Do not merge the release PR** that appears afterwards. It waits until the agent writes "release may go".

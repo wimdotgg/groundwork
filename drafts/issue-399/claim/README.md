@@ -1,3 +1,5 @@
+> **#399 merged on 2026-12-27 at 18:34Z as 6d14a50c (PR #617). This folder is history: do not apply its patches.** The PR body has the table of the drill run (AC6); the log entry is the last comment on that PR.
+
 > Saved 2026-12-27T00:23Z from the worktree of the thread. The paths below hold when you copy this folder `issue-399/` to `.artifacts/issue-399/` of your worktree. `suite-co` and `new/` are clones that are not here. In `red.log` machine paths became `<worktree>` and `<temp>`.
 
 # #399 at the claim

@@ -6,8 +6,17 @@ What this proves: approved work finishes by itself, and only as far as you switc
 - The keys and their places are there since the visits of #401. The agent checks what it can read of them before it calls you.
 - Come only when the agent writes that a visit is ready. Between visits it needs from an hour up to half a day; nothing breaks if you come later.
 - The agent fills in every `<...>`. If a page looks different from what stands here, stop and tell it.
-- **"Approve"** always means: open the link → **Files changed** → **Review changes** → **Approve** → **Submit review**. If the page says something changed since you looked, look again first. Never press Merge: that is what is being tested.
+- **"Approve"** always means: open the link → **Files changed** → **Submit review** (top right) → **Approve** → **Submit review**. If the page says something changed since you looked, look again first. Never press Merge: that is what is being tested.
 - **"Set the lane to X"** always means: [Environments](https://github.com/wimdotgg/groundwork-drill/settings/environments) → **main** → under Environment variables edit **GATE_SWEEP_LANES** → value `X` → save. The address must say **groundwork-drill**.
+- **What starts by itself:** once an hour the lanes that stand in that field do their work, and no others. A new value takes the place of the old one. An approval alone starts nothing.
+
+| Lane | Does by itself |
+|---|---|
+| `update` | brings one approved pull request that is behind up to date |
+| `sync` | opens a pull request that brings `main` into an Epic, and merges it |
+| `merge` | merges approved green pull requests |
+| `dependency` | merges small dependency updates, and a big one only after your approval |
+| `release` | merges a release pull request that you approved; then the version is published |
 
 | Visit | What | Clicks, about |
 |---|---|---|
@@ -23,7 +32,7 @@ What this proves: approved work finishes by itself, and only as far as you switc
 
 ## Visit 1 (5 to 15 minutes)
 
-**1. Approve the new version.** [Open the PR](https://github.com/wimdotgg/groundwork-drill/pull/<REFRESH>/files) → **Review changes** → paste these lines exactly → **Approve** → **Submit review**:
+**1. Approve the new version.** [Open the PR](https://github.com/wimdotgg/groundwork-drill/pull/<REFRESH>/files) → **Submit review** → paste these lines exactly → **Approve** → **Submit review**:
 ```
 <the size and integrity lines, exactly as Gate printed them>
 ```

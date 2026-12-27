@@ -2,7 +2,7 @@
 
 # #406 at the claim
 
-**No claim is granted.** Wait for `CLAIM 406`. Order of the epic: #399, #594, #404, #598, #601, #590, #405, #406, then #408. Part B also needs the result of probe A10 (#401).
+**No claim is granted.** Wait for `CLAIM 406`. Order of the epic: #594, #404, #598, #601, #590, #405, #406, then #408. Part B also needs the result of probe A10 (#401).
 
 ## Pick the state
 | A10 | Apply, in this order | Changed lines | Files |
@@ -15,15 +15,15 @@ Part A alone (`a1`, `a2`) is 93 lines in 3 files. The fallback goes on part A on
 **Touches**, A10 passed: the six files of the live issue, as they are. A10 failed: `.github/workflows/reusable-security.yml`, `scripts/groundwork/bootstrap-tree.test.mjs`, `docs/spec.md`; take the other three out, and AC8 with them, because the file it lists does not exist.
 
 ## Trees
-Base: `epic/334` b285611, #399, the ten sweep patches, the two of #405: `4690a2f995d0`.
+Base: `epic/334` 6d14a50c, the ten sweep patches, the two of #405: `ac3ac00b4017`.
 
 | After | Tree |
 |---|---|
-| `a1-tests` | `ccb3c3035acb` |
-| `a2-change` | `221d7382d900` |
-| `b1-tests` | `b33b36916d08` |
-| `b2-change` | `3aa7bfcf5a76` |
-| `a2` + fallback | `7d05a30b6421` |
+| `a1-tests` | `439916a38fc1` |
+| `a2-change` | `50b9eb4960a4` |
+| `b1-tests` | `374b4d10ea7b` |
+| `b2-change` | `b68f261be6da` |
+| `a2` + fallback | `2ae91c737b89` |
 
 If anything merged differently, compare the diff and not the tree.
 
@@ -32,7 +32,7 @@ One file: `docs/spec.md`, in other sections. #405 merges first. All four patches
 
 ## Commands
 ```sh
-git fetch origin && git log --oneline b285611..origin/epic/334 -- <Touches>
+git fetch origin && git log --oneline 6d14a50c..origin/epic/334 -- <Touches>
 git apply --index a1-tests.diff      # moved base: git apply --index -3
 node --test --test-name-pattern='#406' scripts/groundwork/bootstrap-tree.test.mjs       # red, below
 node scripts/agent/token.mjs exec -- git commit -m "test(security): cover the commit range of the secret scan (#406)"

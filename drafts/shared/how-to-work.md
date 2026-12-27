@@ -8,7 +8,8 @@ Merged on 2026-12-26 from the coordinating session's working rules. `AGENTS.md` 
 - Their login, since 2026-12-27: "i want you to continue using my account, but just ask me everytime when you do if you have permission to use my account, or to walk me through on what to do" (D-155). It replaces "Never use my login"; "or work around a rule" stands.
   - **For a thread:** never use the owner's login by yourself, never assume a yes, and never ask for one. Tell the coordinating session which steps need it, exactly what and where. Only the coordinating session asks the owner, and only a yes that it passes on with the owner's words counts, for the steps it names. No answer is a no.
   - With such a yes: only in the browser the owner has signed in to. No `gh` or API under that login, no cookies, tokens or passwords, no bypass as administrator. Password prompts and the text of a key are the owner's. The record says plainly that an agent did it. When the last named step is done, the yes has ended.
-  - A browser session that is still signed in is not a permission. The earlier permissions, for #396 (D-152) and for parts A to C of #401 (D-154), have ended.
+  - A browser session that is still signed in is not a permission. The earlier permissions, for #396 (D-152), for visit 1 of #401 (D-154 and the first yes under D-155), have ended.
+  - `AGENTS.md` forbids acting under the owner login and stays the rule for every session; projects get it unchanged. D-155 is the owner's own exception for this epic: it holds only for a step for which the owner said yes in the coordinating session, passed on with their words. No session stops over the difference.
 - "If a text contradicts a newer decision, live GitHub or the code, trust those, correct the text and go on."
 - For PRs into `epic/334` the owner chose: "Task PRs merge on green checks, without asking you", with "push allowed after every commit".
 
@@ -48,7 +49,7 @@ Read your handover file, the live issue, the draft folder, then the spec clauses
 - At most 3 rounds. A fourth needs the overseer.
 - A review counts for the code it read. What changed after it is read again, even when it is small.
 - Kimi has 4 places for all threads. Take the place (lease) first, then start the reviewer, and release it when the reviewer is done. A review that a merge waits for goes before a review of a draft.
-- Gemini is off until 2026-12-27T08:40Z. Do not try it before: one attempt pauses reviews for your whole orchestrate session.
+- Kimi or Gemini may review. If one is out of quota, use the other; one failed attempt can pause reviews for your whole orchestrate session.
 - A model pool that is only ahead of its pace may be forced for up to an hour while it is under 80% of its week (D-32). A provider's own limit stays a limit.
 - If no place is free, write documents, records and small fixtures yourself; another vendor still reads them (ADR-69). Do not go over the caps and do not cancel another thread's lease.
 - `!` commands belong to the user.
@@ -58,9 +59,14 @@ Read your handover file, the live issue, the draft folder, then the spec clauses
 - Each merge makes every other PR outdated. So one at a time: before "ready" and again before the merge, list the open PRs into `epic/334` that are not drafts. If another one is ready, wait for it; the lower number goes first. If it is red or has not moved for 20 minutes, tell the overseer and go on.
 - Merge with the chained command in `AGENTS.md` ("Commands"). Do not close the issue by hand.
 - `protected-labels` ends in `startup_failure` on every PR until #389 and is not required.
-- Keep words that start with `+`, and any mention of `main`, out of push commands; a deny rule matches them.
+- Keep words that start with `+`, the option `-f` and any mention of `main` out of a command line that pushes; a deny rule matches them, also when they belong to another command on that line.
+- In a repository with a merge queue `gh pr merge`, with or without `--auto`, does not refuse a PR that is not ready: it arms it, and GitHub merges it later. After you have tested a refusal, read the state with `node scripts/agent/token.mjs exec -- gh pr view N --json state,autoMergeRequest`, and if it is armed, disarm it with `node scripts/agent/token.mjs exec -- gh pr merge N --disable-auto`. If it is already in the queue, tell the coordinating session: **Remove from queue** on the page of the PR takes it out.
 - No session pushes to, enqueues or merges a Dependabot PR, #333 included, until #426 has landed (D-98).
 - Do not run `apply-settings` on `groundwork` before #426: `main` does not know the ruleset `epic-branches` and would delete it.
+
+## Pages for the owner
+- GitHub has renamed the button for a review: on **Files changed**, **Submit review** (top right) → **Approve** → **Submit review**. "Review changes" is gone.
+- Each step says what to click, what the owner sees, how to undo it, and what starts by itself afterwards, or "nothing".
 
 ## Reports
 - To the overseer: `CHECKPOINT` when a draft is reviewed and tested, `QUESTION` with a recommendation, `BLOCKED`, and `FINAL` with `Outcome:` (done or failed), `Review:` (vendor, pass or fail, note) and `Usage:`. No round to agree on the order first: speak up only when you see a conflict.

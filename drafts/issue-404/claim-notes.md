@@ -2,13 +2,13 @@
 
 # #404 at the claim
 
-Common steps: `../issue-594/claim-notes-common.md`. Waits for #594, #399 and #401.
+Common steps: `../issue-594/claim-notes-common.md`. Waits for #594 and #401.
 
 **Touches** (as in the issue): `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `scripts/gate/post.mjs`, `scripts/gate/sweep.test.mjs`, `scripts/groundwork/check.test.mjs`, `.github/workflows/gate-sweep.yml`.
 
-**Size:** 391 changed lines in 6 files; 9 are free. **Tree** before: `3156671363f8`, after the tests: `66ada2dd7300`, after the change: `30d3939236fc`.
+**Size:** 391 changed lines in 6 files; 9 are free. **Tree** before: `aae7add6b322`, after the tests: `b1f6a86b6452`, after the change: `b22e0e8883e2`.
 
-**Tests on that tree:** touched tests 839 of 839, 0 failed. The claim runs the full suite.
+**Tests, before #396 and #399 merged:** touched tests 839 of 839, 0 failed. The claim runs the full suite.
 
 **Read again: results of #401** (`docs/overhaul/probes/stage-5.md`)
 | Result | If it differs |

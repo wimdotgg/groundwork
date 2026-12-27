@@ -6,9 +6,9 @@ Common steps: `../issue-594/claim-notes-common.md`. Waits for #601. Unlocks #405
 
 **Touches** (as in the issue): `scripts/gate/sync-lane.mjs`, `scripts/gate/sync-lane.test.mjs`, `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `.github/workflows/gate-sweep.yml`.
 
-**Size:** 382 changed lines in 5 files; 18 are free. **Tree** before: `af7af99bba31`, after the tests: `e588566dce12`, after the change: `6764782fb192`.
+**Size:** 382 changed lines in 5 files; 18 are free. **Tree** before: `427fbec30fb0`, after the tests: `7c9af6d6ed9c`, after the change: `e8f238278cdf`.
 
-**Tests on that tree:** full suite 3,288 of 3,288, 0 failed. The claim runs the full suite.
+**Tests, before #396 and #399 merged:** full suite 3,288 of 3,288, 0 failed. The claim runs the full suite.
 
 `5c-590-fixture.diff` of p405-1 is inside `590-tests.diff`: do not apply it again. The step in `gate-sweep.yml` is now called "Carry out the chosen steps".
 

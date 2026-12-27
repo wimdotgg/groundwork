@@ -1,6 +1,6 @@
 # #400: at the claim
 
-Draft: `400-draft.diff` (base db512a58, 125 changed lines, 5 files; sha256 in `SHA256SUMS`). Apply with `git apply --index`, never `git am`. It also applies on top of the draft of #399. `edit.mjs CHECKOUT` makes the same change and stops where an old text is not there exactly once: use it when the patch no longer applies.
+Draft: `400-draft.diff` (base db512a58, 125 changed lines, 5 files; sha256 in `SHA256SUMS`). Apply with `git apply --index`, never `git am`. It also applies on 6d14a50c, the merged #399. `edit.mjs CHECKOUT` makes the same change and stops where an old text is not there exactly once: use it when the patch no longer applies.
 
 The text describes the state after #396 and #399 have merged ("was drilled", links to `cutover-gate.md`). It is wrong before that.
 
@@ -10,7 +10,7 @@ The text describes the state after #396 and #399 have merged ("was drilled", lin
 - AC2 and its verification: "the keeper's `Gate`" is a stand-in in this drill: `Gate` from GitHub Actions (App ID 15368), as #396 AC2 says. The keeper App as author belongs to #401. "Enforced on Dependabot and not releases": the release PR is replayed from fixtures (#396 AC5); drill PR 1 of Dependabot lacks the label and is judged as an ordinary PR. State both as limits.
 - AC5 and "unlocks": "verify #401 is unblocked" becomes `verify that #405 no longer waits for #400`; it still waits for #404 and #590. #401 waits only for #396.
 - AC1: add the other tasks of the stage, all merged: #392, #393, #394, #517, #542, #559, #564, #578.
-- "Copies the `Log entry` text from the PRs of #392 to #399": none of the ten merged PRs has one. Read #396 and #399 for theirs.
+- "Copies the `Log entry` text from the PRs of #392 to #399": none of the ten merged PRs has one. Read #396 and #399 for theirs. That of #399 is the last comment on PR #617; the drill run of its AC6 is a table in the body of that PR.
 - From the note "from #398" in #408: sections 1 to 7 are in this patch (agreed with the overseer on 2026-12-26).
 
 ## Order of the steps
