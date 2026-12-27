@@ -25,23 +25,23 @@ The run counts only when its log ends with the table: the step pipes into `tee`,
 
 | Field | Request | Expected | Observed |
 |---|---|---|---|
-| repository settings, 14 fields with `is_template` | `/repos/D` | readable | pending |
-| `security_and_analysis`: secret scanning, push protection | `/repos/D` | unreadable: absent from a 200 response | pending |
-| teamAccess | `/teams` | unreadable, 403 | pending |
-| private vulnerability reporting | `/private-vulnerability-reporting` | readable | pending |
-| vulnerability alerts | `/vulnerability-alerts` | unreadable, 403. A 404 means off or not allowed and counts as unreadable | pending |
-| automated security fixes | `/automated-security-fixes` | unreadable, 403 | pending |
-| code scanning default setup | `/code-scanning/default-setup` | unreadable, 403 | pending |
-| Actions permissions, 3 fields | `/actions/permissions` | unreadable, 403 | pending |
-| Actions workflow defaults, 2 fields | `/actions/permissions/workflow` | unreadable, 403 | pending |
-| fork PR approval | `/actions/permissions/fork-pr-contributor-approval` | unreadable, 403 | pending |
-| event policy `protected-labels-events`: name, enforcement, conditions, rules | `/actions/policies`, `/actions/policies/ID` | unreadable, 403 | pending |
-| variables | `/actions/variables` | unreadable, 403 | pending |
-| environments: names, protection rules, admin bypass, branches | `/environments`, `/deployment-branch-policies` | readable through Actions read | pending |
-| environments: secret names, variable names | `/environments/NAME/secrets`, `/variables`, for `main` and `release` | unreadable, 403 | pending |
-| labels | `/labels` | readable | pending |
-| rulesets: target, enforcement, conditions, rules | `/rulesets`, `/rulesets/ID` | readable | pending |
-| rulesets: `bypass_actors` | `/rulesets/ID` | unreadable: absent from a 200 response | pending |
+| repository settings, 14 fields with `is_template` | `/repos/D` | readable | **differs:** 6 readable (visibility, issues, projects, wiki, discussions, `is_template`), 8 absent from the 200 answer: the five merge and squash fields, auto-merge, delete branch, update branch |
+| `security_and_analysis`: secret scanning, push protection | `/repos/D` | unreadable: absent from a 200 response | as expected |
+| teamAccess | `/teams` | unreadable, 403 | as expected |
+| private vulnerability reporting | `/private-vulnerability-reporting` | readable | as expected |
+| vulnerability alerts | `/vulnerability-alerts` | unreadable, 403. A 404 means off or not allowed and counts as unreadable | as expected |
+| automated security fixes | `/automated-security-fixes` | unreadable, 403 | as expected |
+| code scanning default setup | `/code-scanning/default-setup` | unreadable, 403 | as expected |
+| Actions permissions, 3 fields | `/actions/permissions` | unreadable, 403 | as expected |
+| Actions workflow defaults, 2 fields | `/actions/permissions/workflow` | unreadable, 403 | as expected |
+| fork PR approval | `/actions/permissions/fork-pr-contributor-approval` | unreadable, 403 | as expected |
+| event policy `protected-labels-events`: name, enforcement, conditions, rules | `/actions/policies`, `/actions/policies/ID` | unreadable, 403 | as expected |
+| variables | `/actions/variables` | unreadable, 403 | as expected |
+| environments: names, protection rules, admin bypass, branches | `/environments`, `/deployment-branch-policies` | readable through Actions read | as expected |
+| environments: secret names, variable names | `/environments/NAME/secrets`, `/variables`, for `main` and `release` | unreadable, 403 | as expected |
+| labels | `/labels` | readable | as expected |
+| rulesets: target, enforcement, conditions, rules | `/rulesets`, `/rulesets/ID` | readable | as expected |
+| rulesets: `bypass_actors` | `/rulesets/ID` | unreadable: absent from a 200 response | as expected |
 
 GitHub's permission list agrees: the 403 rows need Administration, Variables or Environments ([permissions for GitHub Apps](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps)). None of these grants is asked: an unreadable field is a valid result here, and Administration read on the App that merges and releases is a wider step for #416, #419 and #425 to decide.
 
