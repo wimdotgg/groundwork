@@ -132,7 +132,7 @@ GitHub's page on rulesets says that an App can be picked as the source of a chec
 
 ## A8
 
-After visit 2. The owner approved F1, F5, X, Y and R1 there; none of them needs a later approval.
+After visit 2. The agent approved F1, F5, X, Y and R1 in the owner's signed-in session, as recorded above; none of them needs a later approval.
 
 | Step | Action | Expected | Observed |
 |---|---|---|---|
