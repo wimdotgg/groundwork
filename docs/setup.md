@@ -213,7 +213,7 @@ A project keeps the old checks until Gate has passed a PR there, on every route:
 
 On `groundwork`, where the old checks are live, the switch has one order:
 
-1. #396: both files are imported and drilled in the drill repository.
+1. #396: both files were imported and drilled in the drill repository. The [runbook](overhaul/cutover-gate.md) holds the result, every step of item 3 with its way back, and the repair of a broken Gate.
 2. #426: the files land on `main`. The live rules stay as they are; a run of `apply-settings` or `check` before step 3 keeps the old checks and says so.
 3. #389: the owner does "Gate sweep: owner only" below and one sweep in `shadow` runs clean. Then `GATE_MODE` becomes `active` while the old checks still decide; the PR of #389 gets a passing `Gate (epic)` and a PR to `main` a posted `Gate` verdict. Only then you approve one `apply-settings` at #426's commit, and both rulesets are read back. Way back: before the apply, delete `GATE_MODE`; after it, approve one `apply-settings` run that requires the old checks again (#564). The old jobs still run, and neither needs a result of Gate.
 4. #397: the old jobs `Check`, `PR metadata` and `pr-size` are removed.
