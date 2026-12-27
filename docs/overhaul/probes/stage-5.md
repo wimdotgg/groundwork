@@ -210,21 +210,21 @@ The bypass lists are not readable with the agent's token. The owner reads them o
 
 | Question | Where | Answer |
 |---|---|---|
-| 1. Does the keeper need Workflows write to update or merge a PR with workflow changes? | 8.8 to 8.10 | pending |
-| 2. Does an empty squash message stay empty through the API? | 8.7 | pending |
+| 1. Does the keeper need Workflows write to update or merge a PR with workflow changes? | 8.8 to 8.10 | **No.** All three cases passed without it |
+| 2. Does an empty squash message stay empty through the API? | 8.7 | **Yes,** it stays empty |
 | 3. Does `require_extra_approval_for_unattributed_changes` react to a keeper update? | No probe. GitHub: "When Copilot opens a pull request without a human collaborator, require one more approving review if a non-zero approval count is required" ([REST: rules](https://docs.github.com/en/rest/repos/rules), read 2026-12-26). `main` and `epic-branches` require 0 | **No, answered by the documentation** |
-| 4. Does the owner's approval survive a keeper update? | 8.6; the pushed update and the **Update branch** button are proven in [stage 4](stage-4-approvals.md) | pending |
+| 4. Does the owner's approval survive a keeper update? | 8.6; the pushed update and the **Update branch** button are proven in [stage 4](stage-4-approvals.md) | **Yes,** on F1, F5, R1 and both landings |
 
 ## Record fields
 
 | Field | Record |
 |---|---|
 | Actors | Owner: grants, key, rulesets, approvals. Agent App: PRs, dispatches. Keeper: Gate, updates, merges, releases |
-| Base and workflow SHAs | pending |
+| Base and workflow SHAs | Drill `main` before S 6453653c, S c678179d, after 8.14 2b8ad46f; `epic/334` at 4c963b5 in the drill; actions by the SHAs in the workflow files |
 | Non-secret App IDs | GitHub Actions 15368, keeper 5796650 |
-| Run and PR URLs | pending |
+| Run and PR URLs | In each step; practice PRs 111, 112, 115, 116, 121 to 124, 135 to 146 |
 | Owner clicks and minutes, per visit | pending |
-| Fallbacks taken | pending |
+| Fallbacks taken | None. One result without its reason: the forged tag in 10.5 |
 | Cleanup state | pending |
 
 ## Cleanup
