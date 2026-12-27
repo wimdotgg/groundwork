@@ -310,10 +310,10 @@ test('the sweep starts hourly or by hand, on the default branch with a mode set,
   assert.deepEqual(entries(sweep, '    permissions:'), [...new Set(['  judge:', '  post:'].flatMap((job) => entries(below(CALLED, job), '    permissions:')))]);
 });
 
-test('only post can use the keeper key: the caller passes that one secret by name', () => {
+test('of plan and sweep only post can use the keeper key: the caller passes that one secret by name', () => {
   const passed = 'KEEPER_APP_KEY: ${{ secrets.KEEPER_APP_KEY }}';
   assert.deepEqual(entries(SWEEP, '    secrets:'), [passed]);
-  assert.doesNotMatch(SWEEP.replace(passed, ''), /KEEPER|inherit|environment:|secrets\./);
+  for (const job of ['  plan:', '  sweep:']) assert.doesNotMatch(below(SWEEP, job).replace(passed, ''), /KEEPER|inherit|environment:|secrets\./);
   assert.deepEqual(entries(CALLED, '    secrets:'), ['KEEPER_APP_KEY: { required: true }']);
   assert.doesNotMatch(below(CALLED, '  judge:'), /KEEPER|secrets|environment:/);
   for (const text of [SWEEP, CALLED]) assert.match(text, /^permissions: \{\}$/m);
@@ -329,5 +329,5 @@ test('judge and post are those of gate.yml apart from the listed replacements, a
   for (const header of Object.keys(replacements)) assert.equal(below(CALLED, header), replaced(header));
   assert.deepEqual(CALLED.split('\njobs:\n')[1].match(/^ {2}\w+:$/gm), Object.keys(replacements));
   const scripts = [...`${SWEEP}${CALLED}`.matchAll(/\brun: *(.*)$/gm)].map((match) => match[1]).join();
-  assert.equal(scripts, 'node scripts/gate/sweep.mjs plan,node scripts/gate/sweep.mjs judge,node scripts/gate/sweep.mjs post');
+  assert.equal(scripts, ['sweep.mjs plan', 'lanes.mjs choose', 'sweep.mjs judge', 'sweep.mjs post'].map((command) => `node scripts/gate/${command}`).join());
 });
