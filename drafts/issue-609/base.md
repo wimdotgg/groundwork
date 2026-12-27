@@ -1,8 +1,8 @@
 # The base of #609 and #615
 
-State 2026-12-27T00:23Z. Order, patches and trees are in `../trees.md`: #609 is row 13 there, #615 row 14. `patches/README.md` says which of the older patches are replaced.
+State 2026-12-27T15:01Z. Order, patches and trees are in `../trees.md`: #609 is row 13 there, #615 row 14. `patches/` is history as a whole.
 
-- #609: 398 lines in 6 files. #615: 397 lines in 3 files.
+- #609: 399 lines in 6 files. #615: 399 lines in 3 files. One line is free in each.
 
 # History: the base of 2026-12-26, before the rebuilds
 
@@ -26,7 +26,7 @@ Tree of the base: 7c832e26df981cf467a4d40eeef0053c97f34900. Its full suite: 3,26
 
 ## The two halves on top
 
-Files in `drafts/`, checksums in `drafts/SHA256SUMS`. Applied in a fresh clone of db512a5 after the six patches, they give the trees of the tags `A` and `B`.
+Files in `drafts/` as they were in commit 7000195b of this branch; the ones there now are newer. Applied in a fresh clone of db512a5 after the six patches, they give the trees of the tags `A` and `B`.
 
 | Patch | Task | Lines | Tree after it |
 |---|---|---|---|

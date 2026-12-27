@@ -1,5 +1,5 @@
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
-index 481d9f5..8ea687a 100644
+index 3c26755..6dbdd96 100644
 --- a/scripts/gate/lanes.test.mjs
 +++ b/scripts/gate/lanes.test.mjs
 @@ -3,22 +3,23 @@ import { test } from 'node:test';
@@ -37,7 +37,7 @@ index 481d9f5..8ea687a 100644
 -  const [calls, comments, commits] = [[], [], {}];
 +  const [calls, comments, commits] = [[], [], Object.fromEntries(pulls.map((each) => [each.head.sha, commit(each.parents)]))];
    const at = (id) => pulls.find((each) => [String(each.number), each.head.sha].includes(id));
-   const checks = ({ gate, summary = 'text' }) => (gate ? [{ id: 1, name: 'Gate', app: { id: APP, slug: config.apps.release }, output: { title: gate, summary } }] : []);
+   const checks = ({ gate, summary = 'text', statuses = ['completed'] }) => (gate ? statuses.map((each, id) => ({ id, status: each, name: 'Gate', app: { id: APP, slug: config.apps.release }, output: { title: gate, summary } })) : []);
    const reads = [[/^rules/, () => [rule()]], [/^pulls\?.*state=open/, () => pulls.filter(({ state }) => state === 'open')], [/^pulls\/(\d+)$/, at],
      [/^pulls\/\d+\/files/, () => [{ filename: 'docs/a.md', status: 'modified', additions: 1, deletions: 0 }]],
      [/^compare\/main\.\.\.(.+)/, (id) => ({ behind_by: at(id).behind })], [/^commits\/(\w+)\/check-runs/, (id) => ({ check_runs: checks(at(id)) })],
@@ -101,7 +101,7 @@ index 481d9f5..8ea687a 100644
      [{ base: { ref: 'epic/9' } }, /base is not `main`/], [{ draft: true }, /draft/], [{ from: 'stranger/groundwork' }, /another repository/],
 @@ -105,10 +115,11 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
      [{ gate: null }, /`Gate` is missing/], [{ gate: 'refused' }, /`Gate` is `refused`/], [{ gate: 'waiting for project checks' }, /waiting/],
-     [{ auto_merge: {} }, /armed/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
+     [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
      [{ mergeable: null, mergeable_state: 'unknown' }, /`unknown`/], [{ mergeable: false, mergeable_state: 'dirty' }, /`dirty`/],
 -    [BEHIND, /waits for lane `update`/], [{ ...BEHIND, ref: 'epic/9' }, /waits for `sync\/9` \(#590\)/],
 +    [{ ...BEHIND, mergeable: null }, /not computed/], [{ ...BEHIND, ref: 'epic/9' }, /landing, and `sync\/9`/],
@@ -229,7 +229,7 @@ index 481d9f5..8ea687a 100644
 +  const [merge, update, comment] = ['PUT pulls/3/merge', 'PUT pulls/3/update-branch', 'POST issues/3/comments'];
 +  const becomes = (change) => ({ pulls: [first] }) => Object.assign(first, change);
 +  const unread = (key) => ({ routes }) => Object.assign(routes, { [key]: status(500) });
-+  const head = { ...pull(3).head, sha: sha(33) };
++  const [head, gone] = [{ ...pull(3).head, sha: sha(33) }, { state: 'closed', merged: true }];
 +  const refuse = async ([change, key, move, code = 409]) => {
 +    const world = gitHub([pull(3, change), pull(4, BEHIND)], { routes: { [key]: () => {
 +      move(world);
@@ -240,15 +240,15 @@ index 481d9f5..8ea687a 100644
 +    return { world, key, ...await sweep(world) };
 +  };
 +  for (const [reason, ...row] of [[/`main` moved before the merge/, CURRENT, merge, becomes(BEHIND)], [/`main` moved before the merge/, CURRENT, merge, becomes(BEHIND), 405],
-+    [/its head changed before the update/, BEHIND, update, becomes({ head })]]) {
++    [/GitHub merged it first/, CURRENT, merge, becomes(gone)], [/GitHub merged it first/, CURRENT, merge, becomes(gone), 405], [/its head changed before the update/, BEHIND, update, becomes({ head })]]) {
 +    const { world, key, code, log } = await refuse(row);
 +    assert.deepEqual([code, written(world)], [0, [key]]);
 +    assert.match(lineOf(log, 3).at(-1), reason);
 +    delete world.routes[key];
 +    await sweep(world);
-+    assert.deepEqual(written(world), [key, update]);
++    assert.deepEqual(written(world), [key, world.pulls[0].merged ? 'PUT pulls/4/update-branch' : update]);
 +  }
-+  for (const [text, ...row] of [['409 no', CURRENT, merge, becomes({ ...BEHIND, state: 'closed' })], ['409 no', CURRENT, merge, becomes({ ...BEHIND, head })],
++  for (const [text, ...row] of [['409 no', CURRENT, merge, becomes({ ...BEHIND, state: 'closed' })], ['409 no', CURRENT, merge, becomes({ ...BEHIND, head })], ['409 no', CURRENT, merge, becomes({ ...gone, head })], ['409 no', CURRENT, merge, becomes({ ...gone, base: { ref: 'epic/9' } })],
 +    ['could not be read again', CURRENT, merge, unread('GET pulls/3')], ['could not be read again', CURRENT, merge, unread(`GET compare/main...${sha(3)}`)],
 +    ...[401, 403, 404, 422, 502].map((code) => [`${code} no`, CURRENT, merge, becomes(BEHIND), code]),
 +    ['409 no', BEHIND, update, becomes({ state: 'closed' })], ['could not be read again', BEHIND, update, unread('GET pulls/3')]]) {
@@ -358,7 +358,7 @@ index 481d9f5..8ea687a 100644
 +  assert.deepEqual([written(world), world.comments.length, world.comments[0].body.includes(MAIN)], [['POST issues/3/comments', 'PATCH issues/comments/5'], 1, true]);
 +});
 diff --git a/scripts/groundwork/check.test.mjs b/scripts/groundwork/check.test.mjs
-index b17300e..99e9a26 100644
+index 4839350..69427f1 100644
 --- a/scripts/groundwork/check.test.mjs
 +++ b/scripts/groundwork/check.test.mjs
 @@ -160,9 +160,9 @@ test('#395 AC3-AC4: each branch class requires only the check that Gate posts fo
@@ -382,3 +382,15 @@ index b17300e..99e9a26 100644
  });
  
  function yamlBlock(text, name) {
+diff --git a/scripts/human/inbox.test.mjs b/scripts/human/inbox.test.mjs
+index 5da3a19..04d4790 100644
+--- a/scripts/human/inbox.test.mjs
++++ b/scripts/human/inbox.test.mjs
+@@ -578,6 +578,7 @@ test('#559 AC3, AC4: the inbox and gw status show the same Gate state and next s
+   const cases = [
+     [{ checks: [checkRun(1, 'refused'), checkRun(2, 'passed')] }, 'Gate: passed'],
+     [{ checks: [checkRun(1, '', { output: refusal('fix the title') })] }, 'Gate: refused; fix the title'],
++    ...[['passed', 'passed'], ['refused', 'refused; later']].map(([title, state]) => [{ checks: [checkRun(1, 'x', { status: 'queued' }), checkRun(2, '', { output: { title, summary: 'NEXT: later' } })] }, `Gate: ${state}; an older Gate check is unfinished and blocks the PR until the next hourly gate-sweep run`]),
+     [{ checks: [checkRun(1, '', { name: 'Gate (shadow)', output: refusal(hostile) })] }, `Gate (shadow): refused; run ${'x'.repeat(196)}`],
+     [{ checks: [checkRun(1, 'waiting for project checks', { status: 'in_progress' })] }, 'Gate: waiting for project checks'],
+     [{ checks: [checkRun(1, 'passed', { app: { slug: 'other' } })] }, 'Gate: no result; wait for the next hourly gate-sweep run, which posts the cause and the repair step'],

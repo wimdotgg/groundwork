@@ -1,14 +1,14 @@
-> 2026-12-27: #399 got one corrected line. Its patches are in `issue-399/claim/` now; the `399-rebuilt.diff` named below is `issue-609/patches/1-399.diff`. The patches here are unchanged. The trees below are the older ones, on which the suites ran; the new ones are in `trees.md`.
+> 2026-12-27: the patches are rebuilt on the repaired Gate of #396 (D-151). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #598 at the claim
 
 Common steps: `../issue-594/claim-notes-common.md`. Waits for #404. #416 waits for this task because of `main.json`.
 
-**Touches** (as in the issue): `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `.github/workflows/gate-sweep.yml`, `.github/groundwork/rulesets/main.json`, `scripts/groundwork/check.test.mjs`.
+**Touches** (as in the issue): `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `.github/workflows/gate-sweep.yml`, `.github/groundwork/rulesets/main.json`, `scripts/groundwork/check.test.mjs`, `scripts/human/inbox.mjs`, `scripts/human/inbox.test.mjs`.
 
-**Size:** 385 changed lines in 5 files; 15 are free. **Tree** before: `68006b450e3207a825740d72a3391bd8ef8d73a5`, after the tests: `72f1ca8d488a82765d74d72bb7b15f26ea324f3d`, after the change: `a494eb80046f889784dbfc041bca4e3f2636f0aa`.
+**Size:** 392 changed lines in 7 files; 8 are free. **Tree** before: `73673394510e`, after the tests: `e4736461da1c`, after the change: `c3546618d79a`.
 
-**Full suite on that tree:** 3266 of 3266, 0 failed.
+**Tests on that tree:** touched tests 847 of 847, 0 failed. The claim runs the full suite.
 
 **Read again: results of #401**
 | Result | If it differs |
@@ -21,6 +21,8 @@ Common steps: `../issue-594/claim-notes-common.md`. Waits for #404. #416 waits f
 
 A10 changes nothing here.
 
-**Read again: #396:** the live rules of the drill after its import, and whether replacing a ruleset of the same name worked (A19). `rulesets/main.json` may have changed since db512a5.
+**Read again: #396:** the live rules of the drill after its import. A19 is answered: GitHub refuses to import a name that exists, so a live ruleset is renamed first (D-153). `rulesets/main.json` may have changed since db512a5.
+
+**One sentence to repair (AC12, D-151):** `UNFINISHED` in `inbox.mjs` says "blocks the PR until the next hourly gate-sweep run". The drill of #396 does not bear that out: after a sweep had closed the check, GitHub still called the PR blocked 2 minutes and 20 seconds later, and only a new commit was free. New words: "; an older Gate check is unfinished and blocks the PR; a new commit frees it". The test in `inbox.test.mjs` quotes the old ones: change it too. No line more. Kimi reads both with the difference at the claim.
 
 **Refusals:** a conflict and a failed update use the stop comment of #404, checked by the same helper.

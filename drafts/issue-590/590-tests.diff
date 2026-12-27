@@ -1,16 +1,16 @@
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
-index 8632f83..f918a81 100644
+index 530b519..4565af0 100644
 --- a/scripts/gate/lanes.test.mjs
 +++ b/scripts/gate/lanes.test.mjs
 @@ -116,7 +116,6 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
-     [{ auto_merge: {} }, /armed/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
+     [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
      [{ mergeable: null, mergeable_state: 'unknown' }, /`unknown`/], [{ mergeable: false, mergeable_state: 'dirty' }, /`dirty`/],
      [{ ...BEHIND, mergeable: null }, /not computed/], [{ ...BEHIND, ref: 'epic/9' }, /lane `sync` is off/],
 -    [{ ref: 'epic/9' }, /it is a landing.* \(#590\)\. With the approval of the owner a session runs `node \S+ exec -- gh pr merge 3 --auto --squash --subject /],
      [{ changed_files: 2 }, /#401/], [{ changed_files: undefined }, /#401/], [{}, /#401/, { 'GET pulls/3/files': files(WORKFLOW) }],
      [{}, /#401/, { 'GET pulls/3/files': gives([{ filename: 'a', previous_filename: WORKFLOW }]) }], [{}, /#401.*socket/, { 'GET pulls/3/files': lost }],
      [BEHIND, /#401/, { [BROUGHT]: gives({ files: [{ filename: WORKFLOW }] }) }], [BEHIND, /#401/, { [BROUGHT]: gives({ files: Array(300).fill({ filename: 'a' }) }) }],
-@@ -177,6 +176,20 @@ test('AC1: the oldest current PR is merged with its title and an empty message,
+@@ -177,6 +176,20 @@ test('AC1: the oldest current PR, here an armed one, is merged with its title an
    }
  });
  
@@ -50,7 +50,7 @@ index 8632f83..f918a81 100644
      [{ gate: null }, ['PUT pulls/3/update-branch']], [{ parents }, ['PUT pulls/4/merge', 'PUT pulls/3/update-branch']], [{ parents, ...BEHIND }, ['PUT pulls/4/update-branch']]]) {
      const world = gitHub([pull(3, BEHIND), pull(4, change)], { routes });
 diff --git a/scripts/gate/sync-lane.test.mjs b/scripts/gate/sync-lane.test.mjs
-index 153d1a2..7f44ba5 100644
+index 002c578..3f0f743 100644
 --- a/scripts/gate/sync-lane.test.mjs
 +++ b/scripts/gate/sync-lane.test.mjs
 @@ -1,8 +1,15 @@
@@ -94,7 +94,7 @@ index 153d1a2..7f44ba5 100644
    const at = (id) => world.pulls.find((each) => [String(each.number), each.head.sha].includes(id));
    const reaches = (from, to) => from === to || commits[from].parents.some((parent) => reaches(parent.sha, to));
    const compare = (base, head) => ({ behind_by: reaches(refs[head] ?? head, refs[base] ?? base) ? 0 : 1, files: files.map((filename) => ({ filename })) });
-   const checks = ({ gate, base }) => (gate ? [{ id: 1, name: base.ref === 'main' ? 'Gate' : 'Gate (epic)', app: { id: APP, slug: config.apps.release }, output: { title: gate } }] : []);
+   const checks = ({ gate, base, statuses = ['completed'] }) => (gate ? statuses.map((each, id) => ({ id, status: each, name: base.ref === 'main' ? 'Gate' : 'Gate (epic)', app: { id: APP, slug: config.apps.release }, output: { title: gate } })) : []);
    const rule = { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'Gate', integration_id: APP }] } };
    const tips = (branches) => Object.entries(branches).map(([name, tip]) => ({ ref: `refs/heads/${name}`, object: { sha: tip } }));
 -  const routes = [

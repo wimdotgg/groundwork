@@ -1,3 +1,5 @@
+> 2026-12-27: the patches in this branch are newer than this text: rebuilt on the repaired Gate of #396 (D-151). Trees, sizes and test counts below are the older ones; the new ones are in `trees.md`. An armed PR no longer waits (`row-differences.md`).
+
 > 2026-12-26T23:48Z: the texts for #408 and #389 below are posted. They stand in the note on #408, in `issue-408/live-steps-389.md`, `issue-408/spec-text-sweep.md`, `shared/owner-steps/389-switch-on.md` and `issue-426/389/claim-notes.md`.
 
 # Texts of #425 for its PR, #408 and #389
@@ -27,7 +29,7 @@ Order: #408 may merge before #425. Then this goes into whichever PR changes the 
 `live-steps-389.md`, two additions: step 4, last column: "The issue \"Settings drift\" appears with the next sweep; nobody acts on it before step 6." Step 8, third column: "Read every bypass list; close \"Settings drift\" when only `unreadable` rows are left".
 
 ## Text for #389: `shared/owner-steps/389-switch-on.md`
-The import steps of the issue and visit 3.1 repair the same rulesets. Importing by hand before 3.1 could leave two rulesets of one name, so the page has to say which one counts.
+The import steps of the issue and visit 3.1 repair the same rulesets. Importing by hand before 3.1 would rename and replace the live rulesets while the switch is being prepared, so the page has to say which one counts.
 
 **2.1**, after the first line, new:
 > You see, after the next hourly run: an issue **Settings drift**. Leave it open and follow none of its steps. The switch in visit 3 repairs what it lists.

@@ -1,11 +1,11 @@
-> 2026-12-27: #399 got one corrected line. Its patches are in `issue-399/claim/` now; the `399-rebuilt.diff` named below is `issue-609/patches/1-399.diff`. The patches here are unchanged. The trees below are the older ones, on which the suites ran; the new ones are in `trees.md`.
+> 2026-12-27: the patches are rebuilt on the repaired Gate of #396 (D-151). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #594: the sweep names the PR it would merge
 
-State 2026-12-26T23:09Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #399. The order of the five is #594, #404, #598, #601, #590.
+State 2026-12-27T15:01Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #399. The order of the five is #594, #404, #598, #601, #590.
 
-- **Applies on** `epic/334` db512a5 with `issue-399/399-rebuilt.diff` on it: tree `6d37bd31`. After `594-tests.diff` the tree is `4def0e0c`, after `594-change.diff` `794615e2`. Applied again when saved here, with the same trees. Use `git apply --index`, never `git am`.
-- 392 changed lines in 6 files. Full suite on the last tree: 3,249 of 3,249. Kimi read all five in one round: pass, no findings.
+- **Applies on** `epic/334` db512a5 with `0-repair-gate-3.diff` and then #399 on it: tree `5c1e5b78e2e4`. After `594-tests.diff` the tree is `bb073ae1fe81`, after `594-change.diff` `6c5e79ceb9a8`. Applied again when saved here, with the same trees. Once #396 has merged, leave the repair patch out. Use `git apply --index`, never `git am`.
+- 394 changed lines in 6 files, 6 are free. On the last tree: touched tests 830 of 830. Kimi read what changed in the rebuild: pass, no findings. The claim runs the full suite.
 - These patches replace the ones for the older base 7764cde, which are in commit e7a51ad of this branch.
 
 | File | For |

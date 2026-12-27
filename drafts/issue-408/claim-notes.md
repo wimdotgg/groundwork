@@ -13,7 +13,7 @@ After the FINAL of p408-1, about 21:10Z:
 
 5. **Fourth review round:** at the claim, together with the comparison of the runbook with the merged lanes. It reads F7 and the row `approved-landing` in `lane-drills.md` again. The owner gets no page before it has passed.
 6. **AC7:** `active` before the apply is confirmed (D-92). The correction stands in the note below.
-7. **Fewer visits:** 95 to 110 clicks in 8 visits is much. At the claim join visits where no agent work of more than a few minutes lies between them, without dropping a proof. Do it before round four, so that the review reads the joined page.
+7. **Fewer visits:** 95 to 115 clicks in 8 visits is much. At the claim join visits where no agent work of more than a few minutes lies between them, without dropping a proof. Do it before round four, so that the review reads the joined page.
 
 Note for #408, to post at the claim:
 
@@ -103,3 +103,9 @@ Taken out for #400 (note "from #398"): D5, 4.1 and 4.2 order, 4.4, 4.5, 5, 6.3 o
 - Push protection may refuse the synthetic secret of the C12 drill (section 8, step 4).
 - The click numbers are estimates.
 - `sync/N` made again after the Epic moved, a lane during a real outage, and `majorApproval: off` are not drilled: fixtures only.
+
+**Added 2026-12-27, from #396 (D-151, D-153)**
+- The sweep and the release lane merge an armed PR like any other. `spec-text-sweep.md` and `lane-drills.md` 3.1 say so now; row 5.6 there is new and has a gap for the owner's clicks.
+- An import: rename the live ruleset, import, read back, delete the renamed one. `sitting.md`, visit 1, has this one way. Fill `<MAIN>` and `<EPIC>` with the links of the rulesets that are live then.
+- A head on which Gate once left an unfinished check: only a new commit is proven to free it. After a sweep had closed that check, GitHub still called the PR blocked 2 minutes and 20 seconds later. Promise no more in a runbook or a comment.
+- The queue added `Co-authored-by` lines to the squash of a landing although `--body ""` was given. A step that expects an empty text allows them.

@@ -1,3 +1,5 @@
+> 2026-12-27: the patches in this branch are newer than this text: rebuilt on the repaired Gate of #396 (D-151). Trees, sizes and test counts below are the older ones; the new ones are in `trees.md`. An armed PR no longer waits (`row-differences.md`).
+
 > Saved 2026-12-26T23:48Z from the worktree of the thread. On this branch the files of `rebuilt/` lie here in `issue-405/` itself. The Chore of `7-issue.md` is #613. Every other path (`work5`, `logs/`, `review/`) exists only in that worktree.
 
 # Handover p405-1: #405, the lane `dependency` (2026-12-27, 01:26 SAST). Rebuilt draft, waits for its claim.

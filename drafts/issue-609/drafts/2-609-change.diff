@@ -1,5 +1,5 @@
 diff --git a/docs/adopt.md b/docs/adopt.md
-index ffb27bd..1b0198a 100644
+index b509b98..b8de408 100644
 --- a/docs/adopt.md
 +++ b/docs/adopt.md
 @@ -78,7 +78,7 @@ This is what #416 (checks and rules), #604 (`gw on`) and #605 with a second task
@@ -13,10 +13,10 @@ index ffb27bd..1b0198a 100644
  |---|---|
 diff --git a/scripts/groundwork/drill-merges.mjs b/scripts/groundwork/drill-merges.mjs
 new file mode 100644
-index 0000000..03f58c1
+index 0000000..4b6ca08
 --- /dev/null
 +++ b/scripts/groundwork/drill-merges.mjs
-@@ -0,0 +1,159 @@
+@@ -0,0 +1,160 @@
 +// The part of the drill about branches and merges: what Gate has to refuse, and what a merge that it passed leaves on main.
 +import { landingSquashMessage } from '../ci/pr-metadata.mjs';
 +import { isList, isNullOr, isSha, isText, isTime } from '../gate/facts.mjs';
@@ -75,11 +75,12 @@ index 0000000..03f58c1
 +  return rulesets;
 +}
 +
-+/** Malformed data comes as a plain error, and it proves nothing just like a denied read. */
-+function gateResult({ client, target, config }, headSha) {
++/** Malformed data comes as a plain error, and it proves nothing just like a denied read. A pass beside an unfinished check is none, because GitHub blocks the PR on it. */
++async function gateResult({ client, target, config }, headSha) {
 +  const [owner, repo] = target.split('/');
-+  return readGateResult({ client, repo: { owner, repo }, config }, { headSha, baseRef: 'main', modes: ['active'] })
++  const result = await readGateResult({ client, repo: { owner, repo }, config }, { headSha, baseRef: 'main', modes: ['active'] })
 +    .catch((error) => { throw new GitHubError(error.message); });
++  return result?.title === TITLES.pass && result.hasUnfinished ? { ...result, title: `${TITLES.pass}, beside an unfinished check` } : result;
 +}
 +
 +const isOnMain = async ({ client, base }, file) =>

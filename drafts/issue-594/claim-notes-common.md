@@ -1,4 +1,4 @@
-> 2026-12-27: #399 got one corrected line. Its patches are in `issue-399/claim/` now; the `399-rebuilt.diff` named below is `issue-609/patches/1-399.diff`. The patches here are unchanged. The trees below are the older ones, on which the suites ran; the new ones are in `trees.md`.
+> 2026-12-27: the patches are rebuilt on the repaired Gate of #396 (D-151). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # For each of the five claims
 
@@ -21,4 +21,4 @@
 6. PR text: evidence per AC, the failing run, `Spec text for #408` (from `issue-408/spec-text-sweep.md` on `drafts/334`, with the corrections in `issue-408/spec-differences.md`), and `log-entry.md`. No closing words beside other issue numbers.
 7. Checkpoint, ready, checks green, chained merge command (`AGENTS.md`, "Commands").
 
-The tree of a step holds only when `epic/334` is db512a5, then exactly `399-rebuilt.diff`, then these patches. As soon as anything else merges, compare the diff and not the tree.
+The tree of a step holds only when `epic/334` is db512a5, then exactly `0-repair-gate-3.diff`, #399 and these patches. #396 brings two record files as well, so the trees at the claims differ: compare the diff and not the tree.

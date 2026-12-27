@@ -313,7 +313,7 @@ index 0d9edb8..5866f59 100644
 +      : 'the rulesets, workflows, labels, environments and deploys of the project stay as they are', ''].join('\n') };
  }
 diff --git a/scripts/groundwork/on.test.mjs b/scripts/groundwork/on.test.mjs
-index 5519a9a..b849308 100644
+index 5fd660a..cf8b219 100644
 --- a/scripts/groundwork/on.test.mjs
 +++ b/scripts/groundwork/on.test.mjs
 @@ -1,9 +1,10 @@
@@ -609,7 +609,7 @@ index 4bc3ef2..4f58b6c 100644
 +  assert.deepEqual([project.code, project.calls.length, project.err], [1, 0, 'on runs from a groundwork checkout, not from a project; run it there\n']);
 +});
 diff --git a/scripts/lib/settings.mjs b/scripts/lib/settings.mjs
-index d25890d..d02da94 100644
+index 592ee50..3fbb418 100644
 --- a/scripts/lib/settings.mjs
 +++ b/scripts/lib/settings.mjs
 @@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
@@ -621,7 +621,7 @@ index d25890d..d02da94 100644
  
  /** @typedef {import('./config.mjs').Config} Config */
  /** @typedef {{ name: string, color: string, description: string }} Label */
-@@ -830,3 +830,19 @@ export async function readSignals(client, repo, { repoKind: kind }) {
+@@ -838,3 +838,19 @@ export async function readSignals(client, repo, { repoKind: kind }) {
    const pass2Ran = await nullWhenUnreadable(() => readPass2Ran(client, repo));
    return { kitInstalled, codeScanningConfigured, pass2Ran };
  }

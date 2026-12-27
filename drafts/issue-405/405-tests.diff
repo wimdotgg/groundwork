@@ -1,5 +1,5 @@
 diff --git a/scripts/agent/review-queue.test.mjs b/scripts/agent/review-queue.test.mjs
-index e83cf97..f9a3a16 100644
+index cb4d819..758b073 100644
 --- a/scripts/agent/review-queue.test.mjs
 +++ b/scripts/agent/review-queue.test.mjs
 @@ -166,6 +166,25 @@ test('#570 AC7: a commit that names Dependabot without its signature or push giv
@@ -68,7 +68,7 @@ index 8faccd1..5b8d899 100644
    const release = (changes, world = childRoutes) => {
      const pull = livePull({ title: 'chore(main): release 1.2.3', body: 'x', user: { login: RELEASER }, head: headOf('release-please--branches--main'), ...changes });
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
-index f918a81..3e3203c 100644
+index 4565af0..abd6240 100644
 --- a/scripts/gate/lanes.test.mjs
 +++ b/scripts/gate/lanes.test.mjs
 @@ -3,6 +3,7 @@ import { test } from 'node:test';
@@ -104,7 +104,7 @@ index f918a81..3e3203c 100644
 +function gitHub(pulls, { routes = {}, after = () => {}, issues = [] } = {}) {
    const [calls, comments, commits] = [[], [], Object.fromEntries(pulls.map((each) => [each.head.sha, commit(each.parents)]))];
    const at = (id) => pulls.find((each) => [String(each.number), each.head.sha].includes(id));
-   const checks = ({ gate, summary = 'text' }) => (gate ? [{ id: 1, name: 'Gate', app: { id: APP, slug: config.apps.release }, output: { title: gate, summary } }] : []);
+   const checks = ({ gate, summary = 'text', statuses = ['completed'] }) => (gate ? statuses.map((each, id) => ({ id, status: each, name: 'Gate', app: { id: APP, slug: config.apps.release }, output: { title: gate, summary } })) : []);
 @@ -34,7 +38,9 @@ function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
      [/^pulls\/\d+\/files/, () => [{ filename: 'docs/a.md', status: 'modified', additions: 1, deletions: 0 }]],
      [/^compare\/main\.\.\.(.+)/, (id) => ({ behind_by: at(id).behind })], [/^commits\/(\w+)\/check-runs/, (id) => ({ check_runs: checks(at(id)) })],
@@ -155,7 +155,7 @@ index f918a81..3e3203c 100644
 +    [{ user: BOT }, /lane `dependency` is off/], [{ user: KEEPER, ref: 'release-please--branches--main' }, /#406/],
      [{ user: KEEPER }, /no lane/], [{ user: { login: 'stranger' } }, /no lane/],
      [{ gate: null }, /`Gate` is missing/], [{ gate: 'refused' }, /`Gate` is `refused`/], [{ gate: 'waiting for project checks' }, /waiting/],
-     [{ auto_merge: {} }, /armed/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
+     [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
 @@ -139,7 +146,7 @@ const UNFIT = [
    [[rule({}, [{ context: 'Gate', integration_id: 1 }])], /another App/],
  ];
@@ -243,7 +243,7 @@ index f918a81..3e3203c 100644
 +  const issues = [chore(50)];
 +  for (const [change, expected, reason, extra, routes] of [[CURRENT, ['PUT pulls/3/merge'], /merged as/], [BEHIND, ['PUT pulls/3/update-branch'], /updated to/],
 +    [{ gate: 'refused', summary: 'WHAT: No review counts\nWHY: x\nWHAT: Check `scripts` failed' }, [], /`refused`, `WHAT: No review counts`, `WHAT: Check 'scripts' failed`/],
-+    [{ gate: null }, [], /`Gate` is missing/], [{ auto_merge: {} }, [], /armed/], [{}, [], /fresh judgement.*No review/, { judge: () => ({ result: 'fail', failures: [{ what: 'No review' }] }) }],
++    [{ gate: null }, [], /`Gate` is missing/], [{ auto_merge: {} }, ['PUT pulls/3/merge'], /merged as/], [{}, [], /fresh judgement.*No review/, { judge: () => ({ result: 'fail', failures: [{ what: 'No review' }] }) }],
 +    [{}, [], /#401/, {}, { 'GET pulls/3/files': files(WORKFLOW) }], [{ ...BEHIND, mergeable: false }, ['POST issues/3/comments'], /stopped, it conflicts with `main`/]]) {
 +    const world = gitHub([update(3, { ...LINKED, ...change })], { issues, routes });
 +    const { log } = await sweep(world, { ...LANE, ...extra });
@@ -264,7 +264,7 @@ index f918a81..3e3203c 100644
 +  }
 +});
 diff --git a/scripts/groundwork/check.test.mjs b/scripts/groundwork/check.test.mjs
-index 99e9a26..d443af9 100644
+index 69427f1..8f13879 100644
 --- a/scripts/groundwork/check.test.mjs
 +++ b/scripts/groundwork/check.test.mjs
 @@ -182,7 +182,7 @@ test('#404: the sweep that replaces the merge queue writes only from act, with t
@@ -277,7 +277,7 @@ index 99e9a26..d443af9 100644
    // The lanes work only under these rules, so the file and the code have to agree.
    const { rulesets } = await loadDesiredState({ root: REAL_ROOT });
 diff --git a/scripts/human/inbox.test.mjs b/scripts/human/inbox.test.mjs
-index 5da3a19..febcdad 100644
+index 04d4790..05f3d1c 100644
 --- a/scripts/human/inbox.test.mjs
 +++ b/scripts/human/inbox.test.mjs
 @@ -395,6 +395,17 @@ test('leaves out trusted authors, alert issues and pull requests', async () => {

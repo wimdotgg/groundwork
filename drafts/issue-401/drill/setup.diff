@@ -1,5 +1,5 @@
 diff --git a/.github/groundwork/config.json b/.github/groundwork/config.json
-index 36534a8..da9340a 100644
+index 6bb7f18..905c481 100644
 --- a/.github/groundwork/config.json
 +++ b/.github/groundwork/config.json
 @@ -9,7 +9,7 @@
@@ -39,11 +39,11 @@ index d336f58..0e61ffa 100644
      { "type": "merge_queue", "parameters": {
 diff --git a/.github/probes/keeper-reads.mjs b/.github/probes/keeper-reads.mjs
 new file mode 100644
-index 0000000..83cd5f1
+index 0000000..9e49893
 --- /dev/null
 +++ b/.github/probes/keeper-reads.mjs
 @@ -0,0 +1,110 @@
-+// Probe A18 of wimdotgg/groundwork#420: one row per desired settings field, read with GET only.
++// Probe A18 of wimdotgg/groundwork#401: one row per desired settings field, read with GET only.
 +// Prints shapes, never a value and never the name of a secret or variable.
 +import { readFile, readdir } from 'node:fs/promises';
 +import { pathToFileURL } from 'node:url';
@@ -154,7 +154,7 @@ index 0000000..83cd5f1
 +
 +if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();
 diff --git a/.github/workflows/gate-sweep-pr.yml b/.github/workflows/gate-sweep-pr.yml
-index d14ed6d..f6fce9d 100644
+index d14ed6d..cb875fd 100644
 --- a/.github/workflows/gate-sweep-pr.yml
 +++ b/.github/workflows/gate-sweep-pr.yml
 @@ -6,6 +6,8 @@ on:
@@ -185,7 +185,7 @@ index d14ed6d..f6fce9d 100644
 +      - id: keeper
 +        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
 +        with:
-+          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
++          client-id: Iv23liaJleQs0W1ikljd
 +          private-key: ${{ secrets.KEEPER_APP_KEY }}
 +          permission-checks: write
 +          permission-pull-requests: write
@@ -197,7 +197,7 @@ index d14ed6d..f6fce9d 100644
            GATE_MODE: ${{ inputs.mode }}
            HEAD_SHA: ${{ inputs.head_sha }}
 diff --git a/.github/workflows/gate-sweep.yml b/.github/workflows/gate-sweep.yml
-index d6aa237..824d769 100644
+index d6aa237..e3cfa32 100644
 --- a/.github/workflows/gate-sweep.yml
 +++ b/.github/workflows/gate-sweep.yml
 @@ -1,6 +1,8 @@
@@ -209,24 +209,6 @@ index d6aa237..824d769 100644
    workflow_dispatch:
  
  permissions: {}
-@@ -8,7 +10,7 @@ permissions: {}
- jobs:
-   # With GATE_MODE unset no job starts, so nothing is read. A scheduled run always takes the default branch.
-   plan:
--    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch
-+    if: vars.GATE_MODE != '' && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch)
-     runs-on: ubuntu-latest
-     timeout-minutes: 10
-     permissions:
-@@ -29,7 +31,7 @@ jobs:
-       - id: plan
-         env:
-           GITHUB_TOKEN: ${{ github.token }}
--          GATE_MODE: active
-+          GATE_MODE: ${{ vars.GATE_MODE }}
-         run: node scripts/gate/sweep.mjs plan
- 
-   # A called workflow, because judge and post are separate jobs that need one concurrency group per head: the group
 @@ -48,11 +50,14 @@ jobs:
        cancel-in-progress: false
      permissions:
@@ -245,18 +227,9 @@ index d6aa237..824d769 100644
 +    secrets:
 +      KEEPER_APP_KEY: ${{ secrets.KEEPER_APP_KEY }}
 diff --git a/.github/workflows/gate.yml b/.github/workflows/gate.yml
-index f4b8e66..8e8bb7b 100644
+index bcd4439..f8647de 100644
 --- a/.github/workflows/gate.yml
 +++ b/.github/workflows/gate.yml
-@@ -25,7 +25,7 @@ jobs:
-     steps:
-       - id: mode
-         env:
--          GATE_MODE: active
-+          GATE_MODE: ${{ vars.GATE_MODE }}
-         run: |
-           case "${GATE_MODE}" in
-             '') echo "Gate is off." ;;
 @@ -70,10 +70,9 @@ jobs:
        contains(fromJSON('["pull_request","pull_request_review","merge_group"]'), github.event.workflow_run.event)
      runs-on: ubuntu-latest
@@ -276,7 +249,7 @@ index f4b8e66..8e8bb7b 100644
 +      - id: keeper
 +        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
 +        with:
-+          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
++          client-id: Iv23liaJleQs0W1ikljd
 +          private-key: ${{ secrets.KEEPER_APP_KEY }}
 +          permission-checks: write
 +          permission-pull-requests: write
@@ -289,13 +262,13 @@ index f4b8e66..8e8bb7b 100644
          run: node scripts/gate/post.mjs
 diff --git a/.github/workflows/probe-keeper-reads.yml b/.github/workflows/probe-keeper-reads.yml
 new file mode 100644
-index 0000000..118eb67
+index 0000000..3649711
 --- /dev/null
 +++ b/.github/workflows/probe-keeper-reads.yml
 @@ -0,0 +1,39 @@
 +name: probe-keeper-reads
 +
-+# Probe A18 of wimdotgg/groundwork#420: what the keeper can read of the desired settings. GET requests only.
++# Probe A18 of wimdotgg/groundwork#401: what the keeper can read of the desired settings. GET requests only.
 +on:
 +  workflow_dispatch:
 +
@@ -321,7 +294,7 @@ index 0000000..118eb67
 +      - id: keeper
 +        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
 +        with:
-+          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
++          client-id: Iv23liaJleQs0W1ikljd
 +          private-key: ${{ secrets.KEEPER_APP_KEY }}
 +          permission-actions: read
 +          permission-checks: read
@@ -334,7 +307,7 @@ index 0000000..118eb67
 +        run: node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"
 diff --git a/.github/workflows/probe-keeper.yml b/.github/workflows/probe-keeper.yml
 new file mode 100644
-index 0000000..5c7a50b
+index 0000000..4390858
 --- /dev/null
 +++ b/.github/workflows/probe-keeper.yml
 @@ -0,0 +1,110 @@
@@ -383,7 +356,7 @@ index 0000000..5c7a50b
 +      - id: keeper
 +        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
 +        with:
-+          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
++          client-id: Iv23liaJleQs0W1ikljd
 +          private-key: ${{ secrets.KEEPER_APP_KEY }}
 +          permission-contents: write
 +          permission-pull-requests: write
@@ -450,7 +423,7 @@ index 0000000..5c7a50b
 +            --jq '{id, name, app: .app.id, conclusion, head_sha}'
 diff --git a/.github/workflows/probe-release.yml b/.github/workflows/probe-release.yml
 new file mode 100644
-index 0000000..a1f230d
+index 0000000..7a5315d
 --- /dev/null
 +++ b/.github/workflows/probe-release.yml
 @@ -0,0 +1,30 @@
@@ -476,7 +449,7 @@ index 0000000..a1f230d
 +      - id: keeper
 +        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
 +        with:
-+          client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}
++          client-id: Iv23liaJleQs0W1ikljd
 +          private-key: ${{ secrets.KEEPER_APP_KEY }}
 +          permission-contents: write
 +          permission-pull-requests: write
@@ -485,18 +458,31 @@ index 0000000..a1f230d
 +        with:
 +          token: ${{ steps.keeper.outputs.token }}
 diff --git a/release-please-config.json b/release-please-config.json
-index d4fe846..a6ac068 100644
+index d4fe846..784029d 100644
 --- a/release-please-config.json
 +++ b/release-please-config.json
 @@ -4,5 +4,6 @@
    "bump-minor-pre-major": true,
    "initial-version": "0.1.0",
    "extra-label": "automated",
-+  "bootstrap-sha": "BOOTSTRAP_SHA",
++  "bootstrap-sha": "72c8c524ede7f11db8dd31703378b1445b1c017e",
    "packages": { ".": {} }
  }
+diff --git a/scripts/gate/judge.test.mjs b/scripts/gate/judge.test.mjs
+index 9e6a379..8faccd1 100644
+--- a/scripts/gate/judge.test.mjs
++++ b/scripts/gate/judge.test.mjs
+@@ -323,7 +323,7 @@ test('a child without an approval is judged without a search for clean updates',
+   assert.deepEqual(kinds(await judged(childRoutes(), { evaluators })), []);
+ });
+ 
+-const [BOT, RELEASER] = ['dependabot[bot]', 'github-actions[bot]'];
++const [BOT, RELEASER] = ['dependabot[bot]', 'wimdotgg-release[bot]'];
+ const labeledBy = (login, name, pull) => ({ [one('issues/7')]: ok({ labels: [{ name }], title: pull.title, body: pull.body }),
+   [list('issues/7/timeline')]: ok([{ event: 'labeled', label: { name }, actor: { login }, created_at: OPENED }]) });
+ const TRAILER = '---\nupdated-dependencies:\n- dependency-name: foo\n  update-type: version-update:semver-minor\n...';
 diff --git a/scripts/gate/requirements.test.mjs b/scripts/gate/requirements.test.mjs
-index f69584b..0225df7 100644
+index 8e5ada2..1babb9d 100644
 --- a/scripts/gate/requirements.test.mjs
 +++ b/scripts/gate/requirements.test.mjs
 @@ -14,7 +14,7 @@ const head = 'a'.repeat(40);
@@ -509,10 +495,10 @@ index f69584b..0225df7 100644
  const file = (filename, previousFilename = null) => ({ filename, previousFilename });
  
 diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
-index 8c43a63..b375fcf 100644
+index 2e434b9..e88b6bb 100644
 --- a/scripts/gate/sweep.test.mjs
 +++ b/scripts/gate/sweep.test.mjs
-@@ -117,7 +117,7 @@ test('a closed PR and a head that moved before or after the judgement get no wri
+@@ -118,7 +118,7 @@ test('a closed PR and a head that moved before or after the judgement get no wri
  });
  
  test('a whole shadow sweep writes only neutral shadow checks and the one keeper comment', async () => {
@@ -521,16 +507,17 @@ index 8c43a63..b375fcf 100644
    for (const { sha } of JSON.parse((await start('plan', world)).output.heads)) await sweepHead(sha, world);
    const check = `keeper: POST ${REPO}/check-runs`;
    assert.deepEqual(world.writes().map(({ method, path, token }) => `${token}: ${method} ${path}`), [check, check, check, `keeper: POST ${REPO}/issues/9/comments`,
-@@ -274,22 +274,22 @@ function below(text, header) {
+@@ -275,24 +275,22 @@ function below(text, header) {
  const entries = (text, header) => below(text, header).split('\n').map((line) => line.trim());
  
  test('the sweep starts hourly or by hand, on the default branch with a mode set, and shares the group of a judged event', () => {
 -  assert.deepEqual(entries(SWEEP, 'on:'), ['workflow_dispatch:']);
 +  assert.deepEqual(entries(SWEEP, 'on:'), ['schedule:', "- cron: '17 * * * *'", 'workflow_dispatch:']);
    const [plan, sweep] = ['  plan:', '  sweep:'].map((header) => below(SWEEP, header));
--  assert.match(plan, /^ {4}if: github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch$/m);
-+  assert.match(plan, /^ {4}if: vars\.GATE_MODE != '' && \(github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch\)$/m);
+   assert.match(plan, /^ {4}if: github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch$/m);
    assert.deepEqual(entries(plan, '    permissions:'), ['contents: read', 'pull-requests: read']);
+-  const [, mode] = GATE.match(/^ {10}GATE_MODE: (shadow|active)$/m);
+-  assert.deepEqual(entries(plan, '        env:'), ['GITHUB_TOKEN: ${{ github.token }}', `GATE_MODE: ${mode}`]);
    assert.ok(plan.includes(below(GATE, '  judge:').match(/ {4}steps:\n[^]*?(?= {6}- id: judge)/)[0]), 'plan checks out and sets up as gate.yml does');
    assert.match(sweep, /^ {4}if: needs\.plan\.outputs\.heads != ''$/m);
    const judged = GATE.match(/^ {2}group: (.*)$/m)[1].replace(/\$\{\{ github\S+ \}\}/, 'SHA').replace(/\$\{\{ contains\(.*&& '(\w+)' \|\|.*\}\}/, '$1');
@@ -552,10 +539,10 @@ index 8c43a63..b375fcf 100644
    for (const text of [SWEEP, CALLED]) assert.match(text, /^permissions: \{\}$/m);
  });
 diff --git a/scripts/gate/workflows.test.mjs b/scripts/gate/workflows.test.mjs
-index 31ab03f..28d2500 100644
+index c0b5a19..dc27a30 100644
 --- a/scripts/gate/workflows.test.mjs
 +++ b/scripts/gate/workflows.test.mjs
-@@ -79,18 +79,20 @@ test('the three jobs hold only the rights and the time they need', () => {
+@@ -80,18 +80,20 @@ test('the three jobs hold only the rights and the time they need', () => {
    assert.match(GATE, /^permissions: \{\}$/m);
    assert.doesNotMatch(job('mode'), /permissions:/);
    assert.deepEqual(entries(job('judge'), '    permissions:'), judgeRights);
@@ -576,13 +563,13 @@ index 31ab03f..28d2500 100644
 +  assert.equal(count(GATE, 'environment:'), 1);
 +  assert.match(job('post'), /^ {4}environment: main$/m);
 +  assert.deepEqual(entries(stepsOf('post').find((step) => step.includes(APP_TOKEN)), '        with:'), [
-+    'client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}', 'private-key: ${{ secrets.KEEPER_APP_KEY }}',
++    'client-id: Iv23liaJleQs0W1ikljd', 'private-key: ${{ secrets.KEEPER_APP_KEY }}',
 +    'permission-checks: write', 'permission-pull-requests: write',
 +  ]);
  });
  
  test('the jobs use only pinned actions, and every checkout takes the default branch without credentials', () => {
-@@ -103,7 +105,7 @@ test('the jobs use only pinned actions, and every checkout takes the default bra
+@@ -104,7 +106,7 @@ test('the jobs use only pinned actions, and every checkout takes the default bra
    const uncached = ['node-version: 24', 'package-manager-cache: false'];
    assert.equal(setups.length, 2);
    for (const setup of setups) assert.deepEqual(entries(setup, '        with:'), uncached);
@@ -591,15 +578,14 @@ index 31ab03f..28d2500 100644
    for (const line of read('gate').split('\n').filter((each) => each.includes('uses:'))) {
      assert.match(line, /@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
    }
-@@ -120,17 +122,16 @@ test('judge and post run only when the mode is on and a signal event started the
+@@ -126,17 +128,16 @@ test('judge and post run only when the mode is on and a signal event started the
  test('the scripts get their inputs through env, and no expression stands inside a run block', () => {
    const inputsOf = (name) => entries(stepsOf(name).at(-1), '        env:');
    const mode = 'GATE_MODE: ${{ needs.mode.outputs.mode }}';
 -  // The drill writes the mode in its own copy; the PR of #396 changes shadow to active here and in gate-sweep.yml.
 -  assert.match(entries(stepsOf('mode')[0].replace(/^/, '      '), '        env:').join(), /^GATE_MODE: (shadow|active)$/);
--  assert.equal(count(GATE, 'vars.'), 0);
-+  assert.deepEqual(entries(stepsOf('mode')[0].replace(/^/, '      '), '        env:'), ['GATE_MODE: ${{ vars.GATE_MODE }}']);
-+  assert.equal(count(GATE, 'vars.GATE_MODE'), 1);
++  assert.deepEqual(entries(stepsOf('mode')[0].replace(/^/, '      '), '        env:'), ['GATE_MODE: active']);
+   assert.equal(count(GATE, 'vars.'), 0);
    assert.match(stepsOf('mode')[0], /^id: mode\n/);
    assert.match(stepsOf('judge').at(-1), /^id: judge\n/);
 -  assert.match(stepsOf('post').at(-2), /^uses: actions\/setup-node@/);

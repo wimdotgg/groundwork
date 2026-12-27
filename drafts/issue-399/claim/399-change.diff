@@ -127,7 +127,7 @@ index 8cfab09..cca3ea7 100644
  /** @typedef {{ number: number, title: string, reason?: string }} DependabotEntry */
  
 diff --git a/scripts/gate/main.mjs b/scripts/gate/main.mjs
-index 2e38bb5..724db43 100644
+index 96e3a19..bd5055a 100644
 --- a/scripts/gate/main.mjs
 +++ b/scripts/gate/main.mjs
 @@ -143,7 +143,7 @@ export function renderCrash(error, env) {

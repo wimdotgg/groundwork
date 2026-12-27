@@ -1,10 +1,40 @@
+diff --git a/scripts/agent/review-queue.test.mjs b/scripts/agent/review-queue.test.mjs
+index e83cf97..cb4d819 100644
+--- a/scripts/agent/review-queue.test.mjs
++++ b/scripts/agent/review-queue.test.mjs
+@@ -33,7 +33,7 @@ const reviewsRoute = (number, reviews, { timeline = [], events = [] } = {}) => (
+ });
+ const countedRoute = (number) => reviewsRoute(number, [review(COUNTED, { commit_id: shaOf(number) })]);
+ const filesRoute = (number, files = [{ filename: 'package.json' }]) => ({ [`GET ${REPO}/pulls/${number}/files?per_page=100`]: found(files) });
+-const checksRoute = (number, runs) => ({ [`GET ${REPO}/commits/${shaOf(number)}/check-runs?per_page=100`]: found({ check_runs: runs }) });
++const checksRoute = (number, runs) => ({ [`GET ${REPO}/commits/${shaOf(number)}/check-runs?filter=all&per_page=100`]: found({ check_runs: runs }) });
+ const passing = { id: 1, name: 'Check', status: 'completed', conclusion: 'success' };
+ const commitMessage = (type = 'patch') => ['---', 'updated-dependencies:', '- dependency-name: x', `  update-type: version-update:semver-${type}`, '...'].join('\n');
+ const commitsRoute = (number, messages = [commitMessage()], login = 'dependabot[bot]', { verified = true, pusher = login } = {}) => ({
+@@ -192,7 +192,7 @@ test('AC4: shared trailer evidence controls the queue and armed PRs cause no com
+   const judged = (number) => [`${REPO}/pulls/${number}/reviews?per_page=100`, `${REPO}/issues/${number}/timeline?per_page=100`, `${REPO}/issues/${number}/events?per_page=100`];
+   const commits = (number) => `${REPO}/pulls/${number}/commits?per_page=100`;
+   const activity = (number) => `${REPO}/activity?per_page=100&ref=refs%2Fheads%2Fdependabot%2F${number}`;
+-  assert.deepEqual(calls.slice(1), [...judged(1), commits(1), activity(1), `${REPO}/commits/${shaOf(1)}/check-runs?per_page=100`, `${REPO}/pulls/1/files?per_page=100`,
++  assert.deepEqual(calls.slice(1), [...judged(1), commits(1), activity(1), `${REPO}/commits/${shaOf(1)}/check-runs?filter=all&per_page=100`, `${REPO}/pulls/1/files?per_page=100`,
+     ...judged(2), commits(2), activity(2), ...judged(3), commits(3), activity(3), ...judged(4), commits(4), ...judged(5)]);
+ });
+ 
+@@ -322,6 +322,7 @@ test('AC3: a Dependabot PR is listed for review with its head and checks until a
+   const cases = [
+     ['minor', {}, [], [passing], 'green'],
+     ['major', {}, [], [{ ...passing, conclusion: 'failure' }], 'not green'],
++    ['minor', {}, [], [{ ...passing, status: 'queued', conclusion: null }, { ...passing, id: 2 }], 'not green'],
+     ['patch', { auto_merge: { merge_method: 'squash' } }, [], [passing], 'green'],
+     ['patch', {}, [review(COUNTED, { commit_id: OLD_HEAD })], [passing], 'green'],
+   ];
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
-index 8ea687a..8632f83 100644
+index 6dbdd96..530b519 100644
 --- a/scripts/gate/lanes.test.mjs
 +++ b/scripts/gate/lanes.test.mjs
 @@ -115,7 +115,7 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
      [{ gate: null }, /`Gate` is missing/], [{ gate: 'refused' }, /`Gate` is `refused`/], [{ gate: 'waiting for project checks' }, /waiting/],
-     [{ auto_merge: {} }, /armed/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
+     [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
      [{ mergeable: null, mergeable_state: 'unknown' }, /`unknown`/], [{ mergeable: false, mergeable_state: 'dirty' }, /`dirty`/],
 -    [{ ...BEHIND, mergeable: null }, /not computed/], [{ ...BEHIND, ref: 'epic/9' }, /landing, and `sync\/9`/],
 +    [{ ...BEHIND, mergeable: null }, /not computed/], [{ ...BEHIND, ref: 'epic/9' }, /lane `sync` is off/],
@@ -85,7 +115,7 @@ index 1babb9d..7b74f69 100644
    for (const changed of [file('docs/plans/3.md'), file('notes.md', 'docs/plans/3.md')]) {
 diff --git a/scripts/gate/sync-lane.test.mjs b/scripts/gate/sync-lane.test.mjs
 new file mode 100644
-index 0000000..153d1a2
+index 0000000..002c578
 --- /dev/null
 +++ b/scripts/gate/sync-lane.test.mjs
 @@ -0,0 +1,175 @@
@@ -121,7 +151,7 @@ index 0000000..153d1a2
 +  const at = (id) => world.pulls.find((each) => [String(each.number), each.head.sha].includes(id));
 +  const reaches = (from, to) => from === to || commits[from].parents.some((parent) => reaches(parent.sha, to));
 +  const compare = (base, head) => ({ behind_by: reaches(refs[head] ?? head, refs[base] ?? base) ? 0 : 1, files: files.map((filename) => ({ filename })) });
-+  const checks = ({ gate, base }) => (gate ? [{ id: 1, name: base.ref === 'main' ? 'Gate' : 'Gate (epic)', app: { id: APP, slug: config.apps.release }, output: { title: gate } }] : []);
++  const checks = ({ gate, base, statuses = ['completed'] }) => (gate ? statuses.map((each, id) => ({ id, status: each, name: base.ref === 'main' ? 'Gate' : 'Gate (epic)', app: { id: APP, slug: config.apps.release }, output: { title: gate } })) : []);
 +  const rule = { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'Gate', integration_id: APP }] } };
 +  const tips = (branches) => Object.entries(branches).map(([name, tip]) => ({ ref: `refs/heads/${name}`, object: { sha: tip } }));
 +  const routes = [
@@ -215,7 +245,7 @@ index 0000000..153d1a2
 +const SKIPPED = [
 +  ...FOREIGN.map((options) => [{ sync: SYNC, ...options }, /`sync\/9` or its PR .*left alone as somebody's work/]),
 +  [{ sync: SYNC, pulls: [syncPull({ gate: null })] }, /#7 waits: .* missing/], [{ sync: SYNC, pulls: [syncPull({ gate: 'waiting for project checks' })] }, /#7 waits: .*project checks/],
-+  [{ first: landing({ mergeable: null }) }, /not computed/], [{ files: [WORKFLOW] }, /#401/], [{ files: Array(300).fill('a') }, /#401/],
++  [{ sync: SYNC, pulls: [syncPull({ statuses: ['queued', 'completed'] })] }, /#7 waits: .* passed, but an older check of it is unfinished/], [{ first: landing({ mergeable: null }) }, /not computed/], [{ files: [WORKFLOW] }, /#401/], [{ files: Array(300).fill('a') }, /#401/],
 +  [{ answer: (key) => (key === 'GET git/matching-refs/heads/epic/9' ? gives([{ ref: 'refs/heads/epic/9', object: { sha: ROOT } }]) : undefined) }, /not the head of `epic\/9` any more/],
 +];
 +test('#601 AC2, AC3, AC7: a sync that is not ready, brings a workflow or is not the keeper\'s is named without a step', async () => {

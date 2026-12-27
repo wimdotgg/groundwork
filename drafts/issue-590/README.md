@@ -1,11 +1,11 @@
-> 2026-12-27: #399 got one corrected line. Its patches are in `issue-399/claim/` now; the `399-rebuilt.diff` named below is `issue-609/patches/1-399.diff`. The patches here are unchanged. The trees below are the older ones, on which the suites ran; the new ones are in `trees.md`.
+> 2026-12-27: the patches are rebuilt on the repaired Gate of #396 (D-151). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #590: the sweep makes the sync PR and merges landings
 
-State 2026-12-26T23:09Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #601. The order of the five is #594, #404, #598, #601, #590.
+State 2026-12-27T15:01Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #601. The order of the five is #594, #404, #598, #601, #590.
 
-- **Applies on** `epic/334` db512a5 with `issue-399/399-rebuilt.diff` and then #594, #404, #598, #601 on it: tree `955ac949`. After `590-tests.diff` the tree is `c719abe5`, after `590-change.diff` `cf69077d`. Applied again when saved here, with the same trees. Use `git apply --index`, never `git am`.
-- 382 changed lines in 5 files. Full suite on the last tree: 3,284 of 3,284. Kimi read all five in one round: pass, no findings.
+- **Applies on** `epic/334` db512a5 with `0-repair-gate-3.diff` and then #399, #594, #404, #598, #601 on it: tree `ffbcff104cc5`. After `590-tests.diff` the tree is `469cc0a558c6`, after `590-change.diff` `467b866a0fc5`. Applied again when saved here, with the same trees. Once #396 has merged, leave the repair patch out. Use `git apply --index`, never `git am`.
+- 382 changed lines in 5 files, 18 are free. On the last tree: full suite 3,288 of 3,288. Kimi read what changed in the rebuild: pass, no findings. The claim runs the full suite.
 - These patches replace the ones for the older base 7764cde, which are in commit e7a51ad of this branch. `issue-405/5c-590-fixture.diff` is inside `590-tests.diff`: do not apply it again.
 
 | File | For |

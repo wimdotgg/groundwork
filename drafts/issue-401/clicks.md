@@ -8,13 +8,13 @@ A click is a press on a button, menu entry, link inside a page, list entry or fi
 | | Before | After |
 |---|---|---|
 | Visit 1 (old steps 1, 2, 3, 4, 6) | 46 | 66, or 69 when repositories are picked one by one: A 9 or 12, B 29, C 19, D 9. New against the old page: 15 for the environment `release`, 15 for `main` in `groundwork` (ADR-118), 3 to open the environments again in C |
-| Visit 2 (old steps 5, 8, 9) | 44; 50 when names stand twice; 54 when GitHub refuses them, which the old page left out | 33; 39; 43 |
+| Visit 2 (old steps 5, 8, 9) | 54, counted with the refused names that the old page left out | 43: 4 for two new names, 18 for four imports, 15 for five approvals, 6 for two deletions |
 | Visit 3 (old part D) | 4 | 6, 3 of them `GROUNDWORK_READY`, also new |
 | Old part C, a visit of its own | 4 | 0: its approval is in visit 2 |
-| **Together** | **98 to 104 (108 with refused names), four visits** | **105 to 114 (118), three visits**; without the 36 new clicks 69 to 78 (82) |
-| Taking everything back | about 33, without the approval | 38; 44; 48, with the approval and the new things |
+| **Together** | **108, four visits** | **115, or 118 when repositories are picked, three visits**; without the 36 new clicks 79 or 82 |
+| Taking everything back | about 33, without the approval | 46, with the approval and the new things: undo of 3.1 2, approval 3, two new names 4, two imports 10, two deletions 6, tag rules 6, C 2, B 6, A 7 |
 
-What stays is 9 approvals (27 clicks), 4 imports (18, plus 6 if names stand twice or 10 if refused), the App with its key in `main` (24 to 27), the release setup for this task and #408 (18), the place in `groundwork` for #426 (15), and 3 for the split.
+What stays is 9 approvals (27 clicks), 4 imports (18, plus 10 to rename and delete the two old rulesets), the App with its key in `main` (24 to 27), the release setup for this task and #408 (18), the place in `groundwork` for #426 (15), and 3 for the split.
 
 ## Click by click
 
@@ -37,7 +37,7 @@ What stays is 9 approvals (27 clicks), 4 imports (18, plus 6 if names stand twic
 | new: `GROUNDWORK_READY` | | O: Variables write | 3.1 | 3 |
 | 5 two tag rules | 14 | O: Administration write | 2.1 | 8 |
 | 6 three approvals | 12 | O; **N**: "Files changed", the link opens it | D | 9 |
-| 8 two rules | 14; 20; 24 | O; **N**: the folder is opened once for all four files, not four times | 2.1 | 10; 16; 20 |
+| 8 two rules | 24 | O; **N**: the folder is opened once for all four files, not four times | 2.1, 2.3 | 20: rename 4, import 10, delete 6 |
 | 9 four approvals | 16 | O; **N** as in 6 | 2.2 | 12 |
 | C approval of the first release | 4 | O; **N** as in 6. The visit is gone | 2.2 | 3 |
 | D approval of the second release | 4 | O; **N** as in 6 | 3 | 3 |
@@ -94,6 +94,6 @@ Yes, it can be split, with one key. What forces things together is only the key 
 
 - The click counts and some button names (**Review request**, the place of **...**): read from GitHub's documentation, not clicked.
 - Whether the App is installed on all repositories, and whether GitHub takes an import that names an App without `statuses:write` (0.4).
-- Which of the three name lines applies: #396 finds it.
-- Two lines in the files in place of two variables: 70 of 70 tests in the four touched test files, actionlint and zizmor clean, on the old base only (S then has 374 changed lines). The full suite runs at the claim.
+- What GitHub shows on the import form for an App that may always bypass (file 3). The words for `main` were read in the drill on 2026-12-27.
+- S on the drill's final `main`. A rehearsal on 991156d passed on 2026-12-27; `claim-401.md` has the results.
 - The times in the page are estimates.

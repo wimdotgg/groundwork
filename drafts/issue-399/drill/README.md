@@ -7,13 +7,13 @@ Nothing for the owner. A reseed of the drill's `main` would need their approval,
 **Why two PRs.** On the drill's `main` the event judge posts first. For a PR it has judged, a sweep from `probe/399` ends with "the posted result still says the same" and skips `post`: green, and no proof that this task's code can post. Tried on 2026-12-27 with `dry.mjs`, reads only: #93, #95 and #101 all end that way. PR B conflicts with `main`, GitHub starts no signal for it, and the sweep has to post.
 
 ## What it needs from the drill as #396 leaves it
-| Need | On 2026-12-27, 00:20Z |
+| Need | On 2026-12-27, 14:16Z, from the log of #396 |
 |---|---|
-| `main` runs Gate in `active`, with `gate-sweep.yml` startable by hand | yes, 991156d; its three Gate workflows and `config.json` equal `drill-399.diff` but for the four lines that let a branch start the sweep and check itself out |
-| `main` requires `Gate` alone, `epic/*` requires `Gate (epic)` alone, both from App 15368 | **not yet**: the owner imports them in visit 3. Live are 30509851 (`main`) and 30426354 (`epic-branches`) with the old checks |
-| No `drill-wrong-app` ruleset and no second ruleset of one name | read after visit 3 |
+| `main` runs Gate in `active`, with `gate-sweep.yml` startable by hand | yes. `main` is 6453653c and holds the repair of Gate since 13:37Z. That its Gate workflows and `config.json` still equal `drill-399.diff` but for four lines was read at 991156d: compare again |
+| `main` requires `Gate` alone, `epic/*` requires `Gate (epic)` alone, both from App 15368 | yes, since visit 3: 30628001 (`main`) and 30631692 (`epic-branches`) |
+| No `drill-wrong-app` ruleset and no second ruleset of one name | yes, deleted at 12:30Z; read the list again |
 | `docs/drill-399/` does not exist | yes |
-| The practice PRs of #396 closed (#97, #99, #101, #102) | not yet. Not required: the sweep judges them too and posts only what changed |
+| The practice PRs of #396 closed (#97, #99, #101, #102) | yes, unmerged |
 
 #401 may work in the drill at the same time. This drill runs before the setup PR S of #401 merges and before visit 2 of #401 (D-150). If #401 has already moved the rules to the release App (5796650), a result from App 15368 counts for nothing and this drill waits or runs before that step. The sweep also judges the open PRs of #401.
 

@@ -75,7 +75,8 @@ Begin only when the agent says "ready". It has put five files into **Downloads**
 [Rules](https://github.com/wianvdm/gw-fresh-419/settings/rules) → **New ruleset** → **Import a ruleset** → double-click the file → **Create**. Then the same link again, for the next file: `main.json`, `epic-branches.json`, `issue-branches.json`, `release-tag-creation.json`, `release-tag-immutability.json`.
 Before each **Create**, look at the bypass list: only `release-tag-creation` has an entry, **wimdotgg-release**. The other four are empty.
 You see at the end: five rulesets, all **Active**, each name beginning with `groundwork-`.
-GitHub shows an error: stop and send the agent its text.
+"Name must be unique": a ruleset of that name is there already, from an earlier try. Open it, add `-old` to its name → **Save changes**, and import the file again. Delete the one with `-old` when the agent has read the new one.
+GitHub shows any other error: stop and send the agent its text.
 
 **3.3 Try the way back.** [Rules](https://github.com/wianvdm/gw-fresh-419/settings/rules) → **groundwork-main** → Enforcement status **Disabled** → **Save changes**. Tell the agent "off" and wait about a minute for "read". Then the same field → **Active** → **Save changes**.
 You see: Active again. Now you know the switch, in case the test fails.

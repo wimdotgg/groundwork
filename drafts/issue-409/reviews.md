@@ -1,3 +1,5 @@
+> 2026-12-27: the patches in this branch are newer than this text: rebuilt on the repaired Gate of #396 (D-151). Trees, sizes and test counts below are the older ones; the new ones are in `trees.md`. An armed PR no longer waits (`row-differences.md`).
+
 # Kimi k3.1-pro on the rebuilt draft of #409
 - Round 1 (tree 6ad46a26): fail. The setup does not set `GATE_SWEEP_LANES`. Declined: lanes stay off until the drill has passed.
 - Round 2 (6ad46a26): fail. A green shadow run without a `post` job proves no key. Accepted: `docs/setup.md:246`.

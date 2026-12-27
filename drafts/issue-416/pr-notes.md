@@ -8,7 +8,7 @@
 | Point | Where it is proven |
 |---|---|
 | GitHub accepts the import files, on an organization and on a personal account | #396 (A19), #419, #428 |
-| What an import does with a name that exists (A19) | #396 |
+| What an import does with a name that exists (A19) | answered in #396: GitHub refuses it ("Name must be unique") and creates nothing. For a live name this task offers no file, so nothing changes here |
 | Which merge settings and which part of a ruleset the agent App can read in a foreign project | #419, #428 |
 | A refusal by a rule starts with `Repository rule violations found` | first live drill, #419 |
 | `/issue-types` answers with a list on a personal account; denied means the drill refuses before any write | #419, #428 |

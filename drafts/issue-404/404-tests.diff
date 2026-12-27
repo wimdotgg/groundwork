@@ -1,5 +1,5 @@
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
-index 22aecfd..481d9f5 100644
+index 9ca0552..3c26755 100644
 --- a/scripts/gate/lanes.test.mjs
 +++ b/scripts/gate/lanes.test.mjs
 @@ -3,57 +3,80 @@ import { test } from 'node:test';
@@ -36,7 +36,7 @@ index 22aecfd..481d9f5 100644
 +function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
 +  const [calls, comments, commits] = [[], [], {}];
    const at = (id) => pulls.find((each) => [String(each.number), each.head.sha].includes(id));
-   const checks = ({ gate, summary = 'text' }) => (gate ? [{ id: 1, name: 'Gate', app: { id: APP, slug: config.apps.release }, output: { title: gate, summary } }] : []);
+   const checks = ({ gate, summary = 'text', statuses = ['completed'] }) => (gate ? statuses.map((each, id) => ({ id, status: each, name: 'Gate', app: { id: APP, slug: config.apps.release }, output: { title: gate, summary } })) : []);
    const reads = [[/^rules/, () => [rule()]], [/^pulls\?.*state=open/, () => pulls.filter(({ state }) => state === 'open')], [/^pulls\/(\d+)$/, at],
      [/^pulls\/\d+\/files/, () => [{ filename: 'docs/a.md', status: 'modified', additions: 1, deletions: 0 }]],
      [/^compare\/main\.\.\.(.+)/, (id) => ({ behind_by: at(id).behind })], [/^commits\/(\w+)\/check-runs/, (id) => ({ check_runs: checks(at(id)) })],
@@ -91,13 +91,13 @@ index 22aecfd..481d9f5 100644
 +const written = (world) => world.writes().map(({ key }) => key);
  const lineOf = (log, number) => log.split('\n').filter((line) => line.startsWith(`#${number}: `));
  
--test('the oldest PR that could be merged is chosen, every other one gets its reason, and both modes say the same', async () => {
+-test('the oldest PR that could be merged is chosen, armed or not, every other one gets its reason, and both modes say the same', async () => {
 -  for (const GATE_MODE of ['shadow', 'active']) {
--    const { code, log } = await start('choose', gitHub([pull(6, { draft: true }), pull(5), pull(4), pull(3, { gate: null })]), { GATE_MODE });
+-    const { code, log } = await start('choose', gitHub([pull(6, { draft: true }), pull(5), pull(4, { auto_merge: {} }), pull(3, { gate: null })]), { GATE_MODE });
 -    assert.deepEqual([code, log.includes('Nothing was written: this job only reads.')], [0, true]);
-+test('the oldest PR that could be merged is chosen, every other one gets its reason, and only the mode `active` hands it over', async () => {
++test('the oldest PR that could be merged is chosen, armed or not, every other one gets its reason, and only the mode `active` hands it over', async () => {
 +  for (const [GATE_MODE, isHandedOver] of [['shadow', false], ['active', true]]) {
-+    const { code, log, steps } = await start('choose', gitHub([pull(6, { draft: true }), pull(5), pull(4), pull(3, { gate: null })]), { GATE_MODE });
++    const { code, log, steps } = await start('choose', gitHub([pull(6, { draft: true }), pull(5), pull(4, { auto_merge: {} }), pull(3, { gate: null })]), { GATE_MODE });
 +    assert.deepEqual([code, Boolean(steps), log.includes('Nothing was written, because Gate is in mode `shadow`.')], [0, isHandedOver, !isHandedOver]);
      assert.deepEqual([3, 4, 5, 6].map((number) => lineOf(log, number)), [['#3: skipped, its `Gate` is missing'], [`#4: chosen for lane \`merge\` at ${sha(4)}`],
        ['#5: skipped, lane `merge` goes to #4 in this run'], ['#6: skipped, it is a draft']]);
@@ -107,9 +107,9 @@ index 22aecfd..481d9f5 100644
    }
  });
 +
-+test('AC1: the oldest current PR is merged with its title and an empty message, and lines for co-authors may follow or not', async () => {
++test('AC1: the oldest current PR, here an armed one, is merged with its title and an empty message, and lines for co-authors may follow or not', async () => {
 +  for (const after of [undefined, ({ commits }) => { commits[MERGED].commit.message = 'chore: 3 (#3)'; }]) {
-+    const world = gitHub([pull(4), pull(3, { body: '## Release notes\n- Added a board.' })], { after });
++    const world = gitHub([pull(4), pull(3, { auto_merge: {}, body: '## Release notes\n- Added a board.' })], { after });
 +    const { code, log } = await sweep(world);
 +    const request = { sha: sha(3), merge_method: 'squash', commit_title: 'chore: 3 (#3)', commit_message: '' };
 +    assert.deepEqual([code, world.writes().map(({ key, body }) => [key, body])], [0, [['PUT pulls/3/merge', request]]]);
@@ -224,10 +224,10 @@ index 22aecfd..481d9f5 100644
 +  assert.deepEqual(world.calls, []);
 +});
 diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
-index bae8671..49f9545 100644
+index ce93a1a..d3f28c8 100644
 --- a/scripts/gate/sweep.test.mjs
 +++ b/scripts/gate/sweep.test.mjs
-@@ -311,5 +311,5 @@ test('judge and post are those of gate.yml apart from the listed replacements, a
+@@ -329,5 +329,5 @@ test('judge and post are those of gate.yml apart from the listed replacements, a
    for (const header of Object.keys(replacements)) assert.equal(below(CALLED, header), replaced(header));
    assert.deepEqual(CALLED.split('\njobs:\n')[1].match(/^ {2}\w+:$/gm), Object.keys(replacements));
    const scripts = [...`${SWEEP}${CALLED}`.matchAll(/\brun: *(.*)$/gm)].map((match) => match[1]).join();
@@ -235,7 +235,7 @@ index bae8671..49f9545 100644
 +  assert.equal(scripts, ['sweep.mjs plan', 'lanes.mjs choose', 'lanes.mjs act', 'sweep.mjs judge', 'sweep.mjs post'].map((command) => `node scripts/gate/${command}`).join());
  });
 diff --git a/scripts/groundwork/check.test.mjs b/scripts/groundwork/check.test.mjs
-index 18b1b64..b17300e 100644
+index e3ffe3f..4839350 100644
 --- a/scripts/groundwork/check.test.mjs
 +++ b/scripts/groundwork/check.test.mjs
 @@ -169,22 +169,26 @@ test('#395 AC3-AC4: each branch class requires only the check that Gate posts fo

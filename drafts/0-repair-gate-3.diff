@@ -1,0 +1,416 @@
+diff --git a/scripts/gate/gate-result.mjs b/scripts/gate/gate-result.mjs
+index 716f56d..1cf592a 100644
+--- a/scripts/gate/gate-result.mjs
++++ b/scripts/gate/gate-result.mjs
+@@ -1,24 +1,19 @@
+ // The newest result that Gate posted on a commit: one reading for the sweep, the inbox and gw status.
+-import { apiPath } from '../lib/github.mjs';
+-import { isList, isNullOr, isText } from './facts.mjs';
+-import { checkNames } from './post.mjs';
++import { isNullOr, isText } from './facts.mjs';
++import { checkNames, isUnfinished, readOwnChecks } from './post.mjs';
+ 
+ const isCheckRun = (run) => Number.isSafeInteger(run.id)
+   && isNullOr(run.output?.title ?? null, isText) && isNullOr(run.output?.summary ?? null, isText);
+ 
+ /**
+  * Only the keeper's own checks count, under the names that `modes` give for the PR's base.
+- * @returns {Promise<{ name: string, title: string|null, summary: string }|null>}
++ * @returns {Promise<{ name: string, title: string|null, summary: string, hasUnfinished: boolean }|null>}
+  */
+ export async function readGateResult({ client, repo, config }, { headSha, baseRef, modes }) {
+   const names = modes.flatMap((mode) => checkNames({ mode, pull: { baseRef } }));
+-  const path = apiPath('/repos/{owner}/{repo}/commits/{headSha}/check-runs', { ...repo, headSha });
+-  const runs = await client.paginate(path, { query: { filter: 'all' }, itemsKey: 'check_runs' });
+-  // An odd check of another App must not matter, so only the keeper's own are validated.
+-  const own = runs.filter((run) => run?.app?.slug === config.apps.release && names.includes(run.name));
+-  if (!isList(own, isCheckRun)) throw new Error(`GET ${path}: GitHub returned a malformed check run`);
++  const own = await readOwnChecks({ client, repo, config }, { headSha, names, isCheckRun });
+   const newest = own.sort((a, b) => a.id - b.id).at(-1);
+   if (!newest) return null;
+   const { name, output } = newest;
+-  return { name, title: output?.title ?? null, summary: output?.summary ?? '' };
++  return { name, title: output?.title ?? null, summary: output?.summary ?? '', hasUnfinished: own.some(isUnfinished) };
+ }
+diff --git a/scripts/gate/main.mjs b/scripts/gate/main.mjs
+index 2e38bb5..96e3a19 100644
+--- a/scripts/gate/main.mjs
++++ b/scripts/gate/main.mjs
+@@ -93,7 +93,7 @@ const isTooLarge = (verdict) => Buffer.byteLength(JSON.stringify(verdict)) > MAX
+ 
+ function makeVerdict(context, { pull, commentOn, result, failures, warnings = [], details = '' }) {
+   const kept = failures.slice(0, MAX_FAILURES).map(clipFailure);
+-  let verdict = { version: 1, mode: context.mode, headSha: context.headSha, result, pull,
++  let verdict = { version: 1, attempt: context.env.GITHUB_RUN_ATTEMPT, mode: context.mode, headSha: context.headSha, result, pull,
+     commentOn: commentOn.slice(0, MAX_COMMENTS),
+     failures: kept, moreFailures: failures.length - kept.length, warnings, details };
+   if (isTooLarge(verdict)) verdict = { ...verdict, warnings: [], details: '' };
+diff --git a/scripts/gate/main.test.mjs b/scripts/gate/main.test.mjs
+index a6169a4..e4b1fb4 100644
+--- a/scripts/gate/main.test.mjs
++++ b/scripts/gate/main.test.mjs
+@@ -15,7 +15,7 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+ const config = await loadConfig({ root: ROOT });
+ const REPO = 'wimdotgg/groundwork';
+ const [HEAD, OTHER, BASE] = ['a', 'b', 'c'].map((digit) => digit.repeat(40));
+-const env = { GITHUB_REPOSITORY: REPO, GITHUB_RUN_ID: '99' };
++const env = { GITHUB_REPOSITORY: REPO, GITHUB_RUN_ID: '99', GITHUB_RUN_ATTEMPT: '1' };
+ const GROUP = { head_sha: OTHER, event: 'merge_group', head_branch: `gh-readonly-queue/main/pr-7-${BASE}` };
+ 
+ const ok = (data) => ({ status: 200, data });
+@@ -60,7 +60,7 @@ test('the command exits before any read when Gate is off, and refuses an unknown
+ test('the verdict names the mode, the judged commit and what the judge found, for a PR and a merge group', async () => {
+   const subjects = [];
+   const { verdict } = await judged(prRoutes(), { subjects });
+-  assert.deepEqual(verdict, { version: 1, mode: 'active', headSha: HEAD, result: 'pass', pull, commentOn: [7], failures: [], moreFailures: 0,
++  assert.deepEqual(verdict, { version: 1, attempt: '1', mode: 'active', headSha: HEAD, result: 'pass', pull, commentOn: [7], failures: [], moreFailures: 0,
+     warnings: [], details: 'all good' });
+   const group = (await judged(prRoutes(), { trigger: GROUP, subjects })).verdict;
+   assert.deepEqual([group.headSha, group.pull.headSha], [OTHER, HEAD]);
+diff --git a/scripts/gate/observe.mjs b/scripts/gate/observe.mjs
+index e924e30..3110f73 100644
+--- a/scripts/gate/observe.mjs
++++ b/scripts/gate/observe.mjs
+@@ -126,6 +126,9 @@ const postedWhats = ({ summary }) => summary.split(/\r?\n/).filter((line) => lin
+ const saysTheSame = (posted, { result, failures }) => posted.title === TITLES[result]
+   && isDeepStrictEqual(postedWhats(posted).sort(), failures.map(({ what }) => `WHAT: ${what}`).sort());
+ 
++// Only a new post of a final result closes the unfinished checks beside it; until then GitHub blocks the PR.
++const leavesUnfinished = (posted, { result }) => posted.hasUnfinished && result !== 'pending';
++
+ const unread = (what, error) => ({ kind: 'result-unread', what: `${what}: ${quote(error.message)}`, why: UNREAD_WHY, next: RERUN_STEP });
+ 
+ async function judgeMissing(context, live) {
+@@ -157,6 +160,6 @@ export const judgeForSweep = (judge = judgePull) => async (context, subject, rul
+   }
+   const { posted, isMissing } = found;
+   const judgement = isMissing ? await judgeMissing(context, live) : await judge(context, subject, rules);
+-  if (judgement.none || !posted || !saysTheSame(posted, judgement)) return judgement;
++  if (judgement.none || !posted || leavesUnfinished(posted, judgement) || !saysTheSame(posted, judgement)) return judgement;
+   return { none: `the posted result still says the same: ${posted.title}` };
+ };
+diff --git a/scripts/gate/post.mjs b/scripts/gate/post.mjs
+index 89b4dd1..a54a67d 100644
+--- a/scripts/gate/post.mjs
++++ b/scripts/gate/post.mjs
+@@ -74,7 +74,7 @@ const rerunCommand = (judgeRunId) => `node scripts/agent/token.mjs exec -- gh ru
+ 
+ function missingVerdict({ headSha, event, judgeRunId, runUrl, mode }) {
+   const failure = createFailure({ kind: 'no-verdict', what: `Judge run ${judgeRunId} gave no usable verdict for this commit`,
+-    why: 'Gate fails closed when the verdict is missing, malformed, too large or made for another commit, base or mode.',
++    why: 'Gate fails closed when the verdict is missing, malformed, too large or made for another commit, base, mode or attempt of the run.',
+     next: `Run \`${rerunCommand(judgeRunId)}\`.`, item: runUrl });
+   return { mode, headSha, names: checkNames({ mode, pull: null, event }), result: 'fail', commentOn: [], failures: [failure], moreFailures: 0, warnings: [], details: '' };
+ }
+@@ -138,14 +138,39 @@ function renderReport({ mode, result, rerun, repoUrl, failures, moreFailures })
+   return withinLimit([...head, ...more, ...failures.map((failure) => renderRefusal(failure, repoUrl))]);
+ }
+ 
+-async function postChecks({ client, repo }, report, { runUrl }) {
++export const isUnfinished = ({ status }) => status !== 'completed';
++
++/** The checks of a commit that the keeper posted itself under one of these names. An odd check of another App must not matter, so only its own are validated. */
++export async function readOwnChecks({ client, repo, config }, { headSha, names, isCheckRun }) {
++  const checksPath = apiPath('/repos/{owner}/{repo}/commits/{headSha}/check-runs', { ...repo, headSha });
++  const runs = await client.paginate(checksPath, { query: { filter: 'all' }, itemsKey: 'check_runs' });
++  const own = runs.filter((run) => run?.app?.slug === config.apps.release && names.includes(run.name));
++  if (!isList(own, isCheckRun)) throw new Error(`GET ${checksPath}: GitHub returned a malformed check run`);
++  return own;
++}
++
++function renderCheck(report, { runUrl }) {
+   const state = report.mode === 'shadow' ? done('neutral') : STATES[report.result];
+   const notes = [...report.warnings, report.details].filter(Boolean).join('\n');
+   const output = { title: TITLES[report.result], summary: renderReport(report), text: notes && withinLimit([untrustedBlock(notes, '')]) };
+-  for (const name of report.names) {
+-    await client.request('POST', apiPath('/repos/{owner}/{repo}/check-runs', repo), { body: { name, head_sha: report.headSha, ...state, details_url: runUrl, output } });
+-  }
+-  return report.names;
++  return { ...state, details_url: runUrl, output };
++}
++
++// GitHub blocks a PR on an unfinished check even beside a newer pass. Only the names of this result: a pass for main must not become one for an Epic.
++async function closeWaiting(github, { mode, headSha, names }, check) {
++  if (mode === 'shadow' || isUnfinished(check)) return;
++  const own = await readOwnChecks(github, { headSha, names, isCheckRun: ({ id, status }) => isNumber(id) && isText(status) });
++  for (const { id } of own.filter(isUnfinished)) await github.client.request('PATCH', apiPath('/repos/{owner}/{repo}/check-runs/{id}', { ...github.repo, id }), { body: check });
++}
++
++const waitingUnclosed = ({ rerun }, { runUrl }, error) => createFailure({ kind: 'waiting-unclosed',
++  what: `Gate could not close its older waiting checks on this commit: ${quote(error.message)}`,
++  why: 'GitHub blocks a PR on an unfinished check, even beside a newer pass, so Gate posts no pass until they are closed.',
++  next: `Run \`${rerun}\`. For an open PR the hourly sweep tries again too. If it fails again, ask the owner to check that the keeper App has the permission Checks: write.`, item: runUrl });
++
++async function postChecks({ client, repo }, { headSha, names }, check) {
++  for (const name of names) await client.request('POST', apiPath('/repos/{owner}/{repo}/check-runs', repo), { body: { name, head_sha: headSha, ...check } });
++  return names;
+ }
+ 
+ async function upsertComment({ client, repo, keeper }, number, report) {
+@@ -188,8 +213,15 @@ const renderLog = (failures) => `${inert(failures.map(renderFailure))}${failures
+ 
+ export async function postVerdict({ client, repo, config, verdict, trigger, log = () => {} }) {
+   if (!RUN_ID.test(trigger.judgeRunId)) throw new TypeError('the judge run id must be digits');
+-  const github = { client, repo, keeper: resolveActor(KEEPER, config) };
+-  const { report: found, reason } = isForTrigger(verdict, trigger)
++  const github = { client, repo, config, keeper: resolveActor(KEEPER, config) };
++  // A rerun of the post job alone gets the verdict of an earlier attempt, and the project checks may have changed since.
++  const isCurrent = isText(trigger.attempt) && verdict?.attempt === trigger.attempt;
++  // A failure throws the PR out of the queue; without a new result the merge group keeps waiting.
++  if (verdict && !isCurrent && trigger.event === MERGE_GROUP) {
++    log(renderLog(missingVerdict(trigger).failures));
++    return { posted: [], reason: 'other-attempt', refusals: [], errors: ['the verdict is not of this attempt of the run'] };
++  }
++  const { report: found, reason } = isCurrent && isForTrigger(verdict, trigger)
+     ? await lookAgain(github, verdict, trigger.event)
+     : { report: missingVerdict(trigger), reason: 'no-verdict' };
+   if (found === null) return { posted: [], reason, refusals: [], errors: [] };
+@@ -198,15 +230,21 @@ export async function postVerdict({ client, repo, config, verdict, trigger, log
+   const report = { ...found, repoUrl, rerun: rerunCommand(trigger.judgeRunId) };
+   // Printed before the first write, so that a failed write does not hide the refusals.
+   log(renderLog(report.failures));
+-  const posted = await postChecks(github, report, trigger);
+-  const errors = await postComments(github, report);
++  const check = renderCheck(report, trigger);
++  const unclosed = await closeWaiting(github, report, check).catch((error) => error);
++  if (unclosed) log(renderLog([waitingUnclosed(report, trigger, unclosed)]));
++  const closeErrors = unclosed ? [`waiting checks: ${unclosed.message}`] : [];
++  // A refusal is posted all the same: an older pass may still stand on this head.
++  if (unclosed && report.result === 'pass') return { posted: [], reason: 'waiting-unclosed', refusals: [], errors: closeErrors };
++  const posted = await postChecks(github, report, check);
++  const errors = [...closeErrors, ...await postComments(github, report)];
+   return { posted, reason, refusals: report.failures, errors };
+ }
+ 
+ export async function run({ env, readFile = readFileDefault, createClient = createClientDefault, stdout = (text) => process.stdout.write(text) }) {
+   const { workflow_run: signal } = JSON.parse(await readFile(env.GITHUB_EVENT_PATH, 'utf8'));
+   const runUrl = `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`;
+-  const trigger = { headSha: signal?.head_sha, event: signal?.event, judgeRunId: env.GITHUB_RUN_ID, runUrl, mode: env.GATE_MODE };
++  const trigger = { headSha: signal?.head_sha, event: signal?.event, judgeRunId: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT, runUrl, mode: env.GATE_MODE };
+   if (!isSha(trigger.headSha)) throw new Error('the workflow_run payload names no head commit');
+   // An absent token would make the client fall back to GITHUB_TOKEN, so it is passed as empty and refused.
+   const client = createClient({ env, token: env.KEEPER_TOKEN ?? '' });
+diff --git a/scripts/gate/post.test.mjs b/scripts/gate/post.test.mjs
+index d4ccf17..62610e1 100644
+--- a/scripts/gate/post.test.mjs
++++ b/scripts/gate/post.test.mjs
+@@ -8,17 +8,18 @@ const [HEAD, OTHER] = ['a'.repeat(40), 'b'.repeat(40)];
+ const URL_PR = 'https://github.com/o/r/pull/7';
+ const COMMAND = 'node scripts/agent/token.mjs exec -- gh run rerun 99';
+ const outsideBlocks = (markdown) => markdown.replace(/^(`{3,})[^\n]*\n[\s\S]*?\n\1$/gm, '');
+-const trigger = { headSha: HEAD, event: 'pull_request', judgeRunId: '99', runUrl: 'https://github.com/o/r/actions/runs/99' };
++const trigger = { headSha: HEAD, event: 'pull_request', judgeRunId: '99', attempt: '1', runUrl: 'https://github.com/o/r/actions/runs/99' };
+ const live = { number: 7, state: 'open', head: { sha: HEAD }, base: { ref: 'main' }, draft: false, title: 'T', body: 'B' };
+ const pull = { number: 7, url: URL_PR, headSha: HEAD, baseRef: 'main', draft: false, textHash: textHash(live) };
+ const failure = { kind: 'size', what: 'Too large.', why: 'Limit.', next: 'Split it.', item: URL_PR };
+-const make = (changes) => ({ version: 1, mode: 'active', headSha: HEAD, result: 'fail', pull, commentOn: [7],
++const make = (changes) => ({ version: 1, attempt: '1', mode: 'active', headSha: HEAD, result: 'fail', pull, commentOn: [7],
+   failures: [failure], moreFailures: 0, warnings: [], details: '', ...changes });
+ const passing = (changes) => make({ result: 'pass', failures: [], ...changes });
+ const [ok, COMMENTS] = [(data) => ({ status: 200, data }), 'GET /repos/o/r/issues/7/comments?per_page=100'];
++const checksAt = (sha) => `GET /repos/o/r/commits/${sha}/check-runs?filter=all&per_page=100`;
+ const routes = (changes) => ({
+   'GET /repos/o/r/pulls/7': ok(live), [COMMENTS]: ok([]), 'POST /repos/o/r/check-runs': { status: 201 }, 'POST /repos/o/r/issues/7/comments': { status: 201 },
+-  'PATCH /repos/o/r/issues/comments/1': ok({}), ...changes,
++  'PATCH /repos/o/r/issues/comments/1': ok({}), [checksAt(HEAD)]: ok({ check_runs: [] }), [checksAt(OTHER)]: ok({ check_runs: [] }), ...changes,
+ });
+ 
+ async function post(verdict, changes, triggered = trigger) {
+@@ -30,7 +31,7 @@ async function post(verdict, changes, triggered = trigger) {
+   };
+   const outcome = await postVerdict({ client, repo, config, verdict, trigger: triggered });
+   const checks = writes.filter(({ path }) => path.endsWith('/check-runs')).map(({ body }) => body);
+-  return { outcome, checks, comments: writes.filter(({ path }) => !path.endsWith('/check-runs')) };
++  return { outcome, checks, writes, comments: writes.filter(({ path }) => !path.includes('/check-runs')) };
+ }
+ const states = (checks) => checks.map(({ name, status, conclusion }) => [name, status, conclusion]);
+ const done = (name, conclusion) => [name, 'completed', conclusion];
+@@ -63,6 +64,47 @@ test('each result gives its conclusion and shadow is always neutral', async () =
+   assert.deepEqual(states((await post(null, {}, { ...trigger, mode: 'shadow' })).checks), [done('Gate (shadow)', 'neutral')]);
+ });
+ 
++const stored = (id, changes) => ({ id, name: 'Gate', status: 'in_progress', app: { slug: 'keeper' }, ...changes });
++/** The first check on one page and the others on the next; without any, a listing has no answer. */
++const holding = ([first, ...others], sha = HEAD) => ({ [checksAt(sha)]: first && { ...ok({ check_runs: [first] }), headers: { link: `<https://api.github.com${checksAt(sha).slice(4)}&page=2>; rel="next"` } },
++  [`${checksAt(sha)}&page=2`]: ok({ check_runs: others }), 'PATCH /repos/o/r/check-runs/1': ok({}), 'PATCH /repos/o/r/check-runs/2': ok({}) });
++const queued = { ...trigger, headSha: OTHER, event: 'merge_group' };
++
++test('a final result first closes every waiting check of the keeper under its names, and a waiting or shadow result does not even look', async () => {
++  const [several, passed] = [[stored(1), stored(3, { app: { slug: 'other' } }), stored(2, { status: 'queued' })], stored(3, { status: 'completed' })];
++  const bases = [stored(1, { name: 'Gate (epic)' }), stored(2)];
++  const rows = [
++    ['pass', passing(), several, ['1 success', '2 success', 'new success']], ['refusal', make(), several, ['1 failure', '2 failure', 'new failure']],
++    ['started again after a pass', make({ result: 'pending' }), [], ['new undefined']], ['finished again', passing(), [passed, stored(1)], ['1 success', 'new success']],
++    ['pass for one base', passing(), bases, ['2 success', 'new success']], ['refusal of both', null, bases, ['1 failure', '2 failure', 'new failure', 'new failure']],
++    ['waiting merge group', make({ headSha: OTHER, pull: null, result: 'pending' }), [], ['new undefined'], queued],
++    ['finished merge group', passing({ headSha: OTHER }), [stored(1)], ['1 success', 'new success'], queued], ['shadow', passing({ mode: 'shadow' }), [], ['new neutral']],
++  ];
++  for (const [name, verdict, checks, expected, triggered = trigger] of rows) {
++    const { writes } = await post(verdict, holding(checks, triggered.headSha), triggered);
++    const [first, ...others] = writes.filter(({ path }) => path.includes('/check-runs')).map(({ path, body: { name: _name, head_sha: _sha, ...body } }) => ({ id: path.match(/\d+$/)?.[0] ?? 'new', body }));
++    assert.deepEqual([first, ...others].map(({ id, body }) => `${id} ${body.conclusion}`), expected, name);
++    for (const { body } of others) assert.deepEqual(body, first.body, name);
++  }
++});
++
++test('waiting checks that cannot be read or closed stop a pass, not a refusal', async () => {
++  const answers = [403, 404, 500].flatMap((status) => [{ ...holding([stored(1)]), 'PATCH /repos/o/r/check-runs/1': { status } }, { [checksAt(HEAD)]: { status } }]);
++  for (const changes of [...answers, { [checksAt(HEAD)]: ok({}) }, holding([stored('x')]), holding([stored(1, { status: undefined })])]) {
++    const outcomes = [await post(passing(), changes), await post(make(), changes)];
++    assert.deepEqual(outcomes.map(({ checks, outcome }) => [states(checks), outcome.errors.length]), [[[], 1], [[done('Gate', 'failure')], 1]]);
++  }
++});
++
++test('a pass of another attempt of the run is refused on a PR and leaves a merge group waiting', async () => {
++  for (const [judged, posting] of [['1', '2'], [undefined, '1'], [1, '1'], ['1', undefined], [undefined, undefined]]) {
++    const { checks, writes, outcome } = await post(passing({ attempt: judged }), holding([stored(1)]), { ...trigger, attempt: posting });
++    assert.deepEqual([writes[0].body.conclusion, states(checks), outcome.reason], ['failure', BOTH_FAILED, 'no-verdict']);
++    const group = await post(passing({ headSha: OTHER, attempt: judged }), holding([], OTHER), { ...queued, attempt: posting });
++    assert.deepEqual([group.writes, group.outcome.errors.length], [[], 1]);
++  }
++});
++
+ test('a missing, malformed, oversized or foreign verdict is not accepted', () => {
+   const read = (verdict) => readVerdict(JSON.stringify(verdict), { mode: 'active' });
+   assert.deepEqual([read(make()), read(passing())], [make(), passing()]);
+@@ -177,7 +219,7 @@ test('a refusal of several PRs is not posted once all of them closed or moved, a
+ 
+ test('the command posts with the keeper token and logs each refusal as text and annotation', async () => {
+   const env = { VERDICT: JSON.stringify(make()), GATE_MODE: 'active', KEEPER_TOKEN: 'k', GITHUB_REPOSITORY: 'o/r',
+-    GITHUB_EVENT_PATH: 'event.json', GITHUB_RUN_ID: '99', GITHUB_SERVER_URL: 'https://github.com' };
++    GITHUB_EVENT_PATH: 'event.json', GITHUB_RUN_ID: '99', GITHUB_RUN_ATTEMPT: '1', GITHUB_SERVER_URL: 'https://github.com' };
+   const readFile = async () => JSON.stringify({ workflow_run: { head_sha: HEAD, event: 'pull_request' } });
+   let [log, failed] = ['', ''];
+   const createClient = ({ token }) => (assert.equal(token, 'k'), createFixtureClient(routes({ 'POST /repos/o/r/issues/7/comments': { status: 403 } })));
+@@ -187,5 +229,8 @@ test('the command posts with the keeper token and logs each refusal as text and
+   const broken = { env, readFile, createClient: () => createFixtureClient(routes({ 'POST /repos/o/r/check-runs': { status: 422 } })), stdout: (text) => { failed += text; } };
+   await assert.rejects(run(broken), /422/);
+   assert.match(failed, /::error title=Gate size::WHAT: Too large/);
++  const unclosed = { ...broken, env: { ...env, VERDICT: JSON.stringify(passing()) }, createClient: () => createFixtureClient(routes({ [checksAt(HEAD)]: { status: 403 } })) };
++  assert.equal(await run(unclosed), 1);
++  assert.match(failed, /WHAT: Gate could not close its older waiting checks .+\nWHY: .+\nNEXT: Run `node .+ gh run rerun 99`\. .*hourly sweep.*\n[^]*::error title=Gate waiting-unclosed::[^]*posted: nothing/);
+   await assert.rejects(run({ env: { ...env, KEEPER_TOKEN: undefined, GITHUB_TOKEN: 'other' }, readFile }), /token is empty/);
+ });
+diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
+index 824b96d..afc9440 100644
+--- a/scripts/gate/sweep.test.mjs
++++ b/scripts/gate/sweep.test.mjs
+@@ -15,13 +15,13 @@ const textOf = (file) => readFileSync(new URL(`../../${file}`, import.meta.url),
+ const config = await loadConfig({ root: ROOT });
+ const { pulls: PULLS, answers } = JSON.parse(textOf('scripts/ci/fixtures/gate-sweep.json'));
+ const REPO = '/repos/wimdotgg/groundwork';
+-const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'wimdotgg/groundwork', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '99',
++const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'wimdotgg/groundwork', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '99', GITHUB_RUN_ATTEMPT: '1',
+   GITHUB_TOKEN: 'read', GITHUB_OUTPUT: 'output', GATE_MODE: 'shadow' };
+ const [MAIN, CHILD, LANDING, TWO] = ['a', 'b', 'c', 'd'].map((digit) => digit.repeat(40));
+ const NAMES = ['Gate (shadow)', 'Gate', 'Gate (epic)'];
+ const STORED = /^commits\/(\w+)\/check-runs\?filter=all$/;
+ /** One check of the keeper. */
+-const check = (sha, name, change = {}) => ({ id: 1, name, head_sha: sha, app: { slug: config.apps.release },
++const check = (sha, name, change = {}) => ({ id: 1, name, status: 'completed', head_sha: sha, app: { slug: config.apps.release },
+   output: { title: 'passed', summary: 'text' }, ...change });
+ const WAITING = { output: { title: 'waiting for project checks', summary: 'text' } };
+ const PENDING = [MAIN, CHILD, LANDING, TWO].flatMap((sha) => NAMES.map((name) => check(sha, name, WAITING)));
+@@ -39,6 +39,8 @@ function gitHub({ change = {}, routes = {}, checks: before = PENDING, lastEdited
+     calls.push({ method, path, token: headers.Authorization.slice('Bearer '.length), body: body && JSON.parse(body) });
+     if (path === '/graphql') return Response.json({ data: { repository: { pullRequest: { isInMergeQueue: false, lastEditedAt } } } });
+     if (path.endsWith('/check-runs')) checks.push({ ...JSON.parse(body), id: 1000 + checks.length, app: { slug: config.apps.release } });
++    const edited = method === 'PATCH' && checks.find(({ id }) => path.endsWith(`/check-runs/${id}`));
++    if (edited) Object.assign(edited, JSON.parse(body));
+     if (method !== 'GET') return Response.json({}, { status: 201 });
+     const name = path.slice(REPO.length + 1), stored = STORED.exec(name);
+     const answer = stored && !(name in known) ? { check_runs: checks.filter((run) => run.head_sha === stored[1]) } : known[name];
+@@ -67,7 +69,7 @@ async function sweepHead(sha, world, { postWorld = world, GATE_MODE = 'shadow' }
+ 
+ function assertOnlyObserves(worlds) {
+   for (const { calls, writes } of worlds) {
+-    for (const { method, path, token } of writes()) assert.match(`${token}: ${method} ${path}`, /^keeper: (POST \S+\/check-runs|POST \S+\/issues\/\d+\/comments|PATCH \S+\/issues\/comments\/\d+)$/);
++    for (const { method, path, token } of writes()) assert.match(`${token}: ${method} ${path}`, /^keeper: (POST \S+\/check-runs|PATCH \S+\/check-runs\/\d+|POST \S+\/issues\/\d+\/comments|PATCH \S+\/issues\/comments\/\d+)$/);
+     for (const { body } of calls.filter(({ path }) => path === '/graphql')) assert.match(body.query, /^query\((?!.*mutation)/s);
+   }
+ }
+@@ -238,6 +240,22 @@ test('every sweep judges again and writes only a verdict that differs from the p
+   }
+ });
+ 
++test('a waiting check left beside a newer final result is closed once, and an unchanged waiting result is not posted again', async () => {
++  const jobs = { jobs: config.checks.required.map((name) => ({ name, status: 'in_progress', conclusion: null, html_url: null })) };
++  const closing = [['PATCH', 'success'], ['POST', 'success']];
++  for (const [sha, name] of [[MAIN, 'Gate'], [CHILD, 'Gate (epic)']]) {
++    const [waiting, passed] = [{ ...WAITING, status: 'in_progress' }, { id: 2 }].map((change) => check(sha, name, change));
++    const refused = { ...passed, output: { title: 'refused', summary: 'WHAT: old\nWHY: x' } };
++    for (const [checks, writes, routes] of [[[waiting, passed], closing], [[waiting, refused], closing], [[waiting], closing],
++      [[passed], [['POST', undefined]], { 'actions/runs/1/jobs': jobs, 'actions/runs/2/jobs': jobs }]]) {
++      const world = gitHub({ checks: structuredClone(checks), routes });
++      const verdicts = [await sweepHead(sha, world, { GATE_MODE: 'active' }), await sweepHead(sha, world, { GATE_MODE: 'active' })];
++      assert.deepEqual([JSON.parse(verdicts[0]).result, verdicts[1]], [routes ? 'pending' : 'pass', 'none']);
++      assert.deepEqual(world.writes().map(({ method, body }) => [method, body.conclusion]), writes);
++    }
++  }
++});
++
+ test('a missing refusal follows its cause and is never judged away, whatever changes on the PR or in the mode', async () => {
+   let [runs, timeline] = [[], []];
+   const world = gitHub({ checks: [], routes: { [runsAt(MAIN)]: () => runs && { workflow_runs: runs }, 'issues/7/timeline': () => timeline } });
+diff --git a/scripts/groundwork/apply-settings.test.mjs b/scripts/groundwork/apply-settings.test.mjs
+index 658d085..692beb9 100644
+--- a/scripts/groundwork/apply-settings.test.mjs
++++ b/scripts/groundwork/apply-settings.test.mjs
+@@ -713,7 +713,7 @@ test('#564 AC1-AC2: a control apply writes the old checks until Gate has passed
+   assert.deepEqual(sent(without), await shippedBodies(OLD_CHECKS));
+   assert.match(without.result.summary, /^- rulesets: 5 created; .*epic-branches, main.*wimdotgg\/groundwork.*Gate sweep: owner only.*apply-settings.*$/m);
+ 
+-  const passed = { id: 1, name: 'Gate', app: { slug: CONFIG.apps.release }, output: { title: 'passed', summary: 'Gate' } };
++  const passed = { id: 1, name: 'Gate', status: 'completed', app: { slug: CONFIG.apps.release }, output: { title: 'passed', summary: 'Gate' } };
+   const old = (await shippedBodies(OLD_CHECKS)).find((ruleset) => ruleset.name === 'main');
+   const reads = {
+     ...readRoutes(CONTROL, { liveRulesets: [{ id: 5, name: 'main', target: 'branch', enforcement: 'active' }], mainRules: old.rules }),
+diff --git a/scripts/groundwork/check.test.mjs b/scripts/groundwork/check.test.mjs
+index 1a0330d..7cb8901 100644
+--- a/scripts/groundwork/check.test.mjs
++++ b/scripts/groundwork/check.test.mjs
+@@ -483,7 +483,7 @@ test('#564 AC4: check wants what a plain apply would write, and says when the ol
+   const gate = main(['Gate'], 9911);
+   const old = main(['Check', 'PR metadata', 'pr-size'], GITHUB_ACTIONS_APP_ID);
+   const pulls = `GET ${R}/pulls?direction=desc&per_page=30&sort=updated&state=all`;
+-  const pass = { id: 1, name: 'Gate', app: { slug: CONFIG.apps.release }, output: { title: 'passed', summary: 'Gate' } };
++  const pass = { id: 1, name: 'Gate', status: 'completed', app: { slug: CONFIG.apps.release }, output: { title: 'passed', summary: 'Gate' } };
+   const passed = { [pulls]: ok([{ head: { sha: 'a1' }, base: { ref: 'main' } }]), [`GET ${R}/commits/a1/check-runs?filter=all&per_page=100`]: ok({ check_runs: [pass] }) };
+   const [waiting, wentBack, none] = [/Gate sweep: owner only/, /Gate works here.*old checks are in force/, /^(?![^]*Required checks:)/];
+   const cases = [
+diff --git a/scripts/groundwork/gate-rules.mjs b/scripts/groundwork/gate-rules.mjs
+index ea200d9..61fb889 100644
+--- a/scripts/groundwork/gate-rules.mjs
++++ b/scripts/groundwork/gate-rules.mjs
+@@ -49,7 +49,7 @@ async function countUnpassed({ client, repoRef, config }) {
+   const { data: pulls } = await client.request('GET', apiPath('/repos/{owner}/{repo}/pulls', repoRef), { query: RECENT_PULLS });
+   for (const { head, base } of pulls) {
+     const result = await readGateResult({ client, repo: repoRef, config }, { headSha: head.sha, baseRef: base.ref, modes: [ACTIVE] });
+-    if (result?.title === TITLES.pass) return null;
++    if (result?.title === TITLES.pass && !result.hasUnfinished) return null;
+   }
+   return pulls.length;
+ }
+diff --git a/scripts/groundwork/gate-rules.test.mjs b/scripts/groundwork/gate-rules.test.mjs
+index 62f156e..5ba39dc 100644
+--- a/scripts/groundwork/gate-rules.test.mjs
++++ b/scripts/groundwork/gate-rules.test.mjs
+@@ -20,7 +20,7 @@ const OLD_CHECKS = ['Check', 'PR metadata', 'pr-size'].map((context) => ({ conte
+ 
+ const ok = (data) => ({ status: 200, data });
+ const pull = (sha, ref = 'main') => ({ head: { sha }, base: { ref } });
+-const checks = ({ title = 'passed', name = 'Gate', slug = KEEPER } = {}) => ok({ check_runs: [{ id: 1, name, app: { slug }, output: { title, summary: 'Gate' } }] });
++const checks = ({ title = 'passed', name = 'Gate', slug = KEEPER, state = { status: 'completed' } } = {}) => ok({ check_runs: [{ id: 1, name, ...state, app: { slug }, output: { title, summary: 'Gate' } }] });
+ const requiring = (context, integrationId = KEEPER_ID, enforcement = 'active') => ({
+   enforcement,
+   rules: [{ type: 'required_status_checks', parameters: { required_status_checks: [{ context, integration_id: integrationId }] } }],
+@@ -57,7 +57,8 @@ test('#564 AC1: without a pass only the required checks change, and the notice n
+ 
+ test('#564 AC1: refused, waiting, shadow and foreign checks do not count', async () => {
+   const refusedLater = ok({ check_runs: [{ ...checks({ title: 'refused' }).data.check_runs[0], id: 2 }, ...checks().data.check_runs] });
+-  for (const answer of [checks({ title: 'refused' }), refusedLater, checks({ title: 'waiting for project checks' }), checks({ name: 'Gate (shadow)' }), checks({ slug: 'github-actions' })]) {
++  const blocked = ok({ check_runs: [{ ...checks().data.check_runs[0], id: 0, status: 'in_progress' }, ...checks().data.check_runs] });
++  for (const answer of [blocked, checks({ state: {} }), checks({ title: 'refused' }), refusedLater, checks({ title: 'waiting for project checks' }), checks({ name: 'Gate (shadow)' }), checks({ slug: 'github-actions' })]) {
+     const { notice } = await decide({ [PULLS]: ok([pull('a1'), pull('b2')]), [checksKey('a1')]: answer, [checksKey('b2')]: answer });
+     assert.match(String(notice), /keep the old checks.* \(2 read\)/, JSON.stringify(answer));
+   }

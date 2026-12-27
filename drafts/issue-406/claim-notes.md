@@ -1,4 +1,4 @@
-> 2026-12-27: #399 got one corrected line. Its patches are in `issue-399/claim/` now; the `399-rebuilt.diff` named below is `issue-609/patches/1-399.diff`. The patches here are unchanged. The trees below are the older ones, on which the suites ran; the new ones are in `trees.md`.
+> 2026-12-27: the patches are rebuilt on the repaired Gate of #396 (D-151). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #406 at the claim
 
@@ -7,26 +7,25 @@
 ## Pick the state
 | A10 | Apply, in this order | Changed lines | Files |
 |---|---|---|---|
-| passed | `a1-tests`, `a2-change`, `b1-tests`, `b2-change` | 399 | 6 |
+| passed | `a1-tests`, `a2-change`, `b1-tests`, `b2-change` | 400 | 6 |
 | failed | `a1-tests`, `a2-change`, `fallback-if-a10-fails` | 96 | 3 |
 
-Part A alone (`a1`, `a2`) is 93 lines in 3 files. The fallback goes on part A only, never on part B. With part B one line is free: a review finding that adds lines first has to save some.
+Part A alone (`a1`, `a2`) is 93 lines in 3 files. The fallback goes on part A only, never on part B. With part B no line is free: a review finding that adds lines first has to save some.
 
 **Touches**, A10 passed: the six files of the live issue, as they are. A10 failed: `.github/workflows/reusable-security.yml`, `scripts/groundwork/bootstrap-tree.test.mjs`, `docs/spec.md`; take the other three out, and AC8 with them, because the file it lists does not exist.
 
 ## Trees
-Base: `epic/334` db512a5, `399-rebuilt.diff`, the ten sweep patches.
+Base: `epic/334` db512a5, `0-repair-gate-3.diff`, #399, the ten sweep patches, the two of #405: `3a2d11deb021`.
 
-| After | Tree on that base | Tree with #405 as rebuilt below it |
-|---|---|---|
-| base | `cf69077d74eb5c1165ec93e5f0ddefaffeab73c6` | |
-| `a1-tests` | `4ae710b517174eb2b5b49ac0e6542a8aaf3c94e4` | `30e2c7bd914b993835be2f58a0db21f974fb8c24` |
-| `a2-change` | `4a610df6e8ba41bfd73d9cf645415a4857e07d80` | `df11244ac0fe8fc4ccc6544ad52662178b452f09` |
-| `b1-tests` | `68467a6e6d013569683878d32ac640bfd7fe2277` | `25533463ef9dc69d732a46ce2e67ffbd9f51209b` |
-| `b2-change` | `5e24a4121914a16f7cc53508668d2ad7a9ef331d` | `5893f233412de6f5797576af207a8e700c9ade58` |
-| `a2` + fallback | `9a4f7e18855da26bda372a49a702adc738177c3a` | |
+| After | Tree |
+|---|---|
+| `a1-tests` | `2c11ec8f4231` |
+| `a2-change` | `7fc48663e85c` |
+| `b1-tests` | `26fe85dab8ab` |
+| `b2-change` | `c188014b5383` |
+| `a2` + fallback | `fe95ff9c756d` |
 
-The right column holds only for the #405 patches that p405-1 had at 23:16Z (`405-tests.diff` sha256 `58a9aa41...`, `405-change.diff` `b9f573a6...`). If #405 or anything else merged differently, compare the diff and not the tree.
+If anything merged differently, compare the diff and not the tree.
 
 ## Shared with #405
 One file: `docs/spec.md`, in other sections. #405 merges first. All four patches then apply without `-3`. In the other order #405 would only have to merge `epic/334` in. No code is shared: `release-sweep.yml` does not use `lanes.mjs`, and `gate-sweep` passes over release PRs ("waits for lane `release`").
@@ -55,7 +54,7 @@ A10 failed: after `a2-change.diff` apply `fallback-if-a10-fails.diff` and commit
 
 ## What is new against the draft Kimi passed on 2026-12-26
 - AC8: the entry in `KIT_PATHS`, its test line, and the list of kit paths in the spec, which named this file as the one still missing.
-- AC1 "unarmed": a release PR whose auto-merge is armed waits when it is `CLEAN`. When it is `BEHIND` it is updated all the same, because GitHub merges it only once it is current.
+- AC1 and AC9 (D-151): a release PR whose auto-merge is armed is merged when it is `CLEAN`, like any other, because GitHub does not start one that was armed while a rule blocked. An unfinished `Gate` beside a passed one means wait. When GitHub merged the same head into `main` first, the run says so and ends green.
 - A red run says `WHAT`, `WHY` and `NEXT`; `assertVoice` checks each. A run that only waits stays green with one line. The text also names the case where the write happened and only a read after it failed.
 - The spec names #598 for the ruleset, not #404.
 
@@ -76,10 +75,10 @@ A10 failed: after `a2-change.diff` apply `fallback-if-a10-fails.diff` and commit
 
 ## For #408
 - If A10 failed: `lanes.mjs` still prints "a release PR waits for lane `release` (#406)" for a release PR. The text is then wrong; `lanes.mjs` is not in the Touches of #406.
-- `lane-drills.md` 3.x: leave P1 unarmed, or the lane waits and GitHub merges it.
+- `lane-drills.md` 3.x: leave P1 unarmed, so that only the keeper can have merged it. The lane merges an armed one too.
 
 ## Only the owner's login (none for the claim or the merge into `epic/334`)
 The steps stand in `README.md`. In short: the grants of #401 before A10; for the lane, `GATE_MODE` = `active` as a repository variable and `release` in `GATE_SWEEP_LANES` of environment `main`, only after `main` has no merge queue and strict updates are on (#598, #389), and in groundwork not before #427 has merged; approve each release PR.
 
 ## Evidence on these trees
-Full suite: 3,321 of 3,321 on `5e24a412` (A and B), 3,288 of 3,288 on `9a4f7e18` (A and fallback). On `5893f233` (with #405): `bootstrap-tree`, `check`, `lanes` and `kit-update` tests, 217 of 217; the full suite there is for the claim. actionlint, shellcheck and zizmor: no finding. Kimi: pass in round 1, no findings.
+On `c188014b5383`: the touched tests, 1,035 of 1,035. The full suite ran after #409 on top of it, 3,344 of 3,344. With the fallback no tests have run since the rebuild. Kimi: pass, no findings. Before the rebuild: full suite 3,321 of 3,321 for A and B, 3,288 of 3,288 for A and the fallback; actionlint, shellcheck and zizmor without a finding.

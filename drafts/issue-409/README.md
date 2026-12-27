@@ -1,12 +1,12 @@
-> 2026-12-27: #399 got one corrected line. Its patches are in `issue-399/claim/` now; the `399-rebuilt.diff` named below is `issue-609/patches/1-399.diff`. The patches here are unchanged. The trees below are the older ones, on which the suites ran; the new ones are in `trees.md`.
+> 2026-12-27: the patches are rebuilt on the repaired Gate of #396 (D-151). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #409: the contract of Look, install and On, and the branch rule of older PRs
 
-State 2026-12-27T00:18Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #408.
+State 2026-12-27T15:01Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #408.
 
-- **Applies on** `epic/334` db512a5 with the drafts of #399, #594, #404, #598, #601, #590, #405 and #406 on it: tree `5893f233`. After `409-tests.diff` the tree is `47241db9`, after `409-change.diff` `61e22e91`. Applied again when saved here, with the same trees. Use `git apply --index`, never `git am`.
-- **#425 may merge before or after it:** both ways the tree is `3ef379ee`, applied again too. #425 has nothing to add to the list of known lines in `look-files.mjs`.
-- 400 changed lines in 17 files, none free. Full suite: 3,336 of 3,336, with #425 3,345 of 3,345. Kimi: pass in round 5; the rounds are in `reviews.md`.
+- **Applies on** `epic/334` db512a5 with `0-repair-gate-3.diff` and then #399, #594, #404, #598, #601, #590, #405, #406 on it: tree `c188014b5383`. After `409-tests.diff` the tree is `eb17c38c0460`, after `409-change.diff` `076e6acbdc3e`. Applied again when saved here, with the same trees. Once #396 has merged, leave the repair patch out. Use `git apply --index`, never `git am`.
+- **#425 may merge before or after it:** both ways the tree is `269e938c0f8d`. #425 has nothing to add to the list of known lines in `look-files.mjs`.
+- 400 changed lines in 17 files, none is free. On the last tree: full suite 3,344 of 3,344. Kimi read what changed in the rebuild: pass, no findings. The claim runs the full suite.
 - Trees at the claim: compare the diff, not the tree, because #408 merges before.
 - These patches replace `part-409.patch`, which is in commit b2c0257 of this branch, and `../issue-609/patches/3-409.diff`.
 

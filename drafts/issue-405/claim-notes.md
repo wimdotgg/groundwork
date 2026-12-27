@@ -1,4 +1,4 @@
-> 2026-12-27: #399 got one corrected line. Its patches are in `issue-399/claim/` now; the `399-rebuilt.diff` named below is `issue-609/patches/1-399.diff`. The patches here are unchanged. The trees below are the older ones, on which the suites ran; the new ones are in `trees.md`.
+> 2026-12-27: the patches are rebuilt on the repaired Gate of #396 (D-151). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #405 at the claim
 
@@ -7,12 +7,12 @@
 **Touches:** the 15 files the issue names, no more: `scripts/gate/{dependency-lane.mjs,lanes.mjs,lanes.test.mjs,judge.mjs,judge.test.mjs}`, `scripts/ci/pr-metadata.mjs`, `scripts/agent/review-queue.mjs` and its test, `scripts/human/inbox.mjs` and its test, `scripts/groundwork/check.test.mjs`, `.github/workflows/gate-sweep.yml`, `docs/spec.md`, `AGENTS.md`, `.claude/skills/groundwork-worker/SKILL.md`.
 
 **Size:** 399 changed lines (340 + 59) in 15 files; 1 is free.
-**Trees:** base `cf69077d74eb5c1165ec93e5f0ddefaffeab73c6` (epic db512a5 + `399-rebuilt.diff` + the five sweep drafts), after the tests `dba0b3fb02795d229ba8ca29c3baac4fdab60eb1`, after the change `cdb18f159992e7fe17d402c066f3230b0c83ffb7`.
-**Suite on the last tree:** 3295 of 3295 in 89 files, 0 failed, 0 skipped (`edit-guard.test.mjs` alone: 11 of 11).
-**Review:** Kimi k-pro on this tree, round 1: PASS, no findings. Not checked: live GitHub, App grants.
+**Trees:** base `467b866a0fc5` (epic db512a5 + `0-repair-gate-3.diff` + #399 + the five sweep drafts), after the tests `dd391529379f`, after the change `3a2d11deb021`.
+**Tests on the last tree:** touched tests 1,204 of 1,204. The full suite ran later in the row, after #409 (3,344 of 3,344). One test row is new: an armed Dependabot PR is merged like any other.
+**Review:** Kimi: pass on the first rebuild and on what changed in this one, no findings. Not checked: live GitHub, App grants.
 
 ## Steps
-1. `git fetch origin`; read #405 live; `git log --oneline db512a5..origin/epic/334 -- <Touches>`. Only #399 and the five sweep tasks: the trees above can hold. Anything else, #400 above all: compare the diff, not the tree.
+1. `git fetch origin`; read #405 live; `git log --oneline db512a5..origin/epic/334 -- <Touches>`. Only #396, #399 and the five sweep tasks: the trees above can hold. Anything else, #400 above all: compare the diff, not the tree.
 2. After the claim, on `issue/405`, from the folder of these files:
    ```sh
    git apply --index 405-tests.diff      # on a moved base: git apply --index -3

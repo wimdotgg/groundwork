@@ -40,7 +40,7 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 
 Not run live yet: `claim` takeover, `release --decision` and fork PRs with the new footer rule; a declared sync conflict on a GitHub runner; `resolve-thread` on a landing PR; an explicit squash text with auto-merge armed before the approval; release-please on a real landing; an update of a real project; the wrapper's token on a personal account; anything on macOS by hand.
 
-Platform facts to record when a probe shows them: `workflow_run` after a `merge_group` signal; approvals and check runs across a base change; importing a ruleset over an existing name (A19, #396); a required check bound to an App that never posted (#401); the merge queue on a Free organization.
+Platform facts to record when a probe shows them: `workflow_run` after a `merge_group` signal; approvals and check runs across a base change; importing a ruleset over an existing name (A19, answered in #396: refused, D-153); a required check bound to an App that never posted (#401); the merge queue on a Free organization.
 
 ## The practice repository, 2026-12-25
 

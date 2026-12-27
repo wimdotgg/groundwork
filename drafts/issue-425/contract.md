@@ -43,7 +43,7 @@ Never in the text: a secret value (only names exist), `apply-settings` or anothe
 repository: Settings → General, `settings` (keys `security_and_analysis.*`: the security page); teamAccess: Settings → Collaborators and teams, `settings/access`; security: Settings → Advanced Security, `settings/security_analysis`; actions: Settings → Actions → General, `settings/actions` (`eventPolicies.*`: Settings → Actions → Policies, same link); variables: Settings → Secrets and variables → Actions, `settings/variables/actions`; environments: Settings → Environments, `settings/environments`; labels: Issues → Labels, `labels`; rulesets: Settings → Rules → Rulesets, `settings/rules`; workflows: Actions, `actions`.
 
 ## Import steps (AC4)
-A19 has no recorded result (moved to #396), so the words hold for all three outcomes; they sit in one constant.
+History: written before A19 was answered. GitHub refuses a name that exists; the steps to use are in `claim-notes.md`, "The import steps".
 1. Settings → Rules → Rulesets, open the ruleset, **⋯** → **Export ruleset**. Keep the file: it is the way back. (Not when it is missing.)
 2. The file: link per drifted ruleset to `REPO/blob/main/.github/groundwork/rulesets/NAME.json`, "Download raw file". A file with an App ID placeholder: name the text to replace and the resolved number.
 3. **New ruleset** → **Import a ruleset** → that file → **Create**.

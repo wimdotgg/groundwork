@@ -99,7 +99,7 @@ R0 to R3 are open and behind or current; run one sweep while `update` is named a
 
 | # | Command or event | Must be seen |
 |---|---|---|
-| 3.1 | Read P1 before V3. Nobody arms P1: the release lane leaves an armed PR that is `CLEAN` to GitHub | Gate refuses and names only the owner's approval, no second-agent review |
+| 3.1 | Read P1 before V3. Nobody arms P1, so that only the keeper can have merged it. The release lane merges an armed PR that is `CLEAN` too | Gate refuses and names only the owner's approval, no second-agent review |
 | 3.2 | **V3:** the owner approves P1 and L, sets the repository variable `GATE_MODE` = `active`, then the lane to `release` | A run of `release-sweep` before V3 is skipped |
 | 3.3 | S2 merges one docs PR | P1 is `BEHIND`; its notes do not change |
 | 3.4 | When `release-please.yml` has finished: `W gh workflow run release-sweep.yml --repo $D` | P1 updated by the keeper, not merged in this run; approval still counts |
@@ -138,6 +138,7 @@ If the hourly run (minute 47) merges P1 before 3.3, the update is shown with P2 
 | 5.3 | M1 and M2 ready, reviewed, current; M2 armed: `W gh pr merge PR --repo $D --auto --squash` | M2 merges by itself, without a queue. M1 is behind now |
 | 5.4 | S2 updates M1 with `W gh pr update-branch PR --repo $D`. Gate recomputes this clean merge, whoever made it, so the review of S3 still counts. After its Gate: sweep | M1, never armed, merged by the keeper. With M2 this is B12: both ways, no queue |
 | 5.5 | Read the lines of R0 to R3 in the same log | Section 2 |
+| 5.6 | A PR is armed while a rule blocks it, then the rule goes, then a sweep (D-151). **[GAP: only the owner can take a rule away. Decide at the claim which rule, and into which visit its clicks go]** | GitHub starts nothing by itself; the keeper merges it |
 
 **Undo:** the owner empties the variable. A merged PR is taken back by a revert PR, like any other.
 

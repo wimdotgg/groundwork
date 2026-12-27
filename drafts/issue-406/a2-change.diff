@@ -12,7 +12,7 @@ index e42e024..10fc4c2 100644
                  range_args=("${PUSH_BEFORE_SHA}..${PUSH_AFTER_SHA}")
                fi
 diff --git a/docs/spec.md b/docs/spec.md
-index 9786d70..a240cd6 100644
+index 44aaa8e..6a89d8a 100644
 --- a/docs/spec.md
 +++ b/docs/spec.md
 @@ -647,7 +647,7 @@ Concurrency: `ci-${{ github.event.pull_request.number || github.sha }}`, `cancel

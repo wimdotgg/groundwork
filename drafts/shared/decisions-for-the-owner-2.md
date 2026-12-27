@@ -1,15 +1,15 @@
-# Decisions made for you on epic #334 (D-43 to D-150)
+# Decisions made for you on epic #334 (D-43 to D-153)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
-- Nothing here was switched on, no setting was changed, and your login was not used.
-- State on 2026-12-27T00:23Z: Gate's rules are merged into the epic's branch and switched off. In the practice repository you gave three approvals at 07:17Z and one at 13:17Z on 2026-12-26, and you did visit 1 of the rehearsal (#396) at about 19:00Z and visit 2 at about 20:08Z. The next step only you can do is visit 3, at the computer for about 20 minutes. You have it with its links since about 20:50Z; write the words it asks for directly in the thread p396-1.
+- Nothing here was switched on in `groundwork` and no setting was changed there. Your login was used once, on your own order, in the practice repository only: D-152.
+- State on 2026-12-27T15:01Z: Gate's rules are merged into the epic's branch and switched off. The rehearsal (#396) is finished with all three visits; it found a fault in Gate, which the same task repairs (D-151). It merges after about 17:23Z today. You have nothing to do now. Next comes visit 1 of #401, at the computer, when you get its page.
 
 ## Worth a second look
 
 - Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125, D-133, D-134, D-136, D-144.
-- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146, D-148, D-149.
+- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146, D-148, D-149, D-153.
 - One review round more than the limit: D-57, D-63, D-82, D-95, D-103, D-116, D-126.
 
 ## Tasks cut into smaller ones
@@ -69,6 +69,11 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
   As before, a merge without a conflict can still change how the code behaves; the tests on the new version are there for that. Another vendor's reviewer attacked the repair with 16 made-up histories and found no hole. The task took the place of one that was no longer planned (#378) and merges before the rehearsal (#396) and the landing (#426).
 - D-123: another vendor read Gate's rules as one piece, not only part by part. Nothing passes that should not. One later part (#572) merged during that reading and is not covered by it; it had four readings of its own. Two correct pull requests would be refused or overlooked: when GitHub fails to answer one question (repaired in #588), and an update by Dependabot that was brought up to date (repaired in #405).
 - D-125: somebody from outside can make Gate slow, but only on their own pull request: about 3 seconds with a long text, up to about 45 with thousands of very long file names. That is accepted for now.
+- D-151: the rehearsal found a real fault. While your project's own checks still ran, Gate wrote "waiting" as a check that never ended, and its verdict as a second one. GitHub waits for both, so such a pull request could never merge. The trial mode could not show this. The repair is part of the rehearsal's task (#396) and was tried in the practice repository with a real pull request, which then merged.
+  - The hourly helpers learn the same: a pass beside an unfinished check does not count.
+  - They also merge approved work for which somebody has already switched on GitHub's automatic merge. GitHub does not start that by itself when it was switched on while a rule still blocked.
+  - One thing is not explained: a pull request that was stuck in this way still counted as blocked minutes after its old check was closed. A new commit freed it, and we promise no more than that.
+  - Not chosen: writing "waiting" as a failure, because that throws a pull request out of the merge queue; and stopping early judgements, because that would have proved a way that real pull requests do not take.
 - D-128: a pull request that repairs the settings Gate itself reads is refused by Gate, because Gate cannot judge with broken settings. You then merge it by hand: with your bypass, or, in a project without one, by switching the rule off for that one pull request. A pull request into an unknown branch is refused for that reason alone.
 - D-134: four choices for the hourly sweep. A pull request from another repository never keeps `main` from being brought into a waiting epic. When a finished epic is in conflict with `main`, the sweep only writes a comment. When the sweep skips an update, it still brings `main` in; when it stops because something is wrong, it does not. One known limit: if somebody makes such an update by hand under the name of our release App and Gate lets it pass, your approval of that epic is lost and you approve once more. Nothing reaches `main` without you.
 - D-137: groundwork will tell you when the live settings no longer match the files on `main` (#425). Five choices belong to it:
@@ -150,7 +155,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-146: how the new system gets onto `main` (#426), decided after a trial in a copy of the repository. The trial had no conflict, and taking everything out again worked there too.
   - The title of that pull request is `feat(gate)!: add Gate and its sweep, Epic branches, Look and the additive install`. GitHub takes only the title into the release text, so it has to say what is new.
   - What a project must do before its first update goes into `docs/setup.md` with #427. An agent adds the same words to the published release; that changes neither the version nor the files. If GitHub refuses the agent, you paste them.
-  - Your visits change. In visit 1 of #401 you also prepare `groundwork` itself for the App's key, 15 clicks more, because the key file is open then. That visit has four parts now, and you may stop after any of them; the three visits for #401 take 105 to 114 clicks, or 118 if GitHub refuses the ruleset names. The landing then takes about 6 minutes and also works from the phone. You approve the small clean-up #613 in the same visit in which you start the trial run of Gate.
+  - Your visits change. In visit 1 of #401 you also prepare `groundwork` itself for the App's key, 15 clicks more, because the key file is open then. That visit has four parts now, and you may stop after any of them; the three visits for #401 take 115 to 118 clicks (D-153). The landing then takes about 6 minutes and also works from the phone. You approve the small clean-up #613 in the same visit in which you start the trial run of Gate.
   - At the landing, the Gate log proves that `GATE_MODE` is unset; you read `GATE_SWEEP_LANES` again when #389 starts.
   - The switch in #389 needs two approvals of runs, not one: the first run only compares and shows you what will change.
   - The hourly release step is switched on last, after the new version is out (#427). If its test in the practice repository failed, it stays off and you go on merging releases by hand.
@@ -163,6 +168,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
   - What you will be asked for, always with a list of what goes and where it is proven afterwards: in #397, #434 and #436 an exception for the size and one for deleted tests; in #437 one for two test files; in #438 one for the size; in the last landing #440 both, and your approval.
 - D-118: the tidying of old settings (#423) waited for two tasks it did not need. It went first, and three others followed it.
 - D-150: two tasks start side by side after the rehearsal: Gate for other projects (#399) and your visits for the App (#401). Both use the practice repository, so there is an order in it. The trial run of #399 comes first; only then the setup of #401 is merged there and your visit 2 begins. You may do visit 1 earlier. The trial run needs nothing from you.
+- D-153: your visits with rules follow one way. GitHub does not take a file with rules whose name already exists. So you first give the old rules another name, then import the new file, and delete the old rules when the agent has read the new ones. The old rules keep working meanwhile, so nothing is ever unprotected. The three visits for #401 take 115 to 118 clicks. Visit 1 of #408 takes up to 29, only if rules differ there.
 - D-121: the drill of #392 worked. Gate judged a Dependabot pull request there as an ordinary one, and rightly: a label is missing in the practice repository, and an agent adds it. Before the landing (#426) the finished work goes through GitHub's security scan once in the practice repository, so that nothing new shows up at your approval.
 - D-110: the hourly sweep does not merge the parts of an epic, because closing a part needs a step the App cannot do. The visit for #401 answers three more questions: whether the App needs the right to change workflow files, what GitHub writes when a merge has no text, and whether your approval survives an update by the App. A fourth is answered by GitHub's documentation: the setting that asks for an extra approval does nothing while a rule requires no approval, as ours do. If the App needs that right, giving it is your choice at the switch-on (#389).
 - D-111: in the visit for #401 and #420 you import the rules as files instead of editing them on the page. The pull request that looks like a dependency update is written by our agent App, so Dependabot's own stays untouched. The environment, the key and the permissions stay in place until #408, with a list for taking them back. The practice epics stay open, because only you close an epic.
@@ -185,7 +191,10 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 - D-138, your decision: on 2026-12-26 at 18:05Z you wanted no new work given out, and the running tasks were finished. At about 19:58Z you lifted that: "This message lifts the stop on new work of 2026-12-26, 18:05Z; where the epic, the branch or the board still says otherwise, this message wins".
 - D-139, your decision in the same message: a message that restarts a thread is the order itself. The thread starts at once and does not first confirm and wait for a go.
 - D-140, your decision in the same message: a task that only waits for you is never cancelled because its maximum time is over.
+- D-152, your decision, for one time and ended: you let an agent do visit 3 of the rehearsal (#396) in the browser you had signed in to. After the fault of D-151 you allowed one approval more there: only for a pull request that held nothing but the repair, and only after its tests, all other tests and the review by another vendor had passed.
+  - Its limits: only the practice repository, only the steps of that visit and that one approval, only through your browser. Not `groundwork`, no other visit, no key or program under your login, and no rule against using it was loosened.
+  - It ended on 2026-12-27 at 14:08Z. The rule holds again: nobody uses your login. The record of #396 says that an agent did these steps on your order.
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-151.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-154.

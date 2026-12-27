@@ -1,9 +1,9 @@
 diff --git a/.github/workflows/release-sweep.yml b/.github/workflows/release-sweep.yml
 new file mode 100644
-index 0000000..03cf3db
+index 0000000..8221063
 --- /dev/null
 +++ b/.github/workflows/release-sweep.yml
-@@ -0,0 +1,165 @@
+@@ -0,0 +1,171 @@
 +name: release-sweep
 +
 +on:
@@ -85,8 +85,8 @@ index 0000000..03cf3db
 +            found="$(GH_TOKEN="${READ_TOKEN}" gh run list "$@" --json workflowName,url --jq '.[] | "\(.workflowName) \(.url)"')"
 +          }
 +          read_pull() {
-+            pull="$(gh pr view "${number}" --json mergeStateStatus,headRefOid,autoMergeRequest --jq '"\(.mergeStateStatus)|\(.headRefOid)|\(.autoMergeRequest != null)"')"
-+            IFS='|' read -r state head armed <<< "${pull}"
++            pull="$(gh pr view "${number}" --json mergeStateStatus,headRefOid --jq '"\(.mergeStateStatus)|\(.headRefOid)"')"
++            IFS='|' read -r state head <<< "${pull}"
 +          }
 +          follow_on() {
 +            for _ in 1 2 3 4 5; do
@@ -153,24 +153,30 @@ index 0000000..03cf3db
 +              say "Follow-on runs: none yet"
 +              ;;
 +            CLEAN)
-+              if [ "${armed}" = true ]; then wait_for "its auto-merge is armed, so GitHub merges it"; fi
-+              rows="$(GH_TOKEN="${READ_TOKEN}" gh api --paginate "${repository}/commits/${judged}/check-runs?check_name=Gate&filter=all&per_page=100" --jq '.check_runs[] | "\(.id)|\(.app.slug)|\(.conclusion)"')"
-+              newest=0
-+              gate=missing
-+              while IFS='|' read -r id app conclusion; do
++              rows="$(GH_TOKEN="${READ_TOKEN}" gh api --paginate "${repository}/commits/${judged}/check-runs?check_name=Gate&filter=all&per_page=100" --jq '.check_runs[] | "\(.id)|\(.app.slug)|\(.status)|\(.conclusion)"')"
++              newest=0 gate=missing unfinished=false
++              while IFS='|' read -r id app status conclusion; do
++                if [ "${app}" = "${APP_SLUG}" ] && [ "${status}" != completed ]; then unfinished=true; fi
 +                if [ "${app}" = "${APP_SLUG}" ] && [ "${id}" -gt "${newest}" ]; then newest="${id}"; gate="${conclusion}"; fi
 +              done <<< "${rows}"
 +              if [ "${gate}" != success ]; then wait_for "Gate is ${gate} on head ${judged}"; fi
++              if [ "${unfinished}" = true ]; then wait_for "an older Gate check on head ${judged} is unfinished, which blocks the PR until gate-sweep closes it"; fi
 +              rebuilt
 +              problem="the merge of PR #${number} or a read after it failed"
-+              gh api --method PUT "${repository}/pulls/${number}/merge" -f "sha=${judged}" -f merge_method=squash --silent
-+              say "PR #${number} merged by ${APP_SLUG}[bot] at head ${judged}"
++              merger="${APP_SLUG}[bot]"
++              # GitHub merges an armed PR itself and can win the race.
++              if ! gh api --method PUT "${repository}/pulls/${number}/merge" -f "sha=${judged}" -f merge_method=squash --silent; then
++                pull="$(gh pr view "${number}" --json state,headRefOid,baseRefName --jq '"\(.state)|\(.headRefOid)|\(.baseRefName)"')"
++                if [ "${pull}" != "MERGED|${judged}|main" ]; then exit 1; fi
++                merger="GitHub's auto-merge"
++              fi
++              say "PR #${number} merged by ${merger} at head ${judged}"
 +              follow_on --workflow release-please.yml --event pull_request --commit "${judged}"
 +              ;;
 +            *) wait_for "its merge state is ${state}" ;;
 +          esac
 diff --git a/docs/spec.md b/docs/spec.md
-index a240cd6..05ea26e 100644
+index 6a89d8a..e8bbae3 100644
 --- a/docs/spec.md
 +++ b/docs/spec.md
 @@ -136,6 +136,7 @@ Paths marked `[control]` exist only in `groundwork` and are removed by bootstrap
@@ -189,14 +195,14 @@ index a240cd6..05ea26e 100644
  | `deploy.yml` | `release: published` | Job `if`: `vars.DEPLOY_ENABLED == 'true'` and the release is not a prerelease. Environment `production` (your approval, `v*` tags only; the run's ref is the release tag). Runs `scripts/deploy <tag>`, then `scripts/smoke`; on failure runs `scripts/rollback <previous tag>` and smokes again, and the job still fails. Writes a summary and appends a deploy record to the release notes (`contents: write`). Concurrency group `production`, never cancelled. |
  | `failure-alert.yml` | `workflow_run` completed for release-please and deploy | Opens one alert issue per workflow on failure, comments on repeats, closes the open alert on a `success`, except a `release-please.yml` success whose `workflow_run.event` is `pull_request` (the notifier-only closed run, 11). A run whose jobs were all skipped concludes `skipped` and never closes. Alert issues are authored by `github-actions[bot]` and have no type; `issue-format` skips issues by that author, `next` ignores them (untrusted author), `inbox` lists them. Permissions `issues: write`. |
  
-@@ -917,7 +919,14 @@ Nobody owns Dependabot PRs by claim: `review-queue` lists them, and the reviewer
+@@ -924,7 +926,14 @@ What an update can wait for, as the log of the sweep and `Gate` say:
  - `bump-minor-pre-major: true`: breaking changes bump minor while below 1.0. `feat` bumps minor, `fix` bumps patch.
  - `1.0.0` only through `"release-as": "1.0.0"` on the package in `release-please-config.json` (protected path, you approve). The option is marked deprecated upstream in favour of a `Release-As:` commit footer, which blank squash bodies (section 7) rule out, so the config key is the route. Remove it in the PR after the release, or every later release repeats the version.
  - Release PRs are opened by `wimdotgg-release[bot]`, pass through the same required checks and the merge queue, and carry `autorelease: pending` and `automated`.
 -- You merge release PRs. Merge cadence of agents never decides release cadence.
 +- You merge release PRs, or your approval lets the release lane merge them. Merge cadence of agents never decides release cadence.
 +- Release lane: `release-sweep.yml` (8.5), on only when the comma-separated `GATE_SWEEP_LANES` of environment `main` holds exactly `release`.
-+  - Action: it updates a release PR that is `BEHIND`, or squash-merges one that is `CLEAN` and not armed, with a successful `Gate` of the release App on its head, never both in one run and only for the head it read. The merge starts today's path: `dispatch-on-main`, then tag and release.
++  - Action: it updates a release PR that is `BEHIND`, or squash-merges one that is `CLEAN`, armed or not, with a successful and no unfinished `Gate` of the release App on its head, never both in one run and only for the head it read. The merge starts today's path: `dispatch-on-main`, then tag and release.
 +  - Approval: yours stays required, through the code-owner rule of `main` and Gate. No second-agent review is asked.
 +  - Wait: it writes only when none of the newest 100 `release-please.yml` runs is unfinished and the newest successful dispatched one ran on the head of `main`, so the notes hold every merge and no run rewrites the PR during the merge (#242).
 +  - Precondition: name `release` only after `main` has no merge queue and strict updates are on (#598, #389). With the queue, `BEHIND` never shows and the merge is refused.
@@ -205,7 +211,7 @@ index a240cd6..05ea26e 100644
  - One Epic landing squash is one release unit. Child squashes stay off `main` and do not become separate entries.
  - During the #334 rollout, the owner leaves the release PR unmerged after #426 until #427 has merged.
  - Explicit landing text does not survive the merge queue, so release-please sees only the landing title there (7.1, #370 drill).
-@@ -1135,7 +1144,7 @@ Each module under `scripts/groundwork` exports `OP`, `PERMISSIONS`, `TOKEN_SCOPE
+@@ -1142,7 +1151,7 @@ Each module under `scripts/groundwork` exports `OP`, `PERMISSIONS`, `TOKEN_SCOPE
  `scripts/ci/deploy-record.mjs` (8.5; `node:`-only): `previousTag({ releases, tag }) -> string|null` (pure; `releases` is the `GET releases` array; skips drafts and prereleases and tags that are not `vX.Y.Z`; the highest lower than `tag`), `renderRecord({ result, tag, previous, runUrl }) -> string` (the 8.5 block, ending with a newline), `upsertRecord({ notes, record }) -> string` (appends `record` after a blank line, or replaces from the `<!-- groundwork:deploy -->` marker to the end of the block), and a CLI: `previous-tag <tag>` prints the tag or nothing, exit 0; `record --tag <tag> --result <r> --previous <tag|none> --run-url <url>` updates the release notes (`PATCH releases/{id}`), exit 0, 1 on error. Release data comes from the workflow's `GITHUB_TOKEN`.
  
  `scripts/kit-update.mjs` (no npm dependencies, project-side; it imports `scripts/lib/config.mjs` and `github.mjs`; org and control repo come from the project's `config.json`):

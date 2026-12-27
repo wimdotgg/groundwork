@@ -1,3 +1,5 @@
+> 2026-12-27: the patches in this branch are newer than this text: rebuilt on the repaired Gate of #396 (D-151). Trees, sizes and test counts below are the older ones; the new ones are in `trees.md`. An armed PR no longer waits (`row-differences.md`).
+
 > Saved 2026-12-27T00:18Z from the worktree of the thread. On this branch the files of `.artifacts/r4/` lie here in `issue-409/` itself, `review/result.md` as `reviews.md`. The clones and `logs/` exist only in that worktree. Both points about the note on #409 are corrected there; the first is a little wider than it says below: a call or a dispatch by name reaches the file too, and so does a workflow that only a tag starts.
 
 # Handover p409-1 (#409): rebuilt on #405 and #406, ready for #425, waits for the claim

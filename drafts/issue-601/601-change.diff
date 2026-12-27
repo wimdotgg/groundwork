@@ -1,5 +1,23 @@
+diff --git a/scripts/agent/review-queue.mjs b/scripts/agent/review-queue.mjs
+index cca3ea7..3d7c650 100644
+--- a/scripts/agent/review-queue.mjs
++++ b/scripts/agent/review-queue.mjs
+@@ -39,9 +39,10 @@ function latestPerName(runs) {
+ }
+ 
+ async function checksAreGreen(client, repoRef, sha) {
+-  const runs = await client.paginate(apiPath(`${REPO_PATH}/commits/{sha}/check-runs`, { ...repoRef, sha }), { itemsKey: 'check_runs' });
+-  const latest = latestPerName(runs);
+-  return latest.length > 0 && latest.every((run) => run.status === 'completed' && PASSING_CONCLUSIONS.includes(run.conclusion));
++  const runs = await client.paginate(apiPath(`${REPO_PATH}/commits/{sha}/check-runs`, { ...repoRef, sha }), { query: { filter: 'all' }, itemsKey: 'check_runs' });
++  // GitHub blocks a PR on an unfinished check even beside a newer pass of the same name.
++  const isFinished = runs.length > 0 && runs.every((run) => run.status === 'completed');
++  return isFinished && latestPerName(runs).every((run) => PASSING_CONCLUSIONS.includes(run.conclusion));
+ }
+ 
+ function targetsDefaultBranch(pull) {
 diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
-index 158b5a8..249e5db 100644
+index 0e95b47..11cadf2 100644
 --- a/scripts/gate/lanes.mjs
 +++ b/scripts/gate/lanes.mjs
 @@ -1,4 +1,4 @@
@@ -57,7 +75,7 @@ index 158b5a8..249e5db 100644
  
  async function gateProblem(context, live) {
    const posted = await readPosted(context, live);
-@@ -102,6 +104,8 @@ async function isStopped(context, { number, head }) {
+@@ -103,6 +105,8 @@ async function isStopped(context, { number, head }) {
    return comment?.body.includes(head.sha) ?? false;
  }
  
@@ -66,7 +84,7 @@ index 158b5a8..249e5db 100644
  /** The lane of a PR, or the first reason against any. */
  async function place(context, number) {
    const live = await readSettled(context, number);
-@@ -110,28 +114,29 @@ async function place(context, number) {
+@@ -111,9 +115,10 @@ async function place(context, number) {
    if (await isStopped(context, live)) return { reason: 'the keeper stopped at this head, as its comment says' };
    const reason = await gateProblem(context, live);
    if (reason) return { reason };
@@ -77,7 +95,8 @@ index 158b5a8..249e5db 100644
 +const conflictUnread = ({ mergeable }) => (typeof mergeable === 'boolean' ? null : 'GitHub has not computed whether it conflicts');
  const LANE_PROBLEMS = {
    merge({ number, head, auto_merge: armed, mergeable_state: state }) {
-     if (armed !== null) return armed ? 'its auto-merge is armed, so GitHub merges it' : 'GitHub did not say whether its auto-merge is armed';
+     // GitHub does not start an auto-merge that was armed while a rule blocked, so an armed PR is taken like any other.
+@@ -121,19 +126,19 @@ const LANE_PROBLEMS = {
      if (state !== 'clean') return `GitHub gives its merge state as ${quote(state)}`;
      return head.ref.startsWith(EPIC_HEAD) ? `${LANDING} \`${WRAPPER} gh pr merge ${number} --auto --squash --subject "<title> (#${number})" --body "<release notes or empty>"\`` : null;
    },
@@ -105,7 +124,7 @@ index 158b5a8..249e5db 100644
    return !isWhole || [...own, ...brought].some(isWorkflow);
  }
  
-@@ -155,9 +160,13 @@ async function digestOf(context, live) {
+@@ -157,9 +162,13 @@ async function digestOf(context, live) {
  /** Everything a step needs besides a fresh judgement. act repeats it before its write. */
  async function prepare(context, found) {
    const { live, lane } = found;
@@ -121,7 +140,7 @@ index 158b5a8..249e5db 100644
  }
  
  /** One PR at a time: the oldest keeper update that has not merged, unless it is stopped or its Gate refuses it for more than an approval. */
-@@ -174,6 +183,11 @@ async function findHolder(context, pulls) {
+@@ -176,6 +185,11 @@ async function findHolder(context, pulls) {
    return {};
  }
  
@@ -133,7 +152,7 @@ index 158b5a8..249e5db 100644
  async function decide(context, { live, lane, holder }) {
    if (!context.lanes.includes(lane)) return { reason: `lane \`${lane}\` is off` };
    if (holder?.reason) return holder;
-@@ -181,11 +195,17 @@ async function decide(context, { live, lane, holder }) {
+@@ -183,11 +197,17 @@ async function decide(context, { live, lane, holder }) {
    const ready = await prepare(context, { live, lane });
    if (ready.reason) return ready;
    // After the digest, so that a change between the two makes act refuse.
@@ -154,7 +173,7 @@ index 158b5a8..249e5db 100644
  
  /** Offers a lane to its PRs, oldest first, until one takes it. */
  async function takeLane(context, offers) {
-@@ -193,7 +213,7 @@ async function takeLane(context, offers) {
+@@ -195,7 +215,7 @@ async function takeLane(context, offers) {
    for (const offer of offers) {
      const next = taken ? { reason: `lane \`${taken.lane}\` goes to #${taken.number} in this run` } : await orReason(() => decide(context, offer));
      taken ??= next.step;
@@ -163,7 +182,7 @@ index 158b5a8..249e5db 100644
    }
    return taken;
  }
-@@ -210,7 +230,7 @@ async function choose({ appendFile, ...input }) {
+@@ -212,7 +232,7 @@ async function choose({ appendFile, ...input }) {
    }
    const openPulls = (await readOpenPulls(input.client, input.repo)).toSorted(byAge);
    const context = { ...input, gateApp, openPulls };
@@ -172,7 +191,7 @@ index 158b5a8..249e5db 100644
    for (const pull of openPulls) {
      const passed = passedOver(context, pull);
      const found = passed ? { reason: passed } : await orReason(() => place(context, pull.number));
-@@ -220,13 +240,15 @@ async function choose({ appendFile, ...input }) {
+@@ -222,13 +242,15 @@ async function choose({ appendFile, ...input }) {
    const merge = await takeLane(context, offers.merge);
    const others = openPulls.filter((pull) => pull.number !== merge?.number);
    const holder = offers.update.length > 0 && context.lanes.includes('update') ? await orReason(() => findHolder(context, others)) : {};
@@ -190,7 +209,7 @@ index 158b5a8..249e5db 100644
    && Number.isSafeInteger(step.number) && step.number > 0 && isSha(step.headSha) && DIGEST.test(step.digest);
  
  function readSteps(text) {
-@@ -328,7 +350,7 @@ async function overtaken(context, { lane, live, error }) {
+@@ -332,7 +354,7 @@ async function overtaken(context, { lane, live, error }) {
  async function carryOut(context, step) {
    const { reason, live } = await orReason(() => lookAgain(context, step));
    if (reason) return { code: 0, line: `skipped, ${reason}` };
@@ -239,10 +258,10 @@ index b2798bf..c04df37 100644
    if (isRetargeted) return [];
 diff --git a/scripts/gate/sync-lane.mjs b/scripts/gate/sync-lane.mjs
 new file mode 100644
-index 0000000..60cb4f0
+index 0000000..e842358
 --- /dev/null
 +++ b/scripts/gate/sync-lane.mjs
-@@ -0,0 +1,79 @@
+@@ -0,0 +1,80 @@
 +// The lane `sync` of the sweep (spec 7.1, #590, #601): `main` reaches a landing only through a PR from `sync/N` into `epic/N`.
 +// lanes.mjs and this module use each other's functions only while they run.
 +import { sameLogin } from '../lib/trust.mjs';
@@ -290,7 +309,8 @@ index 0000000..60cb4f0
 +}
 +
 +async function stepWithPull(context, pull) {
-+  const title = (await readPosted(context, pull))?.title;
++  const { title, hasUnfinished } = await readPosted(context, pull) ?? {};
++  if (title === TITLES.pass && hasUnfinished) return { reason: `sync PR #${pull.number} waits: its \`Gate (epic)\` passed, but an older check of it is unfinished` };
 +  if (title === TITLES.pass) return { step: 'merge' };
 +  if (title === TITLES.fail) return { cause: `\`Gate (epic)\` refuses sync PR #${pull.number}` };
 +  return { reason: `sync PR #${pull.number} waits: its \`Gate (epic)\` is ${title ? quote(title) : 'missing'}` };

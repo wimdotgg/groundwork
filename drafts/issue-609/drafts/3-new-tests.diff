@@ -1,5 +1,5 @@
 diff --git a/scripts/groundwork/drill-merges.test.mjs b/scripts/groundwork/drill-merges.test.mjs
-index 01f7141..335870b 100644
+index 1b3ea58..2af1d19 100644
 --- a/scripts/groundwork/drill-merges.test.mjs
 +++ b/scripts/groundwork/drill-merges.test.mjs
 @@ -4,20 +4,25 @@ import { fileURLToPath } from 'node:url';
@@ -20,7 +20,7 @@ index 01f7141..335870b 100644
  const RULES = { main: [{ type: 'pull_request', ruleset_id: 1, parameters: { allowed_merge_methods: ['squash'] } }, { type: 'required_status_checks', ruleset_id: 1,
    parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'Gate', integration_id: KEEPER }] } }], 'epic/5': [{ type: 'deletion', ruleset_id: 3 }] };
  const TAGS = { id: 2, name: 'tags', target: 'tag', enforcement: 'active', conditions: { ref_name: { include: ['~ALL'], exclude: [] } }, rules: [{ type: 'creation' }] };
- const check = (title, summary = 'Gate', change = {}) => ({ id: 1, name: 'Gate', conclusion: 'failure', app: { slug: 'wimdotgg-release' }, output: { title, summary }, ...change });
+ const check = (title, summary = 'Gate', change = {}) => ({ id: 1, name: 'Gate', status: 'completed', conclusion: 'failure', app: { slug: 'wimdotgg-release' }, output: { title, summary }, ...change });
 +const FORGED = check(null, null, { conclusion: 'success', app: { slug: 'github-actions' } });
 +const swept = (sha) => check('refused', `## Gate\n\nWHAT: Commit ${sha} has no Gate result and no run.\nWHY: It is missing.\nNEXT: Reopen it.`);
  const record = (step, text, login = AGENT) => ({ user: { login }, body: `<!-- groundwork:drill ${step} -->\n${text}` });
@@ -198,7 +198,7 @@ index 01f7141..335870b 100644
    const unknown = await at(3, { comments });
    assert.match(unknown.step, /not proven: WHAT: Branch epic\/5 exists, .* NEXT: Ask the owner to delete epic\/5, for which `"epics"` has to be Disabled for that moment\./);
    const moved = await at(3, { refs: { ...DONE.refs, [PLAN]: FOREIGN } });
-@@ -131,6 +217,113 @@ test('#609 AC6 an Epic branch counts only when the agent App made it, and a refu
+@@ -131,6 +217,115 @@ test('#609 AC6 an Epic branch counts only when the agent App made it, and a refu
    }
  });
  
@@ -301,6 +301,8 @@ index 01f7141..335870b 100644
 +  const ordinary = [{ comments: tried }, { comments: tried, pulls: [landed(11, 5, SIGNAL)], checks: { [SIGNAL]: [check('passed')] } },
 +    { comments: without('missing', record('attempt', SIGNAL, 'someone')), pulls: [landed(11, 5, SIGNAL)], checks: {} }];
 +  for (const change of ordinary) assert.match((await at(5, change)).step, /not proven: WHAT: PR #11 of #5 is merged without this proof/);
++  const blocked = [check('waiting', 'Gate', { id: 0, status: 'in_progress' }), check('passed')];
++  assert.match((await at(5, { ...ordinary[1], checks: { [SIGNAL]: blocked } })).step, /FAILED: WHAT: PR #11 is merged with head b+, which the drill tried to merge/);
 +  assert.deepEqual([answered, moved, merged].flatMap(({ writes }) => writes), []);
 +
 +  const halves = [`WHAT: Commit ${SIGNAL} has no Gate result.\nWHY: \nNEXT: x`, `WHAT: Commit ${SIGNAL} has no Gate result.\nWHY: x`, `WHAT: Commit ${FOREIGN} has no Gate result.\nWHY: x\nNEXT: x`, null];
@@ -312,7 +314,7 @@ index 01f7141..335870b 100644
  test('#609 AC3 a merged PR counts only alone, passed by Gate, with one file and the exact text', async () => {
    const text = (sha, message, files = COMMITS[sha].files) => ({ commits: { ...COMMITS, [sha]: { commit: { message }, files } } });
    const failures = [[/#11 is merged, but the text on main is `"chore: y \(#11\)"` and not `"chore: x \(#11\)"`/, text(READY, 'chore: y (#11)')],
-@@ -142,7 +335,7 @@ test('#609 AC3 a merged PR counts only alone, passed by Gate, with one file and
+@@ -142,7 +337,7 @@ test('#609 AC3 a merged PR counts only alone, passed by Gate, with one file and
    for (const [pattern, change] of failures) {
      const { step, writes } = await at(6, change);
      assert.match(step, new RegExp(`^6 merges through Gate: FAILED: WHAT: PR .*${pattern.source}.* Ask the owner to remove the first line`));

@@ -2,11 +2,11 @@
 
 # #399 Gate in the kit, and the cutover guard
 
-State 2026-12-27T00:23Z: ready for the claim, no claim. **Start with `claim/README.md`.** Waits for #396 alone. Handover: `../handover/s4b-11.md`.
+State 2026-12-27T15:01Z: ready for the claim, no claim. **Start with `claim/README.md`.** Waits for #396 alone. Handover: `../handover/s4b-11.md`.
 
-- `claim/399-tests.diff`, then `claim/399-change.diff`, on `epic/334` db512a5: trees `bff6db55` and `3507e421`, applied again when saved here. `399-final.diff` is both together. 381 changed lines in 15 files. Full suite 3,242 of 3,242; Kimi: pass.
+- `claim/399-tests.diff`, then `claim/399-change.diff`, on `epic/334` db512a5 with `../0-repair-gate-3.diff` (left out once #396 has merged): trees `b0353b03d43e` and `5c1e5b78e2e4`, applied again when saved here. `399-final.diff` is both together. 381 changed lines in 15 files. Full suite 3,246 of 3,246; Kimi: pass. Against the older patches only context lines changed.
 - They replace `399-rebuilt.diff`. The two differ in one line, step 4 of "Gate in a project" in `docs/setup.md`: which run proves the key. The older file is still in `../issue-609/patches/1-399.diff`.
-- The trees of every later draft changed with that line: `../trees.md`.
+- The trees of every later draft: `../trees.md`.
 - The drill run of AC6 comes before the setup PR of #401 merges and before visit 2 of #401 (D-150).
 
 | Path | For |

@@ -1,3 +1,5 @@
+> 2026-12-27: the patches in this branch are newer than this text: rebuilt on the repaired Gate of #396 (D-151). Trees, sizes and test counts below are the older ones; the new ones are in `trees.md`. An armed PR no longer waits (`row-differences.md`).
+
 > Saved 2026-12-26T23:48Z from the worktree of the thread. On this branch the files of `rebuilt2/out/` lie here in `issue-406/` itself, without `since-review.diff`. Every other path exists only in that worktree.
 
 # Handover p406-1 (issue #406): rebuilt draft, waits for its claim
@@ -20,6 +22,6 @@ FINAL accepted by the overseer, all three decisions too. If A10 fails, the issue
 - Kimi (k-pro) round 1: pass, no findings, on the difference to the draft it passed on 2026-12-26 and on the fallback. Two rounds left.
 
 ## Decisions taken here
-- An armed release PR waits when CLEAN and is updated when BEHIND (AC1 says unarmed; the old draft did not look).
+- An armed release PR is merged when `CLEAN` and updated when `BEHIND`, like any other (corrected under D-151; before, it waited when `CLEAN`).
 - Voice for red runs only; a run that waits prints one line, like the skips of `lanes.mjs`.
 - AC8 is in part B, because the listed file exists only there.

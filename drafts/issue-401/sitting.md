@@ -5,7 +5,7 @@ What this proves: the release App can check, update, merge and release on its ow
 | Visit | Where | Your time | Clicks | Then the agent needs |
 |---|---|---|---|---|
 | 1 | **Computer** | about 17 minutes in four parts, stop after any | 66, or 69 if you pick repositories one by one | about 45 minutes |
-| 2 | **Computer** | about 10 minutes | 33; 39 if GitHub keeps both copies of a name, 43 if it refuses the names | about 90 minutes |
+| 2 | **Computer** | about 13 minutes | 43 | about 90 minutes |
 | 3 | Phone | 3 minutes | 6 | done |
 
 **Why three:** GitHub may ask for the App's check only after the App has posted one, and that needs visit 1. The second release exists only after the first one is out.
@@ -79,22 +79,22 @@ Undo before the merge: **Review changes** → **Request changes**. Once the setu
 
 Start when the agent writes "visit 2 ready". Your files are in `Downloads\groundwork-visit`.
 
-**2.1 Import four files.** [Rules](https://github.com/wimdotgg/groundwork-drill/settings/rules) → **New ruleset** → **Import a ruleset** → double-click the file → **Create**. Once per file, in the order of their numbers.
+**2.1 Rename two rulesets, then import four files.** GitHub takes no file whose name exists already, so the two old ones step aside first.
+Open [old main](https://github.com/wimdotgg/groundwork-drill/settings/rules/<OLD-MAIN>): in the name field make **main** into `main-old` → **Save changes**. Then [old epic-branches](https://github.com/wimdotgg/groundwork-drill/settings/rules/<OLD-EPIC>): `epic-branches-old` → **Save changes**. Change nothing else: both stay **Active**, so no branch is without rules.
+Then [Rules](https://github.com/wimdotgg/groundwork-drill/settings/rules) → **New ruleset** → **Import a ruleset** → double-click the file → **Create**. Once per file, in the order of their numbers.
 
 | File | You see before **Create** |
 |---|---|
-| `1-main.json` | Bypass list: the organization admin. No merge queue. "Require branches to be up to date" is on. Required check: **Gate** |
+| `1-main.json` | Bypass list: **Organization admin**, set to **Allow for pull requests only**, and nobody else. No merge queue. "Require branches to be up to date" is on. Required check: **Gate** |
 | `2-epic-branches.json` | Bypass list: empty. Required check: **Gate (epic)** |
-| `3-release-tag-creation.json` | Bypass list: only **wimdotgg-release** |
+| `3-release-tag-creation.json` | Bypass list: only **wimdotgg-release**, always allowed |
 | `4-release-tag-immutability.json` | Bypass list: empty |
 
-<!-- The agent keeps the one line that #396 found and deletes the other two. -->
-- You see after it: four rulesets, all **Active**, each name once.
-- After it **main** and **epic-branches** each stand twice. Delete the old ones: [old main](https://github.com/wimdotgg/groundwork-drill/settings/rules/<OLD-MAIN>), [old epic-branches](https://github.com/wimdotgg/groundwork-drill/settings/rules/<OLD-EPIC>) → **...** → **Delete ruleset** → confirm. Then you see four rulesets, each name once.
-- GitHub refuses the names **main** and **epic-branches**. Before the import open [old main](https://github.com/wimdotgg/groundwork-drill/settings/rules/<OLD-MAIN>) and [old epic-branches](https://github.com/wimdotgg/groundwork-drill/settings/rules/<OLD-EPIC>), add `-old` to each name and save. After the import delete these two. Then you see four rulesets, each name once.
-
-If GitHub shows an error instead, stop and send the agent its text.
-Undo: see "Taking everything back", numbers 1 to 3. Do not delete a ruleset before number 1 is done.
+The agent cannot read the bypass lists. If one differs, do not press **Create**: stop and tell the agent.
+You see after it: six rulesets, all **Active**: four new ones, **main-old** and **epic-branches-old**. Old and new both apply now, so nothing merges until 2.3 is done. A pause here is safe.
+Write **"imported"** and go on with 2.2.
+"Name must be unique": that old ruleset still has its old name. Rename it and import the file again. Any other error: stop and send the agent its text.
+Undo: write **"back"**. The agent answers which rulesets to delete and which to rename.
 
 **2.2 Approve five pull requests**, each with **Review changes** → **Approve** → **Submit review**:
 - [a comment in the PR template](https://github.com/wimdotgg/groundwork-drill/pull/<F1>/files)
@@ -104,6 +104,12 @@ Undo: see "Taking everything back", numbers 1 to 3. Do not delete a ruleset befo
 
 You see: "approved these changes". **Gate** on the release is red until you approve: that is part of the test.
 Undo before the merge: **Request changes**.
+
+**2.3 Delete the two old rulesets**, when the agent has written "the new rules are right". It reads them while you do 2.2.
+First open [main-old](https://github.com/wimdotgg/groundwork-drill/settings/rules/<OLD-MAIN>) and [epic-branches-old](https://github.com/wimdotgg/groundwork-drill/settings/rules/<OLD-EPIC>) and look: the name ends in `-old`, and the source of the required check is **GitHub Actions**. Anything else: delete nothing and tell the agent.
+Then on [Rules](https://github.com/wimdotgg/groundwork-drill/settings/rules), in the row of **main-old**: **...** → **Delete ruleset** → confirm. The same in the row of **epic-branches-old**.
+You see: four rulesets, all **Active**, none with `-old`.
+Undo: see "Taking everything back", numbers 1 to 3.
 
 Write **"visit 2 done"**. The agent may ask for Epic X or Y once more. Then one safety rule did not hold; it says so and sends the link.
 
@@ -125,15 +131,11 @@ Undo before the merge: **Request changes**. After it nothing needs undoing: it i
 
 Nothing here is part of the plan. **Everything stays** for the lane drills of #408, which use the same setup: the environments, the secrets, the variables, the permissions and the rules. The place in `groundwork` stays for the landing (#426).
 **After #426 has landed, ask the agent before you undo A, B or C:** `groundwork` then depends on the same environment, key and permissions.
-Only if you want it gone earlier (38 clicks; 44 if names stand twice, 48 if GitHub refuses them), at the computer:
-1. If 3.1 is done, do its undo first. Then write **"back"**. The agent sends one PR that puts the old check back. Approve it as in part D and wait until the agent writes "old check is back". Until number 2 is done nothing merges; that is safe.
-2. [Rules](https://github.com/wimdotgg/groundwork-drill/settings/rules): import `1-main.json` and `2-epic-branches.json` from the folder `back` as in 2.1. The agent sends the links <NEW-MAIN> and <NEW-EPIC> of the two rulesets to replace.
-<!-- The agent keeps the same one of three lines as in 2.1. -->
-   - Nothing else to do: the import replaces them.
-   - **main** and **epic-branches** each stand twice: open the two links → **...** → **Delete ruleset** → confirm.
-   - GitHub refuses the names: before the import open the two links, add `-new` to each name and save. After the import delete these two.
-   You see: one **main**, with a merge queue, and one **epic-branches**, both Active. The agent reads them and writes "old rules are back".
-3. On the same page open **release-tag-creation** → **...** → **Delete ruleset** → confirm. The same with **release-tag-immutability**.
+Only if you want it gone earlier (46 clicks), at the computer:
+1. If 3.1 is done, do its undo first. Then write **"back"**. The agent sends one PR that puts the old check back. Approve it as in part D and wait until the agent writes "old check is back". If visit 2 has not begun, go on with number 4: the old rules are still there. After visit 2 nothing merges until number 2 is done; that is safe.
+2. The same way as in 2.1 and 2.3, with the files `1-main.json` and `2-epic-branches.json` from the folder `back`: open the links <NEW-MAIN> and <NEW-EPIC> from the agent and add `-new` to each name, save, then import the two files. The bypass lists before **Create** are the same as in 2.1. Write **"imported"**. When the agent answers "old rules are back", look at the two links once more: the name ends in `-new`, and the source of the check is **wimdotgg-release**. Then delete these two from their rows in the list.
+   You see: one **main**, with a merge queue, and one **epic-branches**, both Active, none with `-new`.
+3. On the same page, in the row of **release-tag-creation**: **...** → **Delete ruleset** → confirm. The same in the row of **release-tag-immutability**.
 4. The undo lines of parts C, B and A, in this order. Without A the App also keeps the two new permissions in `groundwork`.
 
 **If you think anybody saw the key:** do the undo of part C at once, then tell the agent. The place in `groundwork` then needs a new key too.

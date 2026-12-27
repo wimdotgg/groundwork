@@ -26,6 +26,7 @@ The commands of AC5 run again right before the PR is marked ready. #401 keeps `n
 
 - `W` stands for `node scripts/agent/token.mjs exec --`, `D` for `wimdotgg/groundwork-drill`, `SHA` for the full current head of the PR.
 - Letters stand for drill numbers, filled in at the start. `S`, `F0` to `F7` are standalone tasks, `X` and `Y` Epics, `R1` and `R2` the release PRs.
+- **Probe PRs start from fresh commits made after S.** The stand-in (15368) may have left an unfinished `Gate` on an older head; GitHub then blocks that PR for ever, and the keeper cannot close a check of another App. F0 to F7, R1 and R2 are new after S; X and Y get their fresh head from the sync of 8.12 and 8.14. Before every merge read the head: no check run with a `status` other than `completed`. One found: a new commit, never a repeated merge. After a revert of S the same holds the other way round.
 - One write to `main` at a time. The next step starts when the read-back of the last one is saved.
 - **15 minutes before an approval, no push to that PR.** Gate counts every head of the last 15 minutes as seen by the owner (`scripts/lib/approval-view.mjs`) and refuses the approval when one of them is not a clean update. This applies to X and Y before visit 2 and to R2 before visit 3: R2 reuses the branch name of R1, so the heads of R1 are in its activity.
 - A refusal is a result: save status, message and time, then take the fallback. Never repeat a refused write in another form, apart from the control runs named below.
@@ -38,7 +39,7 @@ Stop at once when an owner identity appears in agent hands, a secret value appea
 ```sh
 W gh pr view PR --repo $D --json headRefOid,baseRefName,baseRefOid,mergeStateStatus,mergeable,reviews,statusCheckRollup,mergedAt,mergedBy,autoMergeRequest
 W gh api repos/$D/pulls/PR/reviews --jq '.[]|{id,state,commit_id,submitted_at,user:.user.login}'
-W gh api "repos/$D/commits/SHA/check-runs?per_page=100" --jq '.check_runs[]|{id,name,app:.app.id,conclusion,started_at}'
+W gh api "repos/$D/commits/SHA/check-runs?per_page=100" --jq '.check_runs[]|{id,name,app:.app.id,status,conclusion,started_at}'
 ```
 
 ### Keeper write
@@ -56,13 +57,13 @@ The run makes one write and prints its status, the PR, the commit, its parents a
 ## Preparation, no owner
 
 1. **F4 first**, because the patch release needs a `fix` on `main` before the keeper posts Gate: one unprotected docs file, second-agent review, `W gh pr merge PR --repo $D --auto --squash` through the queue that #396 left. No owner. Note the commit of `main` before it: `BEFORE`.
-2. **Setup change S.** It starts from the drill's `main` as #396 leaves it: refreshed from `epic/334`, mode `active`, with the drill's stand-in edits; every practice PR closed, one ruleset per name, nothing armed. Read the merged Stage 4B files and the record of #396 first, then rebuild S on that commit.
-   - Taken back, exactly as `epic/334` has them: `config.json` (`apps.release`), `rulesets/main.json`, `rulesets/epic-branches.json`, the values these change in the tests, and in `gate.yml`, `gate-sweep.yml` and `gate-sweep-pr.yml` everything but the two lines below. So the keeper posts from the environment `main`, and the sweep also runs hourly.
+2. **Setup change S.** It starts from the drill's `main` as #396 leaves it: refreshed from `epic/334`, mode `active`, with the drill's stand-in edits; every practice PR closed, one ruleset per name, nothing armed. Read the record of #396 first, then rebuild S on that commit.
+   - Taken back, exactly as the `epic/334` commit has them from which the drill was last refreshed, because newer tests ask for newer scripts: `config.json` (`apps.release`), `rulesets/main.json`, `rulesets/epic-branches.json`, the values these change in the tests, and in `gate.yml`, `gate-sweep.yml` and `gate-sweep-pr.yml` everything but the two lines below. So the keeper posts from the environment `main`, and the sweep also runs hourly.
    - Not changed: `release-please.yml`. Its release job stays skipped until `GROUNDWORK_READY` is set in visit 3; until then `probe-release.yml` opens and publishes the releases, by dispatch and from the environment `main`. So a merge cannot change R1 or tag anything on its own.
    - Different from `epic/334`, so that the owner sets two variables less: `GATE_MODE: active` stays in the drill's own copy, as #396 left it, and `client-id: Iv23liaJleQs0W1ikljd` stands in the files. The client ID is public. The key stays a secret of the environment. `GATE_MODE` and `KEEPER_APP_CLIENT_ID` are first used in `groundwork` (#426, #389).
    - Kept: `signal.yml`, `docs/drill-396/` and everything else of the drill.
    - Added: `probe-keeper.yml`, `probe-release.yml`, `probe-keeper-reads.yml`, `.github/probes/keeper-reads.mjs`, and `"bootstrap-sha": "BEFORE"` in `release-please-config.json`. The drill has version 0.11.1 but no tag, so without it the notes would hold the whole history.
-   - Size: about 375 lines in 15 files when prepared, so no size exception. If the rebuild passes 400 lines, take `probe-keeper-reads.yml` and its script out into a second setup PR; that is one more approval.
+   - Size: 378 lines in 16 files in the rehearsal on 991156d, so no size exception. If the rebuild passes 400 lines, take `probe-keeper-reads.yml` and its script out into a second setup PR; that is one more approval.
    - Before the PR opens, on its exact tree: the full test suite, `sh scripts/verify`, actionlint, zizmor and the size and integrity rules. Gate requires those jobs in the drill.
 3. Create the issues, at most 5 a minute: `W gh issue create --repo $D --title TITLE --body-file FILE`, then `W gh issue edit N --repo $D --type TYPE`, plus `--add-label size:S` for a standalone task or `--parent E` for X1 and Y1.
 4. Open the PR of S (`issue/S`, base `main`). For X and Y each, with E the Epic, C its child:
@@ -73,7 +74,7 @@ The run makes one write and prints its status, the PR, the commit, its parents a
    W gh pr create --repo $D --base epic/E --head plan/E --title "docs(probes): plan Epic E" --body-file FILE
    ```
 5. Post the second-agent review of S. All checks of `checks.required` are green on its head. Require: S has only the owner's approval missing, both plan PRs the same.
-6. Put six files into `Downloads\groundwork-visit` on the owner's computer: the four of the visit (`1-main.json`, `2-epic-branches.json`, `3-release-tag-creation.json`, `4-release-tag-immutability.json`) and in its folder `back` the two that #396 left live. Post the owner's page once on #401, with the real links.
+6. Put six files into `Downloads\groundwork-visit` on the owner's computer: the four of the visit (`1-main.json`, `2-epic-branches.json`, `3-release-tag-creation.json`, `4-release-tag-immutability.json`) and in its folder `back` the two that #396 left live, taken from the drill's `main` before S and compared with the live rules. Post the owner's page once on #401, with the real links.
 
 **Owner, visit 1:** parts A to D of the page: grants, installation; the environments `main` and `release` here and `main` in `groundwork`; the key in all three; approval of S and of both plans. After part B read 0.2 at once and answer "B is right", or name the difference; the key is made only then. Nothing merges before A to D are done and 0.1 and 0.2 are right.
 
@@ -104,7 +105,7 @@ Dependabot's own PR is not touched. F5 has its shape and its files; the bot as a
 9. Landings X and Y: `W gh pr ready PR --repo $D`, second-agent review, no push from then on.
 10. Steps 0.3, 10.1 and 8.15. Visit 2 can start when these three are right and X and Y are 15 minutes without a push.
 
-**Owner, visit 2:** four imports, then the approval of F1, F5, X, Y and R1. Order afterwards, each step when its predecessor is saved: 0.4, 0.5, 8.1, 8.16, 8.2, 10.3 to 10.6, 8.3 to 8.14, 10.7. **Owner, visit 3:** `GROUNDWORK_READY`, then the approval of R2. Then the merge in 10.7, and 10.8.
+**Owner, visit 2:** renames the two old rulesets, imports four files, approves F1, F5, X, Y and R1, and deletes the two old rulesets. After "imported" read 0.4 at once and answer "the new rules are right", or name the difference; only then the old ones go. No merge and no arming before "visit 2 done". Order afterwards, each step when its predecessor is saved: 0.4, 0.5, 8.1, 8.16, 8.2, 10.3 to 10.6, 8.3 to 8.14, 10.7. **Owner, visit 3:** `GROUNDWORK_READY`, then the approval of R2. Then the merge in 10.7, and 10.8.
 
 ## AC6: grants, environment, Gate from the keeper
 
@@ -113,7 +114,7 @@ Dependabot's own PR is not touched. F5 has its shape and its files; the bot as a
 | 0.1 | `W gh api apps/wimdotgg-release --jq '{id,permissions}'` | `checks: write`, `actions: read`, and the old four: contents, issues, pull requests write, metadata read | pending |
 | 0.2 | `W gh api repos/$D/environments --jq '.environments[]\|{name,deployment_branch_policy,rules:[.protection_rules[].type]}'` and `W gh api repos/$D/environments/NAME/deployment-branch-policies` for both. The same two reads on `wimdotgg/groundwork` | Drill: `main` and `release`. `groundwork`: `admin`, `main`, `release`, and nothing new but `main`. Each new one has a custom policy and exactly one entry, `main`, type `branch`. The names of secrets and variables come from the owner's message; the agent cannot read them. A key missing in the drill shows in 0.3 and 10.8, one missing in `groundwork` only in the first shadow sweep (#389). Checked **before** S merges: a job that names a missing environment creates it without protection | pending |
 | 0.3 | The first Gate on F0 to F7 | `Gate` with App 5796650. This proves the grant, its acceptance, the installation and the key together | pending |
-| 0.4 | **Owner, visit 2:** four imports | `W gh api repos/$D/rulesets/ID` for each: one ruleset per name; `Gate` and `Gate (epic)` from 5796650, no `merge_queue`, strict on, the rest as before; both tag rulesets active | pending |
+| 0.4 | **Owner, visit 2:** four imports | `W gh api repos/$D/rulesets/ID` for each. After "imported": the four new ones equal their files, `main-old` and `epic-branches-old` still active. After the deletion: these four and no other. `Gate` and `Gate (epic)` from 5796650, no `merge_queue`, strict on, the rest as before; both tag rulesets active | pending |
 | 0.5 | F0: `W gh workflow run probe-keeper.yml --repo $D -f action=foreign-gate -f head_sha=SHA`, then a keeper merge | Two `Gate` runs, a failing one from 5796650 and a passing one from 15368. The PR stays `BLOCKED`, the merge gets HTTP 405 | pending |
 
 GitHub's page on rulesets says that an App can be picked as the source of a check when it is installed with `statuses:write`, posted recently and is tied to a check in the ruleset. The keeper has no Commit statuses grant and none is asked. An imported file names the App by number and does not use that picker; 0.4 shows whether GitHub accepts it.
@@ -122,9 +123,9 @@ GitHub's page on rulesets says that an App can be picked as the source of a chec
 
 **The owner writes "back":** open the PR that reverts S and get its approval. Before visit 2 the old rules ask GitHub Actions for Gate: post `foreign-gate` as in "0.3 fails". After visit 2 the keeper still judges the revert, so merge it under the new rules first, and only then the owner imports the files in `back`; send the links of the two rulesets to replace.
 
-**Names:** #396 records whether an import replaces a ruleset of the same name, adds a second one or is refused. The owner's page holds a line for each case; keep one before posting it, with the IDs of the two old rulesets.
+**Names:** GitHub refuses an import over an existing name ("Name must be unique", A19, #396, 2026-12-27) and creates nothing. So every import in this file, later ones too, goes one way: rename the live ruleset (it stays active), import, read back, look at the old one, delete it. While both apply, nothing merges, because `Gate` is asked from two Apps. **"back" in the middle of visit 2:** the owner deletes the new rulesets and gives the old ones their names again; S is reverted as in "0.3 fails".
 
-**0.4 fails,** by the rules that are live then. GitHub refused the import: the old rules still stand, so revert S as in "0.3 fails". GitHub took it, but a green Gate of the keeper does not count: nothing can merge under the new rules, so the owner first imports the two files in `back`, and then S is reverted as in "0.3 fails". The exact refusal goes here and to #389. Next candidate for the owner: Commit statuses, read and write, on the App. Never require `Gate` without an App: any workflow could post it.
+**0.4 fails,** by the rules that are live then. GitHub refused the import for another reason than the name: the owner gives the old rules their names back, then revert S as in "0.3 fails". GitHub took it, but after the deletion a green Gate of the keeper does not count: nothing can merge under the new rules, so the owner first imports the two files in `back`, and then S is reverted as in "0.3 fails". The exact refusal goes here and to #389. Next candidate for the owner: Commit statuses, read and write, on the App. Never require `Gate` without an App: any workflow could post it.
 
 ## A8
 

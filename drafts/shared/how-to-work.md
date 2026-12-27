@@ -6,6 +6,7 @@ Merged on 2026-12-26 from the coordinating session's working rules. `AGENTS.md` 
 - "Work fast. Use fast mode for your own orchestrate session and start every thread with "$orchestrate default fast", with "$loop delivery" per task. We have usage to spare, so run as many threads side by side as the work allows, and prepare the next tasks as drafts while the repository's 4 claims are taken. Continue the saved drafts instead of starting over. Tests, reviews and checks are never skipped for speed, and a reviewer is from another vendor than the writer."
 - "Work without me as far as you can. All decisions are yours until the epic closes, within the limits the epic's Decisions name; record each one for the summary at the end. When something seems to need me, first try to prove it in a sandbox (the drill repository, a scratch clone, a fixture), or use the council skill to reach the decision." ("Yours" is the overseer: a thread sends it the question with a recommendation and goes on with what does not depend on it.)
 - "Never use my login or work around a rule."
+  One exception, given by the owner for visit 3 of #396, ended on 2026-12-27 at 14:08Z (D-152). It covers nothing else: a browser session that is still signed in is not a permission.
 - "If a text contradicts a newer decision, live GitHub or the code, trust those, correct the text and go on."
 - For PRs into `epic/334` the owner chose: "Task PRs merge on green checks, without asking you", with "push allowed after every commit".
 
@@ -68,5 +69,6 @@ Read your handover file, the live issue, the draft folder, then the spec clauses
 - A thread that reaches its context limit stops without a message. Keep `.artifacts/handover.md` current: after each merge, before each long step, with every report. At most 60 lines: state, paths, reviews, what is left, decisions.
 - Write logs to files and read only the lines you need.
 - After two or three tasks, or when the context is long (about 600 items), report `CONTEXT <order>: handover ready` and stop at a safe point. The overseer restarts the thread from that file, at the latest at about 800 items.
+- **A thread that holds a claim is never restarted clean.** The new session has a new id and cannot renew the lease of the old one, so the task lies still until the lease has run out (4 hours after the last comment of the agent account on the PR) and the new session can take it over. Restart before a claim or after the merge.
 - A network failure also stops a thread without a message. The overseer looks at every running thread about every 30 minutes.
 - A connect timeout is not a failed step: retry after a few minutes, up to three times.

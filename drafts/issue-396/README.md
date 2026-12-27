@@ -2,6 +2,8 @@
 
 State: drafts up to the claim, all passed by Kimi in this form. Nothing was written to GitHub.
 
+> 2026-12-27T15:01Z: the drill is finished. These papers are the ones from before it. The newer runbook, record and gate record come with PR #611; the merged files win. Visit 3 was carried out by an agent on the owner's one-off order, which has ended (D-152). The drill found a fault in Gate, which #396 repairs (D-151): `../0-repair-gate-3.diff`.
+
 | File | For |
 |---|---|
 | `stage-4b.md` | #391, becomes `docs/overhaul/gates/stage-4b.md`; fill every FILL |

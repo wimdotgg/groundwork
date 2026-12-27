@@ -1,5 +1,5 @@
 diff --git a/scripts/groundwork/gate-rules.mjs b/scripts/groundwork/gate-rules.mjs
-index ea200d9..73407fb 100644
+index 61fb889..e6ae38e 100644
 --- a/scripts/groundwork/gate-rules.mjs
 +++ b/scripts/groundwork/gate-rules.mjs
 @@ -20,10 +20,10 @@ const RULESETS_PATH = '/repos/{owner}/{repo}/rulesets';
@@ -206,7 +206,7 @@ index 0000000..0d9edb8
 +}
 diff --git a/scripts/groundwork/on.test.mjs b/scripts/groundwork/on.test.mjs
 new file mode 100644
-index 0000000..5519a9a
+index 0000000..5fd660a
 --- /dev/null
 +++ b/scripts/groundwork/on.test.mjs
 @@ -0,0 +1,203 @@
@@ -244,7 +244,7 @@ index 0000000..5519a9a
 +
 +const contents = (value) => ({ encoding: 'base64', content: Buffer.from(JSON.stringify(value)).toString('base64') });
 +const configOf = (fields) => ({ [CONFIG]: contents({ ...IDENTITY, checks: { required: ['ci'] }, ...fields }) });
-+const gate = (title) => ({ check_runs: [{ id: 1, name: 'Gate', app: { slug: 'wimdotgg-release' }, output: { title, summary: 'Gate' } }] });
++const gate = (title) => ({ check_runs: [{ id: 1, name: 'Gate', status: 'completed', app: { slug: 'wimdotgg-release' }, output: { title, summary: 'Gate' } }] });
 +const rule = (name, target = 'branch') => ({ id: 1, name, target, enforcement: 'active' });
 +
 +/** An installed project that is ready for On; `routes` changes the answers, and an answer of undefined is a refusal by GitHub. */

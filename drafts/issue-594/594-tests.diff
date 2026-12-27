@@ -1,6 +1,6 @@
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
 new file mode 100644
-index 0000000..22aecfd
+index 0000000..9ca0552
 --- /dev/null
 +++ b/scripts/gate/lanes.test.mjs
 @@ -0,0 +1,134 @@
@@ -31,7 +31,7 @@ index 0000000..22aecfd
 +function gitHub(pulls, { routes = {} } = {}) {
 +  const calls = [];
 +  const at = (id) => pulls.find((each) => [String(each.number), each.head.sha].includes(id));
-+  const checks = ({ gate, summary = 'text' }) => (gate ? [{ id: 1, name: 'Gate', app: { id: APP, slug: config.apps.release }, output: { title: gate, summary } }] : []);
++  const checks = ({ gate, summary = 'text', statuses = ['completed'] }) => (gate ? statuses.map((each, id) => ({ id, status: each, name: 'Gate', app: { id: APP, slug: config.apps.release }, output: { title: gate, summary } })) : []);
 +  const reads = [[/^rules/, () => [rule()]], [/^pulls\?.*state=open/, () => pulls.filter(({ state }) => state === 'open')], [/^pulls\/(\d+)$/, at],
 +    [/^pulls\/\d+\/files/, () => [{ filename: 'docs/a.md', status: 'modified', additions: 1, deletions: 0 }]],
 +    [/^compare\/main\.\.\.(.+)/, (id) => ({ behind_by: at(id).behind })], [/^commits\/(\w+)\/check-runs/, (id) => ({ check_runs: checks(at(id)) })],
@@ -56,9 +56,9 @@ index 0000000..22aecfd
 +}
 +const lineOf = (log, number) => log.split('\n').filter((line) => line.startsWith(`#${number}: `));
 +
-+test('the oldest PR that could be merged is chosen, every other one gets its reason, and both modes say the same', async () => {
++test('the oldest PR that could be merged is chosen, armed or not, every other one gets its reason, and both modes say the same', async () => {
 +  for (const GATE_MODE of ['shadow', 'active']) {
-+    const { code, log } = await start('choose', gitHub([pull(6, { draft: true }), pull(5), pull(4), pull(3, { gate: null })]), { GATE_MODE });
++    const { code, log } = await start('choose', gitHub([pull(6, { draft: true }), pull(5), pull(4, { auto_merge: {} }), pull(3, { gate: null })]), { GATE_MODE });
 +    assert.deepEqual([code, log.includes('Nothing was written: this job only reads.')], [0, true]);
 +    assert.deepEqual([3, 4, 5, 6].map((number) => lineOf(log, number)), [['#3: skipped, its `Gate` is missing'], [`#4: chosen for lane \`merge\` at ${sha(4)}`],
 +      ['#5: skipped, lane `merge` goes to #4 in this run'], ['#6: skipped, it is a draft']]);
@@ -86,7 +86,7 @@ index 0000000..22aecfd
 +    [{ user: { login: 'dependabot[bot]' } }, /#405/], [{ user: KEEPER, ref: 'release-please--branches--main' }, /#406/],
 +    [{ user: KEEPER }, /no lane/], [{ user: { login: 'stranger' } }, /no lane/],
 +    [{ gate: null }, /`Gate` is missing/], [{ gate: 'refused' }, /`Gate` is `refused`/], [{ gate: 'waiting for project checks' }, /waiting/],
-+    [{ auto_merge: {} }, /armed/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
++    [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
 +    [{ mergeable: null, mergeable_state: 'unknown' }, /`unknown`/], [{ mergeable: false, mergeable_state: 'dirty' }, /`dirty`/],
 +    [BEHIND, /waits for lane `update`/], [{ ...BEHIND, ref: 'epic/9' }, /waits for `sync\/9` \(#590\)/],
 +    [{ ref: 'epic/9' }, /it is a landing.* \(#590\)\. With the approval of the owner a session runs `node \S+ exec -- gh pr merge 3 --auto --squash --subject /],
@@ -139,10 +139,10 @@ index 0000000..22aecfd
 +  }
 +});
 diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
-index 13cb06f..bae8671 100644
+index 48ff1c4..ce93a1a 100644
 --- a/scripts/gate/sweep.test.mjs
 +++ b/scripts/gate/sweep.test.mjs
-@@ -292,10 +292,10 @@ test('the sweep starts hourly or by hand, on the default branch with a mode set,
+@@ -310,10 +310,10 @@ test('the sweep starts hourly or by hand, on the default branch with a mode set,
    assert.deepEqual(entries(sweep, '    permissions:'), [...new Set(['  judge:', '  post:'].flatMap((job) => entries(below(CALLED, job), '    permissions:')))]);
  });
  
@@ -155,7 +155,7 @@ index 13cb06f..bae8671 100644
    assert.deepEqual(entries(CALLED, '    secrets:'), ['KEEPER_APP_KEY: { required: true }']);
    assert.doesNotMatch(below(CALLED, '  judge:'), /KEEPER|secrets|environment:/);
    for (const text of [SWEEP, CALLED]) assert.match(text, /^permissions: \{\}$/m);
-@@ -311,5 +311,5 @@ test('judge and post are those of gate.yml apart from the listed replacements, a
+@@ -329,5 +329,5 @@ test('judge and post are those of gate.yml apart from the listed replacements, a
    for (const header of Object.keys(replacements)) assert.equal(below(CALLED, header), replaced(header));
    assert.deepEqual(CALLED.split('\njobs:\n')[1].match(/^ {2}\w+:$/gm), Object.keys(replacements));
    const scripts = [...`${SWEEP}${CALLED}`.matchAll(/\brun: *(.*)$/gm)].map((match) => match[1]).join();
@@ -163,7 +163,7 @@ index 13cb06f..bae8671 100644
 +  assert.equal(scripts, ['sweep.mjs plan', 'lanes.mjs choose', 'sweep.mjs judge', 'sweep.mjs post'].map((command) => `node scripts/gate/${command}`).join());
  });
 diff --git a/scripts/groundwork/check.test.mjs b/scripts/groundwork/check.test.mjs
-index 1a0330d..18b1b64 100644
+index 7cb8901..e3ffe3f 100644
 --- a/scripts/groundwork/check.test.mjs
 +++ b/scripts/groundwork/check.test.mjs
 @@ -5,6 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';

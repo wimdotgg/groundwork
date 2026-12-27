@@ -12,16 +12,17 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 |---|---|---|
 | `handover/` | one file per line of work | current |
 | `shared/` | rules, decisions, open points, owner steps | current, except the files its README calls history |
-| `issue-396` | rehearsal of the switch | claimed, running |
+| `issue-396` | rehearsal of the switch | claimed; the drill is finished, PR #611 holds the newer papers |
 | `issue-399` | Gate in the kit | ready for the claim; `trees.md` beside the folders has the trees of all drafts after it |
+| `trees.md`, `row-differences.md`, `0-repair-gate-3.diff` | files, not folders | the row of all drafts from #399 on: order and trees, what changed on 2026-12-27, and the base until #396 has merged |
 | `issue-400` | closes stage 4B | reviewed, with marked gaps |
-| `issue-401` | keeper probes | rewritten; three repaired places not read yet |
-| `issue-594`, `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | rebuilt with #399, reviewed |
+| `issue-401` | keeper probes | rewritten, one way for the rulesets; read once more at the claim |
+| `issue-594`, `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | rebuilt on the repaired Gate of #396, reviewed |
 | `issue-405` | dependency updates | rebuilt on the sweep drafts, reviewed; the part for #613 rests on the older one |
 | `issue-406` | release lane, first-push scan | rebuilt on the sweep drafts, reviewed |
 | `issue-408` | lane drills, closes stage 5 | first draft; one repair not read yet |
 | `issue-409` | contract of Look, install and On | rebuilt on #405 and #406, reviewed |
-| `issue-416`, `issue-604`, `issue-605` | rules and command of On, first drill | reviewed |
+| `issue-416`, `issue-604`, `issue-605` | rules and command of On, first drill | rebuilt with the row, reviewed |
 | `issue-609` | second and third part of the drill of On: #609 and #615 | reviewed |
 | `issue-419` | evidence of On, closes stage 6A | reviewed, with marked gaps |
 | `issue-425` | settings drift report | rebuilt on #405, reviewed |

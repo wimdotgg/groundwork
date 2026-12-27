@@ -1,38 +1,37 @@
-# The row of drafts from #399 to #615, with every tree
+# The row of drafts from #399 to #615 on the repaired Gate, with every tree
 
-State 2026-12-27T00:23Z. On `epic/334` at db512a5: `git apply --index <patch>`, one commit per patch, in this order, which is the order of the merges. Paths are from `drafts/`. All trees below were made again on 2026-12-27, without a conflict.
+State 2026-12-27T15:01Z. Base: `epic/334` at db512a5, then `0-repair-gate-3.diff`, which lies beside this file: the repair of Gate from #396 (D-151), tree `e73874c9f9cf`. Then `git apply --index <patch>`, one commit per patch, in this order, which is the order of the merges. Paths are from `drafts/`. All of it was applied again when saved here, without `--3way`, with these trees.
 
-**Why two trees.** On 2026-12-27 #399 got one corrected line in `docs/setup.md` (step 4 of "Gate in a project"). The patches after it are unchanged, but every tree is another one. The reviews and the full suites after #399 belong to the older trees; a README or handover that names a tree means the older one. New and older differ in that one line, at every step.
+**Once #396 has merged, leave `0-repair-gate-3.diff` out:** `epic/334` then holds the repair. The record files of #396 are not in this base. With them, and with #400, #401 and #408 in between, the trees at the claims differ: compare the diff, not the tree. This list replaces the one of 00:23Z; the older patches are in commit 7000195b of this branch.
 
-| # | Task | Patches | Tree now | Older tree | Now, with #425 right after #409 | Older, the same | Full suite, on the older tree |
+| # | Task | Lines, files | Patches | Tree after the tests | Tree after the change | Changed | Tests on that tree |
 |---|---|---|---|---|---|---|---|
-| 1 | #399 | `issue-399/claim/`: `399-tests.diff`, `399-change.diff` | 3507e4214576 | 6d37bd311d7e |  |  | 3,242 of 3,242 on the new tree |
-| 2 | #594 | `issue-594/`: `594-tests.diff`, `594-change.diff` | ff952a2b1423 | 794615e29b62 |  |  | 3,249 of 3,249 |
-| 3 | #404 | `issue-404/`: `404-tests.diff`, `404-change.diff` | 5b87ee7b1cd9 | 68006b450e32 |  |  | 3,258 of 3,258 |
-| 4 | #598 | `issue-598/`: `598-tests.diff`, `598-change.diff` | 5e914e42c4d4 | a494eb80046f |  |  | 3,266 of 3,266 |
-| 5 | #601 | `issue-601/`: `601-tests.diff`, `601-change.diff` | c555c84a630e | 955ac9490db3 |  |  | 3,274 of 3,274 |
-| 6 | #590 | `issue-590/`: `590-tests.diff`, `590-change.diff` | 207ef0cf1996 | cf69077d74eb |  |  | 3,284 of 3,284 |
-| 7 | #405 | `issue-405/`: `405-tests.diff`, `405-change.diff` | 26b4587983de | cdb18f159992 |  |  | 3,295 of 3,295 |
-| 8 | #406 | `issue-406/`: `a1-tests.diff`, `a2-change.diff`, `b1-tests.diff`, `b2-change.diff` | 48b6b06474e6 | 5893f233412d |  |  | 3,321 of 3,321 without #405 under it; here only the touched and shared tests, 217 of 217 |
-| 9 | #409 | `issue-409/`: `409-tests.diff`, `409-change.diff` | 5a6289fa949e | 61e22e91a698 | b41849dbf18d | 3ef379ee1f7f | 3,336 of 3,336; with #425 3,345 of 3,345 |
-| 10 | #416 | `issue-609/patches/4-416.diff` | 36914ee3d3e0 | cc263065d395 | 35140890b0b3 | db7ac96b1f73 | touched tests |
-| 11 | #604 | `issue-609/patches/5-604.diff` | 188ddfda7f54 | bad66278c222 | 3a9eeb627d25 | c34422b953bc | touched tests |
-| 12 | #605 | `issue-609/patches/6-605.diff` | 7f89a825fe52 | b92b64169a95 | 1ca8dcbce57f | 9ffd6f8db6c0 | touched tests |
-| 13 | #609 | `issue-609/drafts/`: `1-609-tests.diff`, `2-609-change.diff` | 7646f9792c22 | ea86b741a5e3 | a91185759126 | 1d660bbac9ec | touched tests |
-| 14 | #615 | `issue-609/drafts/`: `3-new-tests.diff`, `4-new-change.diff` | ae38eed3f7d7 | d716dd7896cd | 5b6cb4d1a782 | 29b979839ed1 | 3,366 of 3,366, without #425 and with #409 one step older (tree 91e94403) |
-|  | #425 last | `issue-425/`: `425-tests.diff`, `425-change.diff` | 5b6cb4d1a782 | 29b979839ed1 |  |  | none on either tree |
+| 1 | #399 | 381, 15 | `issue-399/claim/`: `399-tests`, `399-change` | b0353b03d43e | 5c1e5b78e2e4 | context only | full suite 3,246 of 3,246 |
+| 2 | #594 | 394, 6 | `issue-594/`: `594-tests`, `594-change` | bb073ae1fe81 | 6c5e79ceb9a8 | yes | touched 830 of 830 |
+| 3 | #404 | 391, 6 | `issue-404/`: `404-tests`, `404-change` | 6ca1d352a7a4 | 73673394510e | tests | touched 839 of 839 |
+| 4 | #598 | 392, 7 | `issue-598/`: `598-tests`, `598-change` | e4736461da1c | c3546618d79a | yes | touched 847 of 847 |
+| 5 | #601 | 392, 8 | `issue-601/`: `601-tests`, `601-change` | b9f42844a75b | ffbcff104cc5 | yes | touched 855 of 855 |
+| 6 | #590 | 382, 5 | `issue-590/`: `590-tests`, `590-change` | 469cc0a558c6 | 467b866a0fc5 | carried lines | full suite 3,288 of 3,288 |
+| 7 | #405 | 399, 15 | `issue-405/`: `405-tests`, `405-change` | dd391529379f | 3a2d11deb021 | one test row | touched 1,204 of 1,204 |
+| 8 | #406 | 400, 6 | `issue-406/`: `a1-tests`, `a2-change`, `b1-tests`, `b2-change` | 2c11ec8f4231 (a1), 26fe85dab8ab (b1) | 7fc48663e85c (a2), c188014b5383 (b2) | yes, b1 and b2 | touched 1,035 of 1,035 |
+| 9 | #409 | 400, 17 | `issue-409/`: `409-tests`, `409-change` | eb17c38c0460 | 076e6acbdc3e | no | full suite 3,344 of 3,344 |
+| 10 | #416 | 383, 3 | `issue-416/1-416` | | da46cb9b802c | fixture | touched 1,281 of 1,281 |
+| 11 | #604 | 394, 10 | `issue-604/2-604` | | f56f1ece0cb8 | no | touched 1,221 of 1,221 |
+| 12 | #605 | 370, 2 | `issue-605/3-605` | | 7803c72118f9 | no | touched 1,227 of 1,227 |
+| 13 | #609 | 399, 6 | `issue-609/drafts/`: `1-609-tests`, `2-609-change` | e6b784eab1cd | eef9ca729ab1 | yes | touched 902 of 902 |
+| 14 | #615 | 399, 3 | `issue-609/drafts/`: `3-new-tests`, `4-new-change` | 5ac122e792b1 | ef722cfec78d | tests | full suite 3,374 of 3,374 |
+| | #425 last | 400, 9 | `issue-425/`: `425-tests`, `425-change` | 2fd25b93e00f | 4da024684faf | no | full suite 3,383 of 3,383 |
 
-On the newest tree of all, `5b6cb4d1`, only the three test files ran that read `docs/setup.md`: 51 of 51. Each claim runs the full suite.
+"Changed" compares with the older patches: `row-differences.md` says what. Kimi read every change: pass, no findings. "Touched" is every test of `scripts/gate`, the settings, check, inbox and review-queue tests, and what the task touches.
 
 ## Other orders
+None has a conflict.
 
-| Order | Tree now | Older tree |
+| Order | Tree | Tests |
 |---|---|---|
-| #425 right after #405 | `a75e33a23ff7`; with the A18 switch `3b9b4cb7596d` | `b819c1f0`; `a3b496dd` |
-| #425 after #406, then #409 | `b41849dbf18d` | `3ef379ee` |
-| A10 of #401 fails: `a1`, `a2` and `fallback-if-a10-fails.diff` of #406 | `6152c9e30331` | `3219b3c6` |
-| then #409 | `2858c98f6a82` | `d89e30b2` |
-| then #425 | `a5fabefadb7f` | `be4dfa81` |
-
-- **Not in the row:** #400, #401 and #408. They merge in between, so the trees at the claims differ: compare the diff, not the tree.
-- The older #399 is in `issue-609/patches/1-399.diff`, byte for byte.
+| #425 right after #405 | c405f5962fb0; with the A18 switch d71c4a2664bc | touched 907 of 907, without the switch |
+| #425 after #406, then #409 | 5294596d094e, then 269e938c0f8d | the second: next row |
+| #425 right after #409 | 269e938c0f8d | touched 908 of 908 |
+| then #416, #604, #605, #609, #615 | ccc94d62a490, 77f80e51f94c, 2419d396cfc1, 4d9aae2c6f6f, 4da024684faf | the last: full suite, above |
+| A10 of #401 fails: `a1`, `a2` and `fallback-if-a10-fails.diff` of #406 | fe95ff9c756d | none |
+| then #409, then #425 | 190ac11c346e, eb196e7cd824 | none |

@@ -1,12 +1,8 @@
-**Amended, DATE** (coordinating session, under the owner's delegation; post at the claim of #401)
+> Written into #401 on 2026-12-27. Do not post it again at the claim.
 
-- **AC2, addition:** A8 uses a release PR written by the real release App. Gate refuses it without the owner's approval, and passes it with that approval and without a second-agent review. Reason: #396 replays the release PR and the forged bot commit from fixtures, because the drill has no App key before this sitting. This is the first live proof.
-- **AC2, clarification:** the dependency-shaped PR is written by the agent App and changes one action in one workflow. Dependabot's own PR in the drill stays untouched; #405 and #408 prove the bot as author.
-- **Four extra questions for A8:** 1 (Workflows write) and 4 (approval after a keeper update) are measured. 2 (empty squash message) is one reading. 3 (`require_extra_approval_for_unattributed_changes`) is answered by GitHub's documentation: it acts only on PRs by Copilot and only when one approval or more is required; our rulesets require none ([REST: rules](https://docs.github.com/en/rest/repos/rules)). If 1 shows the need, granting Workflows write is the owner's choice at #389.
-- **Owner:** the rules are imported as files instead of edited on the page, because GitHub's picker for a check's App asks for a permission the keeper does not have. The saved result is the same: no merge queue, strict updates on, Gate from App 5796650.
-- **Owner:** the App's Checks and Actions permissions belong to this sitting and leave the list of #389. The environment `main` and the key on `groundwork` are made here too (ADR-118): the owner needs one key file and no computer at #426. `GATE_MODE` and `GATE_SWEEP_LANES` stay unset there, and no workflow on `main` of `groundwork` uses the environment before the landing. #426 repeats the read-back.
-- **Visits:** three instead of one sitting: two at the computer (the App and its key, in four parts that each stand alone; the rules and five approvals) and one approval from the phone. The landings are approved in visit 2, because an approval survives a clean `sync/E` since #588. The first release PR is opened before visit 2 and approved there. The 15-minute rule holds for the two landings and the second release PR.
-- **Environment `release`** (coordinating session): the owner also creates it in visit 1, limited to `main`, with the same key and `RELEASE_APP_CLIENT_ID`, and sets `GROUNDWORK_READY` in visit 3. The second release then comes from the real `release-please.yml`. All of it stays for #408.
-- **Two variables less for the owner:** the drill keeps `GATE_MODE` in its own copy, as in #396, and the public client ID in the files. AC6 asks for neither. `groundwork` uses both variables from #426 and #389 on.
-- **A10, addition for #406:** 10.3 records `mergeStateStatus` of an approved release PR that is behind. `BEHIND` is expected.
-- The Epics of the drill stay open after the probes; only the owner closes an Epic.
+**Amended 2026-12-27, one way for the rulesets** (coordinating session, under the owner's delegation, D-153)
+
+- **Names:** the drill of #396 answered A19 on 2026-12-27: GitHub refuses the import of a ruleset whose name exists ("Name must be unique") and creates nothing. In visit 2 the owner renames the two old rulesets, which stay active, imports the four files, and deletes the old two after the agent has read the new ones back. Undoing goes the same way.
+- **Bypass lists:** the import form shows them, and the page says what must stand there. For `main`: the organization admin, for pull requests only.
+- **Clicks:** visit 1 66 to 69, visit 2 43, visit 3 6. Together 115 to 118. Taking everything back: 46. This replaces the counts in the note of D-146.
+- **Who:** all owner steps stay with the owner. The visit of #396 that an agent did in the owner's session was a one-off.

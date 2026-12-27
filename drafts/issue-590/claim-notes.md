@@ -1,4 +1,4 @@
-> 2026-12-27: #399 got one corrected line. Its patches are in `issue-399/claim/` now; the `399-rebuilt.diff` named below is `issue-609/patches/1-399.diff`. The patches here are unchanged. The trees below are the older ones, on which the suites ran; the new ones are in `trees.md`.
+> 2026-12-27: the patches are rebuilt on the repaired Gate of #396 (D-151). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #590 at the claim
 
@@ -6,9 +6,9 @@ Common steps: `../issue-594/claim-notes-common.md`. Waits for #601. Unlocks #405
 
 **Touches** (as in the issue): `scripts/gate/sync-lane.mjs`, `scripts/gate/sync-lane.test.mjs`, `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `.github/workflows/gate-sweep.yml`.
 
-**Size:** 382 changed lines in 5 files; 18 are free. **Tree** before: `955ac9490db311615ab63bd3980d828de0fb3017`, after the tests: `c719abe5b23d578b10c3461530a9cc27f38525e4`, after the change: `cf69077d74eb5c1165ec93e5f0ddefaffeab73c6`.
+**Size:** 382 changed lines in 5 files; 18 are free. **Tree** before: `ffbcff104cc5`, after the tests: `469cc0a558c6`, after the change: `467b866a0fc5`.
 
-**Full suite on that tree:** 3284 of 3284, 0 failed.
+**Tests on that tree:** full suite 3,288 of 3,288, 0 failed. The claim runs the full suite.
 
 `5c-590-fixture.diff` of p405-1 is inside `590-tests.diff`: do not apply it again. The step in `gate-sweep.yml` is now called "Carry out the chosen steps".
 

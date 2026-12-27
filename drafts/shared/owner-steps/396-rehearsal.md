@@ -1,3 +1,5 @@
+> History: done on 2026-12-27. Do not use this page again. GitHub refused the names of the rulesets, so the way in use is: rename, import, read back, delete (D-153). Visit 3 was carried out by an agent on the owner's one-off order (D-152).
+
 # Rehearse the switch in the practice repository
 
 Only the practice repository `groundwork-drill` changes. Nothing here touches `groundwork`.

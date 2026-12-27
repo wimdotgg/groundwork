@@ -45,7 +45,7 @@
 
 | What | How | Expected |
 |---|---|---|
-| One squash | `git fetch origin`, `git log --oneline ea455381..origin/main` | One commit with the PR title. Its SHA is `LANDING_SHA` |
+| One squash | `git fetch origin`, `git log --oneline ea455381..origin/main`; the whole message: `git show -s --format=%B LANDING_SHA` | One commit with the PR title. Its SHA is `LANDING_SHA`. The text may hold `Co-authored-by` lines: in the drill the queue added two although `--body ""` was given. Anything else in it: look whether the release PR takes it up |
 | The tree | `git diff --stat LANDING_SHA HEAD` on `issue/426` | Empty |
 | Gate is off | log of the first `gate` run after the merge | "Gate is off."; `judge` and `post` skipped |
 | Sweep is off | next `gate-sweep` run after minute 17 | Skipped |

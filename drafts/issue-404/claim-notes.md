@@ -1,4 +1,4 @@
-> 2026-12-27: #399 got one corrected line. Its patches are in `issue-399/claim/` now; the `399-rebuilt.diff` named below is `issue-609/patches/1-399.diff`. The patches here are unchanged. The trees below are the older ones, on which the suites ran; the new ones are in `trees.md`.
+> 2026-12-27: the patches are rebuilt on the repaired Gate of #396 (D-151). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #404 at the claim
 
@@ -6,9 +6,9 @@ Common steps: `../issue-594/claim-notes-common.md`. Waits for #594, #399 and #40
 
 **Touches** (as in the issue): `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `scripts/gate/post.mjs`, `scripts/gate/sweep.test.mjs`, `scripts/groundwork/check.test.mjs`, `.github/workflows/gate-sweep.yml`.
 
-**Size:** 391 changed lines in 6 files; 9 are free. **Tree** before: `794615e29b628426e8986d0e4e5bcc2a727c08b8`, after the tests: `138e277c2317dab44d79d7e13442943974de15b6`, after the change: `68006b450e3207a825740d72a3391bd8ef8d73a5`.
+**Size:** 391 changed lines in 6 files; 9 are free. **Tree** before: `6c5e79ceb9a8`, after the tests: `6ca1d352a7a4`, after the change: `73673394510e`.
 
-**Full suite on that tree:** 3258 of 3258, 0 failed.
+**Tests on that tree:** touched tests 839 of 839, 0 failed. The claim runs the full suite.
 
 **Read again: results of #401** (`docs/overhaul/probes/stage-5.md`)
 | Result | If it differs |
@@ -22,6 +22,6 @@ Common steps: `../issue-594/claim-notes-common.md`. Waits for #594, #399 and #40
 
 A10 changes nothing here; it is for #406.
 
-**Read again: #396** (`docs/overhaul/cutover-gate.md`): whether a session's `--auto` in the drill merged by itself without a queue, and any change to the environment `main` or to `gate-sweep.yml`.
+**Read again: #396** (`docs/overhaul/cutover-gate.md`): an auto-merge armed while a rule blocked the PR did not start when the rule went (seen in the drill, still with a queue). So this lane merges an armed PR too. And any change to the environment `main` or to `gate-sweep.yml`.
 
 **Refusals:** the stop comment now speaks WHAT, WHY and NEXT and is built with `createFailure`. The shared test helper runs `assertVoice` on every comment of every test in `lanes.test.mjs`, so #598 is covered too.

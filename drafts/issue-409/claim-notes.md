@@ -1,4 +1,4 @@
-> 2026-12-27: #399 got one corrected line. Its patches are in `issue-399/claim/` now; the `399-rebuilt.diff` named below is `issue-609/patches/1-399.diff`. The patches here are unchanged. The trees below are the older ones, on which the suites ran; the new ones are in `trees.md`.
+> 2026-12-27: the patches are rebuilt on the repaired Gate of #396 (D-151). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #409 at the claim
 
@@ -9,15 +9,15 @@ Order: #399, #594, #404, #598, #601, #590, #405, #406, #408, then #409. After it
 ## Patches
 | Step | Tree |
 |---|---|
-| Base: `epic/334` db512a5, `399-rebuilt.diff`, the five sweep drafts, #405, #406 with part B | `5893f233412de6f5797576af207a8e700c9ade58` |
-| `409-tests.diff` | `47241db961ba40a0eb408d2c883e87020533fbfe` |
-| `409-change.diff` | `61e22e91a698ee6e1a61a900c6a89634bc1c7782` |
+| Base: `epic/334` db512a5, `0-repair-gate-3.diff`, #399, the five sweep drafts, #405, #406 with part B | `c188014b5383` |
+| `409-tests.diff` | `eb17c38c0460` |
+| `409-change.diff` | `076e6acbdc3e` |
 
 400 changed lines in 17 files: **no line is free.** If the live rebuild needs one, save it in `scripts/look-files.test.mjs` without losing a row: put "the code of another repository" on the line of "the code of another branch" (286 and 287), then "an action by tag" on the line of "another action" (279 and 280). That frees two. The trees hold only on exactly this base. #408 merges in between, so expect another tree and compare the diff.
 
-**If A10 of #401 failed**, #406 has only part A and `release-sweep.yml` does not exist. The same two patches apply; nothing to change. Base tree `3219b3c653b198cafaa7615d711d8089bda2b2a4` (#405, #406 with its fallback), final tree `d89e30b22288dfa8a5472430fc0fe49c621ce8f3`.
+**If A10 of #401 failed**, #406 has only part A and `release-sweep.yml` does not exist. The same two patches apply; nothing to change. Base tree `fe95ff9c756d` (#405, #406 with its fallback), final tree `190ac11c346e`.
 
-**#425 may merge before or after this task.** Both orders apply cleanly and give the same tree, `3ef379ee1f7fd37e9d544cf471644538fc2afe9d` (without `release-sweep.yml`: `be4dfa81a37078f9208b988c2727752cbde3f814`; with the A18 switch of #425: `d340c140a86b3777b4cc4892c6cc7c19d2956e95`). Look already knows its job `drift`; #425 has nothing to add to the list.
+**#425 may merge before or after this task.** Both orders apply cleanly and give the same tree, `269e938c0f8d` (without `release-sweep.yml`: `eb196e7cd824`). Look already knows its job `drift`; #425 has nothing to add to the list.
 
 ## Commands
 ```sh
@@ -61,6 +61,6 @@ No new refusal. Every refusal that the #409 test in `pr-metadata.test.mjs` gets 
 AC1 (#342 closed as completed) and AC2 (facts of the target) are read again; `log-entry.md` has the blanks. PR text: `pr-draft.md`.
 
 ## Proven
-- Full suite: 3,336 of 3,336 (1,374 and 1,951 side by side, `edit-guard.test.mjs` 11 alone). With #425 on it (tree 3ef379ee): 3,345 of 3,345. Without `release-sweep.yml`: 3,303 of 3,303 on tree 3c70f8e6, before the lines for #425; on the final tree d89e30b2 only `look-files.test.mjs`, 19 of 19.
+- Full suite on `076e6acbdc3e`: 3,344 of 3,344. Before the rebuild, with the same lines of this task: 3,336 of 3,336, with #425 3,345 of 3,345, without `release-sweep.yml` 3,303 of 3,303.
 - Red run before the change: `logs/red-look.log` (#405 and #406), `logs/red-drift.log` (#425); green: `logs/green-look.log` and `logs/green-look-stateA.log`.
 - Read on 2026-12-26: `plan-lint 334` exit 0, 144 tasks, no failures; #342 and #343 open; no `epic/343` or `sync/343`; the target is public, personal, default branch `main`, last push 2026-12-19, last release v0.4.0.

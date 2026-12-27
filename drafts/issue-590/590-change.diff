@@ -12,7 +12,7 @@ index c31c3b8..1eb18b9 100644
            GITHUB_TOKEN: ${{ github.token }}
            KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}
 diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
-index 249e5db..b304024 100644
+index 11cadf2..16b123c 100644
 --- a/scripts/gate/lanes.mjs
 +++ b/scripts/gate/lanes.mjs
 @@ -5,6 +5,7 @@ import path from 'node:path';
@@ -49,20 +49,21 @@ index 249e5db..b304024 100644
    if (draft !== false) return 'it is a draft';
    if (!sameLogin(head.repo?.full_name, own)) return 'its branch is in another repository';
    const kind = pullKind({ author: user?.login, headRef: head.ref, headRepo: own, baseRef: base.ref, repo: own }, config);
-@@ -119,10 +118,9 @@ async function place(context, number) {
+@@ -120,11 +119,10 @@ async function place(context, number) {
  
  const conflictUnread = ({ mergeable }) => (typeof mergeable === 'boolean' ? null : 'GitHub has not computed whether it conflicts');
  const LANE_PROBLEMS = {
 -  merge({ number, head, auto_merge: armed, mergeable_state: state }) {
 +  merge({ auto_merge: armed, mergeable_state: state }) {
-     if (armed !== null) return armed ? 'its auto-merge is armed, so GitHub merges it' : 'GitHub did not say whether its auto-merge is armed';
+     // GitHub does not start an auto-merge that was armed while a rule blocked, so an armed PR is taken like any other.
+     if (armed === undefined) return 'GitHub did not say whether its auto-merge is armed';
 -    if (state !== 'clean') return `GitHub gives its merge state as ${quote(state)}`;
 -    return head.ref.startsWith(EPIC_HEAD) ? `${LANDING} \`${WRAPPER} gh pr merge ${number} --auto --squash --subject "<title> (#${number})" --body "<release notes or empty>"\`` : null;
 +    return state === 'clean' ? null : `GitHub gives its merge state as ${quote(state)}`;
    },
    update: conflictUnread,
    sync: conflictUnread,
-@@ -157,6 +155,11 @@ async function digestOf(context, live) {
+@@ -159,6 +157,11 @@ async function digestOf(context, live) {
    return createHash('sha256').update(JSON.stringify(facts)).digest('hex');
  }
  
@@ -74,7 +75,7 @@ index 249e5db..b304024 100644
  /** Everything a step needs besides a fresh judgement. act repeats it before its write. */
  async function prepare(context, found) {
    const { live, lane } = found;
-@@ -166,7 +169,7 @@ async function prepare(context, found) {
+@@ -168,7 +171,7 @@ async function prepare(context, found) {
    const reason = plan?.reason ?? await workflowProblem(context, { ...found, plan });
    if (reason) return { reason };
    const step = { lane, number: live.number, headSha: live.head.sha, digest: await digestOf(context, live) };
@@ -83,7 +84,7 @@ index 249e5db..b304024 100644
  }
  
  /** One PR at a time: the oldest keeper update that has not merged, unless it is stopped or its Gate refuses it for more than an approval. */
-@@ -241,14 +244,15 @@ async function choose({ appendFile, ...input }) {
+@@ -243,14 +246,15 @@ async function choose({ appendFile, ...input }) {
    const others = openPulls.filter((pull) => pull.number !== merge?.number);
    const holder = offers.update.length > 0 && context.lanes.includes('update') ? await orReason(() => findHolder(context, others)) : {};
    const update = await takeLane(context, offers.update.map((offer) => ({ ...offer, holder })));
@@ -102,7 +103,7 @@ index 249e5db..b304024 100644
    && Number.isSafeInteger(step.number) && step.number > 0 && isSha(step.headSha) && DIGEST.test(step.digest);
  
  function readSteps(text) {
-@@ -269,16 +273,18 @@ async function lookAgain(context, step) {
+@@ -271,16 +275,18 @@ async function lookAgain(context, step) {
  }
  
  // GitHub adds the Co-authored-by lines itself.
@@ -127,7 +128,7 @@ index 249e5db..b304024 100644
    const merged = await readPull(context, number);
    if (merged.merged !== true || merged.head.sha !== head.sha) throw new Error('GitHub does not show the PR as merged at this head');
    if (merged.base.ref !== 'main') {
-@@ -286,7 +292,7 @@ async function merge(context, live) {
+@@ -288,7 +294,7 @@ async function merge(context, live) {
      throw Object.assign(new Error(stopCause), { stopCause });
    }
    const { parents, message } = await readCommit(context, merged.merge_commit_sha);
@@ -136,7 +137,7 @@ index 249e5db..b304024 100644
    if (!isExpected) throw new Error(`merge commit ${merged.merge_commit_sha} has another parent or message than asked for`);
    if (await readBehind(context, merged.merge_commit_sha, 'main') !== 0) throw new Error(`merge commit ${merged.merge_commit_sha} is not on main`);
    return `merged as ${merged.merge_commit_sha}`;
-@@ -311,11 +317,11 @@ async function update(context, { number, head }) {
+@@ -313,11 +319,11 @@ async function update(context, { number, head }) {
    return `updated to ${updated.head.sha}, which waits for its own Gate`;
  }
  
@@ -151,7 +152,7 @@ index 249e5db..b304024 100644
    const body = addMarker(renderFailure(failure), MARKER);
    try {
      const own = await findOwnComment(context, number, MARKER);
-@@ -329,34 +335,38 @@ async function stop(context, { number, headSha, cause, code }) {
+@@ -331,36 +337,40 @@ async function stop(context, { number, headSha, cause, code }) {
  const isRefusal = ({ method, status }) => method === 'PUT' && status >= 400 && status < 500;
  
  // After anything but a refusal the write may have moved the head, and the stop has to hold for the head that is there now.
@@ -172,6 +173,8 @@ index 249e5db..b304024 100644
    const now = await readPull(context, live.number);
    const isSameHead = now.head.sha === live.head.sha;
    if (lane === 'update') return { reason: isSameHead ? null : 'its head changed before the update' };
+   // An armed auto-merge of GitHub can win the race.
+   if (isSameHead && now.merged === true && now.base.ref === 'main') return { reason: 'GitHub merged it first' };
    const isBehind = isSameHead && now.state === 'open' && await readBehind(context, 'main', now.head.sha) > 0;
 -  return { reason: isBehind ? '`main` moved before the merge, so it waits for lane `update`' : null };
 +  return { reason: isBehind ? `\`main\` moved before the merge, so it waits for lane \`${laneBehind(now)}\`` : null };
@@ -200,7 +203,7 @@ index 249e5db..b304024 100644
    }
  }
  
-@@ -366,7 +376,7 @@ async function act(input) {
+@@ -370,7 +380,7 @@ async function act(input) {
    const context = { ...input, writer: input.createClient({ env: input.env, token: input.env.KEEPER_TOKEN ?? '' }) };
    let last = { code: 0, isDone: true };
    for (const step of steps) {
@@ -210,7 +213,7 @@ index 249e5db..b304024 100644
    }
    return last.code;
 diff --git a/scripts/gate/sync-lane.mjs b/scripts/gate/sync-lane.mjs
-index 60cb4f0..5b8a0d4 100644
+index e842358..492068d 100644
 --- a/scripts/gate/sync-lane.mjs
 +++ b/scripts/gate/sync-lane.mjs
 @@ -1,11 +1,19 @@
@@ -233,7 +236,7 @@ index 60cb4f0..5b8a0d4 100644
  /** The commit a branch is at, or null. GitHub lists every branch whose name starts like it, so only a list without it shows that it is absent. */
  async function readTip(context, folder, epic) {
    const refs = await context.client.paginate(pathOf(context, 'git/matching-refs/heads/{folder}/{epic}', { folder, epic }));
-@@ -77,3 +85,57 @@ export async function planSync(context, live) {
+@@ -78,3 +86,57 @@ export async function planSync(context, live) {
  }
  
  export const describePlan = ({ step, cause, epicSha }) => `lane \`sync\` names ${step ? `step \`${step}\`` : `no step, because ${cause}`} at ${epicSha}`;

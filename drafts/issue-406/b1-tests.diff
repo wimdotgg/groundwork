@@ -1,5 +1,5 @@
 diff --git a/scripts/groundwork/bootstrap-tree.test.mjs b/scripts/groundwork/bootstrap-tree.test.mjs
-index 48bf09c..55aed6d 100644
+index 48bf09c..24b41ef 100644
 --- a/scripts/groundwork/bootstrap-tree.test.mjs
 +++ b/scripts/groundwork/bootstrap-tree.test.mjs
 @@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
@@ -10,7 +10,7 @@ index 48bf09c..55aed6d 100644
  import { SettingsError } from '../lib/settings.mjs';
  import { KIT_EXCLUDED_PATHS, isKitPath } from '../kit-update.mjs';
  import {
-@@ -503,3 +504,128 @@ test('#406: the security workflow stays in the control repository', () => {
+@@ -503,3 +504,123 @@ test('#406: the security workflow stays in the control repository', () => {
    assert.ok(CONTROL_PATHS.includes(SECURITY_PATH));
    assert.equal(find(build(), SECURITY_PATH), undefined);
  });
@@ -21,11 +21,11 @@ index 48bf09c..55aed6d 100644
 +const REBUILT_RUN = `completed|workflow_dispatch|success|${MAIN_SHA}`;
 +const UPDATE = `app api --method PUT repos/acme/shop/pulls/7/update-branch -f expected_head_sha=${HEAD_SHA} --silent`;
 +const MERGE = `app api --method PUT repos/acme/shop/pulls/7/merge -f sha=${HEAD_SHA} -f merge_method=squash --silent`;
-+const BEHIND = { view: `BEHIND|${HEAD_SHA}|true\nUNKNOWN|${NEW_HEAD_SHA}|true` };
++const BEHIND = { view: `BEHIND|${HEAD_SHA}\nUNKNOWN|${NEW_HEAD_SHA}` };
 +const REFUSED = 'REFUSED';
 +const ANSWERS = {
-+  releases: 'releaser[bot]|v1.2.0', releaseRuns: 'deploy https://runs/1', pulls: RELEASE_PULL, view: `CLEAN|${HEAD_SHA}|false`,
-+  checks: '5|releaser|success', runs: REBUILT_RUN, main: MAIN_SHA, followOn: 'ci https://runs/2', write: '',
++  releases: 'releaser[bot]|v1.2.0', releaseRuns: 'deploy https://runs/1', pulls: RELEASE_PULL, view: `CLEAN|${HEAD_SHA}`,
++  checks: '5|releaser|completed|success\n6|other|queued|null', runs: REBUILT_RUN, main: MAIN_SHA, followOn: 'ci https://runs/2', write: '',
 +};
 +// Logs "<token> <arguments>", then answers from the file of the call. `view` gives one line per call and keeps its last.
 +// Functions, not files on PATH: Git for Windows is slow to start a process.
@@ -103,29 +103,24 @@ index 48bf09c..55aed6d 100644
 +const WAITING = /^PR #7 waits: release-please\.yml has not finished for the head of main; if no run is under way, dispatch it$/m;
 +const REFUSAL = /^WHAT: (?<what>.*)\nWHY: (?<why>.*)\nNEXT: (?<next>.*)$/m;
 +const LANE_CASES = [
-+  ['no PR', { pulls: '' }, [], /^No open release PR\.$/m],
-+  ['a foreign author', { pulls: RELEASE_PULL.replace('releaser', 'other') }, [], /^No open release PR\.$/m],
-+  ['a fork', { pulls: RELEASE_PULL.replace('false', 'true') }, [], /^No open release PR\.$/m],
-+  ['another branch', { pulls: '7|false|app/releaser|x-release-please--main' }, [], /^No open release PR\.$/m],
++  ...[['no PR', ''], ['a foreign author', RELEASE_PULL.replace('releaser', 'other')], ['a fork', RELEASE_PULL.replace('false', 'true')], ['another branch', '7|false|app/releaser|x-release-please--main']]
++    .map(([name, pulls]) => [name, { pulls }, [], /^No open release PR\.$/m]),
 +  ['two PRs', { pulls: `${RELEASE_PULL}\n${RELEASE_PULL.replace('7', '8')}` }, [], /more than one open release PR: #7 #8\.$/m, false],
 +  ['BEHIND', BEHIND, [UPDATE], new RegExp(`updated by releaser\\[bot\\] at head ${HEAD_SHA}\nFollow-on runs: ci https://runs/2$`, 'm')],
 +  ['BEHIND, new head not visible', { view: `BEHIND|${HEAD_SHA}` }, [UPDATE], /^Follow-on runs: none yet$/m],
 +  ['Gate success', {}, [MERGE], new RegExp(`merged by releaser\\[bot\\] at head ${HEAD_SHA}\nFollow-on runs: ci https://runs/2$`, 'm')],
-+  ['an armed auto-merge', { view: `CLEAN|${HEAD_SHA}|true` }, [], /^PR #7 waits: its auto-merge is armed/m],
++  ['an older unfinished Gate', { checks: '4|releaser|in_progress|null\n5|releaser|completed|success' }, [], /^PR #7 waits: an older Gate check on head a+ is unfinished/m],
 +  ['no follow-on run', { followOn: '' }, [MERGE], /^Follow-on runs: none yet$/m],
-+  ['Gate failure', { checks: '5|releaser|failure' }, [], /^PR #7 waits: Gate is failure/m],
-+  ['no Gate', { checks: '' }, [], /^PR #7 waits: Gate is missing/m],
-+  ['Gate of a foreign App', { checks: '5|other|success' }, [], /^PR #7 waits: Gate is missing/m],
-+  ['a newer Gate failure', { checks: '9|releaser|failure\n10|releaser|failure\n8|releaser|success' }, [], /^PR #7 waits: Gate is failure/m],
-+  ['BLOCKED', { view: `BLOCKED|${HEAD_SHA}` }, [], /^PR #7 waits: its merge state is BLOCKED$/m],
++  ...[['Gate failure', '5|releaser|completed|failure', 'failure'], ['a newer Gate failure', '9|releaser|completed|failure\n10|releaser|completed|failure\n8|releaser|completed|success', 'failure'],
++    ['no Gate', '', 'missing'], ['Gate of a foreign App', '5|other|completed|success', 'missing']].map(([name, checks, gate]) => [name, { checks }, [], new RegExp(`^PR #7 waits: Gate is ${gate}`, 'm')]),
++  ...['BLOCKED', 'UNKNOWN'].map((state) => [`${state} throughout`, { view: `${state}|${HEAD_SHA}` }, [], new RegExp(`^PR #7 waits: its merge state is ${state}$`, 'm')]),
 +  ['UNKNOWN, then CLEAN', { view: `UNKNOWN|${HEAD_SHA}\nCLEAN|${HEAD_SHA}` }, [MERGE], /merged/],
-+  ['UNKNOWN throughout', { view: `UNKNOWN|${HEAD_SHA}` }, [], /^PR #7 waits: its merge state is UNKNOWN$/m],
 +  ['no release yet', { releases: '' }, [MERGE], /^No release yet\.$/m],
-+  ['a run queued', { runs: `queued|pull_request||${HEAD_SHA}\n${REBUILT_RUN}` }, [], WAITING],
-+  ['a run in progress', { ...BEHIND, runs: `${REBUILT_RUN}\nin_progress|workflow_dispatch||${MAIN_SHA}` }, [], WAITING],
++  ...[['a run queued', { runs: `queued|pull_request||${HEAD_SHA}\n${REBUILT_RUN}` }], ['no rebuild', { ...BEHIND, runs: '' }], ['a run in progress', { ...BEHIND, runs: `${REBUILT_RUN}\nin_progress|workflow_dispatch||${MAIN_SHA}` }]]
++    .map(([name, answers]) => [name, answers, [], WAITING]),
 +  ['a rebuild of an older main', { runs: `completed|pull_request|success|${MAIN_SHA}\n${REBUILT_RUN.replace(MAIN_SHA, OLD_MAIN_SHA)}\n${REBUILT_RUN}` }, [], WAITING],
-+  ['no rebuild', { ...BEHIND, runs: '' }, [], WAITING],
-+  ['a refused merge', { write: REFUSED }, [MERGE], /the merge of PR #7 or a read after it failed/, false],
++  ["a merge that GitHub's auto-merge did first", { write: REFUSED, view: `CLEAN|${HEAD_SHA}\nMERGED|${HEAD_SHA}|main` }, [MERGE], /^PR #7 merged by GitHub's auto-merge at head a+\nFollow-on runs: ci /m],
++  ...[`OPEN|${HEAD_SHA}|main`, `MERGED|${NEW_HEAD_SHA}|main`, `MERGED|${HEAD_SHA}|other`, REFUSED].map((after) => [`a refused merge, then ${after}`, { write: REFUSED, view: `CLEAN|${HEAD_SHA}\n${after}` }, [MERGE], /the merge of PR #7 or a read after it failed/, false]),
 +  ['a refused update', { ...BEHIND, write: REFUSED }, [UPDATE], /the update of PR #7 or a read after it failed/, false],
 +  ...['releases', 'releaseRuns', 'pulls', 'view', 'checks', 'runs', 'main'].map((key) => [`a failed read of ${key}`, { [key]: REFUSED }, [], /a read of GitHub failed/, false]),
 +];

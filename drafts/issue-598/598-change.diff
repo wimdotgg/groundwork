@@ -39,7 +39,7 @@ index 9205ced..c31c3b8 100644
            GITHUB_TOKEN: ${{ github.token }}
            KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}
 diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
-index 4d98518..158b5a8 100644
+index 86c0927..0e95b47 100644
 --- a/scripts/gate/lanes.mjs
 +++ b/scripts/gate/lanes.mjs
 @@ -1,4 +1,4 @@
@@ -71,7 +71,7 @@ index 4d98518..158b5a8 100644
  const CO_AUTHOR = 'co-authored-by: ';
  const OTHER_LANES = { dependabot: 'a dependency update waits for lane `dependency` (#405)', release: 'a release PR waits for lane `release` (#406)' };
  const COMMANDS = { choose, act };
-@@ -91,19 +97,20 @@ async function gateProblem(context, live) {
+@@ -92,19 +98,20 @@ async function gateProblem(context, live) {
    return isRequired ? null : '`main` requires `Gate` from another App than the keeper';
  }
  
@@ -97,7 +97,7 @@ index 4d98518..158b5a8 100644
  }
  
  const LANE_PROBLEMS = {
-@@ -112,15 +119,20 @@ const LANE_PROBLEMS = {
+@@ -114,15 +121,20 @@ const LANE_PROBLEMS = {
      if (state !== 'clean') return `GitHub gives its merge state as ${quote(state)}`;
      return head.ref.startsWith(EPIC_HEAD) ? `${LANDING} \`${WRAPPER} gh pr merge ${number} --auto --squash --subject "<title> (#${number})" --body "<release notes or empty>"\`` : null;
    },
@@ -122,7 +122,7 @@ index 4d98518..158b5a8 100644
  }
  
  async function workflowProblem(context, found) {
-@@ -148,7 +160,24 @@ async function prepare(context, found) {
+@@ -150,7 +162,24 @@ async function prepare(context, found) {
    return { live, step: { lane, number: live.number, headSha: live.head.sha, digest: await digestOf(context, live) } };
  }
  
@@ -148,7 +148,7 @@ index 4d98518..158b5a8 100644
    const ready = await prepare(context, { live, lane });
    if (ready.reason) return ready;
    // After the digest, so that a change between the two makes act refuse.
-@@ -156,7 +185,7 @@ async function decide(context, { live, lane }) {
+@@ -158,7 +187,7 @@ async function decide(context, { live, lane }) {
    return result === 'pass' ? ready : { reason: `a fresh judgement gives ${quote(result)}: ${quote(failures[0]?.what)}` };
  }
  
@@ -157,7 +157,7 @@ index 4d98518..158b5a8 100644
  
  /** Offers a lane to its PRs, oldest first, until one takes it. */
  async function takeLane(context, offers) {
-@@ -181,14 +210,17 @@ async function choose({ appendFile, ...input }) {
+@@ -183,14 +212,17 @@ async function choose({ appendFile, ...input }) {
    }
    const openPulls = (await readOpenPulls(input.client, input.repo)).toSorted(byAge);
    const context = { ...input, gateApp, openPulls };
@@ -177,7 +177,7 @@ index 4d98518..158b5a8 100644
    if (steps.length > 0 && context.mode === 'active') await appendFile(context.env.GITHUB_OUTPUT, `steps=${JSON.stringify(steps)}\n`);
    if (context.mode === 'shadow') context.say('Nothing was written, because Gate is in mode `shadow`.');
    return 0;
-@@ -199,11 +231,13 @@ const isStep = (step) => isDeepStrictEqual(Object.keys(step ?? {}).sort(), ['dig
+@@ -201,11 +233,13 @@ const isStep = (step) => isDeepStrictEqual(Object.keys(step ?? {}).sort(), ['dig
  
  function readSteps(text) {
    const steps = JSON.parse(text);
@@ -193,7 +193,7 @@ index 4d98518..158b5a8 100644
    const { reason, gateApp } = await readRules(context);
    if (reason) return { reason };
    const now = { ...context, gateApp };
-@@ -236,36 +270,84 @@ async function merge(context, live) {
+@@ -238,36 +272,86 @@ async function merge(context, live) {
    return `merged as ${merged.merge_commit_sha}`;
  }
  
@@ -250,6 +250,8 @@ index 4d98518..158b5a8 100644
 +  const now = await readPull(context, live.number);
 +  const isSameHead = now.head.sha === live.head.sha;
 +  if (lane === 'update') return { reason: isSameHead ? null : 'its head changed before the update' };
++  // An armed auto-merge of GitHub can win the race.
++  if (isSameHead && now.merged === true && now.base.ref === 'main') return { reason: 'GitHub merged it first' };
 +  const isBehind = isSameHead && now.state === 'open' && await readBehind(context, 'main', now.head.sha) > 0;
 +  return { reason: isBehind ? '`main` moved before the merge, so it waits for lane `update`' : null };
 +}
@@ -286,7 +288,7 @@ index 4d98518..158b5a8 100644
  }
  
  export async function run(name, { env, appendFile = appendFileDefault, createClient = createClientDefault, wait = waitDefault,
-@@ -279,7 +361,7 @@ export async function run(name, { env, appendFile = appendFileDefault, createCli
+@@ -281,7 +365,7 @@ export async function run(name, { env, appendFile = appendFileDefault, createCli
      return 0;
    }
    const root = repoRoot(import.meta.url), config = await loadConfig({ root });
@@ -295,3 +297,25 @@ index 4d98518..158b5a8 100644
      repoUrl: `${env.GITHUB_SERVER_URL ?? 'https://github.com'}/${env.GITHUB_REPOSITORY}`, keeper: resolveActor('app:release', config), say: (line) => stdout(inert([line])) });
  }
  
+diff --git a/scripts/human/inbox.mjs b/scripts/human/inbox.mjs
+index 30bd249..f202c7a 100644
+--- a/scripts/human/inbox.mjs
++++ b/scripts/human/inbox.mjs
+@@ -36,6 +36,7 @@ const SWEEP = 'gate-sweep.yml';
+ const SHADOW_GATE = 'Gate (shadow)';
+ const NEXT_PREFIX = 'NEXT: ';
+ const NO_RESULT = 'no result; wait for the next hourly gate-sweep run, which posts the cause and the repair step';
++const UNFINISHED = '; an older Gate check is unfinished and blocks the PR until the next hourly gate-sweep run';
+ const MAX_LINE_LENGTH = 200;
+ export const UNREACHABLE = 'github-unreachable';
+ 
+@@ -102,7 +103,8 @@ function describeGate(result) {
+   if (!result) return `Gate: ${NO_RESULT}`;
+   const state = `${result.name === SHADOW_GATE ? SHADOW_GATE : 'Gate'}: ${plainLine(result.title ?? 'result without a title')}`;
+   const next = result.summary.split(/\r?\n/).find((line) => line.startsWith(NEXT_PREFIX));
+-  return result.title === TITLES.fail && next ? `${state}; ${plainLine(next.slice(NEXT_PREFIX.length))}` : state;
++  const step = result.title === TITLES.fail && next ? `; ${plainLine(next.slice(NEXT_PREFIX.length))}` : '';
++  return `${state}${step}${result.hasUnfinished && result.title !== TITLES.pending ? UNFINISHED : ''}`;
+ }
+ 
+ async function judgedPull(number, { overview, sweep }) {

@@ -21,13 +21,13 @@ Left unwritten by thread s5-3. **Source: the drafts** on `drafts/334` (`issue-59
 
 > The job `act` alone holds the keeper key. It runs only in `active` and only when `choose` handed a step over. It reads every fact again and writes nothing when one differs from what was judged. It never pushes to `main` or `epic/*`, forces, rebases, approves, arms auto-merge, or merges with a check that is red, pending or missing.
 >
-> **Lane `merge`** squashes the oldest approved green PR to `main` that is up to date and not armed, at most one in a run, with its title and number as the subject and no text. It works beside `gh pr merge N --auto --squash`, which stays the command of a session (6.3). The merge is read back; GitHub may add `Co-authored-by` lines by itself.
+> **Lane `merge`** squashes the oldest approved green PR to `main` that is up to date, armed or not, at most one in a run, with its title and number as the subject and no text. It works beside `gh pr merge N --auto --squash`, which stays the command of a session (6.3). The merge is read back; GitHub may add `Co-authored-by` lines by itself.
 >
 > **A stop.** A write that GitHub refuses, does not answer or shows differently ends the run red, with one comment on the PR that names the cause and `say: continue #N`. The sweep leaves that PR alone until its head changes. Known limits: GitHub takes no expected base with a merge, so a PR retargeted in that moment is only noticed afterwards; an issue edited between the judgement and the merge is not seen.
 
 6.3 step 7, sentence about the command, **(A8)**: "Enqueue a PR to `main` with ..." becomes
 
-> 7. Arm a PR to `main` with `node scripts/agent/token.mjs exec -- gh pr merge N --auto --squash`: GitHub merges it once the requirements are met, including your approval on protected paths. In a repository whose `main` still has a merge queue the same command enqueues it. When a session leaves it unarmed, the sweep can merge it (7.2).
+> 7. Arm a PR to `main` with `node scripts/agent/token.mjs exec -- gh pr merge N --auto --squash`: GitHub merges it once the requirements are met, including your approval on protected paths. In a repository whose `main` still has a merge queue the same command enqueues it. The sweep merges it when a session leaves it unarmed, or when GitHub does not start the armed merge (7.2).
 
 The rest of step 7 stays. A8 failed: step 7 stays as it is.
 

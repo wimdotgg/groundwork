@@ -62,7 +62,7 @@ index cfa4bc8..9205ced 100644
 +          GATE_SWEEP_LANES: ${{ vars.GATE_SWEEP_LANES }}
 +        run: node scripts/gate/lanes.mjs act
 diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
-index 55a3ab8..4d98518 100644
+index 7a0419a..86c0927 100644
 --- a/scripts/gate/lanes.mjs
 +++ b/scripts/gate/lanes.mjs
 @@ -1,30 +1,39 @@
@@ -125,7 +125,7 @@ index 55a3ab8..4d98518 100644
  async function readRules(context) {
    const rules = await context.client.paginate(pathOf(context, 'rules/branches/main'));
    if (!isList(rules, (rule) => isText(rule?.type))) throw new Error('the rules of main are malformed');
-@@ -83,6 +98,8 @@ async function place(context, number) {
+@@ -84,6 +99,8 @@ async function place(context, number) {
    const live = await readSettled(context, number);
    const passed = passedOver(context, live);
    if (passed) return { reason: passed };
@@ -134,7 +134,7 @@ index 55a3ab8..4d98518 100644
    const reason = await gateProblem(context, live);
    if (reason) return { reason };
    if (await readBehind(context, 'main', live.head.sha) > 0) return { reason: `it is behind \`main\` and waits for ${updaterOf(live)}` };
-@@ -115,17 +132,26 @@ async function workflowProblem(context, found) {
+@@ -117,17 +134,26 @@ async function workflowProblem(context, found) {
    }
  }
  
@@ -163,7 +163,7 @@ index 55a3ab8..4d98518 100644
    const { result, failures = [] } = await context.judge(context, { live, openPulls: context.openPulls }, context.rules);
    return result === 'pass' ? ready : { reason: `a fresh judgement gives ${quote(result)}: ${quote(failures[0]?.what)}` };
  }
-@@ -140,13 +166,14 @@ async function takeLane(context, offers) {
+@@ -142,13 +168,14 @@ async function takeLane(context, offers) {
      taken ??= next.step;
      context.say(`#${offer.live.number}: ${next.reason ? `skipped, ${next.reason}` : describeChoice(offer)}`);
    }
@@ -179,7 +179,7 @@ index 55a3ab8..4d98518 100644
    const { reason, gateApp } = await readRules(input);
    if (reason) {
      input.say(`No lane works in this run: ${reason}.`);
-@@ -161,24 +188,99 @@ async function choose(input) {
+@@ -163,24 +190,99 @@ async function choose(input) {
      if (found.reason) context.say(`#${pull.number}: skipped, ${found.reason}`);
      else offers[found.lane].push(found);
    }
@@ -286,11 +286,11 @@ index 55a3ab8..4d98518 100644
  
  if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 diff --git a/scripts/gate/post.mjs b/scripts/gate/post.mjs
-index b871fd8..1e15be3 100644
+index 280b107..6044b9a 100644
 --- a/scripts/gate/post.mjs
 +++ b/scripts/gate/post.mjs
-@@ -148,17 +148,25 @@ async function postChecks({ client, repo }, report, { runUrl }) {
-   return report.names;
+@@ -173,17 +173,25 @@ async function postChecks({ client, repo }, { headSha, names }, check) {
+   return names;
  }
  
 -async function upsertComment({ client, repo, keeper }, number, report) {

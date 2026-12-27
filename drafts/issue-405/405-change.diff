@@ -75,7 +75,7 @@ index 9786d70..44aaa8e 100644
  | `human/inbox.mjs` | `--json` | Proposed epics, `needs-decision`, protected-path PRs awaiting you (those without the owner's approval on their head; drafts, release PRs, fork PRs and PRs that do not target the default branch are skipped; matched against the working copy of `.github/CODEOWNERS`), release PR, pending `production` and `admin` approvals, alert issues, orphaned claims, untrusted reports to triage (below). A listed PR shows Gate's state and next step once Gate runs. Notices come first: `sweep-down`, or `github-unreachable` with exit 1, as in `gw status`. Run by an agent with the agent App token (reads only); it prints links you open in the browser. `--json`: `{ ok, empty, notices[{ kind, message, next, by }], sections[{ key, heading, items[{ title, url, detail? }], unreadable? }] }`. A section the token cannot read (403 or 404) is `unreadable` and exits 0; any other error exits 1. Titles from untrusted authors are fenced. |
  | `admin/request.mjs` | `op` (`apply-settings`, `check`, `create-issue-types`, `bootstrap`, `bootstrap-pass2`, `probe`, `script`, `selftest`), `--repo`, `--ref` (`apply-settings`: defaults to the target `main` head; `script`: defaults to the `groundwork` `main` head), `--script` (`script` only, required, `admin-ops/<name>.mjs`), `--args` (refused by `bootstrap-pass2`, `probe` and `selftest`) | Dispatches `admin-run` on `main` of `groundwork` (org and control repo name from `config.json`) with inputs `op`, `target_repo`, `ref`, `script_path`, `args` (`script_path` empty unless `script`); prints the run URL to approve. `script` needs `--repo` and `--script`; `selftest` takes no `--repo`, `--ref` or `--script`. `request.mjs probe --repo <r>` dispatches nothing: it runs the push probe below locally as the agent App through `token.mjs exec`, no approval. |
 diff --git a/scripts/agent/review-queue.mjs b/scripts/agent/review-queue.mjs
-index cca3ea7..386c8bd 100644
+index 3d7c650..bcec4c1 100644
 --- a/scripts/agent/review-queue.mjs
 +++ b/scripts/agent/review-queue.mjs
 @@ -12,12 +12,13 @@ const { findCleanUpdates: findGateCleanUpdates } = await import('../gate/clean-u
@@ -93,7 +93,7 @@ index cca3ea7..386c8bd 100644
  const DEPENDABOT_LOGIN = 'dependabot[bot]';
  const PASSING_CONCLUSIONS = ['success', 'skipped', 'neutral'];
  const RELEASE_ACTOR = 'app:release';
-@@ -90,11 +91,14 @@ async function failureAfterUpdates(facts, loadUpdates) {
+@@ -91,11 +92,14 @@ async function failureAfterUpdates(facts, loadUpdates) {
    return failureOf({ ...facts, cleanBaseUpdateFrom: from, cleanUpdateStop: stop });
  }
  
@@ -110,7 +110,7 @@ index cca3ea7..386c8bd 100644
    const facts = await loadReviewFacts(context, pull);
    const failure = await failureAfterUpdates(facts, loadUpdates);
    if (failure !== null) return failure;
-@@ -120,10 +124,18 @@ async function changesProtectedFolder(client, params) {
+@@ -121,10 +125,18 @@ async function changesProtectedFolder(client, params) {
    return files.some((file) => [file.filename, file.previous_filename].some((name) => name?.startsWith(OWNER_PROTECTED_FOLDER)));
  }
  
@@ -131,7 +131,7 @@ index cca3ea7..386c8bd 100644
    if (!dependabotCommitsAreTrusted(commitAuthors, config)) return null;
    if (!isMinorOrPatchBump(pull.title, pull.body, commitMessages)) return null;
    if (!await checksAreGreen(client, repoRef, pull.head.sha)) return null;
-@@ -136,22 +148,24 @@ async function readyDependabotPull(client, repoRef, { pull, config }) {
+@@ -137,22 +149,24 @@ async function readyDependabotPull(client, repoRef, { pull, config }) {
   * minor or patch PRs with green checks that are not queued yet. Drafts and release PRs are in neither list.
   * @param {import('../lib/github.mjs').GitHubClient} client
   * @param {{ owner: string, repo: string }} repoRef
@@ -161,7 +161,7 @@ index cca3ea7..386c8bd 100644
      if (entry) queue.dependabot.push(entry);
    }
    return queue;
-@@ -181,16 +195,16 @@ export function formatOutput({ review, dependabot }, { json }) {
+@@ -182,16 +196,16 @@ export function formatOutput({ review, dependabot }, { json }) {
  }
  
  export function parseCliArguments(argv) {
@@ -310,7 +310,7 @@ index 3f496ac..c213562 100644
    const isDependabotWork = kind === 'dependabot' && prMetadata.dependabotCommitsAreTrusted(commitAuthors ?? [], config);
    const given = { reviews: evidence.reviews, headSha, number: live.number, owner, cleanBaseUpdateFrom: clean.from, baseChangedAt: evidence.baseChangedAt };
 diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
-index b304024..cab6fea 100644
+index 16b123c..d717d3d 100644
 --- a/scripts/gate/lanes.mjs
 +++ b/scripts/gate/lanes.mjs
 @@ -10,6 +10,7 @@ import { loadConfig, repoRoot } from '../lib/config.mjs';
@@ -371,10 +371,10 @@ index b304024..cab6fea 100644
    const posted = await readPosted(context, live);
 -  if (posted?.title !== TITLES.pass) return `its \`Gate\` is ${posted ? quote(posted.title) : 'missing'}`;
 +  if (posted?.title !== TITLES.pass) return [`its \`Gate\` is ${posted ? quote(posted.title) : 'missing'}`, ...refusalsOf(posted).map(quote)].join(', ');
+   if (posted.hasUnfinished) return 'its `Gate` passed, but an older check of it is unfinished, which blocks the PR until the sweep closes it';
    const path = pathOf(context, 'commits/{sha}/check-runs', { sha: live.head.sha });
    const runs = await context.client.paginate(path, { query: { check_name: 'Gate' }, itemsKey: 'check_runs' });
-   const isRequired = runs.some((run) => run?.app?.id === context.gateApp && run.app.slug === context.config.apps.release);
-@@ -111,6 +117,10 @@ async function place(context, number) {
+@@ -112,6 +118,10 @@ async function place(context, number) {
    const passed = passedOver(context, live);
    if (passed) return { reason: passed };
    if (await isStopped(context, live)) return { reason: 'the keeper stopped at this head, as its comment says' };
@@ -385,7 +385,7 @@ index b304024..cab6fea 100644
    const reason = await gateProblem(context, live);
    if (reason) return { reason };
    return { live, lane: await readBehind(context, 'main', live.head.sha) === 0 ? 'merge' : laneBehind(live) };
-@@ -124,7 +134,9 @@ const LANE_PROBLEMS = {
+@@ -126,7 +136,9 @@ const LANE_PROBLEMS = {
    },
    update: conflictUnread,
    sync: conflictUnread,
@@ -395,7 +395,7 @@ index b304024..cab6fea 100644
  
  const isWorkflow = ({ filename, previous_filename: previous }) => [filename, previous].some((name) => name?.startsWith(WORKFLOWS));
  
-@@ -165,11 +177,11 @@ async function prepare(context, found) {
+@@ -167,11 +179,11 @@ async function prepare(context, found) {
    const { live, lane } = found;
    const unfit = LANE_PROBLEMS[lane](live);
    if (unfit) return { reason: unfit };
@@ -410,7 +410,7 @@ index b304024..cab6fea 100644
  }
  
  /** One PR at a time: the oldest keeper update that has not merged, unless it is stopped or its Gate refuses it for more than an approval. */
-@@ -179,9 +191,7 @@ async function findHolder(context, pulls) {
+@@ -181,9 +193,7 @@ async function findHolder(context, pulls) {
      const pull = await readPull(context, listed.number); // The list can still show the head from before an update.
      const { author, parents } = await readCommit(context, pull.head.sha);
      if (!sameLogin(author, context.keeper) || parents.length !== 2 || await isStopped(context, pull)) continue;
@@ -421,7 +421,7 @@ index b304024..cab6fea 100644
    }
    return {};
  }
-@@ -192,11 +202,11 @@ async function judgementProblem(context, live) {
+@@ -194,11 +204,11 @@ async function judgementProblem(context, live) {
  }
  
  async function decide(context, { live, lane, holder }) {
@@ -435,7 +435,7 @@ index b304024..cab6fea 100644
    // After the digest, so that a change between the two makes act refuse.
    const problem = await judgementProblem(context, live);
    if (problem) return { reason: problem };
-@@ -206,8 +216,8 @@ async function decide(context, { live, lane, holder }) {
+@@ -208,8 +218,8 @@ async function decide(context, { live, lane, holder }) {
  }
  
  function describeChoice({ live, plan, step: { lane } }) {
@@ -446,7 +446,7 @@ index b304024..cab6fea 100644
  }
  
  /** Offers a lane to its PRs, oldest first, until one takes it. */
-@@ -233,7 +243,7 @@ async function choose({ appendFile, ...input }) {
+@@ -235,7 +245,7 @@ async function choose({ appendFile, ...input }) {
    }
    const openPulls = (await readOpenPulls(input.client, input.repo)).toSorted(byAge);
    const context = { ...input, gateApp, openPulls };
@@ -455,7 +455,7 @@ index b304024..cab6fea 100644
    for (const pull of openPulls) {
      const passed = passedOver(context, pull);
      const found = passed ? { reason: passed } : await orReason(() => place(context, pull.number));
-@@ -242,9 +252,9 @@ async function choose({ appendFile, ...input }) {
+@@ -244,9 +254,9 @@ async function choose({ appendFile, ...input }) {
    }
    const merge = await takeLane(context, offers.merge);
    const others = openPulls.filter((pull) => pull.number !== merge?.number);
@@ -467,7 +467,7 @@ index b304024..cab6fea 100644
    if (steps.length > 0 && context.mode === 'active') await appendFile(context.env.GITHUB_OUTPUT, `steps=${JSON.stringify(steps)}\n`);
    if (context.mode === 'shadow') context.say('Nothing was written, because Gate is in mode `shadow`.');
    return 0;
-@@ -263,11 +273,11 @@ function readSteps(text) {
+@@ -265,11 +275,11 @@ function readSteps(text) {
  }
  
  async function lookAgain(context, step) {
@@ -480,7 +480,7 @@ index b304024..cab6fea 100644
    const ready = found.reason ? found : await prepare(now, found);
    return ready.reason || isDeepStrictEqual(ready.step, step) ? ready : { reason: 'it is not what was judged any more' };
  }
-@@ -317,11 +327,11 @@ async function update(context, { number, head }) {
+@@ -319,11 +329,11 @@ async function update(context, { number, head }) {
    return `updated to ${updated.head.sha}, which waits for its own Gate`;
  }
  
@@ -495,7 +495,7 @@ index b304024..cab6fea 100644
    const body = addMarker(renderFailure(failure), MARKER);
    try {
      const own = await findOwnComment(context, number, MARKER);
-@@ -360,10 +370,12 @@ async function carryOut(context, step) {
+@@ -364,10 +374,12 @@ async function carryOut(context, step) {
    const { reason, live, plan } = await orReason(() => lookAgain(context, step));
    if (reason) return skip(step, reason);
    const { epic, cause } = plan ?? { cause: live.mergeable === false ? CONFLICT : null };
@@ -510,7 +510,7 @@ index b304024..cab6fea 100644
      const found = isRefusal(error) ? await overtaken(context, failed).catch((unread) => ({ unread })) : {};
      return found.reason ? skip(step, found.reason) : stopAfter(context, { ...failed, unread: found.unread });
 diff --git a/scripts/human/inbox.mjs b/scripts/human/inbox.mjs
-index 30bd249..fdd6fc6 100644
+index f202c7a..8e4ff53 100644
 --- a/scripts/human/inbox.mjs
 +++ b/scripts/human/inbox.mjs
 @@ -5,8 +5,8 @@ import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.m
@@ -524,7 +524,7 @@ index 30bd249..fdd6fc6 100644
  import { WRAPPER, isStale } from './dead-work.mjs';
  import { hoursSince, readOverview } from './work-facts.mjs';
  import '../agent/token.mjs'; // exits on an unsupported Node before the script runs
-@@ -307,11 +307,23 @@ async function hasLinkedTask(report, { client, repoRef, config }) {
+@@ -309,11 +309,23 @@ async function hasLinkedTask(report, { client, repoRef, config }) {
      && isLinkedTask(event.source.issue, { number: report.number, repoRef, config }));
  }
  

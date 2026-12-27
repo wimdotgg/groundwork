@@ -27,6 +27,12 @@ The owner reads `GATE_SWEEP_LANES` as absent, approves #613 and sets `shadow` in
 - `apply-settings` runs the scripts of `main` with the files at `LANDING_SHA`. #613 changes neither. Another merge that changes `.github/groundwork/`: ask before using the older SHA.
 - `apply-settings` requires Gate only when one of the 30 last updated PRs has a passed `Gate` in mode `active` (`gate-rules.mjs`). The PR of #389 gives that.
 
+## From the drill of #396 (2026-12-27)
+- **An import never replaces a ruleset of the same name:** GitHub refuses it (D-153). Where a way back asks for an import: rename the live one, import, read back, delete the renamed one. The owner's page asks for no import.
+- **An auto-merge armed while a rule blocked the PR does not start when the rule goes.** After the switch: `W gh pr merge N --disable-auto`, then arm it again.
+- **A head with an old unfinished check of Gate:** only a new commit is proven to free it (D-151). Expect it only on heads that were judged before the repair.
+- The rehearsal of the owner's steps was done by an agent, in the drill, on the owner's one-off order (D-152). Here every owner step is the owner's.
+
 ## Proofs
 AC1 PR list and sync · AC2 shadow run link · AC3 both check runs with App 5796650 · AC4 both rulesets before and after, field by field · AC5 commits, trailers, reviews of #333 · AC6 one run per lane · AC7 runs of the three old jobs on an open PR, and the way back per point · AC8 the owner's words and the read-back
 

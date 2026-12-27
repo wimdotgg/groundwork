@@ -11,7 +11,7 @@ What this proves: approved work finishes by itself, and only as far as you switc
 
 | Visit | What | Clicks, about |
 |---|---|---|
-| 1 | New version, two lists; rules only if they differ | 9 to 25 |
+| 1 | New version, two lists; rules only if they differ | 9 to 29 |
 | 2 | One approval, first lane | 11 |
 | 3 | One answer, two approvals, one variable, next lane | 22 |
 | 4 | Next lane | 5 |
@@ -19,7 +19,7 @@ What this proves: approved work finishes by itself, and only as far as you switc
 | 6 | One approval, next lane | 9 |
 | 7 | One approval, next lane, pause one job | 13 |
 | 8 | Switch everything off | 15 |
-| Together | | about 95 to 110 |
+| Together | | about 95 to 115 |
 
 ## Visit 1 (5 to 15 minutes)
 
@@ -31,8 +31,10 @@ You see: **Gate** turns green after a few minutes. The agent merges.
 
 **2. Import the rules.** Only when the agent writes "import needed". It compares every field first; when nothing differs, this step falls away.
 - The agent has put `main.json` and `epic-branches.json` in the folder **groundwork-visit** inside your **Downloads** folder. The folder is missing: tell the agent first.
-- [Rules](https://github.com/wimdotgg/groundwork-drill/settings/rules) → **New ruleset** → **Import a ruleset** → the file → **Create**. Once per file.
-- A name stands twice: keep the one you just imported, delete the other. GitHub refuses the name: rename the old one, import again, delete the renamed one.
+- GitHub takes no file whose name exists, so the old one steps aside first. Open [main](https://github.com/wimdotgg/groundwork-drill/settings/rules/<MAIN>), make the name `main-old` → **Save changes**. The same with [epic-branches](https://github.com/wimdotgg/groundwork-drill/settings/rules/<EPIC>): `epic-branches-old`. Change nothing else: both stay **Active**.
+- [Rules](https://github.com/wimdotgg/groundwork-drill/settings/rules) → **New ruleset** → **Import a ruleset** → the file → **Create**. Once per file. Before **Create**, look at the bypass list: **main** has Organization admin, for pull requests only; **epic-branches** has nobody. Write "imported". Old and new both apply now; a pause is safe.
+- When the agent writes "the new rules are right": in the row of **main-old** → **...** → **Delete ruleset** → confirm. The same with **epic-branches-old**. Delete nothing whose name does not end in `-old`.
+- "Name must be unique": that old ruleset still has its old name. Rename it and import the file again.
 
 You see in **main**: <no merge queue, branches must be up to date>, **Gate** from **wimdotgg-release**.
 

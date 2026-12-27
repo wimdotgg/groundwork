@@ -111,7 +111,7 @@ index e3920bd..b509b98 100644
  
  Supported on any OS Claude Code runs on (owner decision Q7 A); nothing here has run live yet, so treat each step as expected and verify it.
 diff --git a/docs/setup.md b/docs/setup.md
-index 618c110..ce66b4c 100644
+index 458c989..16cff32 100644
 --- a/docs/setup.md
 +++ b/docs/setup.md
 @@ -243,13 +243,13 @@ The agent runs `node scripts/agent/token.mjs exec -- gh workflow run release-ple
@@ -148,7 +148,7 @@ index 618c110..ce66b4c 100644
  
  `kit-update` moves projects to your own control repo's release. Moving `<org>/groundwork` itself to a newer upstream groundwork is a merge of an upstream tag:
 diff --git a/docs/spec.md b/docs/spec.md
-index 1344f72..85e0a63 100644
+index e8bbae3..df568b4 100644
 --- a/docs/spec.md
 +++ b/docs/spec.md
 @@ -584,7 +584,7 @@ Gate is one check that judges a PR against this contract. It is being built besi

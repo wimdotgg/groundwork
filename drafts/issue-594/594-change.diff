@@ -50,10 +50,10 @@ index 824d769..cfa4bc8 100644
 +        run: node scripts/gate/lanes.mjs choose
 diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
 new file mode 100644
-index 0000000..55a3ab8
+index 0000000..7a0419a
 --- /dev/null
 +++ b/scripts/gate/lanes.mjs
-@@ -0,0 +1,191 @@
+@@ -0,0 +1,193 @@
 +// The choice of the sweep (spec 7.2): which PR to `main` could be merged now, and why no other. It only reads.
 +import path from 'node:path';
 +import { setTimeout as waitDefault } from 'node:timers/promises';
@@ -126,6 +126,7 @@ index 0000000..55a3ab8
 +async function gateProblem(context, live) {
 +  const posted = await readPosted(context, live);
 +  if (posted?.title !== TITLES.pass) return `its \`Gate\` is ${posted ? quote(posted.title) : 'missing'}`;
++  if (posted.hasUnfinished) return 'its `Gate` passed, but an older check of it is unfinished, which blocks the PR until the sweep closes it';
 +  const path = pathOf(context, 'commits/{sha}/check-runs', { sha: live.head.sha });
 +  const runs = await context.client.paginate(path, { query: { check_name: 'Gate' }, itemsKey: 'check_runs' });
 +  const isRequired = runs.some((run) => run?.app?.id === context.gateApp && run.app.slug === context.config.apps.release);
@@ -147,7 +148,8 @@ index 0000000..55a3ab8
 +
 +const LANE_PROBLEMS = {
 +  merge({ number, head, auto_merge: armed, mergeable_state: state }) {
-+    if (armed !== null) return armed ? 'its auto-merge is armed, so GitHub merges it' : 'GitHub did not say whether its auto-merge is armed';
++    // GitHub does not start an auto-merge that was armed while a rule blocked, so an armed PR is taken like any other.
++    if (armed === undefined) return 'GitHub did not say whether its auto-merge is armed';
 +    if (state !== 'clean') return `GitHub gives its merge state as ${quote(state)}`;
 +    return head.ref.startsWith(EPIC_HEAD) ? `${LANDING} \`${WRAPPER} gh pr merge ${number} --auto --squash --subject "<title> (#${number})" --body "<release notes or empty>"\`` : null;
 +  },
@@ -246,7 +248,7 @@ index 0000000..55a3ab8
 +  }
 +}
 diff --git a/scripts/gate/post.mjs b/scripts/gate/post.mjs
-index 89b4dd1..b871fd8 100644
+index a54a67d..280b107 100644
 --- a/scripts/gate/post.mjs
 +++ b/scripts/gate/post.mjs
 @@ -90,7 +90,7 @@ function refuse(verdict, event, { kind, what, why }) {
@@ -258,7 +260,7 @@ index 89b4dd1..b871fd8 100644
    const { data } = await client.request('GET', apiPath('/repos/{owner}/{repo}/pulls/{number}', { ...repo, number }));
    if (!isLivePull(data, number)) throw new Error('the answer is not this PR in full');
    return data;
-@@ -179,7 +179,7 @@ const isForTrigger = (verdict, { headSha, event }) => verdict?.headSha === headS
+@@ -204,7 +204,7 @@ const isForTrigger = (verdict, { headSha, event }) => verdict?.headSha === headS
    || (event === MERGE_GROUP ? verdict.result === 'fail' || verdict.pull.baseRef === 'main' : verdict.pull.headSha === headSha));
  
  // Refusals and errors can carry GitHub text, so workflow commands are off while they print.
