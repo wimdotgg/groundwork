@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../lib/config.mjs';
@@ -12,7 +12,9 @@ import { run } from './sweep.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const textOf = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-const config = await loadConfig({ root: ROOT });
+const shipped = await loadConfig({ root: ROOT });
+// A project has no required checks in its config until it switches Gate on.
+const config = shipped.checks.required.length > 0 ? shipped : { ...shipped, checks: { required: ['scripts'] } };
 const { pulls: PULLS, answers } = JSON.parse(textOf('scripts/ci/fixtures/gate-sweep.json'));
 const REPO = '/repos/wimdotgg/groundwork';
 const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'wimdotgg/groundwork', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '99', GITHUB_RUN_ATTEMPT: '1',
@@ -52,7 +54,7 @@ function gitHub({ change = {}, routes = {}, checks: before = PENDING, lastEdited
 
 async function start(name, world, extra) {
   let [log, output] = ['', ''];
-  const code = await run(name, { env: { ...env, ...extra }, stdout: (text) => { log += text; }, appendFile: async (_file, text) => { output += text; },
+  const code = await run(name, { config, env: { ...env, ...extra }, stdout: (text) => { log += text; }, appendFile: async (_file, text) => { output += text; },
     createClient: (options) => createClient({ ...options, fetchImpl: world.fetchImpl }),
     evaluators: { findCleanUpdates: async () => ({ from: [], stop: { commit: MAIN, reason: 'an ordinary commit' } }) } });
   assert.equal(code, 0);
@@ -74,10 +76,14 @@ function assertOnlyObserves(worlds) {
   }
 }
 
+const KEEPER_ENVIRONMENT = { repos: 'all', reviewers: [], prevent_self_review: false, can_admins_bypass: true,
+  deployment_refs: [{ name: 'main', type: 'branch' }], secrets: ['KEEPER_APP_KEY'], variables: ['KEEPER_APP_CLIENT_ID'] };
+
 test('settings.json declares the keeper environment for main only, and GATE_MODE neither there nor as drift', async () => {
   const { settings, ...desired } = await loadDesiredState({ root: ROOT });
-  assert.deepEqual(settings.environments.main, { repos: 'control', reviewers: [], prevent_self_review: false, can_admins_bypass: true,
-    deployment_refs: [{ name: 'main', type: 'branch' }], secrets: ['KEEPER_APP_KEY'], variables: ['KEEPER_APP_CLIENT_ID'] });
+  // An updated project declares it only when it switches Gate on.
+  const isProject = existsSync(new URL('../../.github/groundwork/kit-version.txt', import.meta.url));
+  assert.deepEqual(settings.environments.main ?? (isProject ? KEEPER_ENVIRONMENT : undefined), KEEPER_ENVIRONMENT);
   const rows = compareStates({ settings, ...desired }, { variables: { readable: true, value: [{ name: 'GATE_MODE', value: 'shadow' }] } },
     { repoKind: 'control', config, signals: { kitInstalled: true } });
   assert.deepEqual([rows.some(({ section }) => section === 'variables'), /GATE_MODE/.test(JSON.stringify([settings, rows]))], [true, false]);

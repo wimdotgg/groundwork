@@ -1,16 +1,19 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { readGateResult } from '../gate/gate-result.mjs';
-import { TITLES } from '../gate/post.mjs';
 import { adoptionStateOf, loadAdoption } from '../lib/adoption.mjs';
 import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.mjs';
 import { loadConfig, repoRoot } from '../lib/config.mjs';
 import { IssueTypeError, countedBody, deriveStatus, epicPlanOf, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
+import { requireGateFolder } from '../lib/gate-folder.mjs';
 import { parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
 import { isTrustedAuthor, normalizeLabel, sameLogin, untrustedBlock, validLabels } from '../lib/trust.mjs';
 import { WRAPPER, isStale } from './dead-work.mjs';
 import { hoursSince, readOverview } from './work-facts.mjs';
 import '../agent/token.mjs'; // exits on an unsupported Node before the script runs
+
+requireGateFolder();
+const { readGateResult } = await import('../gate/gate-result.mjs');
+const { TITLES } = await import('../gate/post.mjs');
 
 /** @typedef {{ title: string, url: string, detail?: string }} InboxItem */
 /** @typedef {{ kind: string, message: string, next: string, by: string }} Notice */
