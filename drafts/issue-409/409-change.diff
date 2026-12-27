@@ -148,7 +148,7 @@ index 458c989..16cff32 100644
  
  `kit-update` moves projects to your own control repo's release. Moving `<org>/groundwork` itself to a newer upstream groundwork is a merge of an upstream tag:
 diff --git a/docs/spec.md b/docs/spec.md
-index e8bbae3..df568b4 100644
+index e664042..39272ce 100644
 --- a/docs/spec.md
 +++ b/docs/spec.md
 @@ -584,7 +584,7 @@ Gate is one check that judges a PR against this contract. It is being built besi

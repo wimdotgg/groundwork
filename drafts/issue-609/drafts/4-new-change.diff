@@ -34,7 +34,7 @@ index b8de408..c81e79c 100644
  
  Bootstrap can turn a repository that already holds code and history into a groundwork project in place, instead of creating a new one (owner decision Q4 C in the onboarding epic). It never does so by default: you opt in per run. The contract is spec 14.4; the pass 1 steps around it are spec 14.2. This guide assumes `<org>` is set up and has a release tag ([setup.md](setup.md) Part 1). Placeholders follow setup.md: `<org>`, `<owner>` (your login, `accounts.owner` in `config.json`), `<repo>` the repository to adopt.
 diff --git a/scripts/groundwork/drill-merges.mjs b/scripts/groundwork/drill-merges.mjs
-index 4b6ca08..e21e0fe 100644
+index a486d16..3ca170a 100644
 --- a/scripts/groundwork/drill-merges.mjs
 +++ b/scripts/groundwork/drill-merges.mjs
 @@ -11,6 +11,11 @@ import { CREATED, DRILL_FILE, NOT_FOUND, REFUSED, addRecord, createRef, failed,
@@ -61,7 +61,7 @@ index 4b6ca08..e21e0fe 100644
  const isHere = ({ target }, pull) => String(pull.head.repo?.full_name).toLowerCase() === target.toLowerCase();
  
  async function guarded(step) {
-@@ -75,6 +81,31 @@ async function pullsFrom(facts, branch) {
+@@ -74,6 +80,31 @@ async function pullsFrom(facts, branch) {
    return pulls.filter((pull) => pull.head.ref === branch && isHere(facts, pull));
  }
  
@@ -93,7 +93,7 @@ index 4b6ca08..e21e0fe 100644
  async function branchRefused(facts, branch, { status, data }) {
    const rulesets = isRuleRefusal(status, data) ? await rulesetsOn(facts, branch, 'creation') : [];
    const parts = { what: `GitHub answered ${status} ${said(data?.message)} when the agent App created ${branch}`,
-@@ -109,10 +140,126 @@ async function drillEpicBranches(facts) {
+@@ -108,10 +139,126 @@ async function drillEpicBranches(facts) {
    return proven(`the agent App created ${epic} and ${plan} at the head of main, and ${plan} ${isKept ? 'may not be deleted again' : 'is deleted again'}${removal}`);
  }
  
@@ -220,7 +220,7 @@ index 4b6ca08..e21e0fe 100644
  const plain = (text) => text.replace(/\r\n?/g, '\n').trim();
  
  /** What is missing or wrong about the one merged PR of a drill issue, or null. */
-@@ -151,9 +298,7 @@ async function drillMerges(facts) {
+@@ -150,9 +297,7 @@ async function drillMerges(facts) {
    return proven(`the PRs of #${issue} and #${removal} left the right text on main, and ${DRILL_FILE} is gone`);
  }
  

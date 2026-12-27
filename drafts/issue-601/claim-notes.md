@@ -6,9 +6,9 @@ Common steps: `../issue-594/claim-notes-common.md`. Waits for #598.
 
 **Touches** (as in the issue): `scripts/gate/sync-lane.mjs` (new), `scripts/gate/sync-lane.test.mjs` (new), `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `scripts/gate/requirements.mjs`, `scripts/gate/requirements.test.mjs`, `scripts/agent/review-queue.mjs`, `scripts/agent/review-queue.test.mjs`.
 
-**Size:** 392 changed lines in 8 files; 8 are free. **Tree** before: `2001ee301695`, after the tests: `ee0789a506d9`, after the change: `427fbec30fb0`.
+**Size:** 392 changed lines in 8 files; 8 are free. **Tree** before: `1a17f5211fee`, after the tests: `e29952b0fea0`, after the change: `faaf10d849af`.
 
-**Tests, before #396 and #399 merged:** touched tests 855 of 855, 0 failed. The claim runs the full suite.
+**Tests of this rebuild:** touched 856 of 856, 0 failed. The claim runs the full suite.
 
 The three-way apply on `requirements.mjs` and its test is done in these patches: on this base they apply without `-3`.
 

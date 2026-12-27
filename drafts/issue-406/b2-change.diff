@@ -1,6 +1,6 @@
 diff --git a/.github/workflows/release-sweep.yml b/.github/workflows/release-sweep.yml
 new file mode 100644
-index 0000000..8221063
+index 0000000..332abcf
 --- /dev/null
 +++ b/.github/workflows/release-sweep.yml
 @@ -0,0 +1,171 @@
@@ -160,7 +160,7 @@ index 0000000..8221063
 +                if [ "${app}" = "${APP_SLUG}" ] && [ "${id}" -gt "${newest}" ]; then newest="${id}"; gate="${conclusion}"; fi
 +              done <<< "${rows}"
 +              if [ "${gate}" != success ]; then wait_for "Gate is ${gate} on head ${judged}"; fi
-+              if [ "${unfinished}" = true ]; then wait_for "an older Gate check on head ${judged} is unfinished, which blocks the PR until gate-sweep closes it"; fi
++              if [ "${unfinished}" = true ]; then wait_for "an older Gate check on head ${judged} is unfinished, which may block the PR until gate-sweep closes it"; fi
 +              rebuilt
 +              problem="the merge of PR #${number} or a read after it failed"
 +              merger="${APP_SLUG}[bot]"
@@ -176,7 +176,7 @@ index 0000000..8221063
 +            *) wait_for "its merge state is ${state}" ;;
 +          esac
 diff --git a/docs/spec.md b/docs/spec.md
-index 6a89d8a..e8bbae3 100644
+index d3272fb..e664042 100644
 --- a/docs/spec.md
 +++ b/docs/spec.md
 @@ -136,6 +136,7 @@ Paths marked `[control]` exist only in `groundwork` and are removed by bootstrap

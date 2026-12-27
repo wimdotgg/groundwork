@@ -7,9 +7,9 @@
 **Touches**, to change at the claim, then `plan-lint` once. Add: `scripts/gate/drift.mjs` (new), `scripts/gate/drift.test.mjs` (new), `scripts/ci/fixtures/settings-drift.json` (new), `.github/workflows/gate-sweep.yml`, `scripts/groundwork/check.test.mjs`. Remove: `scripts/ci/fixtures/settings-plan.json`, `.github/workflows/ci.yml`. Stay: `scripts/gate/sweep.mjs` and its test, `scripts/ci/settings-plan.mjs` and its test. The verification commands with `sweep.test.mjs` then also name `drift.test.mjs`.
 
 **Size:** 400 changed lines (390 + 10) in 9 files. **Nothing is free**: a repair needs a line back elsewhere.
-**Trees:** base `ac3ac00b4017` (epic 6d14a50c + #594, #404, #598, #601, #590, #405), after the tests `882b8f3dc646`, after the change `477f2dbca129`; with the A18 switch `f3da9e7fb396`.
+**Trees:** base `03bf2bd604a1` (epic 6d14a50c + #594, #404, #598, #601, #590, #405), after the tests `059b27de1481`, after the change `e33110428f52`; with the A18 switch `62c4f04a3216`.
 **Red run** on the tests tree: 67 of 71 pass, 4 fail (`drift.test.mjs` as one, for the missing module; one each in the other three).
-**Tests:** touched tests on `c405f5962fb0` (a tree from before the merge of #396: the same code without its two documents) 907 of 907, without the A18 switch. At the end of the whole row (`4da024684faf`) the full suite, 3,383 of 3,383.
+**Tests:** at the end of the whole row the full suite, 3,384 of 3,384, on the tree in `trees.md`. Right after #405 no tests ran in this rebuild; before it, touched tests 907 of 907, without the A18 switch.
 **Review:** Kimi: pass on the first rebuild; its lines did not change since. The A18 switch was read, not applied by the reviewer. Not checked: live GitHub, App grants, a real import.
 **Lint:** actionlint 1.7.12 and zizmor 1.31.1 (offline): no finding in either A18 state.
 

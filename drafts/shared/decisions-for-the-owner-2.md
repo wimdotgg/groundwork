@@ -1,14 +1,14 @@
-# Decisions made for you on epic #334 (D-43 to D-155)
+# Decisions made for you on epic #334 (D-43 to D-157)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
 - Nothing here was switched on in `groundwork`. One thing was added there: the environment `main` with the App's key, which nothing uses before the landing (D-154); the App's two new permissions reach `groundwork` too. An agent used your signed-in browser only on your own orders: for #396 (D-152), with two separate permissions for parts A and B and for part C of #401 (D-154), and for approvals in the practice repository that you were asked about one by one (D-155).
-- State on 2026-12-27T19:05Z: Gate's rules are merged into the epic's branch and switched off. The rehearsal (#396) has merged, with the repair of the fault it found (D-151), and so has the update that carries Gate to projects (#399). Of your visits for #401 the first is done. Next comes the second, at the computer; you are asked before it.
+- State on 2026-12-27T20:01Z: Gate's rules are merged into the epic's branch and switched off. The rehearsal (#396) has merged, with the repair of the fault it found (D-151), and so has the update that carries Gate to projects (#399). Of your visits for #401 the first is done. The first helper has merged too (#594): it only names the pull request it would merge. With #400 the last task of the stage that prepares Gate is done. Next comes your second visit, at the computer; you are asked before it.
 
 ## Worth a second look
 
-- Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125, D-133, D-134, D-136, D-144.
+- Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125, D-133, D-134, D-136, D-144, D-157.
 - Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146, D-148, D-149, D-153, D-155.
 - One review round more than the limit: D-57, D-63, D-82, D-95, D-103, D-116, D-126.
 
@@ -72,8 +72,12 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-151: the rehearsal found a real fault. While your project's own checks still ran, Gate wrote "waiting" as a check that never ended, and its verdict as a second one. GitHub waits for both, so such a pull request could never merge. The trial mode could not show this. The repair is part of the rehearsal's task (#396) and was tried in the practice repository with a real pull request, which then merged.
   - The hourly helpers learn the same: a pass beside an unfinished check does not count.
   - They also merge approved work for which somebody has already switched on GitHub's automatic merge. GitHub does not start that by itself when it was switched on while a rule still blocked.
-  - One thing is not explained: a pull request that was stuck in this way still counted as blocked minutes after its old check was closed. A new commit freed it, and we promise no more than that.
+  - A pull request that was stuck in this way still counted as blocked minutes after its old check was closed, and only a new commit freed it. The reason is found since: D-156. Whether an unfinished check alone would block is not proven; the repair stays, because it does no harm.
   - Not chosen: writing "waiting" as a failure, because that throws a pull request out of the merge queue; and stopping early judgements, because that would have proved a way that real pull requests do not take.
+- D-156: why two pull requests in the practice repository stayed blocked although Gate had passed them. There Gate's result is written with the built-in key of the run. GitHub files such a result under another workflow, and when that workflow runs again, for example after a new title, GitHub no longer counts the result, although it still looks green. GitHub's own help page says so. We caused it on purpose, and six of six steps came out as predicted.
+  - In `groundwork` this should not happen: there our release App writes Gate's result, and an App has a place of its own. That is still to be proven, in the practice repository after your second visit for #401, with no step for you.
+  - Until that test is clean, Gate is not switched on (#389).
+- D-157: the hourly helper also merges an approved pull request beside which a check is red that nobody requires. After the switch-on the old checks still run for a while and no longer decide; without this choice one red old check would keep a finished pull request waiting for ever. A red, missing or unfinished check that Gate or the rules of `main` require still stops the merge.
 - D-128: a pull request that repairs the settings Gate itself reads is refused by Gate, because Gate cannot judge with broken settings. You then merge it by hand: with your bypass, or, in a project without one, by switching the rule off for that one pull request. A pull request into an unknown branch is refused for that reason alone.
 - D-134: four choices for the hourly sweep. A pull request from another repository never keeps `main` from being brought into a waiting epic. When a finished epic is in conflict with `main`, the sweep only writes a comment. When the sweep skips an update, it still brings `main` in; when it stops because something is wrong, it does not. One known limit: if somebody makes such an update by hand under the name of our release App and Gate lets it pass, your approval of that epic is lost and you approve once more. Nothing reaches `main` without you.
 - D-137: groundwork will tell you when the live settings no longer match the files on `main` (#425). Five choices belong to it:
@@ -209,4 +213,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-156.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-158.

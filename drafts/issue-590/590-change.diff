@@ -1,8 +1,8 @@
 diff --git a/.github/workflows/gate-sweep.yml b/.github/workflows/gate-sweep.yml
-index c31c3b8..1eb18b9 100644
+index 8a6ddb6..5b510c1 100644
 --- a/.github/workflows/gate-sweep.yml
 +++ b/.github/workflows/gate-sweep.yml
-@@ -129,7 +129,7 @@ jobs:
+@@ -128,7 +128,7 @@ jobs:
            private-key: ${{ secrets.KEEPER_APP_KEY }}
            permission-contents: write
            permission-pull-requests: write
@@ -12,7 +12,7 @@ index c31c3b8..1eb18b9 100644
            GITHUB_TOKEN: ${{ github.token }}
            KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}
 diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
-index 11cadf2..16b123c 100644
+index 9480b22..4a092c0 100644
 --- a/scripts/gate/lanes.mjs
 +++ b/scripts/gate/lanes.mjs
 @@ -5,6 +5,7 @@ import path from 'node:path';
@@ -57,9 +57,9 @@ index 11cadf2..16b123c 100644
 +  merge({ auto_merge: armed, mergeable_state: state }) {
      // GitHub does not start an auto-merge that was armed while a rule blocked, so an armed PR is taken like any other.
      if (armed === undefined) return 'GitHub did not say whether its auto-merge is armed';
--    if (state !== 'clean') return `GitHub gives its merge state as ${quote(state)}`;
+-    if (!['clean', 'unstable'].includes(state)) return `GitHub gives its merge state as ${quote(state)}`;
 -    return head.ref.startsWith(EPIC_HEAD) ? `${LANDING} \`${WRAPPER} gh pr merge ${number} --auto --squash --subject "<title> (#${number})" --body "<release notes or empty>"\`` : null;
-+    return state === 'clean' ? null : `GitHub gives its merge state as ${quote(state)}`;
++    return ['clean', 'unstable'].includes(state) ? null : `GitHub gives its merge state as ${quote(state)}`;
    },
    update: conflictUnread,
    sync: conflictUnread,
@@ -128,16 +128,17 @@ index 11cadf2..16b123c 100644
    const merged = await readPull(context, number);
    if (merged.merged !== true || merged.head.sha !== head.sha) throw new Error('GitHub does not show the PR as merged at this head');
    if (merged.base.ref !== 'main') {
-@@ -288,7 +294,7 @@ async function merge(context, live) {
+@@ -288,7 +294,8 @@ async function merge(context, live) {
      throw Object.assign(new Error(stopCause), { stopCause });
    }
    const { parents, message } = await readCommit(context, merged.merge_commit_sha);
--  const isExpected = parents.length === 1 && isMessage(message, subject);
+-  if (parents.length !== 1 || !isMessage(message, subject)) throw new Error(`merge commit ${merged.merge_commit_sha} has another parent or message than asked for`);
 +  const isExpected = parents.length === 1 && isMessage(message, [subject, notes].filter(Boolean).join('\n\n'));
-   if (!isExpected) throw new Error(`merge commit ${merged.merge_commit_sha} has another parent or message than asked for`);
++  if (!isExpected) throw new Error(`merge commit ${merged.merge_commit_sha} has another parent or message than asked for`);
    if (await readBehind(context, merged.merge_commit_sha, 'main') !== 0) throw new Error(`merge commit ${merged.merge_commit_sha} is not on main`);
    return `merged as ${merged.merge_commit_sha}`;
-@@ -313,11 +319,11 @@ async function update(context, { number, head }) {
+ }
+@@ -312,11 +319,11 @@ async function update(context, { number, head }) {
    return `updated to ${updated.head.sha}, which waits for its own Gate`;
  }
  
@@ -152,7 +153,7 @@ index 11cadf2..16b123c 100644
    const body = addMarker(renderFailure(failure), MARKER);
    try {
      const own = await findOwnComment(context, number, MARKER);
-@@ -331,36 +337,40 @@ async function stop(context, { number, headSha, cause, code }) {
+@@ -330,36 +337,40 @@ async function stop(context, { number, headSha, cause, code }) {
  const isRefusal = ({ method, status }) => method === 'PUT' && status >= 400 && status < 500;
  
  // After anything but a refusal the write may have moved the head, and the stop has to hold for the head that is there now.
@@ -203,7 +204,7 @@ index 11cadf2..16b123c 100644
    }
  }
  
-@@ -370,7 +380,7 @@ async function act(input) {
+@@ -369,7 +380,7 @@ async function act(input) {
    const context = { ...input, writer: input.createClient({ env: input.env, token: input.env.KEEPER_TOKEN ?? '' }) };
    let last = { code: 0, isDone: true };
    for (const step of steps) {

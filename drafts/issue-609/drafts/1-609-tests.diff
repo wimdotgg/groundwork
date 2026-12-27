@@ -1,9 +1,9 @@
 diff --git a/scripts/groundwork/drill-merges.test.mjs b/scripts/groundwork/drill-merges.test.mjs
 new file mode 100644
-index 0000000..1b3ea58
+index 0000000..9ebc073
 --- /dev/null
 +++ b/scripts/groundwork/drill-merges.test.mjs
-@@ -0,0 +1,166 @@
+@@ -0,0 +1,168 @@
 +import assert from 'node:assert/strict';
 +import { test } from 'node:test';
 +import { fileURLToPath } from 'node:url';
@@ -144,13 +144,15 @@ index 0000000..1b3ea58
 +    [/the list of files is `"added groundwork-drill\.txt, modified x"`/, text(READY, 'chore: x (#11)', [...COMMITS[READY].files, { filename: 'x', status: 'modified' }])],
 +    [/the list of files is `"added /, text(REMOVAL, COMMITS[REMOVAL].commit.message, COMMITS[READY].files)],
 +    [/the newest Gate result is `"refused"` and not `"passed"`/, { checks: { ...DONE.checks, [READY]: [check('passed'), check('refused', 'Gate', { id: 2 })] } }],
-+    [/the newest Gate result is `"passed, beside an unfinished check"`/, { checks: { ...DONE.checks, [READY]: [check('waiting', 'Gate', { id: 0, status: 'in_progress' }), check('passed')] } }], [/the newest Gate result is `"no result"`/, { checks: { ...DONE.checks, [READY]: [{ ...check('passed'), app: { slug: 'x' } }] } }]];
++    [/the newest Gate result is `"waiting"`/, { checks: { ...DONE.checks, [READY]: [check('passed'), check('waiting', 'Gate', { id: 2, status: 'in_progress' })] } }], [/the newest Gate result is `"no result"`/, { checks: { ...DONE.checks, [READY]: [{ ...check('passed'), app: { slug: 'x' } }] } }]];
 +  for (const [pattern, change] of failures) {
 +    const { step, writes } = await at(6, change);
 +    assert.match(step, new RegExp(`^6 merges through Gate: FAILED: WHAT: PR .*${pattern.source}.* Ask the owner to remove the first line`));
 +    assert.match(step, /\n {2}way back: the owner sets "main rules" to Disabled at https:\/\/github\.com\/acme\/shop\/settings\/rules/);
 +    assert.deepEqual(writes, []);
 +  }
++  // The keeper's pass counts, whatever older check it left open.
++  assert.match(await github({ ...DONE, checks: { ...DONE.checks, [READY]: [check('waiting', 'Gate', { id: 0, status: 'in_progress' }), check('passed')] } }).run(), /^6 merges through Gate: proven: /m);
 +  const [add, remove] = MERGED;
 +  const open = [[/No PR from issue\/6 is merged.*claim\.mjs 6 .*`## Release notes`.*--squash --body "<those notes>"`.*Review the open groundwork PRs/, { pulls: [add] }],
 +    [/not one PR of the agent App: #11, #13/, { pulls: [add, landed(13, 5, READY), remove] }], [/not one PR of the agent App: #11/, { pulls: [{ ...add, user: null }, remove] }],

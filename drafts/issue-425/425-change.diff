@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/gate-sweep.yml b/.github/workflows/gate-sweep.yml
-index ce48a8a..84dd22e 100644
+index 223a3cc..2590e5e 100644
 --- a/.github/workflows/gate-sweep.yml
 +++ b/.github/workflows/gate-sweep.yml
 @@ -39,6 +39,39 @@ jobs:
@@ -46,11 +46,11 @@ index ce48a8a..84dd22e 100644
            GATE_SWEEP_LANES: ${{ vars.GATE_SWEEP_LANES }}
          run: node scripts/gate/lanes.mjs choose
  
--  # The only job here with the key: it repeats every read before a write, and reads with the built-in token.
-+  # The only job here whose key writes: it repeats every read before a write, and reads with the built-in token.
-   # Without !cancelled() a failed or skipped sweep job would skip this one too.
+-  # The only job here with the key: it repeats every read before a write. Without !cancelled() a failed or skipped sweep job would skip it too.
++  # The only job here whose key writes: it repeats every read before a write. Without !cancelled() a failed or skipped sweep job would skip it too.
    act:
      needs: [plan, choose]
+     if: needs.plan.outputs.mode == 'active' && needs.choose.outputs.steps != '' && !cancelled()
 diff --git a/scripts/ci/settings-plan.mjs b/scripts/ci/settings-plan.mjs
 index c904b68..5580499 100644
 --- a/scripts/ci/settings-plan.mjs

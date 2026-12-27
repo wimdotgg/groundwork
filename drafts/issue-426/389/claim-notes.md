@@ -26,11 +26,14 @@ The owner reads `GATE_SWEEP_LANES` as absent, approves #613 and sets `shadow` in
 - #613 merged and synced. Every open PR updated once: `W gh pr update-branch N`; #333 by the owner's comment.
 - `apply-settings` runs the scripts of `main` with the files at `LANDING_SHA`. #613 changes neither. Another merge that changes `.github/groundwork/`: ask before using the older SHA.
 - `apply-settings` requires Gate only when one of the 30 last updated PRs has a passed `Gate` in mode `active` (`gate-rules.mjs`). The PR of #389 gives that.
+- **Condition for the switch (D-156):** steps 8.17 and 8.18 of #401 have every result as planned. `BLOCKED` is planned only for the title that Gate refuses. Any other result, an unclear one or no record: no switch. The merge queue with results of the App is shown by neither step.
+- **The first `check` run (3.0) is also a proof:** `gate-rules.mjs` reads PRs and check runs with the token of the admin App, which asks for neither permission. That works only because the repository is public. A 403 stops the switch.
+- **After the switch** PRs read `UNSTABLE` while the old checks still run (until #397). The lane `merge` takes them (D-157).
 
 ## From the drill of #396 (2026-12-27)
 - **An import never replaces a ruleset of the same name:** GitHub refuses it (D-153). Where a way back asks for an import: rename the live one, import, read back, delete the renamed one. The owner's page asks for no import.
 - **An auto-merge armed while a rule blocked the PR does not start when the rule goes.** After the switch: `W gh pr merge N --disable-auto`, then arm it again.
-- **A head with an old unfinished check of Gate:** only a new commit is proven to free it (D-151). Expect it only on heads that were judged before the repair.
+- **A PR that stays blocked although its newest Gate passed:** a new commit frees it. The cause belongs to the stand-in of the drill, which posts with the workflow token; that an unfinished check blocks is unproven (D-156, `../../shared/blocked-prs.md`).
 - The rehearsal of the owner's steps was done by an agent, in the drill, on the owner's one-off order (D-152). Here the coordinating session asks the owner before each visit who does the steps, and only a yes for the named steps counts (D-155).
 
 ## Proofs

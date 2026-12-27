@@ -1,16 +1,16 @@
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
-index 530b519..4565af0 100644
+index 4fe415b..de2e0a3 100644
 --- a/scripts/gate/lanes.test.mjs
 +++ b/scripts/gate/lanes.test.mjs
-@@ -116,7 +116,6 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
-     [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
+@@ -118,7 +118,6 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
+     [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'has_hooks' }, /`has_hooks`/],
      [{ mergeable: null, mergeable_state: 'unknown' }, /`unknown`/], [{ mergeable: false, mergeable_state: 'dirty' }, /`dirty`/],
      [{ ...BEHIND, mergeable: null }, /not computed/], [{ ...BEHIND, ref: 'epic/9' }, /lane `sync` is off/],
 -    [{ ref: 'epic/9' }, /it is a landing.* \(#590\)\. With the approval of the owner a session runs `node \S+ exec -- gh pr merge 3 --auto --squash --subject /],
      [{ changed_files: 2 }, /#401/], [{ changed_files: undefined }, /#401/], [{}, /#401/, { 'GET pulls/3/files': files(WORKFLOW) }],
      [{}, /#401/, { 'GET pulls/3/files': gives([{ filename: 'a', previous_filename: WORKFLOW }]) }], [{}, /#401.*socket/, { 'GET pulls/3/files': lost }],
      [BEHIND, /#401/, { [BROUGHT]: gives({ files: [{ filename: WORKFLOW }] }) }], [BEHIND, /#401/, { [BROUGHT]: gives({ files: Array(300).fill({ filename: 'a' }) }) }],
-@@ -177,6 +176,20 @@ test('AC1: the oldest current PR, here an armed one, is merged with its title an
+@@ -187,6 +186,20 @@ test('AC5: beside a merge state of `unstable` a red, missing or unfinished proje
    }
  });
  
@@ -31,7 +31,7 @@ index 530b519..4565af0 100644
  test('AC8: act writes nothing once the mode, the lane or the rules do not fit any more', async () => {
    const { steps } = await start('choose', gitHub([pull(3)]));
    for (const extra of [{ GATE_MODE: undefined }, { GATE_MODE: 'shadow' }, { GATE_SWEEP_LANES: '' }, { GATE_SWEEP_LANES: 'update' }]) {
-@@ -303,7 +316,7 @@ test('AC5: a stopped PR is left alone at its head, and judged and merged as usua
+@@ -311,7 +324,7 @@ test('AC5: a stopped PR is left alone at its head, and judged and merged as usua
  test('malformed steps and a missing keeper token end act before any request', async () => {
    const { steps } = await start('choose', gitHub([pull(3)]));
    const [step] = JSON.parse(steps);
@@ -40,7 +40,7 @@ index 530b519..4565af0 100644
      [{ ...step, digest: undefined }], [{ ...step, force: true }]].map((value) => JSON.stringify(value)).concat('', 'x', undefined)) {
      const world = gitHub([pull(3)]);
      await assert.rejects(actOn(world, bad), /malformed|JSON/);
-@@ -343,7 +356,7 @@ test('AC3: one PR at a time: a keeper update that is still open holds back every
+@@ -351,7 +364,7 @@ test('AC3: one PR at a time: a keeper update that is still open holds back every
      [blocked, []], [blocked, ['PUT pulls/3/update-branch'], byPerson], [{ parents, draft: true }, ['PUT pulls/3/update-branch']], [{ parents, base: { ref: 'epic/9' } }, ['PUT pulls/3/update-branch']],
      [{ parents, from: 'stranger/groundwork' }, ['PUT pulls/3/update-branch']], [{ parents, user: { login: 'stranger' } }, ['PUT pulls/3/update-branch']],
      [{ parents, user: { login: 'dependabot[bot]' } }, ['PUT pulls/3/update-branch']],

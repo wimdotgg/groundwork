@@ -1,12 +1,12 @@
 # What differs from the reviewed drafts, per changed task
 
 ## Second rebuild, 2026-12-27 evening: on the merged #594 and the new #404
-Cause: ADR-131 (the lane `merge` takes `unstable` too) and ADR-130 (why GitHub kept the drill PRs blocked). "Before" is commit afe8193 of this branch.
+Cause: D-157 (the lane `merge` takes `unstable` too) and D-156 (why GitHub kept the drill PRs blocked). "Before" is commit afe8193 of this branch.
 
 | Task | Lines before, now | Difference |
 |---|---|---|
 | #404 | 391, 400 | `unstable` merges; the line of the chosen PR says "beside a check that does not decide and is not green"; a test of its own for red, missing and unfinished project checks. Some of its own lines are joined |
-| #598 | 392, 393 | Carries both over. `observe.mjs:129` and the sentence in `inbox.mjs` say "may block"; the second also "a new commit frees it". One file more, 8 |
+| #598 | 392, 393 | Carries both over. `observe.mjs:129` and the sentence in `inbox.mjs` say "may block"; the second has the words of AC12. One file more, 8 |
 | #601 | 392, 392 | `describeChoice` carries the new words. The comment in `review-queue.mjs` says "may block" |
 | #590 | 382, 383 | The lane takes `unstable` for a landing too. #404's new test stays beside its own |
 | #405 | 399, 399 | Carried lines only |
@@ -64,7 +64,7 @@ Saved 2026-12-27T15:01Z, before #396 merged; the patches are the same since. "Be
 - A PR that is merged although an unfinished check stands beside its pass now ends as FAILED: no rule can have held it.
 
 ## Known limits
-- **What a sweep can promise:** the drill of #396 closed an old unfinished check with a sweep, and GitHub still called that PR blocked 2 minutes and 20 seconds later. Only a new commit is proven to free such a head. The words "until the next hourly `gate-sweep` run" in `inbox.mjs` (#598) promise more: see `issue-598/claim-notes.md`.
+- **What a sweep can promise:** the drill of #396 closed an old unfinished check with a sweep, and GitHub still called that PR blocked 2 minutes and 20 seconds later. Only a new commit is proven to free such a head. The cause is known since D-156 and is not the unfinished check: `shared/blocked-prs.md`. The words "until the next hourly `gate-sweep` run" in `inbox.mjs` (#598) promise more: see `issue-598/claim-notes.md`.
 - When GitHub merged first, the update behind it is skipped in that run and comes in the next one.
 - The sync lane has no such case: if somebody arms a sync PR and GitHub wins, the lane posts a stop. Nobody arms the keeper's sync PR.
 - Not proven without GitHub: that `mergeable_state` is `clean` for an armed PR whose auto-merge did not start, and what GitHub answers when both merge at once. #401 and #408 show it; the drill row is 5.6 in `issue-408/lane-drills.md`.

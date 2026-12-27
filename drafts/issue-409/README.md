@@ -2,11 +2,11 @@
 
 # #409: the contract of Look, install and On, and the branch rule of older PRs
 
-State 2026-12-27T15:01Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #408.
+State 2026-12-27, 22:45 SAST: built again on the merged #594 and the new #404 (D-157), reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #408.
 
-- **Applies on** `epic/334` 6d14a50c, where #399 has merged, and then #594, #404, #598, #601, #590, #405, #406 on it: tree `b68f261be6da`. After `409-tests.diff` the tree is `8b1b2c0434da`, after `409-change.diff` `b19d493d7dc1`. Applied again on that base on 2026-12-27, with these trees; the repair patch falls away. Use `git apply --index`, never `git am`.
-- **#425 may merge before or after it:** both ways the tree is `9abc23bc1a09`. #425 has nothing to add to the list of known lines in `look-files.mjs`.
-- 400 changed lines in 17 files, none is free. Before #396 and #399 merged: full suite 3,344 of 3,344. Kimi read what changed in the rebuild: pass, no findings. The claim runs the full suite.
+- **Applies on** `epic/334` bb712135, where #594 and #400 have merged, and then #404, #598, #601, #590, #405, #406 on it: tree `9acfd84f3dbd`. After `409-tests.diff` the tree is `5c19af982b65`, after `409-change.diff` `be71bc0589f4`. Applied again on that base on 2026-12-27, with these trees. Use `git apply --index`, never `git am`.
+- **#425 may merge before or after it:** both ways the tree is `e9e08e763e42`. #425 has nothing to add to the list of known lines in `look-files.mjs`.
+- 400 changed lines in 17 files, none is free. Tests of this rebuild: full suite 3,345 of 3,345. Kimi read what changed in the rebuild: pass, no findings. The claim runs the full suite.
 - Trees at the claim: compare the diff, not the tree, because #408 merges before.
 - These patches replace `part-409.patch`, which is in commit b2c0257 of this branch, and `../issue-609/patches/3-409.diff`.
 

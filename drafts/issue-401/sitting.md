@@ -113,13 +113,13 @@ Undo: write **"back"**. The agent answers which rulesets to delete and which to 
 
 | Open | What you approve | You see that it is right | Starts by itself |
 |---|---|---|---|
-| [Template](https://github.com/wimdotgg/groundwork-drill/pull/<F1>/files) | A corrected comment in the pull request template | One file, one line | nothing |
-| [Dependency](https://github.com/wimdotgg/groundwork-drill/pull/<F5>/files) | A newer version of one GitHub Action | One file, `issue-format.yml`, one line | nothing new |
+| [Template](https://github.com/wimdotgg/groundwork-drill/pull/137/files) | A corrected comment in the pull request template | One file, one line | nothing |
+| [Dependency](https://github.com/wimdotgg/groundwork-drill/pull/141/files) | A newer version of one GitHub Action | One file, `issue-format.yml`, one line | nothing new |
 | [Epic X](https://github.com/wimdotgg/groundwork-drill/pull/121/files) | The landing of the first practice Epic | Two files: a plan and a note | nothing |
 | [Epic Y](https://github.com/wimdotgg/groundwork-drill/pull/124/files) | The landing of the second practice Epic | Two files: a plan and a note | nothing |
-| [Release](https://github.com/wimdotgg/groundwork-drill/pull/<R1>/files) | The first test release, 0.11.2 | `version.txt` says 0.11.2, and the notes hold one bug fix | nothing: the agent publishes it later |
+| [Release](https://github.com/wimdotgg/groundwork-drill/pull/143/files) | The first test release, 0.11.2 | `version.txt` says 0.11.2, and the notes hold one bug fix | nothing: the agent publishes it later |
 
-You see after each: "approved these changes". **Gate** on the release is red until you approve: that is part of the test.
+You see after each: "approved these changes". **Gate** is red on all five until you approve: that is part of the test. On Epic X it stays red a while longer, because the test of another agent still hangs below that Epic; that is no fault of yours.
 Nothing merges while you do this. After "visit 2 done" the agent lets the release App update and merge these five; that is what this visit tests.
 Undo before the merge: the same button → **Request changes**.
 

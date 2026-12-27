@@ -1,15 +1,16 @@
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
-index 3c26755..6dbdd96 100644
+index fc0884a..1b59a9e 100644
 --- a/scripts/gate/lanes.test.mjs
 +++ b/scripts/gate/lanes.test.mjs
-@@ -3,22 +3,23 @@ import { test } from 'node:test';
+@@ -3,6 +3,7 @@ import { test } from 'node:test';
  import { fileURLToPath } from 'node:url';
  import { loadConfig } from '../lib/config.mjs';
  import { createClient } from '../lib/github.mjs';
 +import { evaluateApprovals } from './approvals.mjs';
  import { assertVoice } from './assert-voice.mjs';
- import { run } from './lanes.mjs';
- 
+ import fixtures from '../ci/fixtures/gate.json' with { type: 'json' };
+ import { evaluateChecks } from './checks.mjs';
+@@ -11,16 +12,16 @@ import { run } from './lanes.mjs';
  const config = await loadConfig({ root: fileURLToPath(new URL('../../', import.meta.url)) });
  const [OWN, APP, KEEPER] = ['wimdotgg/groundwork', 77, { login: `${config.apps.release}[bot]` }];
  const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: OWN, GITHUB_TOKEN: 'read', GITHUB_OUTPUT: 'output', GATE_MODE: 'active',
@@ -30,7 +31,7 @@ index 3c26755..6dbdd96 100644
  const commit = (parents, message = 'x') => ({ author: KEEPER, parents: parents.map((parent) => ({ sha: parent })), commit: { message } });
  const status = (code) => () => Response.json({ message: 'no' }, { status: code });
  const gives = (data) => () => Response.json(data);
-@@ -26,20 +27,25 @@ const lost = () => { throw new Error('socket closed'); };
+@@ -28,20 +29,25 @@ const lost = () => { throw new Error('socket closed'); };
  
  /** GitHub over HTTP, below the real client. A write changes it, `after` spoils what the write left, and a route replaces one answer. */
  function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
@@ -59,7 +60,7 @@ index 3c26755..6dbdd96 100644
    const fetchImpl = async (url, { method, headers, body: text }) => {
      const name = decodeURIComponent(url.split(`/repos/${OWN}/`)[1]).replace(/([?&])per_page=100&?/, '$1').replace(/[?&]$/, '');
      const [key, body] = [`${method} ${name}`, text && JSON.parse(text)];
-@@ -47,16 +53,17 @@ function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
+@@ -49,16 +55,17 @@ function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
      if (routes[key]) return routes[key]();
      const [pattern, answer] = (method === 'GET' ? reads : writes).find(([each]) => each.test(name));
      const data = answer(pattern.exec(name)[1], body);
@@ -80,7 +81,7 @@ index 3c26755..6dbdd96 100644
      createClient: (options) => createClient({ ...options, fetchImpl: world.fetchImpl }), evaluators: { judgePull: async (_context, { live }) => judge(live) } });
    for (const { token, key } of world.writes()) assert.match(`${token} ${key}`, CLOSED);
    for (const { body } of world.comments) assertVoice({ kind: 'lane-stop', body, ...STOP.exec(body)?.groups });
-@@ -87,6 +94,9 @@ test('two PRs of the same second go by number, and one whose creation time canno
+@@ -89,6 +96,9 @@ test('two PRs of the same second go by number, and one whose creation time canno
    const { log } = await start('choose', gitHub([pull(5, same), pull(3, { created_at: 'soon' }), pull(4, same)]));
    assert.deepEqual([3, 4, 5].map((number) => lineOf(log, number)), [['#3: skipped, its creation time cannot be read'], [`#4: chosen for lane \`merge\` at ${sha(4)}`],
      ['#5: skipped, lane `merge` goes to #4 in this run']]);
@@ -90,7 +91,7 @@ index 3c26755..6dbdd96 100644
  });
  
  test('a merge state that GitHub has not worked out yet is read once more', async () => {
-@@ -96,7 +106,7 @@ test('a merge state that GitHub has not worked out yet is read once more', async
+@@ -98,7 +108,7 @@ test('a merge state that GitHub has not worked out yet is read once more', async
  });
  
  const files = (...names) => gives(names.map((filename) => ({ filename, status: 'modified', additions: 1, deletions: 0 })));
@@ -99,9 +100,9 @@ index 3c26755..6dbdd96 100644
  test('a PR that a lane may not take is never chosen and gets its reason', async () => {
    const rows = [
      [{ base: { ref: 'epic/9' } }, /base is not `main`/], [{ draft: true }, /draft/], [{ from: 'stranger/groundwork' }, /another repository/],
-@@ -105,10 +115,11 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
+@@ -107,10 +117,11 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
      [{ gate: null }, /`Gate` is missing/], [{ gate: 'refused' }, /`Gate` is `refused`/], [{ gate: 'waiting for project checks' }, /waiting/],
-     [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'unstable' }, /`unstable`/],
+     [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'has_hooks' }, /`has_hooks`/],
      [{ mergeable: null, mergeable_state: 'unknown' }, /`unknown`/], [{ mergeable: false, mergeable_state: 'dirty' }, /`dirty`/],
 -    [BEHIND, /waits for lane `update`/], [{ ...BEHIND, ref: 'epic/9' }, /waits for `sync\/9` \(#590\)/],
 +    [{ ...BEHIND, mergeable: null }, /not computed/], [{ ...BEHIND, ref: 'epic/9' }, /landing, and `sync\/9`/],
@@ -112,7 +113,7 @@ index 3c26755..6dbdd96 100644
    ];
    for (const [change, reason, routes] of rows) {
      const world = gitHub([pull(3, change)], { routes });
-@@ -117,7 +128,7 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
+@@ -119,7 +130,7 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
      assert.match(lineOf(log, 3)[0], reason);
    }
    const refusal = { result: 'fail', failures: [{ what: 'No current owner approval\n::error::x' }] };
@@ -121,7 +122,7 @@ index 3c26755..6dbdd96 100644
      const { log } = await start('choose', gitHub([pull(3, change)]), { judge: () => refusal });
      assert.match(log, /^#3: skipped, a fresh judgement gives `fail`: `No current owner approval ::error::x`$/m);
    }
-@@ -145,7 +156,7 @@ test('a lane that is not named, an unset mode and rules that do not fit choose n
+@@ -147,7 +158,7 @@ test('a lane that is not named, an unset mode and rules that do not fit choose n
  
  const everyRead = (keys, check) => Promise.all([status(500), status(404), gives({}), lost].flatMap((answer) => [...keys].map((key) => check(key, answer))));
  test('a read that fails, is missing or says nothing never ends in a choice', async () => {
@@ -130,7 +131,7 @@ index 3c26755..6dbdd96 100644
      const good = gitHub([pull(3, change)]);
      assert.match((await start('choose', good)).log, /chosen/);
      assert.ok(good.calls.length >= 7);
-@@ -180,48 +191,58 @@ test('AC8: act writes nothing once the mode, the lane or the rules do not fit an
+@@ -190,48 +201,58 @@ test('AC8: act writes nothing once the mode, the lane or the rules do not fit an
    }
  });
  
@@ -216,15 +217,15 @@ index 3c26755..6dbdd96 100644
      assert.equal(world.writes().length, 2);
    }
    const silent = gitHub([pull(3)], { routes: { [merge]: lost, 'POST issues/3/comments': status(403) } });
-@@ -237,14 +258,34 @@ test('a PR that GitHub merged into another base is named with both bases, and no
-   assert.ok(world.comments[0].body.startsWith(`WHAT: The sweep stopped at commit ${sha(3)}: ${cause}.\n`), world.comments[0].body);
+@@ -246,11 +267,34 @@ test('a PR that GitHub merged into another base is named with both bases, and no
+   assert.ok(world.comments[0].body.startsWith(`WHAT: The sweep stopped at commit ${sha(3)}: the PR was merged into \`epic/9\`, not into \`main\`.\n`), world.comments[0].body);
  });
  
 -test('a refused merge is a stop at the judged head, whatever its PR has become', async () => {
 -  for (const change of [{ ...BEHIND, state: 'closed' }, { ...BEHIND, head: { ...pull(3).head, sha: sha(33) } }, BEHIND]) {
--    const world = gitHub([pull(3)], { routes: { 'PUT pulls/3/merge': () => {
--      Object.assign(world.pulls[0], change);
--      return status(409)();
+-    const world = gitHub([pull(3)], { routes: { 'PUT pulls/3/merge': () => { Object.assign(world.pulls[0], change); return status(409)(); } } });
+-    assert.deepEqual([(await sweep(world)).code, written(world)], [1, ['PUT pulls/3/merge', 'POST issues/3/comments']]);
+-    for (const part of [`at commit ${sha(3)}: `, '409 no']) assert.ok(world.comments[0].body.includes(part), world.comments[0].body);
 +test('a refused write is a skip when its PR has moved on, and a stop when it has not or cannot be read', async () => {
 +  const [merge, update, comment] = ['PUT pulls/3/merge', 'PUT pulls/3/update-branch', 'POST issues/3/comments'];
 +  const becomes = (change) => ({ pulls: [first] }) => Object.assign(first, change);
@@ -234,9 +235,7 @@ index 3c26755..6dbdd96 100644
 +    const world = gitHub([pull(3, change), pull(4, BEHIND)], { routes: { [key]: () => {
 +      move(world);
 +      return status(code)();
-     } } });
--    assert.deepEqual([(await sweep(world)).code, written(world)], [1, ['PUT pulls/3/merge', 'POST issues/3/comments']]);
--    for (const part of [`at commit ${sha(3)}: `, '409 no']) assert.ok(world.comments[0].body.includes(part), world.comments[0].body);
++    } } });
 +    return { world, key, ...await sweep(world) };
 +  };
 +  for (const [reason, ...row] of [[/`main` moved before the merge/, CURRENT, merge, becomes(BEHIND)], [/`main` moved before the merge/, CURRENT, merge, becomes(BEHIND), 405],
@@ -258,7 +257,7 @@ index 3c26755..6dbdd96 100644
    }
  });
  
-@@ -272,3 +313,98 @@ test('malformed steps and a missing keeper token end act before any request', as
+@@ -277,3 +321,98 @@ test('malformed steps and a missing keeper token end act before any request', as
    await assert.rejects(actOn(world, steps, { KEEPER_TOKEN: undefined }), /token is empty/);
    assert.deepEqual(world.calls, []);
  });
@@ -383,14 +382,14 @@ index 4839350..69427f1 100644
  
  function yamlBlock(text, name) {
 diff --git a/scripts/human/inbox.test.mjs b/scripts/human/inbox.test.mjs
-index 5da3a19..04d4790 100644
+index 5da3a19..c20587b 100644
 --- a/scripts/human/inbox.test.mjs
 +++ b/scripts/human/inbox.test.mjs
 @@ -578,6 +578,7 @@ test('#559 AC3, AC4: the inbox and gw status show the same Gate state and next s
    const cases = [
      [{ checks: [checkRun(1, 'refused'), checkRun(2, 'passed')] }, 'Gate: passed'],
      [{ checks: [checkRun(1, '', { output: refusal('fix the title') })] }, 'Gate: refused; fix the title'],
-+    ...[['passed', 'passed'], ['refused', 'refused; later']].map(([title, state]) => [{ checks: [checkRun(1, 'x', { status: 'queued' }), checkRun(2, '', { output: { title, summary: 'NEXT: later' } })] }, `Gate: ${state}; an older Gate check is unfinished and blocks the PR until the next hourly gate-sweep run`]),
++    ...[['passed', 'passed'], ['refused', 'refused; later']].map(([title, state]) => [{ checks: [checkRun(1, 'x', { status: 'queued' }), checkRun(2, '', { output: { title, summary: 'NEXT: later' } })] }, `Gate: ${state}; an older Gate check is unfinished and may block the PR; if the PR stays blocked, a new commit frees it`]),
      [{ checks: [checkRun(1, '', { name: 'Gate (shadow)', output: refusal(hostile) })] }, `Gate (shadow): refused; run ${'x'.repeat(196)}`],
      [{ checks: [checkRun(1, 'waiting for project checks', { status: 'in_progress' })] }, 'Gate: waiting for project checks'],
      [{ checks: [checkRun(1, 'passed', { app: { slug: 'other' } })] }, 'Gate: no result; wait for the next hourly gate-sweep run, which posts the cause and the repair step'],

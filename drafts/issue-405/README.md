@@ -2,10 +2,10 @@
 
 # #405: the lane for dependency updates, and the draft of #613
 
-State 2026-12-27T15:01Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #400 and #590.
+State 2026-12-27, 22:45 SAST: built again on the merged #594 and the new #404 (D-157), reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #400 and #590.
 
-- **Applies on** `epic/334` 6d14a50c, where #399 has merged, and then #594, #404, #598, #601, #590 on it: tree `e8f238278cdf`. After `405-tests.diff` the tree is `38145b2aec2c`, after `405-change.diff` `ac3ac00b4017`. Applied again on that base on 2026-12-27, with these trees; the repair patch falls away. Use `git apply --index`, never `git am`.
-- 399 changed lines in 15 files, 1 is free. Before #396 and #399 merged: touched tests 1,204 of 1,204. Kimi read what changed in the rebuild: pass, no findings. The claim runs the full suite.
+- **Applies on** `epic/334` bb712135, where #594 and #400 have merged, and then #404, #598, #601, #590 on it: tree `0da8a8a8d105`. After `405-tests.diff` the tree is `7a20549d9caf`, after `405-change.diff` `03bf2bd604a1`. Applied again on that base on 2026-12-27, with these trees. Use `git apply --index`, never `git am`.
+- 399 changed lines in 15 files, 1 is free. Tests of this rebuild: touched 1,205 of 1,205. Kimi read what changed in the rebuild: pass, no findings. The claim runs the full suite.
 - These patches replace `6a-405-tests.diff` and `6b-405-change.diff`, which are in commit 59ba574 of this branch.
 
 | File | For |

@@ -1,5 +1,5 @@
 diff --git a/scripts/agent/review-queue.mjs b/scripts/agent/review-queue.mjs
-index cca3ea7..3d7c650 100644
+index cca3ea7..19dd728 100644
 --- a/scripts/agent/review-queue.mjs
 +++ b/scripts/agent/review-queue.mjs
 @@ -39,9 +39,10 @@ function latestPerName(runs) {
@@ -10,14 +10,14 @@ index cca3ea7..3d7c650 100644
 -  const latest = latestPerName(runs);
 -  return latest.length > 0 && latest.every((run) => run.status === 'completed' && PASSING_CONCLUSIONS.includes(run.conclusion));
 +  const runs = await client.paginate(apiPath(`${REPO_PATH}/commits/{sha}/check-runs`, { ...repoRef, sha }), { query: { filter: 'all' }, itemsKey: 'check_runs' });
-+  // GitHub blocks a PR on an unfinished check even beside a newer pass of the same name.
++  // GitHub may block a PR on an unfinished check, even beside a newer pass of the same name.
 +  const isFinished = runs.length > 0 && runs.every((run) => run.status === 'completed');
 +  return isFinished && latestPerName(runs).every((run) => PASSING_CONCLUSIONS.includes(run.conclusion));
  }
  
  function targetsDefaultBranch(pull) {
 diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
-index 0e95b47..11cadf2 100644
+index b30da69..9480b22 100644
 --- a/scripts/gate/lanes.mjs
 +++ b/scripts/gate/lanes.mjs
 @@ -1,4 +1,4 @@
@@ -97,7 +97,7 @@ index 0e95b47..11cadf2 100644
    merge({ number, head, auto_merge: armed, mergeable_state: state }) {
      // GitHub does not start an auto-merge that was armed while a rule blocked, so an armed PR is taken like any other.
 @@ -121,19 +126,19 @@ const LANE_PROBLEMS = {
-     if (state !== 'clean') return `GitHub gives its merge state as ${quote(state)}`;
+     if (!['clean', 'unstable'].includes(state)) return `GitHub gives its merge state as ${quote(state)}`;
      return head.ref.startsWith(EPIC_HEAD) ? `${LANDING} \`${WRAPPER} gh pr merge ${number} --auto --squash --subject "<title> (#${number})" --body "<release notes or empty>"\`` : null;
    },
 -  update({ head, mergeable }) {
@@ -165,10 +165,10 @@ index 0e95b47..11cadf2 100644
 +  return syncProblem ? { reason: `sync PR #${pull.number} waits: ${syncProblem}` } : ready;
  }
  
--const describeChoice = ({ live, lane }) => `chosen for lane \`${lane}\`${live.mergeable === false ? ', only to comment on its conflict,' : ''} at ${live.head.sha}`;
+-const describeChoice = ({ live, lane }) => `chosen for lane \`${lane}\`${live.mergeable === false ? ', only to comment on its conflict,' : ''} at ${live.head.sha}${live.mergeable_state === 'unstable' ? ', beside a check that does not decide and is not green' : ''}`;
 +function describeChoice({ live, plan, step: { lane } }) {
 +  if (plan) return describePlan(plan);
-+  return `chosen for lane \`${lane}\`${live.mergeable === false ? ', only to comment on its conflict,' : ''} at ${live.head.sha}`;
++  return `chosen for lane \`${lane}\`${live.mergeable === false ? ', only to comment on its conflict,' : ''} at ${live.head.sha}${live.mergeable_state === 'unstable' ? ', beside a check that does not decide and is not green' : ''}`;
 +}
  
  /** Offers a lane to its PRs, oldest first, until one takes it. */
@@ -209,7 +209,7 @@ index 0e95b47..11cadf2 100644
    && Number.isSafeInteger(step.number) && step.number > 0 && isSha(step.headSha) && DIGEST.test(step.digest);
  
  function readSteps(text) {
-@@ -332,7 +354,7 @@ async function overtaken(context, { lane, live, error }) {
+@@ -331,7 +353,7 @@ async function overtaken(context, { lane, live, error }) {
  async function carryOut(context, step) {
    const { reason, live } = await orReason(() => lookAgain(context, step));
    if (reason) return { code: 0, line: `skipped, ${reason}` };

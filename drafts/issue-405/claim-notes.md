@@ -2,13 +2,13 @@
 
 # #405 at the claim
 
-**No claim is granted.** Wait for `CLAIM 405`. It waits for #400 and #590; the order before it is #594, #404, #598, #601, #590.
+**No claim is granted.** Wait for `CLAIM 405`. It waits for #590; #400 has merged; the order before it is #404, #598, #601, #590.
 
 **Touches:** the 15 files the issue names, no more: `scripts/gate/{dependency-lane.mjs,lanes.mjs,lanes.test.mjs,judge.mjs,judge.test.mjs}`, `scripts/ci/pr-metadata.mjs`, `scripts/agent/review-queue.mjs` and its test, `scripts/human/inbox.mjs` and its test, `scripts/groundwork/check.test.mjs`, `.github/workflows/gate-sweep.yml`, `docs/spec.md`, `AGENTS.md`, `.claude/skills/groundwork-worker/SKILL.md`.
 
-**Size:** 399 changed lines (340 + 59) in 15 files; 1 is free.
-**Trees:** base `e8f238278cdf` (epic 6d14a50c + the five sweep drafts), after the tests `38145b2aec2c`, after the change `ac3ac00b4017`.
-**Tests on the last tree:** touched tests 1,204 of 1,204. The full suite ran later in the row, after #409 (3,344 of 3,344). One test row is new: an armed Dependabot PR is merged like any other.
+**Size:** 399 changed lines in 15 files; 1 is free.
+**Trees:** base `0da8a8a8d105` (epic 6d14a50c + the five sweep drafts), after the tests `7a20549d9caf`, after the change `03bf2bd604a1`.
+**Tests of this rebuild:** touched tests 1,205 of 1,205. The full suite ran later in the row, after #409 (3,345 of 3,345). One test row is new: an armed Dependabot PR is merged like any other.
 **Review:** Kimi: pass on the first rebuild and on what changed in this one, no findings. Not checked: live GitHub, App grants.
 
 ## Steps

@@ -4,11 +4,11 @@
 
 Common steps: `../issue-594/claim-notes-common.md`. Waits for #404. #416 waits for this task because of `main.json`.
 
-**Touches** (add `scripts/gate/observe.mjs` to the issue, then `plan-lint` once): `scripts/gate/observe.mjs`, `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `.github/workflows/gate-sweep.yml`, `.github/groundwork/rulesets/main.json`, `scripts/groundwork/check.test.mjs`, `scripts/human/inbox.mjs`, `scripts/human/inbox.test.mjs`.
+**Touches** (as in the issue): `scripts/gate/observe.mjs`, `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `.github/workflows/gate-sweep.yml`, `.github/groundwork/rulesets/main.json`, `scripts/groundwork/check.test.mjs`, `scripts/human/inbox.mjs`, `scripts/human/inbox.test.mjs`.
 
-**Size:** 392 changed lines in 7 files; 8 are free. **Tree** before: `b22e0e8883e2`, after the tests: `c57f096369cf`, after the change: `2001ee301695`.
+**Size:** 393 changed lines in 8 files; 7 are free. **Tree** before: `72e6ac2a611b`, after the tests: `21d3a28c42ab`, after the change: `1a17f5211fee`.
 
-**Tests, before #396 and #399 merged:** touched tests 847 of 847, 0 failed. The claim runs the full suite.
+**Tests of this rebuild:** touched 848 of 848, 0 failed. The claim runs the full suite.
 
 **Read again: results of #401**
 | Result | If it differs |
@@ -23,9 +23,9 @@ A10 changes nothing here.
 
 **Read again: #396:** the live rules of the drill after its import. A19 is answered: GitHub refuses to import a name that exists, so a live ruleset is renamed first (D-153). `rulesets/main.json` may have changed since db512a5.
 
-**Unproven claim (2026-12-27, p-blocked):** "GitHub blocks a PR on an unfinished check of Gate beside a newer pass" rests on one head of the drill of #396 (PR 103, 30575729), and that head was blocked for another reason. It is unproven, not refuted. Source: GitHub, "Troubleshooting required status checks", section "Check runs created with GITHUB_TOKEN stay Expected" (https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks): a check posted with the workflow token hangs in the suite of some workflow run, and stops counting once that workflow has a newer run on the commit, although it reads green.
+**Unproven claim (D-156, `../shared/blocked-prs.md`):** "GitHub blocks a PR on an unfinished check of Gate beside a newer pass" rests on one head of the drill of #396 (PR 103, 30575729), and that head was blocked for another reason. It is unproven, not refuted. Source: GitHub, "Troubleshooting required status checks", section "Check runs created with GITHUB_TOKEN stay Expected" (https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks): a check posted with the workflow token hangs in the suite of some workflow run, and stops counting once that workflow has a newer run on the commit, although it reads green.
 - Done in the patches: `observe.mjs:129` and `inbox.mjs` say "may block".
 
-**The sentence in `inbox.mjs` (AC12) is repaired in the patches:** "; an older Gate check is unfinished and may block the PR; a new commit frees it". The test quotes it.
+**The sentence in `inbox.mjs` (AC12) is repaired in the patches:** "; an older Gate check is unfinished and may block the PR; if the PR stays blocked, a new commit frees it". The test quotes it.
 
 **Refusals:** a conflict and a failed update use the stop comment of #404, checked by the same helper.

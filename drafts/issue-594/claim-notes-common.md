@@ -2,9 +2,9 @@
 
 # For each of the five claims
 
-#594 is claimed (2026-12-27). **For the other four no claim is granted:** wait for `CLAIM N`. Order: #594, #404, #598, #601, #590, then #405. One at a time, because they change the same files.
+#594 has merged (f8227739). **For the other four no claim is granted:** wait for `CLAIM N`. Order: #404, #598, #601, #590, then #405. One at a time, because they change the same files.
 
-1. **Still true?** Blockers closed as completed. `git fetch origin`, read the issue live, `git log --oneline 6d14a50c..origin/epic/334 -- <Touches>`. Nothing but the merged tasks before this one: go to 3.
+1. **Still true?** Blockers closed as completed. `git fetch origin`, read the issue live, `git log --oneline f8227739..origin/epic/334 -- <Touches>`. Nothing but the merged tasks before this one: go to 3.
 2. Otherwise read what changed. Look first at `judge.mjs`, `post.mjs`, `gate-result.mjs`, `read-pr.mjs`, `requirements.mjs`, `gate-sweep.yml`.
 3. Claim, then in the worktree on `issue/N`:
    ```sh
@@ -21,4 +21,4 @@
 6. PR text: evidence per AC, the failing run, `Spec text for #408` (from `issue-408/spec-text-sweep.md` on `drafts/334`, with the corrections in `issue-408/spec-differences.md`), and `log-entry.md`. No closing words beside other issue numbers.
 7. Checkpoint, ready, checks green, chained merge command (`AGENTS.md`, "Commands").
 
-The tree of a step holds only when `epic/334` is 6d14a50c and then exactly these patches. #400, #401 or #408 in between change it: compare the diff and not the tree then.
+The tree of a step holds only when `epic/334` is f8227739 and then exactly these patches. #400, #401 or #408 in between change it: compare the diff and not the tree then.

@@ -15,15 +15,15 @@ Part A alone (`a1`, `a2`) is 93 lines in 3 files. The fallback goes on part A on
 **Touches**, A10 passed: the six files of the live issue, as they are. A10 failed: `.github/workflows/reusable-security.yml`, `scripts/groundwork/bootstrap-tree.test.mjs`, `docs/spec.md`; take the other three out, and AC8 with them, because the file it lists does not exist.
 
 ## Trees
-Base: `epic/334` 6d14a50c, the ten sweep patches, the two of #405: `ac3ac00b4017`.
+Base: `epic/334` 6d14a50c, the ten sweep patches, the two of #405: `03bf2bd604a1`.
 
 | After | Tree |
 |---|---|
-| `a1-tests` | `439916a38fc1` |
-| `a2-change` | `50b9eb4960a4` |
-| `b1-tests` | `374b4d10ea7b` |
-| `b2-change` | `b68f261be6da` |
-| `a2` + fallback | `2ae91c737b89` |
+| `a1-tests` | `dae442b619b2` |
+| `a2-change` | `3febc09acf87` |
+| `b1-tests` | `fae537389231` |
+| `b2-change` | `9acfd84f3dbd` |
+| `a2` + fallback | `d2f608e77710` |
 
 If anything merged differently, compare the diff and not the tree.
 
@@ -81,4 +81,4 @@ A10 failed: after `a2-change.diff` apply `fallback-if-a10-fails.diff` and commit
 The steps stand in `README.md`. In short: the grants of #401 before A10; for the lane, `GATE_MODE` = `active` as a repository variable and `release` in `GATE_SWEEP_LANES` of environment `main`, only after `main` has no merge queue and strict updates are on (#598, #389), and in groundwork not before #427 has merged; approve each release PR.
 
 ## Evidence on these trees
-On `c188014b5383` (a tree from before the merge of #396: the same code without its two documents): the touched tests, 1,035 of 1,035. The full suite ran after #409 on top of it, 3,344 of 3,344. With the fallback no tests have run since the rebuild. Kimi: pass, no findings. Before the rebuild: full suite 3,321 of 3,321 for A and B, 3,288 of 3,288 for A and the fallback; actionlint, shellcheck and zizmor without a finding.
+In the rebuild of 2026-12-27, evening: the touched tests, 1,036 of 1,036. The full suite ran after #409 on top of it, 3,345 of 3,345. The wait line of `release-sweep.yml` says "may block" now; the lane stays on `CLEAN` (`row-differences.md` says why). With the fallback no tests have run since the rebuild. Kimi: pass, no findings. Before the rebuild: full suite 3,321 of 3,321 for A and B, 3,288 of 3,288 for A and the fallback; actionlint, shellcheck and zizmor without a finding.

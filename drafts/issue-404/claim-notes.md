@@ -2,13 +2,13 @@
 
 # #404 at the claim
 
-Common steps: `../issue-594/claim-notes-common.md`. Waits for #594 and #401.
+Common steps: `../issue-594/claim-notes-common.md`. Waits for #401.
 
 **Touches** (as in the issue): `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `scripts/gate/post.mjs`, `scripts/gate/sweep.test.mjs`, `scripts/groundwork/check.test.mjs`, `.github/workflows/gate-sweep.yml`.
 
-**Size:** 400 changed lines in 6 files; none is free. **Tree** before: `1b32c1ebac77` (#594 as merged), after the tests: `ac64da094b08`, after the change: `6ba326a44931`.
+**Size:** 400 changed lines in 6 files; none is free. **Tree** before: `803c98ba1ac9` (`epic/334` at bb712135), after the tests: `ec122a8c847a`, after the change: `72e6ac2a611b`.
 
-**Merge state `unstable` (ADR-131):** the lane takes `clean` and `unstable`; the words of AC1 and AC5 are in `criteria-unstable.md`. GitHub gives `unstable` when a check that is not required is not green, a red required one gives `blocked`. The fresh judgement still refuses a red, missing or unfinished check of `checks.required`. Live reading: the throwaway PR of p-blocked into `epic/109` in the drill repository.
+**Merge state `unstable` (D-157):** the lane takes `clean` and `unstable`; the words of AC1 and AC5 are in `criteria-unstable.md`. GitHub gives `unstable` when a check that is not required is not green, a red required one gives `blocked`. The fresh judgement still refuses a red, missing or unfinished check of `checks.required`. The issue has them since 2026-12-27. Live reading: drill PR 135 into `epic/109` (`../shared/blocked-prs.md`).
 
 **Tests:** 77 of 77 in `lanes`, `sweep`, `post` and `check.test.mjs`. Kimi read the difference: pass, no findings. The claim runs the full suite.
 
