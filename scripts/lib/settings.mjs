@@ -44,6 +44,8 @@ const SETTINGS_KEYS = [
   'schemaVersion', 'repository', 'controlRepository', 'teamAccess', 'security', 'actions', 'variables', 'environments',
 ];
 const ARRAY_SECTIONS = ['teamAccess', 'variables', 'environments', 'labels', 'rulesets'];
+const KEEPER_ENVIRONMENT = 'main';
+const GATE_SWITCH = 'GATE_MODE';
 const ENVIRONMENT_STRING_LISTS = ['reviewers', 'secrets', 'variables'];
 const ENVIRONMENT_REPOS =['all', 'projects', 'control'];
 const ASSERT_WHEN_VALUES =['kitInstalled', 'deployReady'];
@@ -462,7 +464,13 @@ function sameMembers(live, desired, same) {
   return live.length === desired.length && desired.every((item) => live.some((candidate) => same(candidate, item)));
 }
 
-function compareEnvironment(name, spec, liveEnvironment, config) {
+/** Gate alone uses the keeper values, so they are due once it is switched on; an unreadable switch counts as on. */
+function absentValueResult(name, live) {
+  const read = name === KEEPER_ENVIRONMENT ? readableSection(live, 'variables') : null;
+  return read && !read.value.some((variable) => variable?.name === GATE_SWITCH) ? 'deferred' : 'missing';
+}
+
+function compareEnvironment({ name, spec, liveEnvironment, config, absent }) {
   const rows = [];
   const add = (key, desired, live, matches) => rows.push(row('environments', `${name}.${key}`, desired, live, matches ? 'match' : 'differ'));
   add('can_admins_bypass', spec.can_admins_bypass, liveEnvironment.can_admins_bypass, liveEnvironment.can_admins_bypass === spec.can_admins_bypass);
@@ -476,7 +484,7 @@ function compareEnvironment(name, spec, liveEnvironment, config) {
   for (const kind of ['secrets', 'variables']) {
     for (const entry of spec[kind] ?? []) {
       const present = (liveEnvironment[kind] ?? []).includes(entry);
-      rows.push(row('environments', `${name}.${kind}.${entry}`, entry, present ? entry : null, present ? 'match' : 'missing'));
+      rows.push(row('environments', `${name}.${kind}.${entry}`, entry, present ? entry : null, present ? 'match' : absent));
     }
   }
   return rows;
@@ -489,7 +497,7 @@ function compareEnvironments(settings, live, { repoKind: kind, config }) {
   return selected.flatMap(([name, spec]) => {
     const liveEnvironment = read.value.find((candidate) => candidate?.name === name);
     if (!liveEnvironment) return [row('environments', name, spec, null, 'missing')];
-    return compareEnvironment(name, spec, liveEnvironment, config);
+    return compareEnvironment({ name, spec, liveEnvironment, config, absent: absentValueResult(name, live) });
   });
 }
 
