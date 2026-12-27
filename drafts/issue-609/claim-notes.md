@@ -40,7 +40,7 @@ It is not in the patch yet.
 9. `epic/<issue>` can be created under the live Epic rules, and the owner can remove it.
 
 ## Settle before the claim
-**Unproven claim (2026-12-27, p-blocked):** "GitHub blocks a PR on an unfinished check of Gate beside a newer pass" rests on one head of the drill of #396 (PR 103, 30575729), and that head was blocked for another reason. It is unproven, not refuted. Source: GitHub, "Troubleshooting required status checks", section "Check runs created with GITHUB_TOKEN stay Expected" (https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks): a check posted with the workflow token hangs in the suite of some workflow run, and stops counting once that workflow has a newer run on the commit, although it reads green.
+**Unproven claim (D-156, `../shared/blocked-prs.md`):** "GitHub blocks a PR on an unfinished check of Gate beside a newer pass" rests on one head of the drill of #396 (PR 103, 30575729), and that head was blocked for another reason. It is unproven, not refuted. Source: GitHub, "Troubleshooting required status checks", section "Check runs created with GITHUB_TOKEN stay Expected" (https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks): a check posted with the workflow token hangs in the suite of some workflow run, and stops counting once that workflow has a newer run on the commit, although it reads green.
 
 The drill calls a PR that merged with a pass beside an unfinished check FAILED, "because no rule can have held it" (D-151). That conclusion must not stand on this claim: GitHub may allow such a merge under a rule that works. Decide it again, for #609 and #615, before #609 runs.
 

@@ -1,3 +1,5 @@
+> **#400 merged on 2026-12-27 at 19:54Z as bb712135 (PR #619). This is history: do not apply the draft.**
+
 # #400: at the claim
 
 Draft: `400-draft.diff` (base db512a58, 125 changed lines, 5 files; sha256 in `SHA256SUMS`). Apply with `git apply --index`, never `git am`. It also applies on 6d14a50c, the merged #399. `edit.mjs CHECKOUT` makes the same change and stops where an old text is not there exactly once: use it when the patch no longer applies.

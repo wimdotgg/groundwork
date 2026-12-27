@@ -1,3 +1,5 @@
+> 2026-12-27T20:01Z: the row is being built again on the merged #594 and the new #404 (D-157). The patches, trees and counts here are the older ones: do not apply them. State: `trees.md`, beside the task folders.
+
 # #609 and #615: the second and third part of the drill of On
 
 State 2026-12-26T21:42Z: both written, reviewed and tested, no claim. **Start with `handover.md`, then `claim-notes.md`.** #609 comes after #399, #409 and #605; #615 after #609.

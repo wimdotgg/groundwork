@@ -139,6 +139,7 @@ If the hourly run (minute 47) merges P1 before 3.3, the update is shown with P2 
 | 5.4 | S2 updates M1 with `W gh pr update-branch PR --repo $D`. Gate recomputes this clean merge, whoever made it, so the review of S3 still counts. After its Gate: sweep | M1, never armed, merged by the keeper. With M2 this is B12: both ways, no queue |
 | 5.5 | Read the lines of R0 to R3 in the same log | Section 2 |
 | 5.6 | A PR is armed while a rule blocks it, then the rule goes, then a sweep (D-151). **[GAP: only the owner can take a rule away. Decide at the claim which rule, and into which visit its clicks go]** | GitHub starts nothing by itself; the keeper merges it |
+| 5.7 | An approved, reviewed and current PR with a red check that neither `checks.required` nor the rules of `main` name; read `mergeStateStatus`; sweep (D-157). **[GAP: choose the check at the claim; the old `PR metadata` can serve while it still runs]** | `UNSTABLE`; the keeper merges it, and its line says that a check which does not decide is not green |
 
 **Undo:** the owner empties the variable. A merged PR is taken back by a revert PR, like any other.
 

@@ -107,5 +107,11 @@ Taken out for #400 (note "from #398"): D5, 4.1 and 4.2 order, 4.4, 4.5, 5, 6.3 o
 **Added 2026-12-27, from #396 (D-151, D-153)**
 - The sweep and the release lane merge an armed PR like any other. `spec-text-sweep.md` and `lane-drills.md` 3.1 say so now; row 5.6 there is new and has a gap for the owner's clicks.
 - An import: rename the live ruleset, import, read back, delete the renamed one. `sitting.md`, visit 1, has this one way. Fill `<MAIN>` and `<EPIC>` with the links of the rulesets that are live then.
-- A head on which Gate once left an unfinished check: only a new commit is proven to free it. After a sweep had closed that check, GitHub still called the PR blocked 2 minutes and 20 seconds later. Promise no more in a runbook or a comment.
+- A head that stays blocked although Gate passed: only a new commit is proven to free it; the cause is in `../shared/blocked-prs.md` (D-156), and that an unfinished check blocks is unproven. After a sweep had closed that check, GitHub still called the PR blocked 2 minutes and 20 seconds later. Promise no more in a runbook or a comment.
 - The queue added `Co-authored-by` lines to the squash of a landing although `--body ""` was given. A step that expects an empty text allows them.
+
+**Added 2026-12-27, from D-156, D-157 and the review of stage 4B** (all of it stands in the issue too)
+- Spec 7.2, one sentence, only when phase 2 (steps 8.17 and 8.18 of #401) is clean: "`Gate` is posted only by the release App, never with `GITHUB_TOKEN`: GitHub puts a check made with that token into the run of another workflow, and once that workflow runs again on the commit the check no longer counts, although it still reads green."
+- Row 5.7 in `lane-drills.md` is new: an `unstable` PR is merged.
+- `inbox.mjs` and `status.mjs`, tests first: agent steps of a plan do not belong under the owner waits; an Epic with an approved plan but without `accepted` must be shown while `PR metadata` still asks for the label.
+- `408.patch` had one conflict on f8227739, in the table of scripts in `docs/spec.md` 13. Since #400 (bb712135) it conflicts in `docs/spec.md`, `docs/workflow.md` and `docs/overhaul/log.md`.

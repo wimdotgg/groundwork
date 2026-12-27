@@ -2,7 +2,7 @@
 
 # #405 at the claim
 
-**No claim is granted.** Wait for `CLAIM 405`. It waits for #400 and #590; the order before it is #594, #404, #598, #601, #590.
+**No claim is granted.** Wait for `CLAIM 405`. It waits for #590; #400 has merged; the order before it is #404, #598, #601, #590.
 
 **Touches:** the 15 files the issue names, no more: `scripts/gate/{dependency-lane.mjs,lanes.mjs,lanes.test.mjs,judge.mjs,judge.test.mjs}`, `scripts/ci/pr-metadata.mjs`, `scripts/agent/review-queue.mjs` and its test, `scripts/human/inbox.mjs` and its test, `scripts/groundwork/check.test.mjs`, `.github/workflows/gate-sweep.yml`, `docs/spec.md`, `AGENTS.md`, `.claude/skills/groundwork-worker/SKILL.md`.
 

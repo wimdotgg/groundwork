@@ -1,3 +1,5 @@
+> 2026-12-27T20:01Z: newer than the text below: the setup PR (112) has merged as c678179d, and visit 2 comes next. State: `README.md`.
+
 > Saved 2026-12-27T19:05Z from the worktree of the thread, while #401 is claimed (PR #616): that copy is newer. Where the last paragraph says that part D comes next: visit 1 is done. `.artifacts/out/` is this folder. The briefs, `scratch/` and the tools exist only in that worktree. ADR-125 and ADR-126 are D-154, ADR-127 is D-155, ADR-128 stands under it.
 
 # Handover p401-1 (#401 with the probes of the former #420)

@@ -2,7 +2,7 @@
 
 # #404: the sweep merges approved green PRs
 
-State 2026-12-27, 21:30 SAST: `unstable` merges too (ADR-131), reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #594 and #401. The order of the five is #594, #404, #598, #601, #590.
+State 2026-12-27, 21:30 SAST: `unstable` merges too (D-157), reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #401. #594 has merged; the order of the rest is #404, #598, #601, #590.
 
 - **Applies on** the merged #594: tree `1b32c1ebac77`. After `404-tests.diff` the tree is `ac64da094b08`, after `404-change.diff` `6ba326a44931`. Use `git apply --index`, never `git am`.
 - 400 changed lines in 6 files, none is free. Touched tests 77 of 77. Kimi read what changed: pass, no findings. The claim runs the full suite.
