@@ -713,7 +713,7 @@ test('#564 AC1-AC2: a control apply writes the old checks until Gate has passed 
   assert.deepEqual(sent(without), await shippedBodies(OLD_CHECKS));
   assert.match(without.result.summary, /^- rulesets: 5 created; .*epic-branches, main.*wimdotgg\/groundwork.*Gate sweep: owner only.*apply-settings.*$/m);
 
-  const passed = { id: 1, name: 'Gate', app: { slug: CONFIG.apps.release }, output: { title: 'passed', summary: 'Gate' } };
+  const passed = { id: 1, name: 'Gate', status: 'completed', app: { slug: CONFIG.apps.release }, output: { title: 'passed', summary: 'Gate' } };
   const old = (await shippedBodies(OLD_CHECKS)).find((ruleset) => ruleset.name === 'main');
   const reads = {
     ...readRoutes(CONTROL, { liveRulesets: [{ id: 5, name: 'main', target: 'branch', enforcement: 'active' }], mainRules: old.rules }),

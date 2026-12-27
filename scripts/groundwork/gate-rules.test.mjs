@@ -20,7 +20,7 @@ const OLD_CHECKS = ['Check', 'PR metadata', 'pr-size'].map((context) => ({ conte
 
 const ok = (data) => ({ status: 200, data });
 const pull = (sha, ref = 'main') => ({ head: { sha }, base: { ref } });
-const checks = ({ title = 'passed', name = 'Gate', slug = KEEPER } = {}) => ok({ check_runs: [{ id: 1, name, app: { slug }, output: { title, summary: 'Gate' } }] });
+const checks = ({ title = 'passed', name = 'Gate', slug = KEEPER, state = { status: 'completed' } } = {}) => ok({ check_runs: [{ id: 1, name, ...state, app: { slug }, output: { title, summary: 'Gate' } }] });
 const requiring = (context, integrationId = KEEPER_ID, enforcement = 'active') => ({
   enforcement,
   rules: [{ type: 'required_status_checks', parameters: { required_status_checks: [{ context, integration_id: integrationId }] } }],
@@ -57,7 +57,8 @@ test('#564 AC1: without a pass only the required checks change, and the notice n
 
 test('#564 AC1: refused, waiting, shadow and foreign checks do not count', async () => {
   const refusedLater = ok({ check_runs: [{ ...checks({ title: 'refused' }).data.check_runs[0], id: 2 }, ...checks().data.check_runs] });
-  for (const answer of [checks({ title: 'refused' }), refusedLater, checks({ title: 'waiting for project checks' }), checks({ name: 'Gate (shadow)' }), checks({ slug: 'github-actions' })]) {
+  const blocked = ok({ check_runs: [{ ...checks().data.check_runs[0], id: 0, status: 'in_progress' }, ...checks().data.check_runs] });
+  for (const answer of [blocked, checks({ state: {} }), checks({ title: 'refused' }), refusedLater, checks({ title: 'waiting for project checks' }), checks({ name: 'Gate (shadow)' }), checks({ slug: 'github-actions' })]) {
     const { notice } = await decide({ [PULLS]: ok([pull('a1'), pull('b2')]), [checksKey('a1')]: answer, [checksKey('b2')]: answer });
     assert.match(String(notice), /keep the old checks.* \(2 read\)/, JSON.stringify(answer));
   }
