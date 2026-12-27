@@ -20,7 +20,7 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `issue-405` | dependency updates | rebuilt on the sweep drafts, reviewed; the part for #613 rests on the older one |
 | `issue-406` | release lane, first-push scan | rebuilt on the sweep drafts, reviewed |
 | `issue-408` | lane drills, closes stage 5 | first draft; one repair not read yet |
-| `issue-409` | contract of Look, install and On | reviewed; a rebuilt version follows |
+| `issue-409` | contract of Look, install and On | rebuilt on #405 and #406, reviewed |
 | `issue-416`, `issue-604`, `issue-605` | rules and command of On, first drill | reviewed |
 | `issue-609` | second and third part of the drill of On: #609 and #615 | reviewed |
 | `issue-419` | evidence of On, closes stage 6A | reviewed, with marked gaps |

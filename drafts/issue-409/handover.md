@@ -1,24 +1,32 @@
-# Handover p409-1 (#409, contract for Look, install, On, and the branch rule of older PRs)
+> Saved 2026-12-27T00:18Z from the worktree of the thread. On this branch the files of `.artifacts/r4/` lie here in `issue-409/` itself, `review/result.md` as `reviews.md`. The clones and `logs/` exist only in that worktree. Both points about the note on #409 are corrected there; the first is a little wider than it says below: a call or a dispatch by name reaches the file too, and so does a workflow that only a tag starts.
 
-No claim: nothing is written to GitHub. #409 stays behind #408. Second part: maximum 17:15Z on 2026-12-26.
+# Handover p409-1 (#409): rebuilt on #405 and #406, ready for #425, waits for the claim
 
-## State, 16:06Z: ready for the claim
-- `b2/`, branch `issue/409`: base = tag `base409` (epic 190eedc, #588, #393, #575, #600), then two commits: tests 8d979bd, change 9648667. 374 lines, 17 files. Patch: `part-409.patch`; it applies on the live epic 5dc2efb, where #588 and #393 are merged.
-- `judge.mjs` of #575 conflicted with the merged #572; both sides are kept in the base (`res.mjs`). 983 of 983 tests of Gate and PR metadata passed on the base.
-- Review (Kimi k3.1-pro): documents pass in round 3; second part fail, fail, pass in round 3, the five lines with the task names included.
-- Tests: full suite 3,203 of 3,203 on 72a6aa2; the final commit adds only those five text lines, `setup.test.mjs` 22 of 22 after them.
+No claim: nothing is written to GitHub. #409 waits for #408. Everything is in `.artifacts/r4/`; `r3/` and the older files are history.
 
-## Paths, under `.artifacts/` of the thread p409-1; here lie only the patch, findings, evidence, target notes and PR text
-- `note-408.md` corrected note for #408, for the overseer to post. `findings.md`, `evidence.md`, `target-notes.md`, `pr-draft.md` from the first part.
-- Drafts of the texts: `spec-145.md`, `setup-existing.md`, `adopt-new.md`; `node apply-b2.mjs base409` writes them into `b2/docs`.
-- `red-base/` is a worktree of `b2` for the red run; `scratch/` and `final/` belong to the first part.
+## State, 2026-12-27T00:05Z
+- Patches: `409-tests.diff`, `409-change.diff`. Base 5893f233 (epic db512a5, #399, five sweep drafts, #405, #406 with part B). Final tree `61e22e91a698ee6e1a61a900c6a89634bc1c7782`.
+- 400 lines, 17 files; none free. `claim-notes.md` names two lines that can be saved.
+- Suite: 3,336 of 3,336 (1,374 and 1,951 side by side, `edit-guard.test.mjs` 11 alone). With #425: 3,345 of 3,345.
+- Review: Kimi k3.1-pro pass, rounds 3, 4 and 5 (`review/result.md`). A change needs a new review and the overseer's word.
+
+## Start at the claim with
+`claim-notes.md`, then `pr-draft.md` with `log-entry.md`. For p416-1: `later-drafts.md` (no conflict, no red test).
+
+## What Look knows now
+- `gate-sweep.yml`: `choose`, `act` (with `permission-issues: write` of #405) and `drift` (#425), by exact lines. `plan` and `sweep` stay judged; they block nothing.
+- `release-sweep.yml` (#406): only as an exact copy of the kit's file. If A10 fails and the file does not exist, nothing changes.
+- Changed copies, and a real deploy beside them, stay blockers.
 
 ## Decisions
-- The branch name stays only for trusted authors; outsiders and unknown bots keep the refusal (#416 AC3).
-- Gate's check for issues with sub-issues ran only on `issue/N`; it now also covers these PRs.
-- Look and Gate (order of 15:27Z): in `look-files.mjs` a job is left out only when the project has `.github/groundwork/config.json` and each line is a known line of Gate; the report then has one check-by-hand line for `scripts/gate/`.
-- Look: only the advice and the decision words changed, `WHAT` and the blocker flag not (#416 matches on them).
+- An exact copy of `release-sweep.yml` under another name counts as ours (note of Kimi, round 4). A name that says deploy still blocks.
+- A project with an older copy gets the blocker when a push reaches it: `kit-update` first.
+- `docs/adopt.md` line 74 stays for #615.
 
-## At the claim (after #408)
-1. `git apply --index --3way part-409.patch` on the live epic, once #575 and #600 are merged. Two commits, tests first.
-2. AC1 with the closed #342; AC2 again; `plan-lint`. #409 needs new Touches and criteria for the second part (17 files).
+## For others
+- #399: "Gate in a project" step 4 (`docs/setup.md`) takes any green shadow run as proof of the key.
+- #615: its guide has to say that `GATE_SWEEP_LANES` stays unset until the drill says `passed`.
+- The note on #409 is wrong in two points: the defect blocks On only where a push starts a workflow with a dispatch that names no file, and #425 has nothing to add to the list.
+
+## Clones in r4
+`work` (final), `d1` to `d5` (states), `s2`, `later`, `later3`, `stateA*`, `old-*`, `try`, `step*`. All can go once the patches are saved.

@@ -2,7 +2,7 @@
 
 State 2026-12-26T23:48Z: rebuilt, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #401, #404 and #405.
 
-- **Applies on** `epic/334` db512a5 with `issue-399/399-rebuilt.diff`, the five sweep drafts and #405 on it: tree `cdb18f15`. After `425-tests.diff` the tree is `78378e52`, after `425-change.diff` `b819c1f0`. Applied again when saved here, with the same trees. It was not tried on top of #406. Use `git apply --index`, never `git am`.
+- **Applies on** `epic/334` db512a5 with `issue-399/399-rebuilt.diff`, the five sweep drafts and #405 on it: tree `cdb18f15`. After `425-tests.diff` the tree is `78378e52`, after `425-change.diff` `b819c1f0`. Applied again when saved here, with the same trees. It also applies on #406, and before or after #409: `issue-609/base.md` has those trees. With #406 and #409 under it the full suite passed, 3,345 of 3,345. Use `git apply --index`, never `git am`.
 - 400 changed lines in 9 files, none free. Full suite on `b819c1f0`: 3,304 of 3,304. Kimi, round 1: pass, no findings.
 - The Touches of the issue change at the claim; `claim-notes.md` has the list.
 - These patches replace `8a-425-tests.diff` and `8b-425-change.diff`, which are in commit 59ba574 of this branch.

@@ -3,12 +3,12 @@
 State 2026-12-26T21:42Z: both written, reviewed and tested, no claim. **Start with `handover.md`, then `claim-notes.md`.** #609 comes after #399, #409 and #605; #615 after #609.
 
 - **At the claim of #615** add the sentence of its AC4 (`claim-notes.md`, "Read again after the merges"): no lane of the sweep before the drill has said "passed" (D-148). `answer-615.md` has the reasons.
-- `patches/3-409.diff` is also the patch for the claim of #409: its conflicts in `docs/setup.md` with PR #614 and with #399 are solved. It needs `1-399.diff` before it.
+- **The base is a new one** since 2026-12-27: `base.md`. Both drafts apply on it unchanged. `patches/3-409.diff` is replaced by the two patches in `../issue-409/`.
 
 | File | For |
 |---|---|
 | `base.md` | order of the patches, with the tree after each |
-| `patches/` | the six patches that merge before, on `epic/334` db512a5 |
+| `patches/` | patches of the older base; #416, #604 and #605 are still in use. `README.md` there says which are replaced |
 | `drafts/` | 1 and 2: #609; 3 and 4: #615 |
 | `claim-notes.md`, `contract.md` | what to read again, what the live drill has to show, known limits, the contract |
 | `answer-615.md` | when the sweep can spoil the drill, read from the rebuilt sweep drafts |

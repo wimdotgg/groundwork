@@ -17,7 +17,7 @@
 |---|---|---|
 | #399 | `scripts/kit-update.mjs` and the shipped file list | the drill does not ship; `gw.mjs` does, so it may not import a drill file statically |
 | #399 | `scripts/gate/sweep.mjs`, `observe.mjs` | the text `WHAT: Commit <sha> has no Gate result` and the 30 minutes, which step 5 reads |
-| #409 | spec 14.5, `docs/adopt.md`, `docs/setup.md` | the order of On and the words for the drill; its patch now conflicts with #399 in `docs/setup.md`, both sections stay |
+| #409 | spec 14.5, `docs/adopt.md`, `docs/setup.md` | the order of On and the words for the drill; its rebuilt draft in `../issue-409/` has the conflict with #399 in `docs/setup.md` solved |
 | #598, #594, #404 | `lanes.mjs`: is it still true that no lane takes a PR before Gate has passed on it? | THE ONE THAT CAN BREAK THE DRILL: a sweep that merges the add PR, or updates its branch, before step 5 is proven takes the proof away. Answered from the drafts in `answer-615.md`; the rule is D-148, below |
 | #605 | exports and `readRecord` of `drill.mjs`, `live-rules.mjs` | part A changes both ends |
 | any | `readGateResult`, `landingSquashMessage`, `TITLES`, `assertVoice` | used as they are |

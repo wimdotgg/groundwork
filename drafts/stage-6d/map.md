@@ -56,5 +56,5 @@ After #436 nothing calls these; only tests do. `node tools/dead-exports.mjs BEFO
 
 ## Found in the drafts
 
-- **#409 breaks on #594.** `GATE_LINE` in `look-files.mjs` lists the lines of Gate's own workflows. `gate-sweep.yml` gets new ones with #594, #404, #598, #425 and #405. So the test "#409: Gate's own jobs are no deploy" fails with the drafts, and Look would call our sweep a deploy, a blocker for On in every project. #409 merges after most of them: extend the list at its claim, and again in #425 if that merges later.
+- **#409 breaks on #594.** `GATE_LINE` in `look-files.mjs` lists the lines of Gate's own workflows. `gate-sweep.yml` gets new ones with #594, #404, #598, #425 and #405. So the test "#409: Gate's own jobs are no deploy" fails with the drafts, and Look would call our sweep a deploy, a blocker for On where a workflow that a push can start reaches it. Repaired in the rebuilt draft of #409 (`issue-409/`, 2026-12-27): it knows the lines of all five, and #425 has nothing to add.
 - **#399, #405:** `review-queue.mjs` loads Gate late since #399, and #405 adds plain imports of Gate. Whoever merges second makes them late too.

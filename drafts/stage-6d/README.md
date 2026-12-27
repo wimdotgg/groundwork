@@ -15,7 +15,7 @@ A scratch run of #397, #434, #436, #437 and #440, and the list of texts for #438
 
 - Order #397, #434, #436, #437, #438, #440. No cut: #397 is one PR with both exceptions, #438 one with a size exception.
 - `tests-gone.md` says "#397 decides" about the fixtures of `pr-metadata`: decided, #397 puts the full list into each failing case.
-- #409 extends `GATE_LINE`, so that its red test in `sizes.md` goes.
+- #409 extends `GATE_LINE`, so that its red test in `sizes.md` goes. Done in its rebuilt draft (`issue-409/`).
 - Not read by a reviewer after their last change: the tests in `tools/440-tests.mjs` and the check for #416 in `tools/437-b.mjs`. They are read at the claims of #440 and #437.
 
 ## Run it again

@@ -1,3 +1,4 @@
+> 2026-12-27T00:18Z: the base is a new one. The patches of #416, #604 and #605 apply unchanged after the rebuilt #409; order and trees are in `../issue-609/base.md`. `0-base.diff` is history.
 > Saved 2026-12-26T18:05Z from the worktree of the thread. On this branch: `drafts/0-base.diff` and `drafts/1-416.diff` lie here in `issue-416/`, `drafts/2-604.diff` in `issue-604/`, `drafts/3-605.diff` in `issue-605/`. `pr-notes.md`, `contract.md`, `contract-R2.md` `look-gate-fixture/`, `drill-with-step3/` and `review/imports.txt` lie here too. Every other path (`drafts/commits/`, `work-f`, the rest of `review/`) exists only in that worktree.
 
 # Handover p416-1 (#416, On): FINISHED 2026-12-26T17:25Z

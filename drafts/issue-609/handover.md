@@ -1,4 +1,4 @@
-> Saved 2026-12-26T21:42Z from the worktree of the thread. On this branch the files lie in `issue-609/`. The texts stand on GitHub since 2026-12-26; #609, #416 and #605 got a few more corrections there than `texts/` shows, and the issues win.
+> Saved 2026-12-26T21:42Z from the worktree of the thread. On this branch the files lie in `issue-609/`. The texts stand on GitHub since 2026-12-26; #609, #416 and #605 got a few more corrections there than `texts/` shows, and the issues win. 2026-12-27T00:18Z: the "six patches on db512a5" below are the older base; `base.md` now begins with the new one.
 
 # Handover p416-1: #609 and its second half, FINISHED 2026-12-26, about 21:30Z
 

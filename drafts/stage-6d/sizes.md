@@ -48,6 +48,6 @@ Node 24, every `scripts/**/*.test.mjs`, two halves side by side, no test skipped
 | #437 part B | 76, 2,674, 1 | needs #416 |
 | #440 | 76, 2,644, 1 | needs #437 part B |
 
-**The one red test is the same everywhere, also before the first step:** "#409: Gate's own jobs are no deploy". The drafts of #409 and #594 do not fit together (`map.md`, "Found in the drafts"). Nothing here causes it, and it is gone on db512a5 alone.
+**The one red test is the same everywhere, also before the first step:** "#409: Gate's own jobs are no deploy". The older draft of #409 and that of #594 do not fit together (`map.md`, "Found in the drafts"); the rebuilt #409 does. Nothing here causes it, and it is gone on db512a5 alone.
 
 Red in between, now repaired in the scripts: #434 without the word in `look-files.test.mjs` (1 test), #440 without `look-lists.test.mjs` and two lines in `lib/settings.test.mjs` (4 tests).
