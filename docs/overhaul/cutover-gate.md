@@ -127,7 +127,7 @@ A session then forced both outcomes on [#135](https://github.com/wimdotgg/ground
 | New commit, the check now sits in a run of `protected-labels`: [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52157132105) | Free |
 | The same title edit again: [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52157542678) | Free |
 
-GitHub's page does not say "for the same event"; that is observed, in the second step and on [#115](https://github.com/wimdotgg/groundwork-drill/pull/115). A later pass or a rerun went into the same old suite, so only a new commit freed the head.
+GitHub's page does not say "for the same event"; that is observed, in the second step and on [#115](https://github.com/wimdotgg/groundwork-drill/pull/115). A new commit freed the PR. No other way out was found: a rerun of Gate, a title edit, closing and reopening, arming and 14 minutes of waiting did not free one.
 
 This corrects two readings above. That an unfinished check of Gate blocks a PR beside a newer pass (AC15) rests on head 30575729 alone, which this cause blocked anyway: it is unproven, not refuted, and the repair stays because it does no harm. The keeper posts with its own App token, which GitHub recommends for this case. That a pass of the keeper still counts after an edit or a reopen is not proven yet: [#401](https://github.com/wimdotgg/groundwork/issues/401), then #389.
 
