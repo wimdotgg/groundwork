@@ -156,7 +156,7 @@ function renderCheck(report, { runUrl }) {
   return { ...state, details_url: runUrl, output };
 }
 
-// GitHub blocks a PR on an unfinished check even beside a newer pass. Only the names of this result: a pass for main must not become one for an Epic.
+// GitHub may block a PR on an unfinished check, even beside a newer pass (unproven). Only the names of this result: a pass for main must not become one for an Epic.
 async function closeWaiting(github, { mode, headSha, names }, check) {
   if (mode === 'shadow' || isUnfinished(check)) return;
   const own = await readOwnChecks(github, { headSha, names, isCheckRun: ({ id, status }) => isNumber(id) && isText(status) });
@@ -165,7 +165,7 @@ async function closeWaiting(github, { mode, headSha, names }, check) {
 
 const waitingUnclosed = ({ rerun }, { runUrl }, error) => createFailure({ kind: 'waiting-unclosed',
   what: `Gate could not close its older waiting checks on this commit: ${quote(error.message)}`,
-  why: 'GitHub blocks a PR on an unfinished check, even beside a newer pass, so Gate posts no pass until they are closed.',
+  why: 'GitHub may block a PR on an unfinished check, even beside a newer pass, so Gate posts no pass until they are closed.',
   next: `Run \`${rerun}\`. For an open PR the hourly sweep tries again too. If it fails again, ask the owner to check that the keeper App has the permission Checks: write.`, item: runUrl });
 
 async function postChecks({ client, repo }, { headSha, names }, check) {

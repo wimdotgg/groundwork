@@ -70,7 +70,7 @@ const readPosted = (context, { head, base }) => readGateResult(context, { headSh
 async function gateProblem(context, live) {
   const posted = await readPosted(context, live);
   if (posted?.title !== TITLES.pass) return `its \`Gate\` is ${posted ? quote(posted.title) : 'missing'}`;
-  if (posted.hasUnfinished) return 'its `Gate` passed, but an older check of it is unfinished, which blocks the PR until the sweep closes it';
+  if (posted.hasUnfinished) return 'its `Gate` passed, but an older check of it is unfinished, which may block the PR until the sweep closes it';
   const path = pathOf(context, 'commits/{sha}/check-runs', { sha: live.head.sha });
   const runs = await context.client.paginate(path, { query: { check_name: 'Gate' }, itemsKey: 'check_runs' });
   const isRequired = runs.some((run) => run?.app?.id === context.gateApp && run.app.slug === context.config.apps.release);
