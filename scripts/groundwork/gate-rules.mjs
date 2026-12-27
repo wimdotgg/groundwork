@@ -49,7 +49,7 @@ async function countUnpassed({ client, repoRef, config }) {
   const { data: pulls } = await client.request('GET', apiPath('/repos/{owner}/{repo}/pulls', repoRef), { query: RECENT_PULLS });
   for (const { head, base } of pulls) {
     const result = await readGateResult({ client, repo: repoRef, config }, { headSha: head.sha, baseRef: base.ref, modes: [ACTIVE] });
-    if (result?.title === TITLES.pass) return null;
+    if (result?.title === TITLES.pass && !result.hasUnfinished) return null;
   }
   return pulls.length;
 }

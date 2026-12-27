@@ -483,7 +483,7 @@ test('#564 AC4: check wants what a plain apply would write, and says when the ol
   const gate = main(['Gate'], 9911);
   const old = main(['Check', 'PR metadata', 'pr-size'], GITHUB_ACTIONS_APP_ID);
   const pulls = `GET ${R}/pulls?direction=desc&per_page=30&sort=updated&state=all`;
-  const pass = { id: 1, name: 'Gate', app: { slug: CONFIG.apps.release }, output: { title: 'passed', summary: 'Gate' } };
+  const pass = { id: 1, name: 'Gate', status: 'completed', app: { slug: CONFIG.apps.release }, output: { title: 'passed', summary: 'Gate' } };
   const passed = { [pulls]: ok([{ head: { sha: 'a1' }, base: { ref: 'main' } }]), [`GET ${R}/commits/a1/check-runs?filter=all&per_page=100`]: ok({ check_runs: [pass] }) };
   const [waiting, wentBack, none] = [/Gate sweep: owner only/, /Gate works here.*old checks are in force/, /^(?![^]*Required checks:)/];
   const cases = [
