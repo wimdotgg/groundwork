@@ -347,6 +347,54 @@ test('#366 run delivers the epic ruleset and preserves project-owned settings fi
   });
 });
 
+const MAIN_RULESET = '.github/groundwork/rulesets/main.json';
+const EPIC_RULESET = '.github/groundwork/rulesets/epic-branches.json';
+const rulesetRequiring = (...names) => `${JSON.stringify({
+  rules: [{ type: 'deletion' }, { type: 'required_status_checks', parameters: { required_status_checks: names.map((context) => ({ context })) } }],
+})}\n`;
+const OLD_CHECKS_RULESET = rulesetRequiring('Check', 'PR metadata', 'pr-size');
+const GATE_EPIC_RULESET = rulesetRequiring('Gate (epic)');
+
+for (const [state, projectRulesets] of Object.entries({
+  'has no main ruleset file': {},
+  'has an unreadable main ruleset': { [MAIN_RULESET]: '{ "rules": [' },
+  'has a main ruleset of another shape': { [MAIN_RULESET]: '{ "rules": {} }' },
+  'requires the old checks and has an epic ruleset': { [MAIN_RULESET]: OLD_CHECKS_RULESET, [EPIC_RULESET]: OLD_CHECKS_RULESET },
+})) {
+  test(`#578 AC1 run holds back an epic ruleset that requires Gate when the project ${state}`, async () => {
+    await withProject({ ...PROJECT_FILES, ...projectRulesets }, {}, async (project) => {
+      const result = await execute(project, releasesClient(OLD_TREE, { ...NEW_TREE, [EPIC_RULESET]: GATE_EPIC_RULESET }));
+      assert.deepEqual(result.skipped, [EPIC_RULESET, 'CLAUDE.md']);
+      assert.ok(!result.changed.includes(EPIC_RULESET));
+      const notice = result.notices.find((line) => line.startsWith(`${EPIC_RULESET}: `));
+      assert.match(notice, /rulesets\/main\.json does not require Gate.*When Gate has passed a pull request here.*newer release/);
+      const kept = await readProject(project, EPIC_RULESET).catch((error) => error.code);
+      assert.equal(kept, projectRulesets[EPIC_RULESET] ?? 'ENOENT');
+    });
+  });
+}
+
+test('#578 AC1 a project that keeps its own epic ruleset is not told that a later update writes it', async () => {
+  await withProject({ ...PROJECT_FILES, [EPIC_RULESET]: 'own rules\n' }, {}, async (project) => {
+    const newTree = { ...NEW_TREE, [EPIC_RULESET]: GATE_EPIC_RULESET };
+    const result = await execute(project, releasesClient(OLD_TREE, newTree, keptList([EPIC_RULESET])));
+    assert.deepEqual([result.kept, result.notices], [[EPIC_RULESET], []]);
+  });
+});
+
+for (const [state, { mainRuleset, incoming }] of Object.entries({
+  'the project requires Gate on main': { mainRuleset: rulesetRequiring('Gate'), incoming: GATE_EPIC_RULESET },
+  'the incoming file does not require Gate': { mainRuleset: OLD_CHECKS_RULESET, incoming: rulesetRequiring('Check') },
+})) {
+  test(`#578 AC1 run writes the epic ruleset when ${state}`, async () => {
+    await withProject({ ...PROJECT_FILES, [MAIN_RULESET]: mainRuleset }, {}, async (project) => {
+      const result = await execute(project, releasesClient(OLD_TREE, { ...NEW_TREE, [EPIC_RULESET]: incoming }));
+      assert.deepEqual([result.skipped, result.notices], [['CLAUDE.md'], []]);
+      assert.equal(await readProject(project, EPIC_RULESET), incoming);
+    });
+  });
+}
+
 test('#290 AC1 run writes the worker skill and no path under the control-only groundwork-setup skill', async () => {
   const skills = {
     '.claude/skills/groundwork-setup/SKILL.md': 'setup\n',
@@ -878,6 +926,9 @@ const NOTICE_OUTPUTS = [
     assert.match(output, /\n  \.claude\/skills\/groundwork-setup\/SKILL\.md: could not delete/);
     assert.match(output, /\n  skipped scripts\/gw\.mjs: the project keeps its own; /);
     assert.match(output, /\n  skipped CLAUDE\.md: the project changed it; /);
+    assert.match(output, /3 skipped\n/);
+    assert.match(output, /\n  \.github\/groundwork\/rulesets\/epic-branches\.json: not written/);
+    assert.doesNotMatch(output, /skipped \.github\/groundwork\/rulesets/);
   }],
   [['--json'], (output) => {
     const { notices, changed } = JSON.parse(output);
@@ -889,7 +940,8 @@ const NOTICE_OUTPUTS = [
 for (const [flags, check] of NOTICE_OUTPUTS) {
   test('main reports a kit file it could not delete as a notice, flags: ' + flags.length, async (t) => {
     const oldTree = { ...OLD_TREE, [SETUP + '/SKILL.md']: 'setup\n' };
-    const routes = { ...tagRoutes(OLD_TAG, oldTree), ...tagRoutes(NEW_TAG, NEW_TREE), ...keptList(['scripts/gw.mjs']) };
+    const newTree = { ...NEW_TREE, [EPIC_RULESET]: GATE_EPIC_RULESET };
+    const routes = { ...tagRoutes(OLD_TAG, oldTree), ...tagRoutes(NEW_TAG, newTree), ...keptList(['scripts/gw.mjs']) };
     // main builds its own client, so the releases are served through fetch.
     t.mock.method(globalThis, 'fetch', async (url) => {
       const { pathname, search } = new URL(url);
