@@ -263,8 +263,8 @@ Items 4 to 7 come after setup. Give them to the owner at `release-merge`.
 
 - Before the first run, item 1 of "Order from here" must be on `origin/main`.
 - `git fetch origin`, then take `git rev-parse origin/main` and check it is 40 hex characters. Run `node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs apply-settings --repo groundwork --ref <sha>`; the owner approves the run.
-- The first run ends red on two `check` rows, `main.secrets.KEEPER_APP_KEY` and `main.variables.KEEPER_APP_CLIENT_ID`: item 4 sets them. Any other red row: stop and fix it.
-- Then `node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs probe --repo groundwork`. It must report `main` protected; if not, stop: the rulesets did not apply. With `main` protected and no other red row, mark the step `done`.
+- `check` lists `main.secrets.KEEPER_APP_KEY` and `main.variables.KEEPER_APP_CLIENT_ID` as `deferred`: item 4 sets them. Any red row: stop and fix it.
+- Then `node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs probe --repo groundwork`. It must report `main` protected; if not, stop: the rulesets did not apply. With `main` protected and no red row, mark the step `done`.
 
 ### `release-dispatch` (app)
 

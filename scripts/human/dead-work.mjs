@@ -1,8 +1,11 @@
-import { evaluateApprovals } from '../gate/approvals.mjs';
+import { requireGateFolder } from '../lib/gate-folder.mjs';
 import { leaseState, parseClaimCommit, parseFooter } from '../lib/issue-model.mjs';
 import { hasMarker, hasMarkerLine } from '../lib/markdown.mjs';
 import { isTrustedAuthor, normalizeLabel, sameLogin } from '../lib/trust.mjs';
 import { checksOf, hoursSince, judge, lastPush, loginOf, newestOf, rulesReader } from './work-facts.mjs';
+
+requireGateFolder();
+const { evaluateApprovals } = await import('../gate/approvals.mjs');
 
 /** @typedef {{ number: number, title: string, html_url: string, user: { login: string } }} Subject */
 /**

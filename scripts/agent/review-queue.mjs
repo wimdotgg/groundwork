@@ -3,12 +3,15 @@ import { GitHubError, apiPath, createClient, currentRepo, repoFromEnv } from '..
 import { loadConfig, repoRoot } from '../lib/config.mjs';
 import { footerRefusal } from '../lib/issue-model.mjs';
 import { normalizeLabel, resolveActor, sameLogin } from '../lib/trust.mjs';
-import { findCleanUpdates as findGateCleanUpdates } from '../gate/clean-update.mjs';
-import { isSha } from '../gate/facts.mjs';
-import { footerState, newestBaseChange } from '../gate/read-pr.mjs';
-import { evaluateReview } from '../gate/review.mjs';
+import { requireGateFolder } from '../lib/gate-folder.mjs';
 import { dependabotCommitsAreTrusted, dependabotUpdateType, loadCommitFacts } from '../ci/pr-metadata.mjs';
 import './token.mjs'; // exits on an unsupported Node before the script runs
+
+requireGateFolder();
+const { findCleanUpdates: findGateCleanUpdates } = await import('../gate/clean-update.mjs');
+const { isSha } = await import('../gate/facts.mjs');
+const { footerState, newestBaseChange } = await import('../gate/read-pr.mjs');
+const { evaluateReview } = await import('../gate/review.mjs');
 
 /** @typedef {{ number: number, title: string, session: string|null, reason?: string, head?: string, checks?: 'green'|'not green' }} ReviewEntry   session: the PR footer's, null when none is readable; head and checks: Dependabot PRs only */
 /** @typedef {{ number: number, title: string, reason?: string }} DependabotEntry */
