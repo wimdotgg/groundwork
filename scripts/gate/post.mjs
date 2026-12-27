@@ -90,7 +90,7 @@ function refuse(verdict, event, { kind, what, why }) {
 const isLivePull = (data, number) => data?.number === number && PULL_STATES.includes(data.state) && isSha(data.head?.sha)
   && isString(data.base?.ref) && typeof data.draft === 'boolean' && isString(data.title) && (data.body === null || isString(data.body));
 
-async function readPull({ client, repo }, number) {
+export async function readPull({ client, repo }, number) {
   const { data } = await client.request('GET', apiPath('/repos/{owner}/{repo}/pulls/{number}', { ...repo, number }));
   if (!isLivePull(data, number)) throw new Error('the answer is not this PR in full');
   return data;
@@ -204,7 +204,7 @@ const isForTrigger = (verdict, { headSha, event }) => verdict?.headSha === headS
   || (event === MERGE_GROUP ? verdict.result === 'fail' || verdict.pull.baseRef === 'main' : verdict.pull.headSha === headSha));
 
 // Refusals and errors can carry GitHub text, so workflow commands are off while they print.
-function inert(lines) {
+export function inert(lines) {
   const token = randomUUID();
   return `::stop-commands::${token}\n${lines.join('\n\n')}\n::${token}::\n`;
 }
