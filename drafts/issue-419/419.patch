@@ -12,7 +12,7 @@ index 819e773..29bc2b3 100644
  - A picked-up issue without an Epic ancestor is standalone, its parent link unchanged. Required headings wrap its original text, never replace it.
  - Every colliding path and existing PR gets its own additive decision: keep, merge or add-beside. Existing CI and project files stay. Never bulk-delete or rename labels, rulesets or workflows. Link an open PR that Look lists on its existing branch, to trusted issues only.
 diff --git a/docs/adopt.md b/docs/adopt.md
-index 22d7fe9..5dfe68f 100644
+index cf1cfbf..c68e021 100644
 --- a/docs/adopt.md
 +++ b/docs/adopt.md
 @@ -1,8 +1,10 @@
@@ -60,7 +60,7 @@ index 22d7fe9..5dfe68f 100644
  - **Agent:** once Gate has passed one pull request, runs `node scripts/gw.mjs on <account>/<repo>`. It writes the rulesets as files, named `groundwork-main` and so on, and lists the labels of ours that are missing; `--create-labels` adds them.
 -- **Owner:** imports the files under Settings, Rules, Rulesets. Your own rulesets stay.
 +- **Owner:** imports the files under Settings, Rules, Rulesets, and reads each bypass list before **Create**: only `groundwork-release-tag-creation` has an entry, the release App. Your own rulesets stay.
- - **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`, with each `--name` that `gw on` got. It takes several runs, as described below the table. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
+ - **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`, with each `--name` that `gw on` got. It takes several runs. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
 -- **Owner:** if the drill fails, Settings, Rules, Rulesets: set each ruleset that its way back names to **Disabled**, and no other. The repository is not On; repair, then run Look again.
 +- **Owner:** if the drill fails, Settings, Rules, Rulesets: set each ruleset that its way back names to **Disabled**, and no other. The repository is not On, and your own rulesets go on protecting it. The agent repairs the cause and runs Look and `gw on` again; you set the rulesets back to **Active** when it asks for that, and the drill starts over.
  - **Agent:** only after the drill has printed `passed`, handles each pull request that is older than the adoption (`adoptedAt` in `adoption.json`), one at a time. Gate may judge them earlier, but nobody takes them on before that:
@@ -69,7 +69,7 @@ index 22d7fe9..5dfe68f 100644
 @@ -94,7 +98,7 @@ This is what #416 (checks and rules), #604 (`gw on`), #605, #609 and #615 (`gw d
  Every run prints which of the six steps are proven and what comes next. Rerun it until its last line says `passed`; until then it exits 1. The owner leaves `GATE_SWEEP_LANES` unset until then, because a lane may merge or update the pull requests of the drill before their proof is made. After `passed` they switch the lanes on, one at a time.
  
- 1. The first run makes two drill issues, and a rerun a minute later tries to merge a forged Gate. The drill closes that pull request itself.
+ 1. The first run makes two drill issues, and a rerun a minute later tries to merge a commit whose Gate is a forged commit status. The drill closes that pull request itself.
 -2. A worker claims the first issue in a clone of the project. The last commit of its pull request has `[skip actions]` in the message. Mark it ready and rerun the drill, which tries to merge it without a Gate result. Leave it alone until the hourly sweep has answered, then rerun.
 +2. A worker claims the first issue in a clone of the project. The last commit of its pull request has `[skip actions]` in the message. Mark it ready and rerun the drill, which tries to merge it without a Gate result. Leave it alone for 30 minutes, then start the sweep with `node scripts/agent/token.mjs exec -- gh workflow run gate-sweep.yml`, because the scheduled one can take hours. When it has finished, rerun the drill.
  3. Once step 5 is proven, the worker pushes an ordinary empty commit. The review comes from a second top-level session on the same machine with its own session ID, started with `Review the open groundwork PRs`. Merge with the command that the drill prints.

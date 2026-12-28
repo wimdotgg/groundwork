@@ -1,6 +1,6 @@
 # Rehearsal of #419 without GitHub, 2026-12-28
 
-`node tools/rehearse.mjs <checkout of groundwork> <output folder>`, about 30 seconds. The checkout is at the end of the row (tree `4a2384111400`) with a local tag `v0.0.419`. Every answer of GitHub comes from local git trees and fixed rows; nothing is sent. Look, the install, `claim`, `gw on` and the drill are the real code. All 32 checks pass:
+`node tools/rehearse.mjs <checkout of groundwork> <output folder>`, about 30 seconds. The checkout is at the end of the row with `419.patch` (tree `4dace98be39b`, run again on 2026-12-28 after D-170) with a local tag `v0.0.419`. Every answer of GitHub comes from local git trees and fixed rows; nothing is sent. Look, the install, `claim`, `gw on` and the drill are the real code. All 32 checks pass:
 
 ```text
 ok   the project is green before groundwork: 2 tests
@@ -39,7 +39,7 @@ ok   a failed step names groundwork-main for Disabled and leaves project-main on
 
 ## What it cannot show
 - `--write`, the push and the pull request; the imports; Gate; every live answer of GitHub on a personal account.
-- **The drill:** GitHub is the stand-in of its own tests, where the project is called `acme/shop`. The stand-in was given the rules that `main` has here (`Gate` and `test`) and GitHub's answer "2 of 2 required status checks are expected". That GitHub gives this answer is what the sitting has to show. The wording for a check in progress ("1 expected and 1 pending") is invented.
+- **The drill:** GitHub is the stand-in of its own tests, where the project is called `acme/shop`. The stand-in was given the rules that `main` has here (`Gate` and `test`) and GitHub's answer "2 of 2 required status checks are expected". That GitHub gives this answer is what the sitting has to show. The wording for a check in progress ("1 expected and 1 pending") is invented; since D-170 no check of the project runs beside either refused merge there.
 - What the agent App can read: parents and workflows answer as they did in the live Look of 2026-12-27, with other fields a personal repository may differ.
 - `next` and the plan of the Epic: only the project's side, `test` for `epic/*`, was run.
 - After the install only the format test of the project ran on the red commit. Its whole test command would also start 67 test files of groundwork, which takes minutes.

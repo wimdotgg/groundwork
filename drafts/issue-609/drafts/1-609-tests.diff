@@ -1,9 +1,9 @@
 diff --git a/scripts/groundwork/drill-merges.test.mjs b/scripts/groundwork/drill-merges.test.mjs
 new file mode 100644
-index 0000000..d4111e3
+index 0000000..803c864
 --- /dev/null
 +++ b/scripts/groundwork/drill-merges.test.mjs
-@@ -0,0 +1,176 @@
+@@ -0,0 +1,175 @@
 +import assert from 'node:assert/strict';
 +import { test } from 'node:test';
 +import { fileURLToPath } from 'node:url';
@@ -58,7 +58,8 @@ index 0000000..d4111e3
 +  const fetchImpl = async (url, { method, body }) => {
 +    const [route, json] = [decodeURIComponent(new URL(url).pathname).replace(/^\/(repos\/acme\/shop\/)?/, ''), body && JSON.parse(body)];
 +    const key = `${method} ${route}`;
-+    if (method !== 'GET' && route !== 'graphql') world.writes.push(`${key} ${json?.ref ?? json?.title ?? json?.body?.split('\n')[0] ?? ''}`.trim());
++    const isWrite = method !== 'GET' && route !== 'graphql';
++    if (isWrite) world.writes.push(`${key} ${json?.ref ?? json?.title ?? json?.message ?? json?.sha ?? json?.body?.split('\n')[0] ?? ''}`.trim());
 +    const listed = { ...FIXED, 'GET issues': world.issues, 'GET issues/5/comments': world.comments, 'GET pulls': world.pulls }[key];
 +    const [pattern, handle] = routes.find(([candidate]) => candidate.test(key)) ?? [/^/, () => [200, listed ?? assert.fail(`no route for ${key}`)]];
 +    const [status, data] = world.answers[key] ?? handle(pattern.exec(key), json);
@@ -91,23 +92,21 @@ index 0000000..d4111e3
 +  const world = github({ ...DONE, ...change });
 +  const text = await world.run();
 +  assert.match(text, /^not passed, missing: /m);
-+  return { step: stepOf(text, number), writes: world.writes, text };
++  return { step: stepOf(text, number), writes: world.writes, world };
 +}
 +
 +test('#609 the command cannot pass before the steps 4 and 5 are built, and only proven steps say passed', async () => {
-+  const world = github();
++  const world = github({ commits: COMMITS });
 +  const first = await world.run();
-+  assert.equal(world.refs[EPIC], MAIN);
-+  assert.deepEqual(world.writes.slice(4), [`POST git/refs refs/${EPIC}`, `POST git/refs refs/${PLAN}`, 'POST issues/5/comments <!-- groundwork:drill epic -->', `DELETE git/refs/${PLAN}`]);
++  assert.deepEqual([world.refs[EPIC], ...world.writes.slice(4)], [MAIN, `POST git/refs refs/${EPIC}`, `POST git/refs refs/${PLAN}`, 'POST issues/5/comments <!-- groundwork:drill epic -->', `DELETE git/refs/${PLAN}`]);
 +  assert.match(first, /^3 epic branches: proven: .* at the head of main, and plan\/5 is deleted again; the owner deletes epic\/5, for which `"groundwork-epic-branches"` has to be Disabled/m);
 +  // The order for older pull requests, and how one person with one computer gets the review.
 +  assert.match(first, /\nnot passed, missing: 4 forged Gate, 5 missing signal, 6 merges through Gate\nGate may judge .* already, but nobody takes them on before .* prints "passed"\n$/);
 +  assert.match(stepOf(first, 6), /Do not merge .* before step 5 is proven\. .*`node scripts\/agent\/token\.mjs exec -- gh pr merge <PR> --squash` and no text\..* second top-level session on the same machine with its own session ID, started with `Review the open groundwork PRs`/);
-+  const { text, writes } = await at(6, {});
-+  assert.match(text, /\n4 forged Gate: not proven: WHAT: This proof is not built yet\. .*\n5 missing signal: not proven: WHAT: This .*\n6 merges through Gate: proven: .* is gone\nnot passed, missing: 4 forged Gate, 5 missing signal\n/);
++  const { world: built, writes } = await at(6, {});
++  assert.match(await built.run(), /\n4 forged Gate: not proven: WHAT: This proof is not built yet\. .*\n5 missing signal: not proven: WHAT: This .*\n6 merges through Gate: proven: .* is gone\nnot passed, missing: 4 forged Gate, 5 missing signal\n/);
 +  assert.deepEqual(writes, []);
-+  const proven = [{ name: '3 all', run: async () => ({ state: 'proven', detail: 'x' }) }];
-+  const last = await runDrill({ target: TARGET }, { client: github(DONE).client, root }, proven);
++  const last = await runDrill({ target: TARGET }, { client: github(DONE).client, root }, [{ name: '3 all', run: async () => ({ state: 'proven', detail: 'x' }) }]);
 +  assert.ok(last.isDone && last.text.endsWith('\n3 all: proven: x\npassed: pull requests from before On may now be taken on, one at a time\n'), last.text);
 +});
 +
@@ -181,7 +180,7 @@ index 0000000..d4111e3
 +  assert.match(await github({ rules: {} }).run(), /^drill refused\nmain does not require Gate/);
 +});
 diff --git a/scripts/groundwork/drill.test.mjs b/scripts/groundwork/drill.test.mjs
-index 69d51ae..226a823 100644
+index 69d51ae..68d3f88 100644
 --- a/scripts/groundwork/drill.test.mjs
 +++ b/scripts/groundwork/drill.test.mjs
 @@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
@@ -201,7 +200,7 @@ index 69d51ae..226a823 100644
 +    const many = (count) => `Repository rule violations found\n\n${count} required status checks are expected.`;
 +    for (const [message, checks] of [['Required status check "Gate" is expected.', 4], [many('1 OF 1'), 1], [many('3 of 3'), 3], [many('4 of 4'), 4]])
 +      assert.ok(isForWantOfGate(message, checks), message);
-+    const others = [[many('2 of 3'), 3], [many('2 of 3'), 2], [many('2 of 2'), 3], [many('4 of 4'), 3], [many('13 of 3'), 3], ['3 of 3 required status checks have failed.', 3], [null, 3]];
++    const others = [[many('2 of 3'), 3], [many('2 of 3'), 2], [many('2 of 2'), 3], [many('4 of 4'), 3], [many('13 of 3'), 3], ['3 of 3 required status checks have failed.', 3], ['Required status check "Gate" is failing.', 1], [null, 3]];
 +    for (const [message, checks] of others) assert.ok(!isForWantOfGate(message, checks), `${message} ${checks}`);
 +  });
 +

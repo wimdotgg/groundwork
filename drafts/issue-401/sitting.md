@@ -1,3 +1,5 @@
+> **2026-12-28: visit 3 is done** (11:39Z), PR 146 is merged in the drill. Never repeat a visit. What this file says about visit 3 as the next step is history; the branch `issue/401` and PR #616 win.
+
 # Let the release App work in the practice repository
 
 What this proves: the release App can check, update, merge and release on its own. The tests run in the practice repository **groundwork-drill**. Two things reach further: part A changes the App, which `groundwork` uses too, and parts B and C also prepare one place for the key in **groundwork**. That switches nothing on there, and it saves you a second key and a computer visit at the landing (#426).

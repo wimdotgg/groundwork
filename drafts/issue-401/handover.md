@@ -1,3 +1,5 @@
+> **2026-12-28: visit 3 is done** (11:39Z), PR 146 is merged in the drill. Never repeat a visit. What this file says about visit 3 as the next step is history; the branch `issue/401` and PR #616 win.
+
 # Handover p401-1 (#401, with the probes of the former #420)
 
 State 2026-12-28, 08:05Z. **#401 is claimed**: PR #616, branch `issue/401`. Visits 1 and 2 are done: never repeat them. **Next: visit 3 of the owner.** Until then nothing is left to do but to keep the claim.

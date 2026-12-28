@@ -1,6 +1,6 @@
 # Claim notes for #419
 
-**Base of `419.patch`:** `epic/334` bb712135 with the whole row of `trees.md` (drafts/334 47a46cb4), end tree `4a2384111400`. #401 and #408 are not in it. `git apply --index 419.patch`.
+**Base of `419.patch`:** `epic/334` bb712135 with the whole row of `trees.md`, end tree `bebae0895705`; with the patch `4dace98be39b`. On 2026-12-28 two context lines in `docs/adopt.md` followed the new words of #609 and #615 (D-170); no added or removed line changed. #401 and #408 are not in it. `git apply --index 419.patch`.
 
 ## Order at the claim
 1. All of #409, #620, #416, #604, #605, #609, #615, #399, #598 and #408 merged. Where merged sentences differ, the merged text wins.
@@ -51,7 +51,8 @@ A failed step of the drill, which names the project's rulesets as staying on, is
 - Whether the link with account and repository filled in works for our Apps; without it visit 1 has 8 clicks more.
 - Whether GitHub accepts the six import files on a personal account, and whether **Create** stays on the page of the new ruleset (2.5 counts on it, else one click more).
 - `/issue-types` on a personal account: the rehearsal answers with an empty list. A refusal there stops the drill before any write.
-- **What GitHub answers in step 4 of the drill while the project's own check is already running.** The drill counts only "N of N ... are expected" and an answer that names Gate. The forged pull request starts `test` within seconds; if GitHub then says something like "1 expected and 1 pending", the step stays "not proven" and a rerun tries again. Rehearsed with an invented wording: nothing worse happens. If it never wins the race, #615 needs a repair, because every project with checks of its own meets it.
+- **GitHub's words for a forged Gate beside a missing `test`** (step 4 of the drill). No check of the project starts there any more: the forged commit has `[skip actions]` (D-170). What counts: "2 of 2 ... are expected", an answer that names a missing `Gate`, or the documented sentence about the wrong App. With other words the step stays "not proven" and #615 needs another repair. The states: `../issue-609/refused-merges.md`.
+- That a workflow `on: create` starts from a new branch whose commit has `[skip actions]` (runbook 6.2). If it does not, step 4 stays at "has no forged Gate yet", a finding for #615.
 - That Gate's workflows work in an installed project, with the key in the environment `main`.
 - Every click count and time: read from the steps.
 
@@ -59,4 +60,4 @@ A failed step of the drill, which names the project's rulesets as staying on, is
 200 changed lines of 400, the edits of D-168 included. The filled gaps need about 40 (rows in the tables of the log, longer lines). Then about 160 stay free. If the log entries of the tasks do not fit, link them in the PR.
 
 ## Review
-Kimi k3.1-pro, three rounds: fail (6 findings, repaired), fail (one repaired, two declined with evidence, which round 3 accepts), pass. Its one minor finding of round 3, when `kit-update` gives `notices[]`, was repaired afterwards in its own words and not read again.
+Kimi k3.1-pro, three rounds: fail (6 findings, repaired), fail (one repaired, two declined with evidence, which round 3 accepts), pass. Its one minor finding of round 3, when `kit-update` gives `notices[]`, was repaired afterwards in its own words and not read again. The changes of 2026-12-28 for D-170 (runbook 6.2 and 6.3, the point above) were read by Kimi with the texts of #615.

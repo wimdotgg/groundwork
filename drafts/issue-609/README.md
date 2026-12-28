@@ -11,6 +11,7 @@ State 2026-12-26T21:42Z: both written, reviewed and tested, no claim. **Start wi
 | `patches/` | history: patches of the older base |
 | `drafts/` | 1 and 2: #609; 3 and 4: #615 |
 | `claim-notes.md`, `contract.md` | what to read again, what the live drill has to show, known limits, the contract |
+| `refused-merges.md` | what GitHub answers to the two refused merges, state by state, and what is open (D-170) |
 | `answer-615.md` | when the sweep can spoil the drill, read from the rebuilt sweep drafts |
 | `texts/` | the texts written to GitHub on 2026-12-26. #431 was changed before #432 was closed, not after |
 

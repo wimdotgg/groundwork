@@ -29,7 +29,7 @@ Base: `epic/334` bb712135, the eight patches of #404 to #590, the two of #405: `
 
 If anything merged differently, compare the diff and not the tree.
 
-The rest of the row applies on top and ends in `4a2384111400`, wherever #425 stands (`../trees.md`).
+The rest of the row applies on top and ends in `bebae0895705`, wherever #425 stands (`../trees.md`).
 
 ## The start from an event (2026-12-28)
 `on: workflow_run`, `workflows: [gate, release-please]`, `types: [completed]`. Checked against the code:

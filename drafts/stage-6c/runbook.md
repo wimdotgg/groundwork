@@ -72,7 +72,7 @@ Not in these exports, because the agent App cannot read it: comments, bypass lis
 1. `GATE_SWEEP_LANES` stays unset (D-148). Read the log of the newest `gate-sweep` run: it names no lane.
 2. **Run 2 only:** the run has to make two new issues. If it takes those of run 1, their markers were not removed (section 8): stop, because it would pass without testing.
 3. In `X`: `node scripts/gw.mjs drill T --name release-tag-creation=release-tag-creation --name release-tag-immutability=release-tag-immutability`, the same names as `gw on` got, again and again as its output says; up to 90 minutes for the missing signal. The two pull requests that merge go through the worker loop with a second session.
-4. The repair F2 is in the draft of #615 since 2026-12-28: "3 of 3 required status checks are expected." counts when `main` requires three checks.
+4. The repair F2 is in the draft of #615 since 2026-12-28: "3 of 3 required status checks are expected." counts when `main` requires three checks. In both refused merges `Verify` and `PR metadata` are missing, because both drill commits have `[skip actions]`. Save each answer word for word.
 5. "passed", then compare: issues equal except the setup issue; the drill issues are listed as new.
 
 ## 6. Pick up one old issue

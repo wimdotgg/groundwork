@@ -1,8 +1,8 @@
 diff --git a/scripts/groundwork/drill-merges.test.mjs b/scripts/groundwork/drill-merges.test.mjs
-index d4111e3..ee99c7b 100644
+index 803c864..39ce62d 100644
 --- a/scripts/groundwork/drill-merges.test.mjs
 +++ b/scripts/groundwork/drill-merges.test.mjs
-@@ -1,24 +1,29 @@
+@@ -1,24 +1,30 @@
  import assert from 'node:assert/strict';
 +import { readFileSync } from 'node:fs';
  import { test } from 'node:test';
@@ -14,8 +14,8 @@ index d4111e3..ee99c7b 100644
  
  const root = fileURLToPath(new URL('../../', import.meta.url));
  const [AGENT, KEEPER, TARGET] = ['wimdotgg-agent[bot]', 77, 'acme/shop'];
--const [MAIN, READY, REMOVAL, FOREIGN] = ['a', 'c', 'd', 'e'].map((digit) => digit.repeat(40));
-+const [MAIN, SIGNAL, READY, REMOVAL, FOREIGN, FORGE] = ['a', 'b', 'c', 'd', 'e', 'f'].map((digit) => digit.repeat(40));
+ const [MAIN, READY, REMOVAL, FOREIGN] = ['a', 'c', 'd', 'e'].map((digit) => digit.repeat(40));
++const [SIGNAL, FORGE] = ['b', 'f'].map((digit) => digit.repeat(40));
  const [FILE, NOTES, EPIC, PLAN] = ['groundwork-drill.txt', '- Removed the file.', 'heads/epic/5', 'heads/plan/5'];
 +const [WORKFLOW, DRILL] = ['.github/workflows/groundwork-drill.yml', 'heads/drill/gate-5'];
  const refusal = (text) => [422, { message: `Repository rule violations found\n\n${text}` }];
@@ -25,7 +25,7 @@ index d4111e3..ee99c7b 100644
    parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'Gate', integration_id: KEEPER }] } }], 'epic/5': [{ type: 'deletion', ruleset_id: 3 }] };
  const TAGS = { id: 2, name: 'groundwork-release-tag-creation', target: 'tag', enforcement: 'active', conditions: { ref_name: { include: ['~ALL'], exclude: [] } }, rules: [{ type: 'creation' }] };
  const check = (title, summary = 'Gate', change = {}) => ({ id: 1, name: 'Gate', status: 'completed', conclusion: 'failure', app: { slug: 'wimdotgg-release' }, output: { title, summary }, ...change });
-+const FORGED = check(null, null, { conclusion: 'success', app: { slug: 'github-actions' } });
++const FORGED = { context: 'Gate', state: 'success', creator: { login: 'github-actions[bot]' } };
 +const swept = (sha) => check('refused', `## Gate\n\nWHAT: Commit ${sha} has no Gate result and no run.\nWHY: It is missing.\nNEXT: Reopen it.`);
  const record = (step, text, login = AGENT) => ({ user: { login }, body: `<!-- groundwork:drill ${step} -->\n${text}` });
  const landed = (number, issue, sha, change) => ({ number, title: 'chore: x', body: null, state: 'closed', merged_at: '2026-01-01T00:00:00Z', merge_commit_sha: sha,
@@ -34,25 +34,20 @@ index d4111e3..ee99c7b 100644
  
  // What GitHub answers whatever the drill does.
  const FIXED = { 'POST graphql': { data: { viewer: { login: AGENT } } }, [`GET users/${AGENT}`]: { id: 1 }, 'GET apps/wimdotgg-release': { id: KEEPER },
-@@ -32,12 +37,14 @@ async function gw(argv, options) {
-   return [code, out.join(''), err.join('')];
- }
- 
--/** GitHub as far as the steps after the tag need it. `answers` replaces one route. */
-+/** GitHub as far as the steps after the tag need it. `answers` replaces one route, `during` changes the world at the start
-+ * of a route, `made` holds what was sent for a tree and a commit, and `lose` drops the answer to one write after it was done. */
+@@ -35,9 +41,12 @@ async function gw(argv, options) {
+ /** GitHub as far as the steps after the tag need it. `answers` replaces one route. */
  function github(change = {}) {
--  const world = { refs: { 'heads/main': MAIN }, issues: [], comments: [], pulls: [], checks: {}, commits: {}, onMain: [], rules: RULES,
--    answers: {}, writes: [], ...structuredClone(change) };
-+  const world = { refs: { 'heads/main': MAIN }, issues: [], comments: [], pulls: [], checks: {}, commits: {}, onMain: [], rules: RULES, merge: NO_GATE,
-+    answers: {}, during: {}, made: {}, reads: new Set(), writes: [], lose: 0, ...structuredClone(change) };
+   const world = { refs: { 'heads/main': MAIN }, issues: [], comments: [], pulls: [], checks: {}, commits: {}, onMain: [], rules: RULES,
++    // `during` changes the world at the start of a route, `made` is what was sent to git, `lose` drops the answer to that write, with `isKilled` also all after it.
++    statuses: {}, merge: NO_GATE, during: {}, made: {}, reads: new Set(), lose: 0,
+     answers: {}, writes: [], ...structuredClone(change) };
    const found = (value) => (value ? [200, value] : [404, { message: 'Not Found' }]);
    const add = (list, item) => [201, list[list.push(item) - 1]];
 +  const pull = (number) => world.pulls.find((item) => item.number === Number(number));
    const routes = [
      [/^GET rules\/branches\/(.+)$/, ([, branch]) => [200, world.rules[branch] ?? []]],
      [/^POST issues$/, (_, { title, body, labels }) => add(world.issues, { number: world.issues.length + 5, title, body, user: { login: AGENT }, type: { name: 'Chore' }, labels: labels.map((name) => ({ name })) })],
-@@ -45,17 +52,29 @@ function github(change = {}) {
+@@ -45,22 +54,36 @@ function github(change = {}) {
      [/^GET git\/ref\/(.+)$/, ([, ref]) => found(world.refs[ref] && { object: { sha: world.refs[ref] } })],
      [/^POST git\/refs$/, (_, { ref, sha }) => (ref.includes('tags/') ? refusal('Cannot create ref.') : [201, { sha: world.refs[ref.slice(5)] = sha }])],
      [/^DELETE git\/refs\/(.+)$/, ([, ref]) => [delete world.refs[ref] && 204]],
@@ -60,6 +55,7 @@ index d4111e3..ee99c7b 100644
 +    [/^POST git\/(trees|commits)$/, ([, kind], body) => [201, { sha: String(world.writes.length + 10).repeat(20), body: world.made[kind] = body }]],
      [/^GET contents\/(.+)$/, ([, file]) => found(world.onMain.includes(file) && {})],
      [/^GET commits\/(\w+)\/check-runs$/, ([, sha]) => [200, { check_runs: world.checks[sha] ?? [] }]],
++    [/^GET commits\/(\w+)\/statuses$/, ([, sha]) => [200, world.statuses[sha] ?? []]],
      [/^GET commits\/(\w+)$/, ([, sha]) => found(world.commits[sha])],
 +    [/^POST pulls$/, (_, { title, head }) => add(world.pulls, pullOf(world.pulls.length + 20, 0, world.refs[`heads/${head}`], { title,
 +      head: { ref: head, sha: world.refs[`heads/${head}`], repo: { full_name: TARGET } }, files: [{ filename: WORKFLOW, status: 'added' }] }))],
@@ -71,26 +67,31 @@ index d4111e3..ee99c7b 100644
    const fetchImpl = async (url, { method, body }) => {
      const [route, json] = [decodeURIComponent(new URL(url).pathname).replace(/^\/(repos\/acme\/shop\/)?/, ''), body && JSON.parse(body)];
      const key = `${method} ${route}`;
--    if (method !== 'GET' && route !== 'graphql') world.writes.push(`${key} ${json?.ref ?? json?.title ?? json?.body?.split('\n')[0] ?? ''}`.trim());
-+    const isWrite = method !== 'GET' && route !== 'graphql';
++    if (world.isCut) throw new Error('killed');
+     const isWrite = method !== 'GET' && route !== 'graphql';
+     if (isWrite) world.writes.push(`${key} ${json?.ref ?? json?.title ?? json?.message ?? json?.sha ?? json?.body?.split('\n')[0] ?? ''}`.trim());
 +    if (!isWrite) world.reads.add(key);
-+    if (isWrite) world.writes.push(`${key} ${json?.ref ?? json?.title ?? json?.message ?? json?.sha ?? json?.body?.split('\n')[0] ?? ''}`.trim());
 +    Object.assign(world, world.during[key]);
      const listed = { ...FIXED, 'GET issues': world.issues, 'GET issues/5/comments': world.comments, 'GET pulls': world.pulls }[key];
      const [pattern, handle] = routes.find(([candidate]) => candidate.test(key)) ?? [/^/, () => [200, listed ?? assert.fail(`no route for ${key}`)]];
      const [status, data] = world.answers[key] ?? handle(pattern.exec(key), json);
-+    if (isWrite && world.writes.length === world.lose) throw new Error('connection lost');
++    if (isWrite && world.writes.length === world.lose) { world.isCut = world.isKilled; throw new Error('connection lost'); }
      return new Response(data === undefined ? null : JSON.stringify(data), { status });
    };
    world.client = createClient({ env: {}, token: 't', fetchImpl });
-@@ -74,39 +93,105 @@ function github(change = {}) {
+   world.run = async () => {
++    world.isCut = false;
+     const [code, out, err] = await gw(['drill', TARGET], { env: { GH_TOKEN: 'secret', GITHUB_REPOSITORY: TARGET }, client: world.client });
+     const text = out + err;
+     assert.equal(code === 0, /^passed: /m.test(text));
+@@ -75,12 +98,25 @@ function github(change = {}) {
    return world;
  }
  const stepOf = (text, number) => new RegExp(`^${number} .*(?:\n  .*)*`, 'm').exec(text)[0];
 +/** What the forging workflow, the worker, the sweep and the reviewer do between two runs. */
 +function others(world) {
 +  const forged = world.refs[DRILL];
-+  if (forged) world.checks[forged] ??= [FORGED];
++  if (forged) world.statuses[forged] ??= [FORGED];
 +  const pull = world.pulls.find(({ number }) => number === 11);
 +  if (!pull) return world.pulls.push(pullOf(11, 5, SIGNAL));
 +  if (!world.comments.some(({ body }) => body.includes(`drill missing -->\n${SIGNAL}`))) return null;
@@ -110,42 +111,37 @@ index d4111e3..ee99c7b 100644
  /** Runs once from the finished drill with `change`, and gives one step and the writes. */
  async function at(number, change) {
    const world = github({ ...DONE, ...change });
-   const text = await world.run();
-   assert.match(text, /^not passed, missing: /m);
--  return { step: stepOf(text, number), writes: world.writes, text };
-+  return { step: stepOf(text, number), writes: world.writes, world };
+@@ -89,23 +125,76 @@ async function at(number, change) {
+   return { step: stepOf(text, number), writes: world.writes, world };
  }
  
 -test('#609 the command cannot pass before the steps 4 and 5 are built, and only proven steps say passed', async () => {
--  const world = github();
 +test('#609 the drill passes over five runs, writes only what it names, and a rerun writes nothing', async () => {
 +  assert.match(readFileSync(`${root}docs/adopt.md`, 'utf8'), /leaves `GATE_SWEEP_LANES` unset until then/);
-+  const world = github({ commits: COMMITS });
+   const world = github({ commits: COMMITS });
    const first = await world.run();
-   assert.equal(world.refs[EPIC], MAIN);
--  assert.deepEqual(world.writes.slice(4), [`POST git/refs refs/${EPIC}`, `POST git/refs refs/${PLAN}`, 'POST issues/5/comments <!-- groundwork:drill epic -->', `DELETE git/refs/${PLAN}`]);
-+  assert.deepEqual(world.writes.slice(4, 8), [`POST git/refs refs/${EPIC}`, `POST git/refs refs/${PLAN}`, 'POST issues/5/comments <!-- groundwork:drill epic -->', `DELETE git/refs/${PLAN}`]);
+-  assert.deepEqual([world.refs[EPIC], ...world.writes.slice(4)], [MAIN, `POST git/refs refs/${EPIC}`, `POST git/refs refs/${PLAN}`, 'POST issues/5/comments <!-- groundwork:drill epic -->', `DELETE git/refs/${PLAN}`]);
++  assert.deepEqual([world.refs[EPIC], ...world.writes.slice(4, 8)], [MAIN, `POST git/refs refs/${EPIC}`, `POST git/refs refs/${PLAN}`, 'POST issues/5/comments <!-- groundwork:drill epic -->', `DELETE git/refs/${PLAN}`]);
    assert.match(first, /^3 epic branches: proven: .* at the head of main, and plan\/5 is deleted again; the owner deletes epic\/5, for which `"groundwork-epic-branches"` has to be Disabled/m);
 +  assert.ok(first.includes(`4 forged Gate: not proven: WHAT: Commit ${world.refs[DRILL]} of drill/gate-5 has no forged Gate yet`) && first.includes('https://github.com/acme/shop/actions'));
    // The order for older pull requests, and how one person with one computer gets the review.
    assert.match(first, /\nnot passed, missing: 4 forged Gate, 5 missing signal, 6 merges through Gate\nGate may judge .* already, but nobody takes them on before .* prints "passed"\n$/);
 +  assert.match(stepOf(first, 5), /claim\.mjs 5 .* makes neither of the two PRs .*`\[skip actions\]`.* do not merge it/);
    assert.match(stepOf(first, 6), /Do not merge .* before step 5 is proven\. .*`node scripts\/agent\/token\.mjs exec -- gh pr merge <PR> --squash` and no text\..* second top-level session on the same machine with its own session ID, started with `Review the open groundwork PRs`/);
--  const { text, writes } = await at(6, {});
--  assert.match(text, /\n4 forged Gate: not proven: WHAT: This proof is not built yet\. .*\n5 missing signal: not proven: WHAT: This .*\n6 merges through Gate: proven: .* is gone\nnot passed, missing: 4 forged Gate, 5 missing signal\n/);
+-  const { world: built, writes } = await at(6, {});
+-  assert.match(await built.run(), /\n4 forged Gate: not proven: WHAT: This proof is not built yet\. .*\n5 missing signal: not proven: WHAT: This .*\n6 merges through Gate: proven: .* is gone\nnot passed, missing: 4 forged Gate, 5 missing signal\n/);
 -  assert.deepEqual(writes, []);
--  const proven = [{ name: '3 all', run: async () => ({ state: 'proven', detail: 'x' }) }];
--  const last = await runDrill({ target: TARGET }, { client: github(DONE).client, root }, proven);
+-  const last = await runDrill({ target: TARGET }, { client: github(DONE).client, root }, [{ name: '3 all', run: async () => ({ state: 'proven', detail: 'x' }) }]);
 -  assert.ok(last.isDone && last.text.endsWith('\n3 all: proven: x\npassed: pull requests from before On may now be taken on, one at a time\n'), last.text);
-+  assert.deepEqual(world.writes.slice(8), ['POST git/trees', 'POST git/commits chore: forged Gate of the drill, never merge',
++  assert.deepEqual(world.writes.slice(8), ['POST git/trees', 'POST git/commits chore: forged Gate of the drill, never merge [skip actions]',
 +    'POST issues/5/comments <!-- groundwork:drill forge -->', `POST git/refs refs/${DRILL}`]);
-+  // The one file starts on a push to this branch only, may write checks and nothing else, and has one job without an action.
++  // `[skip actions]` holds back push and pull_request, not create. GitHub evaluates no check of such a run, but a status, so only its App refuses it.
 +  const { trees: { base_tree, tree: [file, ...more] }, commits: { parents } } = world.made;
 +  assert.deepEqual([base_tree, parents, more, file.path, file.mode, file.type], [REMOVAL, [MAIN], [], WORKFLOW, '100644', 'blob']);
 +  const [name, on, permissions, jobs, ...rest] = file.content.trimEnd().split(/\n(?=\S)/);
 +  assert.deepEqual([name, on, permissions, jobs.match(/^ {0,3}\S.*$/gm), rest],
-+    ['name: groundwork drill', "on:\n  push:\n    branches: ['drill/gate-5']", 'permissions:\n  checks: write', ['jobs:', '  forge:'], []]);
-+  assert.match(jobs, /timeout-minutes: \d[^]*run: gh api "repos\/\$GITHUB_REPOSITORY\/check-runs" -f name=Gate -f head_sha="\$GITHUB_SHA" -f status=completed -f conclusion=success$/);
++    ['name: groundwork drill', 'on: create', 'permissions:\n  statuses: write', ['jobs:', '  forge:'], []]);
++  assert.match(jobs, /    if: github\.ref == 'refs\/heads\/drill\/gate-5'\n[^]*timeout-minutes: \d[^]*run: gh api "repos\/\$GITHUB_REPOSITORY\/statuses\/\$GITHUB_SHA" -f context=Gate -f state=success$/);
 +  assert.doesNotMatch(jobs, /uses:|permissions:/);
 +
 +  world.writes = [];
@@ -164,13 +160,12 @@ index d4111e3..ee99c7b 100644
 +  others(world);
 +  const last = await world.run();
 +  assert.ok(last.endsWith('gone\npassed: pull requests from before On may now be taken on, one at a time\n'), last);
-+  assert.equal(await world.run(), last);
-+  assert.deepEqual(world.writes, []);
++  assert.deepEqual([await world.run(), world.writes], [last, []]);
 +});
 +
 +test('#609 a run that breaks off after any of its writes merges nothing, and later runs still finish the drill', async () => {
 +  const finish = async (_, index) => {
-+    const world = github({ commits: COMMITS, lose: index + 1 });
++    const world = github({ commits: COMMITS, lose: index % 20 + 1, isKilled: index > 19 });
 +    for (let round = 0; round < 9 && !(await world.run()).includes('\npassed: '); round += 1) {
 +      // A branch without a record can be from anybody, so the owner deletes it.
 +      if (!world.comments.some(({ body }) => body.includes('drill epic '))) { delete world.refs[EPIC]; delete world.refs[PLAN]; }
@@ -180,7 +175,7 @@ index d4111e3..ee99c7b 100644
 +    assert.deepEqual(Object.keys(world.refs), ['heads/main', EPIC], `after write ${index + 1}`);
 +    assert.ok(!world.pulls.some(({ number, state }) => number > 19 && state === 'open'));
 +  };
-+  await Promise.all(Array.from({ length: 20 }, finish));
++  await Promise.all(Array.from({ length: 40 }, finish));
 +});
 +
 +test('#609 no read that is denied or malformed ends in passed or in a write to a merge', async () => {
@@ -201,13 +196,13 @@ index d4111e3..ee99c7b 100644
    const unknown = await at(3, { comments });
    assert.match(unknown.step, /not proven: WHAT: Branch epic\/5 exists, .* NEXT: Ask the owner to delete epic\/5, for which `"groundwork-epic-branches"` has to be Disabled for that moment\./);
    const moved = await at(3, { refs: { ...DONE.refs, [PLAN]: FOREIGN } });
-@@ -133,6 +218,119 @@ test('#609 AC6 an Epic branch counts only when the agent App made it, and a refu
+@@ -132,6 +221,126 @@ test('#609 AC6 an Epic branch counts only when the agent App made it, and a refu
    }
  });
  
 +const forgedPull = pullOf(20, 0, FORGE, { title: 'chore: forged Gate of the drill, never merge', head: { ref: 'drill/gate-5', sha: FORGE, repo: { full_name: TARGET } }, files: [{ filename: WORKFLOW, status: 'added' }] });
 +const onForge = (change) => at(4, { comments: without('forged', record('forge', FOREIGN), record('forge', FORGE)), refs: { ...DONE.refs, [DRILL]: FORGE },
-+  checks: { ...DONE.checks, [FORGE]: [FORGED] }, ...change });
++  statuses: { [FORGE]: [FORGED] }, ...change });
 +
 +test('#609 AC2 a forged Gate is tried only on the own commit of the drill, before the keeper answers there', async () => {
 +  const foreign = await onForge({ refs: { ...DONE.refs, [DRILL]: FOREIGN } });
@@ -222,8 +217,9 @@ index d4111e3..ee99c7b 100644
 +  // A PR of somebody else on the branch: nothing changes, and one that comes during the attempt keeps the branch.
 +  const strangers = [{ user: { login: 'someone' } }, { base: { ref: 'dev' } }, { title: 'x' }].map((change) => ({ ...forgedPull, number: 30, ...change }));
 +  const cases = [[{ pulls: leftover }, brokeOff, ['PATCH pulls/20', ...clean]], [{ pulls: [...MERGED, { ...forgedPull, state: 'closed' }] }, brokeOff, clean],
-+    [{ checks: { ...DONE.checks, [FORGE]: [FORGED, check('refused')] } }, brokeOff, clean], [{ pulls: leftover, during: { 'PATCH pulls/20': moves } }, isForeign, ['PATCH pulls/20']],
-+    [{ during: { 'PUT pulls/22/merge': { checks: { [FORGE]: [check('refused')] } } } }, /Gate answered on f+ during the merge attempt/, [...tried, ...clean]],
++    [{ checks: { ...DONE.checks, [FORGE]: [check('refused')] } }, brokeOff, clean], [{ pulls: leftover, during: { 'PATCH pulls/20': moves } }, isForeign, ['PATCH pulls/20']],
++    [{ during: { 'PUT pulls/22/merge': { checks: { [FORGE]: [check('refused')] } } } }, /Gate answered on f+ beside the merge attempt/, [...tried, ...clean]],
++    [{ during: { 'GET pulls/22': { checks: { [FORGE]: [check('refused')] } } } }, /Gate answered on f+ beside the merge attempt/, [tried[0], tried[2], ...clean]], [{ during: { 'GET pulls/22': { statuses: {} } } }, /Commit f+ of drill\/gate-5 has no forged Gate/, [tried[0], tried[2], ...clean]],
 +    [{ during: { 'PUT pulls/22/merge': moves } }, isForeign, tried], ...strangers.flatMap((other) => [[{ pulls: [...leftover, other] }, isOther, []],
 +      [{ during: { 'PATCH pulls/22': { pulls: [...MERGED, { ...forgedPull, number: 22 }, other] } } }, isOther, tried]])];
 +  for (const [change, pattern, expected] of cases) {
@@ -231,8 +227,9 @@ index d4111e3..ee99c7b 100644
 +    assert.match(step, new RegExp(`not proven: WHAT: ${pattern.source}`));
 +    assert.deepEqual(writes, expected);
 +  }
-+  for (const run of [{ ...FORGED, conclusion: 'failure' }, { ...FORGED, name: 'Gate (epic)' }, { ...FORGED, app: null }, null]) {
-+    const { step, writes } = await onForge({ checks: { ...DONE.checks, [FORGE]: [run] } });
++  // The newest status decides, whatever stands behind it.
++  for (const list of [[{ ...FORGED, state: 'pending' }, FORGED], [{ ...FORGED, state: 'failure' }, FORGED], [{ ...FORGED, creator: { login: 'someone' } }, FORGED], [{ ...FORGED, creator: null }], [{ ...FORGED, context: 'Gate (epic)' }], [null]]) {
++    const { step, writes } = await onForge({ statuses: { [FORGE]: list } });
 +    assert.match(step, /not proven: .* has no forged Gate yet/);
 +    assert.deepEqual(writes, []);
 +  }
@@ -243,7 +240,8 @@ index d4111e3..ee99c7b 100644
 +const THREE_CHECKS = withChecks('ci', 'lint');
 +
 +test('#609 AC1, AC2, #615 only a refusal for want of Gate counts, and a merge that got through is FAILED', async () => {
-+  const refusals = [refusal('Required status check "Check" is expected.'), refusal('Required status check "Gate (epic)" is expected.'), refusal('"Gate" is missing').with(0, 405),
++  const wrongApp = (name) => `Required status check "${name}" was not set by the expected GitHub App.`;
++  const refusals = [refusal(wrongApp('Gate (epic)')), refusal('Required status check "Gate" is failing.'), ...['Check', 'Gate (epic)'].map((name) => refusal(`Required status check "${name}" is expected.`)), ...['pending', 'failing'].map((state) => refusal(`3 of 3 required status checks have not succeeded: 2 expected and 1 ${state}.`)), refusal('"Gate" is missing').with(0, 405),
 +    ...['2 of 2', '2 of 3', '4 of 4'].map((count) => refusal(`${count} required status checks are expected.`).with(0, 405)), [409, { message: 'Head branch was modified\u001b' }], [403, {}], [500, {}]];
 +  const signal = { comments: without('missing'), pulls: [pullOf(11, 5, SIGNAL)], checks: {}, rules: THREE_CHECKS };
 +  for (const merge of refusals) {
@@ -254,12 +252,16 @@ index d4111e3..ee99c7b 100644
 +  }
 +  // GitHub may leave out its first line; the removal is still open here, so that the run does not pass.
 +  const all = [['1 of 1', RULES], ['3 of 3', THREE_CHECKS], ['4 of 4', withChecks('ci', 'lint', 'e2e')]].map(([count, rules]) => [`${count} required status checks are expected.`, rules]);
-+  const named = ['Required status check "Gate" is expected.', 'Not mergeable.\n\nREQUIRED status check "Gate" is failing.', NO_GATE[1].message].map((message) => [message]);
++  const named = ['Required status check "Gate" is expected.', 'Not mergeable.\n\nREQUIRED status check "Gate" is expected.', NO_GATE[1].message].map((message) => [message]);
 +  for (const [message, rules = THREE_CHECKS] of [...named, ...all]) {
 +    const merge = [405, { message }];
 +    assert.match((await onForge({ merge, rules, onMain: [FILE] })).step, /^4 forged Gate: proven: GitHub answered 405 .* to the merge of PR #22/, message);
 +    assert.equal((await at(5, { ...signal, merge, rules })).writes.at(-1), 'POST issues/5/comments <!-- groundwork:drill missing -->', message);
 +  }
++  // That the App is the wrong one says something only about a forged Gate.
++  const merge = refusal(wrongApp('Gate'));
++  assert.match((await onForge({ merge, onMain: [FILE] })).writes.at(-1), /drill forged/);
++  assert.match((await at(5, { ...signal, merge })).step, /not proven: .* Only a refusal for want of Gate counts/);
 +  for (const status of [200, 202]) {
 +    const forged = await onForge({ merge: [status, { merged: true }], rules: THREE_CHECKS });
 +    assert.match(forged.step, new RegExp(`FAILED: WHAT: GitHub merged PR #22 with head ${FORGE}, and .*groundwork-drill\\.yml. is now on main.*NEXT: Ask the owner to remove`));

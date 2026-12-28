@@ -14,7 +14,7 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `handover/` | one file per line of work | current |
 | `shared/` | rules, decisions, open points, owner steps | current, except the files its README calls history |
 | `trees.md`, `order.txt`, `row-differences.md`, `issue-texts.md`, `0-repair-gate-3.diff` | files, not folders | the row of all drafts from #404 on: order and trees, what the rebuilds of 2026-12-27 and 2026-12-28 changed, the issue texts that went with it, and the repair of Gate, merged with #396 |
-| `issue-401` | keeper probes | claimed, PR #616; visits 1 and 2 done, raw results in `evidence/`, visit 3 is left |
+| `issue-401` | keeper probes | claimed, PR #616; the three visits are done, raw results of the first two in `evidence/`; the branch `issue/401` is newer |
 | `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | rebuilt on 2026-12-28 with the start by a finished run of Gate; reviewed and tested |
 | `issue-405` | dependency updates | rebuilt on the new sweep drafts, reviewed; the part for #613 rests on the older one |
 | `issue-406` | release lane, first-push scan | rebuilt with its start by a finished run, reviewed |
@@ -22,7 +22,7 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `issue-409` | contract of Look, install and On | rebuilt with the row, reviewed |
 | `issue-620` | `claim` in a project with its own PR template | in the row after #409, reviewed |
 | `issue-416`, `issue-604`, `issue-605` | rules and command of On, first drill | repaired (D-160, D-165) and rebuilt with the row, reviewed |
-| `issue-609` | second and third part of the drill of On: #609 and #615 | repaired (D-160) and rebuilt with the row, reviewed |
+| `issue-609` | second and third part of the drill of On: #609 and #615 | repaired (D-160, D-170) and rebuilt with the row, reviewed |
 | `issue-419` | evidence of On, closes stage 6A | rebuilt on 2026-12-28 for two visits, rehearsed and reviewed, with marked gaps |
 | `issue-425` | settings drift report | rebuilt with the row, reviewed |
 | `issue-426` | landing, switch and release: #426, #613, #389, #427 | papers ready |

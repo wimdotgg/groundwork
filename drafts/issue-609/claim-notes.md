@@ -1,6 +1,15 @@
 # Notes for the claim of #609 (part A) and of its second half (part B)
 
-## Changed on 2026-12-28 (D-160, D-165): read this first
+## Changed on 2026-12-28, second repair (D-170): read this first
+- **The forged commit of step 4 has `[skip actions]` too, and its Gate is a commit status** from a workflow `on: create`. No check of the project on `push` or `pull_request` and no signal starts beside it. Why, every state of the project's checks and what is open: `refused-merges.md`.
+- **"was not set by the expected GitHub App" counts in step 4 only.** The sentence is from GitHub's documentation, not seen live. The sitting of #419 records the real answer word for word.
+- **`"Gate" is failing` no longer counts** in either step (finding of Kimi, in `drill.mjs` of #609): it does not say whose Gate is red.
+- **Right before each merge attempt** the drill looks for a result of the keeper on that head, and in step 4 also reads the forged pass back. In both steps a result of the keeper means "not proven", whatever GitHub answers.
+- **An aborted run:** a test kills the run after each single write, 20 in all, and later runs finish and leave no branch and no open PR of the drill.
+- **Moved to stay under 400 lines:** a few lines that #615 rewrote are in their last form in #609 since today. Beside the line above #609 behaves as before.
+- Texts for rec-1: `texts/2026-12-28-b.md`, only #615.
+
+## Changed on 2026-12-28 (D-160, D-165)
 - **The mark of On is the prefix `groundwork-`.** `gw on` refuses a new ruleset without it. The way back of `gw on` and of the drill names a ruleset only if it has the prefix and is among the names of this run. Therefore `gw drill` takes the same `--name KIT=NAME` as `gw on`. Any other ruleset is named only as one that stays on.
 - **"N of N required status checks are expected"** counts when N is the number of different checks (name and App) in the live rules of `main`. `requireOnRules` (#604) gives that number once per run, before the first write; `isForWantOfGate` (in #609) compares; #615 uses it.
 - **Moved to stay under 400 lines:** the way back of `gw on` with AC2 is in #416. The later steps, the export list and the last lines of `runDrill` went from #609 to #605. #605 alone still says "not passed" with four steps missing.
@@ -39,9 +48,9 @@ It is in `4-new-change.diff` since 2026-12-28, with a test.
 
 ## What the live drill has to show (#419, then #428)
 1. The REST answer to a refused merge: status, and the words `Required status check "Gate" is expected`. When a project requires a second check, GitHub may answer with a number ("2 of 2 required status checks are expected") and no name. That counts since 2026-12-28 when the number is the number of all required checks.
-2. The same answer while a `Gate` of another App is green on that commit.
-3. The drill workflow may post a check run with its own token (`checks: write`) where the default token is read-only, and the agent App may create a branch with a workflow file.
-4. The merge attempt comes before the keeper answers on the new PR. If the keeper is faster, step 4 starts over at every run.
+2. The answer while a `Gate` of another App is green on that commit, alone and beside a missing check of the project. Write it down word for word.
+3. A workflow `on: create` starts from the new branch although its commit has `[skip actions]`, may post a commit status with its own token (`statuses: write`) where the default token is read-only, and the agent App may create a branch with a workflow file.
+4. No signal starts on the forged PR, so the keeper is silent there until its sweep, 30 minutes later at the earliest. If it answers all the same, step 4 starts over at every run.
 5. GitHub works out whether a new PR can be merged only after a moment; a first attempt can fail for that reason alone.
 6. A head commit with `[skip actions]` starts no `gate-signal`, also when the PR is marked ready, and the sweep then answers with "has no Gate result".
 7. Gate accepts the empty commit after it, and `## Release notes` in an ordinary task PR.

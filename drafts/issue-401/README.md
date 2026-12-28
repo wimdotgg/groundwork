@@ -1,3 +1,5 @@
+> **2026-12-28: visit 3 is done** (11:39Z), PR 146 is merged in the drill. Never repeat a visit. What this file says about visit 3 as the next step is history; the branch `issue/401` and PR #616 win.
+
 # #401: the keeper probes in the practice repository, with those of the former #420
 
 State 2026-12-28: claimed, PR #616; visits 1 and 2 are done, visit 3 is next. **Start with `handover.md`.** The branch `issue/401` and the PR win over this folder. `stage-5.md`, `stage-6.md`, `sitting.md` and `drill/texts.mjs` are the newest copies; the rest is from before the visits.

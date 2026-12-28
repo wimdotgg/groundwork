@@ -16,8 +16,8 @@
 | #416 | 383, 400 | By p416-1: the prefix `groundwork-`, the way back of On |
 | #604 | 394, 400 | By p416-1: the number of required checks |
 | #605 | 370, 399 | By p416-1: `--name`, the later steps and the export list from #609 |
-| #609 | 400, 400 | By p416-1: compares that number. In `docs/adopt.md` only line numbers moved, because of #620 |
-| #615 | 398, 400 | By p416-1: "N of N" counts. In `docs/adopt.md` only line numbers moved |
+| #609 | 400, 400 | By p416-1: compares that number; takes a few lines of #615 (D-170). In `docs/adopt.md` it also gains "It takes several runs." from #615; its other changes there are line numbers, because of #620 |
+| #615 | 398, 400 | By p416-1: "N of N" counts, and the forged Gate is a commit status on a commit with `[skip actions]` (D-170). In `docs/adopt.md` it names the forged commit status and leaves the row of the agent to #609 |
 | #425 | 400, 400 | `drift` runs in a full sweep only, with its test. Steps 4 to 6 of the import guide are those of D-153, made complete after two findings of Kimi: a missing ruleset, a name with `-old` that exists already, and the way back before and after the deletion; the comment above them and the order in the test follow. `425-a18-without-actions.diff` is gone: A18 showed that the App has Actions |
 
 **Overlapping sweeps and #405.** A light and a full sweep can both choose the same Dependabot PR. Their `act` jobs run one after the other, and the second reads the PR again: after the link its digest differs, after an update its head. It skips the PR, so there is one issue and one update.

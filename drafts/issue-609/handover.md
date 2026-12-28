@@ -1,3 +1,4 @@
+> 2026-12-28, later: repaired once more for D-170 (step 4 with a forged commit status); `refused-merges.md` has the reasons.
 > 2026-12-28: repaired for D-160 and D-165; `claim-notes.md` says what changed, `../trees.md` has the trees.
 > 2026-12-27: the patches in this branch are newer than this text: rebuilt on the repaired Gate of #396 (D-151). Trees, sizes and test counts below are the older ones; the new ones are in `trees.md`. An armed PR no longer waits (`row-differences.md`).
 > Saved 2026-12-26T21:42Z from the worktree of the thread. On this branch the files lie in `issue-609/`. The texts stand on GitHub since 2026-12-26; #609, #416 and #605 got a few more corrections there than `texts/` shows, and the issues win. 2026-12-27T00:18Z: the "six patches on db512a5" below are the older base; the new one is in `../trees.md`.

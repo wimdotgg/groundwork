@@ -1,5 +1,5 @@
 diff --git a/docs/adopt.md b/docs/adopt.md
-index 6701111..b347a4b 100644
+index 6701111..88bdcf3 100644
 --- a/docs/adopt.md
 +++ b/docs/adopt.md
 @@ -78,9 +78,9 @@ This is what #416 (checks and rules), #604 (`gw on`) and #605 with a second task
@@ -9,7 +9,7 @@ index 6701111..b347a4b 100644
 -- **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
 -- **Owner:** if the drill fails, Settings, Rules, Rulesets: set each groundwork ruleset to **Disabled**. The repository is not On; repair, then run Look again.
 -- **Agent:** only after the drill has passed, handles each pull request that is older than the adoption (`adoptedAt` in `adoption.json`), one at a time:
-+- **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`, with each `--name` that `gw on` got. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
++- **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`, with each `--name` that `gw on` got. It takes several runs. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
 +- **Owner:** if the drill fails, Settings, Rules, Rulesets: set each ruleset that its way back names to **Disabled**, and no other. The repository is not On; repair, then run Look again.
 +- **Agent:** only after the drill has printed `passed`, handles each pull request that is older than the adoption (`adoptedAt` in `adoption.json`), one at a time. Gate may judge them earlier, but nobody takes them on before that:
  
@@ -17,10 +17,10 @@ index 6701111..b347a4b 100644
  |---|---|
 diff --git a/scripts/groundwork/drill-merges.mjs b/scripts/groundwork/drill-merges.mjs
 new file mode 100644
-index 0000000..1d62eef
+index 0000000..095764a
 --- /dev/null
 +++ b/scripts/groundwork/drill-merges.mjs
-@@ -0,0 +1,159 @@
+@@ -0,0 +1,160 @@
 +// The part of the drill about branches and merges: what Gate has to refuse, and what a merge that it passed leaves on main.
 +import { landingSquashMessage } from '../ci/pr-metadata.mjs';
 +import { isList, isNullOr, isSha, isText, isTime } from '../gate/facts.mjs';
@@ -50,9 +50,10 @@ index 0000000..1d62eef
 +const open = (parts) => notProven(inParts(parts));
 +const broken = (parts, rulesets) => failed(inParts(parts), rulesets);
 +
++const isFile = (item) => isText(item?.filename) && isText(item.status);
 +const isPull = (item) => isNumbered(item) && isSha(item.head?.sha) && isText(item.head.ref) && isText(item.base?.ref) && isText(item.title)
 +  && isNullOr(item.body, (body) => typeof body === 'string') && isNullOr(item.merged_at, isTime);
-+const isCommit = (item) => typeof item?.commit?.message === 'string' && isList(item.files, (file) => isText(file?.filename) && isText(file.status));
++const isCommit = (item) => typeof item?.commit?.message === 'string' && isList(item.files, isFile);
 +const isHere = ({ target }, pull) => String(pull.head.repo?.full_name).toLowerCase() === target.toLowerCase();
 +
 +async function guarded(step) {
@@ -181,7 +182,7 @@ index 0000000..1d62eef
 +/** The whole drill. It says passed only when each of its six steps is proven. */
 +export const drill = (request, deps) => runDrill(request, deps, STEPS);
 diff --git a/scripts/groundwork/drill.mjs b/scripts/groundwork/drill.mjs
-index abf806e..3534f31 100644
+index abf806e..435888d 100644
 --- a/scripts/groundwork/drill.mjs
 +++ b/scripts/groundwork/drill.mjs
 @@ -19,6 +19,9 @@ const NOT_FOUND = 404;
@@ -189,7 +190,7 @@ index abf806e..3534f31 100644
  const REFUSED = [403, 409, 422];
  const RULE_REFUSAL = 'Repository rule violations found';
 +// The answer to a merge may come without the line that starts every other refusal by a rule.
-+const NAMES_GATE = /required status check "Gate" is/i;
++const NAMES_GATE = /required status check "Gate" is expected/i;
 +const ALL_EXPECTED = /^(\d+) of \1 required status checks are expected\.?\r?$/im;
  const RERUN = 'then rerun';
  // The reasons for a close that say the work was not done.
