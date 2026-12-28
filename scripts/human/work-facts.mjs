@@ -158,8 +158,8 @@ export function judge(number, details, { required, isStrict, apps = new Map() })
   // A running check may still report, and past the first 100 there may be a newer result of any required check.
   if (isCut || isRunning) return null;
   const judged = required.map((entry) => ({ entry, name: entry.context, result: newestResult(entry, { results, apps }) }));
-  const unread = judged.filter(({ entry, result }) => isUnread(entry, result, { results, apps })).map(({ name }) => name);
-  const unmet = judged.filter(({ name, result }) => !unread.includes(name) && (!result || !PASSING.includes(outcomeOf(result))));
+  const [unnamed, named] = [true, false].map((wanted) => judged.filter(({ entry, result }) => isUnread(entry, result, { results, apps }) === wanted));
+  const unmet = named.filter(({ result }) => !result || !PASSING.includes(outcomeOf(result)));
   // A commit status does not say which App posted it, so it neither meets nor fails a rule that names one.
   if (unmet.some(({ name, result }) => !result && results.some(({ context }) => context === name))) return null;
   const failed = [...new Set(unmet.filter(({ result }) => !waitsForOwner(result)).map(({ name }) => name))];
@@ -168,5 +168,6 @@ export function judge(number, details, { required, isStrict, apps = new Map() })
     ...(isStrict && details[`b${number}`]?.compare?.behindBy > 0 ? ['behind'] : []),
   ];
   const problems = [...(failed.length > 0 ? [`failed checks: ${failed.join(', ')}`] : []), ...outdated];
+  const unread = unnamed.length > 0 ? [`could not read who posted: ${unnamed.map(({ name }) => name).join(', ')}`] : [];
   return { problems, unread, needsSync: outdated.length > 0, isGreen: unmet.length + unread.length + problems.length === 0 };
 }

@@ -115,7 +115,6 @@ function syncStep(epic, pulls) {
 }
 
 const unreadStep = (number) => `the App of a required check could not be read, so nothing is known to be broken: ${WRAPPER} gh pr checks ${number}`;
-const unreadEvidence = ({ unread }) => (unread.length > 0 ? [`could not read who posted: ${unread.join(', ')}`] : []);
 
 function landingStep({ number, task }, { problems, unread, isGreen, needsSync }, pulls) {
   if (needsSync) return syncStep(task, pulls);
@@ -126,14 +125,13 @@ function landingStep({ number, task }, { problems, unread, isGreen, needsSync },
 
 function landingState(pull, verdict, pulls) {
   if (!verdict.isGreen && verdict.problems.length + verdict.unread.length === 0) return null;
-  const evidence = [pull.session, ...(verdict.isGreen ? ['green'] : verdict.problems), ...unreadEvidence(verdict)].join('; ');
+  const evidence = [pull.session, ...(verdict.isGreen ? ['green'] : [...verdict.problems, ...verdict.unread])].join('; ');
   return { kind: 'approved-landing', evidence, next: landingStep(pull, verdict, pulls) };
 }
 
-function brokenState({ number, task, session }, verdict) {
-  const repair = `${WRAPPER} gh pr ready ${number} --undo && ${claimStep(task)} && ${resumeStep(task)}, then repair the PR`;
-  const next = verdict.problems.length === 0 ? unreadStep(number) : repair;
-  return { kind: 'stalled-pr', evidence: [session, ...verdict.problems, ...unreadEvidence(verdict)].join('; '), next };
+function brokenState({ number, task, session }, problems) {
+  const next = `${WRAPPER} gh pr ready ${number} --undo && ${claimStep(task)} && ${resumeStep(task)}, then repair the PR`;
+  return { kind: 'stalled-pr', evidence: [session, ...problems].join('; '), next };
 }
 
 function greenState({ number, task, session, headRefOid }) {
@@ -142,9 +140,10 @@ function greenState({ number, task, session, headRefOid }) {
   return { kind: 'stalled-green-child', evidence: `${session}; head ${headRefOid}`, next };
 }
 
-function readyState(pull, verdict, context) {
-  if (verdict.problems.length + verdict.unread.length > 0) return leaseExpired(pull, context) ? brokenState(pull, verdict) : null;
-  return verdict.isGreen && EPIC_BRANCH.test(pull.baseRefName) ? greenState(pull) : null;
+function readyState(pull, { problems, unread, isGreen }, context) {
+  if (problems.length > 0) return leaseExpired(pull, context) ? brokenState(pull, [...problems, ...unread]) : null;
+  if (unread.length > 0) return { kind: 'stalled-pr', evidence: [pull.session, ...unread].join('; '), next: unreadStep(pull.number) };
+  return isGreen && EPIC_BRANCH.test(pull.baseRefName) ? greenState(pull) : null;
 }
 
 // The last push costs a request, so it is read only for a PR that every other fact already calls dead work.

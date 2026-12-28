@@ -15,7 +15,7 @@ requireGateFolder();
 const { readGateResult } = await import('../gate/gate-result.mjs');
 const { TITLES } = await import('../gate/post.mjs');
 
-/** @typedef {{ title: string, url: string, detail?: string, by?: 'owner'|'agent' }} InboxItem */
+/** @typedef {{ title: string, url: string, detail?: string }} InboxItem */
 /** @typedef {{ kind: string, message: string, next: string, by: string }} Notice */
 /** @typedef {{ key: string, heading: string, items: InboxItem[], unreadable?: string }} Section */
 
@@ -41,9 +41,6 @@ const FULL_SWEEP_EVENTS = ['schedule', 'workflow_dispatch'];
 const SWEEP_LIMIT_HOURS = 24;
 const START_SWEEP = `${WRAPPER} gh workflow run ${SWEEP} --ref main`;
 const NO_RESULT = `No result. A full sweep posts the cause and the repair step. Start one: \`${START_SWEEP}\`.`;
-const ACCEPT_STEP = 'the owner applies the accepted label, because the check PR metadata still asks for it';
-// A step names who takes it at its start; a reason may stand before it.
-const OWNER_STEP = /(?:^|; )the owner /;
 const UNFINISHED = '; an older Gate check is unfinished and may block the PR; if the PR stays blocked, a new commit frees it';
 const MAX_LINE_LENGTH = 200;
 export const UNREACHABLE = 'github-unreachable';
@@ -193,18 +190,7 @@ function epicCandidates(issue, config) {
   }
 }
 
-async function isAccepted(epic, { client, repoRef, config }) {
-  const timeline = await client.paginate(apiPath(`${REPO_PATH}/issues/{number}/timeline`, { ...repoRef, number: epic.number }));
-  return hasLabel(validLabels({ labels: labelNames(epic), timeline }, config), 'accepted');
-}
-
-async function planItem(epic, plan, context) {
-  const detail = plan.next ?? plan.reviewStep ?? (await isAccepted(epic, context) ? null : ACCEPT_STEP);
-  return detail && { ...itemFor(epic, { kind: 'issue', config: context.config }), detail, by: OWNER_STEP.test(detail) ? 'owner' : 'agent' };
-}
-
-async function proposedEpics(context) {
-  const { openIssues, client, repoRef, config, adoption } = context;
+async function proposedEpics({ openIssues, client, repoRef, config, adoption }) {
   const items = [];
   const found = (await openIssues()).flatMap((issue) => epicCandidates(issue, config));
   const baseline = found.length > 0 ? await adoption() : null;
@@ -212,12 +198,14 @@ async function proposedEpics(context) {
   for (const { epic, conflict } of found.filter((candidate) => adoptionStateOf(baseline, candidate.epic) !== 'baselined')) {
     const plan = conflict ? null : await epicPlanOf(client, repoRef, epic.number, { config });
     if (plan) {
-      items.push(await planItem(epic, plan, context));
+      const detail = plan.next ?? plan.reviewStep;
+      if (detail) items.push({ ...itemFor(epic, { kind: 'issue', config }), detail });
       continue;
     }
-    if (conflict || !await isAccepted(epic, context)) items.push({ ...itemFor(epic, { kind: 'issue', config }), ...conflict });
+    const timeline = await client.paginate(apiPath(`${REPO_PATH}/issues/{number}/timeline`, { ...repoRef, number: epic.number }));
+    if (conflict || !hasLabel(validLabels({ labels: labelNames(epic), timeline }, config), 'accepted')) items.push({ ...itemFor(epic, { kind: 'issue', config }), ...conflict });
   }
-  return items.filter(Boolean);
+  return items;
 }
 
 async function needsDecision(context) {
