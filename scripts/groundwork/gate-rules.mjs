@@ -20,10 +20,10 @@ const RULESETS_PATH = '/repos/{owner}/{repo}/rulesets';
 
 const checksOf = (rule) => (rule.type === REQUIRED_CHECKS_RULE ? rule.parameters?.required_status_checks ?? [] : []);
 const gateChecksOf = (rule) => checksOf(rule).filter(({ context }) => GATE_CHECKS.includes(context));
-const requiresGate = (ruleset) => (ruleset.rules ?? []).some((rule) => gateChecksOf(rule).length > 0);
+export const requiresGate = (ruleset) => (ruleset.rules ?? []).some((rule) => gateChecksOf(rule).length > 0);
 const namesOf = (rulesets) => rulesets.filter(requiresGate).map(({ name }) => name).join(', ');
 
-function assertKeeper(rulesets, keeperId) {
+export function assertKeeper(rulesets, keeperId) {
   const gated = rulesets.filter(requiresGate);
   for (const { name, rules } of gated) {
     const foreign = rules.flatMap(gateChecksOf).find((check) => check.integration_id !== keeperId);
@@ -45,7 +45,7 @@ async function isRequiredLive({ client, repoRef, keeperId }) {
 }
 
 /** How many pull requests were read without a pass; null as soon as one has passed. */
-async function countUnpassed({ client, repoRef, config }) {
+export async function countUnpassed({ client, repoRef, config }) {
   const { data: pulls } = await client.request('GET', apiPath('/repos/{owner}/{repo}/pulls', repoRef), { query: RECENT_PULLS });
   for (const { head, base } of pulls) {
     const result = await readGateResult({ client, repo: repoRef, config }, { headSha: head.sha, baseRef: base.ref, modes: [ACTIVE] });
