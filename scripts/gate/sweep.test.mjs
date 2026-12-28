@@ -329,5 +329,5 @@ test('judge and post are those of gate.yml apart from the listed replacements, a
   for (const header of Object.keys(replacements)) assert.equal(below(CALLED, header), replaced(header));
   assert.deepEqual(CALLED.split('\njobs:\n')[1].match(/^ {2}\w+:$/gm), Object.keys(replacements));
   const scripts = [...`${SWEEP}${CALLED}`.matchAll(/\brun: *(.*)$/gm)].map((match) => match[1]).join();
-  assert.equal(scripts, ['sweep.mjs plan', 'lanes.mjs choose', 'sweep.mjs judge', 'sweep.mjs post'].map((command) => `node scripts/gate/${command}`).join());
+  assert.equal(scripts, ['sweep.mjs plan', 'lanes.mjs choose', 'lanes.mjs act', 'sweep.mjs judge', 'sweep.mjs post'].map((command) => `node scripts/gate/${command}`).join());
 });
