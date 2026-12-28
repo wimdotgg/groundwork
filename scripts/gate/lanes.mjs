@@ -10,6 +10,7 @@ import { loadConfig, repoRoot } from '../lib/config.mjs';
 import { apiPath, createClient as createClientDefault, repoFromEnv } from '../lib/github.mjs';
 import { addMarker } from '../lib/markdown.mjs';
 import { isTrustedAuthor, resolveActor, sameLogin } from '../lib/trust.mjs';
+import { CONFLICT_ADVICE, isDependabotPull, planIssue, readLink, writeIssue } from './dependency-lane.mjs';
 import { isList, isSha, isText, isTime } from './facts.mjs';
 import { readGateResult } from './gate-result.mjs';
 import { createFailure, quote, renderFailure } from './guidance.mjs';
@@ -20,7 +21,7 @@ import { readOpenPulls, readPullEvidence } from './read-pr.mjs';
 import { pullKind } from './requirements.mjs';
 import { describePlan, planSync, writeSync } from './sync-lane.mjs';
 
-const LANES = ['merge', 'update', 'sync']; // act keeps this order: an update is chosen as if the merge had happened.
+const LANES = ['merge', 'update', 'sync', 'dependency']; // act keeps this order: an update is chosen as if the merge had happened.
 const MARKER = 'gate-lanes';
 const STOP_WHY = 'The sweep does not try this commit again, because a session has to remove the cause first.';
 export const EPIC_HEAD = 'epic/';
@@ -33,7 +34,6 @@ const DIGEST = /^[0-9a-f]{64}$/;
 const APPROVAL_REFUSAL = 'WHAT: No current owner approval for '; // How approvals.mjs starts each of its refusals.
 const SYNC_HEAD = /^(epic|sync)\//; // This lane never updates these heads, so a merge by the keeper there is none of its updates.
 const CO_AUTHOR = 'co-authored-by: ';
-const OTHER_LANES = { dependabot: 'a dependency update waits for lane `dependency` (#405)', release: 'a release PR waits for lane `release` (#406)' };
 const COMMANDS = { choose, act };
 
 export const pathOf = ({ repo }, template, values) => apiPath(`/repos/{owner}/{repo}/${template}`, { ...values, ...repo });
@@ -64,8 +64,11 @@ async function readRules(context) {
   return Number.isSafeInteger(gate?.integration_id) ? { gateApp: gate.integration_id } : { reason: '`main` does not require `Gate` from an App' };
 }
 
+// The lane `dependency` merges and updates the PRs of Dependabot too, so it alone decides about them.
+const isOn = ({ lanes }, { live, lane }) => lanes.includes(isDependabotPull(live) ? 'dependency' : lane);
+
 /** Why the sweep has no lane for a PR, from the PR alone. */
-function passedOver({ config, repo }, { state, created_at: createdAt, base, head, draft, user }) {
+function passedOver({ config, repo, lanes }, { state, created_at: createdAt, base, head, draft, user }) {
   const own = `${repo.owner}/${repo.repo}`;
   if (state !== 'open') return 'it is not open';
   if (!isTime(createdAt)) return 'its creation time cannot be read';
@@ -73,7 +76,8 @@ function passedOver({ config, repo }, { state, created_at: createdAt, base, head
   if (draft !== false) return 'it is a draft';
   if (!sameLogin(head.repo?.full_name, own)) return 'its branch is in another repository';
   const kind = pullKind({ author: user?.login, headRef: head.ref, headRepo: own, baseRef: base.ref, repo: own }, config);
-  if (Object.hasOwn(OTHER_LANES, kind)) return OTHER_LANES[kind];
+  if (kind === 'dependabot') return lanes.includes('dependency') ? null : 'lane `dependency` is off';
+  if (kind === 'release') return 'a release PR waits for lane `release` (#406)';
   return kind === 'main' && isTrustedAuthor({ login: user.login, kind: 'pull-request' }, config) ? null : 'no lane takes its kind or author';
 }
 
@@ -87,9 +91,11 @@ async function readSettled(context, number) {
 
 export const readPosted = (context, { head, base }) => readGateResult(context, { headSha: head.sha, baseRef: base.ref, modes: ['active'] });
 
+const refusalsOf = (posted) => (posted?.title === TITLES.fail ? posted.summary.split('\n').filter((line) => line.startsWith('WHAT: ')) : []);
+
 async function gateProblem(context, live) {
   const posted = await readPosted(context, live);
-  if (posted?.title !== TITLES.pass) return `its \`Gate\` is ${posted ? quote(posted.title) : 'missing'}`;
+  if (posted?.title !== TITLES.pass) return [`its \`Gate\` is ${posted ? quote(posted.title) : 'missing'}`, ...refusalsOf(posted).map(quote)].join(', ');
   if (posted.hasUnfinished) return 'its `Gate` passed, but an older check of it is unfinished, which may block the PR until the sweep closes it';
   const path = pathOf(context, 'commits/{sha}/check-runs', { sha: live.head.sha });
   const runs = await context.client.paginate(path, { query: { check_name: 'Gate' }, itemsKey: 'check_runs' });
@@ -110,6 +116,10 @@ async function place(context, number) {
   const passed = passedOver(context, live);
   if (passed) return { reason: passed };
   if (await isStopped(context, live)) return { reason: 'the keeper stopped at this head, as its comment says' };
+  const link = isDependabotPull(live) ? await readLink(context, live) : {};
+  if (link.reason) return link;
+  // Before its Gate: a major update is refused until it has an issue.
+  if (link.issue === null) return { live, lane: 'dependency' };
   const reason = await gateProblem(context, live);
   if (reason) return { reason };
   return { live, lane: await readBehind(context, 'main', live.head.sha) === 0 ? 'merge' : laneBehind(live) };
@@ -124,7 +134,9 @@ const LANE_PROBLEMS = {
   },
   update: conflictUnread,
   sync: conflictUnread,
+  dependency: () => null,
 };
+const PLANS = { sync: planSync, dependency: planIssue };
 
 async function digestOf(context, live) {
   const evidence = await readPullEvidence(context.client, context.repo, live);
@@ -144,10 +156,10 @@ async function prepare(context, found) {
   const { live, lane } = found;
   const unfit = LANE_PROBLEMS[lane](live);
   if (unfit) return { reason: unfit };
-  const plan = lane === 'sync' ? await planSync(context, live) : null;
+  const plan = await PLANS[lane]?.(context, live);
   if (plan?.reason) return { reason: plan.reason };
   const step = { lane, number: live.number, headSha: live.head.sha, digest: await digestOf(context, live) };
-  return { live, plan, step: plan ? { ...step, sync: await syncFacts(context, plan) } : step };
+  return { live, plan, step: lane === 'sync' ? { ...step, sync: await syncFacts(context, plan) } : step };
 }
 
 /** One PR at a time: the oldest keeper update that has not merged, unless it is stopped or its Gate refuses it for more than an approval. */
@@ -157,9 +169,7 @@ async function findHolder(context, pulls) {
     const pull = await readPull(context, listed.number); // The list can still show the head from before an update.
     const { author, parents } = await readCommit(context, pull.head.sha);
     if (!sameLogin(author, context.keeper) || parents.length !== 2 || await isStopped(context, pull)) continue;
-    const { title, summary } = (await readPosted(context, pull)) ?? {};
-    const refusals = title === TITLES.fail ? summary.split('\n').filter((line) => line.startsWith('WHAT: ')) : [];
-    if (refusals.every((line) => line.startsWith(APPROVAL_REFUSAL))) return { number: pull.number };
+    if (refusalsOf(await readPosted(context, pull)).every((line) => line.startsWith(APPROVAL_REFUSAL))) return { number: pull.number };
   }
   return {};
 }
@@ -172,10 +182,10 @@ async function judgementProblem(context, live) {
 const heldBy = ({ number } = {}, own) => (number && number !== own ? { reason: `one PR at a time: the keeper updated #${number}, which has not merged` } : null);
 
 async function decide(context, { live, lane, holder }) {
-  if (!context.lanes.includes(lane)) return { reason: `lane \`${lane}\` is off` };
+  if (!isOn(context, { live, lane })) return { reason: `lane \`${lane}\` is off` };
   if (holder?.reason) return holder;
   const ready = heldBy(holder, live.number) ?? await prepare(context, { live, lane });
-  if (ready.reason) return ready;
+  if (ready.reason || lane === 'dependency') return ready;
   // After the digest, so that a change between the two makes act refuse.
   const problem = await judgementProblem(context, live);
   if (problem) return { reason: problem };
@@ -185,8 +195,8 @@ async function decide(context, { live, lane, holder }) {
 }
 
 function describeChoice({ live, plan, step: { lane } }) {
-  if (plan) return describePlan(plan);
-  return `chosen for lane \`${lane}\`${live.mergeable === false ? ', only to comment on its conflict,' : ''} at ${live.head.sha}${live.mergeable_state === 'unstable' ? ', beside a check that does not decide and is not green' : ''}`;
+  if (lane === 'sync') return describePlan(plan);
+  return `chosen for lane \`${lane}\`${live.mergeable === false && lane !== 'dependency' ? ', only to comment on its conflict,' : ''} at ${live.head.sha}${live.mergeable_state === 'unstable' ? ', beside a check that does not decide and is not green' : ''}`;
 }
 
 /** Offers a lane to its PRs, oldest first, until one takes it. */
@@ -212,7 +222,7 @@ async function choose({ appendFile, ...input }) {
   }
   const openPulls = (await readOpenPulls(input.client, input.repo)).toSorted(byAge);
   const context = { ...input, gateApp, openPulls };
-  const offers = { merge: [], update: [], sync: [] };
+  const offers = { merge: [], update: [], sync: [], dependency: [] };
   for (const pull of openPulls) {
     const passed = passedOver(context, pull);
     const found = passed ? { reason: passed } : await orReason(() => place(context, pull.number));
@@ -221,9 +231,9 @@ async function choose({ appendFile, ...input }) {
   }
   const merge = await takeLane(context, offers.merge);
   const others = openPulls.filter((pull) => pull.number !== merge?.number);
-  const holder = offers.update.length > 0 && context.lanes.includes('update') ? await orReason(() => findHolder(context, others)) : {};
+  const holder = offers.update.some((offer) => isOn(context, offer)) ? await orReason(() => findHolder(context, others)) : {};
   const update = await takeLane(context, offers.update.map((offer) => ({ ...offer, holder })));
-  const steps = [merge, update, await takeLane(context, offers.sync)].filter(Boolean);
+  const steps = [merge, update, await takeLane(context, offers.sync), await takeLane(context, offers.dependency)].filter(Boolean);
   if (steps.length > 0 && context.mode === 'active') await appendFile(context.env.GITHUB_OUTPUT, `steps=${JSON.stringify(steps)}\n`);
   if (context.mode === 'shadow') context.say('Nothing was written, because Gate is in mode `shadow`.');
   return 0;
@@ -242,13 +252,13 @@ function readSteps(text) {
 }
 
 async function lookAgain(context, step) {
-  if (!context.lanes.includes(step.lane)) return { reason: `lane \`${step.lane}\` is off` };
   const { reason, gateApp } = await readRules(context);
   if (reason) return { reason };
   const now = { ...context, gateApp };
   // The other group of the sweep may have updated a PR since the choice.
   const open = step.lane === 'update' ? (await readOpenPulls(now.client, now.repo)).toSorted(byAge) : [];
   const found = heldBy(await findHolder(now, open), step.number) ?? await place(now, step.number);
+  if (!found.reason && !isOn(now, found)) return { reason: `lane \`${found.lane}\` is off` };
   const ready = found.reason ? found : await prepare(now, found);
   return ready.reason || isDeepStrictEqual(ready.step, step) ? ready : { reason: 'it is not what was judged any more' };
 }
@@ -298,11 +308,11 @@ async function update(context, { number, head }) {
   return `updated to ${updated.head.sha}, which waits for its own Gate`;
 }
 
-const WRITES = { merge, update, sync: writeSync };
+const WRITES = { merge, update, sync: writeSync, dependency: writeIssue };
 
-async function stop(context, { number, epic, headSha, cause, code }) {
+async function stop(context, { number, epic, headSha, cause, code, advice }) {
   const failure = createFailure({ kind: 'lane-stop', what: `The sweep stopped at commit ${headSha}: ${cause}`, why: STOP_WHY,
-    next: `Have a session repair it: \`say: continue #${epic ?? number}\``, item: `${context.repoUrl}/pull/${number}` });
+    next: `Have a session repair it: \`say: continue #${epic ?? number}\``, item: `${context.repoUrl}/pull/${number}`, ...advice });
   const body = addMarker(renderFailure(failure), MARKER);
   try {
     const own = await findOwnComment(context, number, MARKER);
@@ -343,10 +353,12 @@ async function carryOut(context, step) {
   const { reason, live, plan } = await orReason(() => lookAgain(context, step));
   if (reason) return skip(step, reason);
   const { epic, cause } = plan ?? { cause: live.mergeable === false ? CONFLICT : null };
-  if (cause) return stop(context, { ...step, epic, cause, code: 0 });
+  if (cause) return stop(context, { ...step, epic, cause, code: 0, advice: isDependabotPull(live) ? CONFLICT_ADVICE : {} });
   try {
     return { code: 0, isDone: true, line: await WRITES[step.lane](context, live, plan) };
   } catch (error) {
+    // No stop: repeating this step is safe, so the next run goes on from what is there.
+    if (step.lane === 'dependency') return { code: 1, line: `not linked to its issue: ${quote(error.message)}` };
     const failed = { lane: step.lane, live, epic, error };
     const found = isRefusal(error) ? await overtaken(context, failed).catch((unread) => ({ unread })) : {};
     return found.reason ? skip(step, found.reason) : stopAfter(context, { ...failed, unread: found.unread });
