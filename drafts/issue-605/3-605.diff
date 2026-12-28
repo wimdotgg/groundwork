@@ -210,7 +210,7 @@ index 0000000..abf806e
 +}
 diff --git a/scripts/groundwork/drill.test.mjs b/scripts/groundwork/drill.test.mjs
 new file mode 100644
-index 0000000..69d51ae
+index 0000000..864ba5b
 --- /dev/null
 +++ b/scripts/groundwork/drill.test.mjs
 @@ -0,0 +1,195 @@
@@ -234,7 +234,7 @@ index 0000000..69d51ae
 +const GATE_CHECK = { context: 'Gate', integration_id: KEEPER };
 +const MAIN_RULES = [{ type: 'pull_request', parameters: { allowed_merge_methods: ['squash'] } },
 +  { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true, required_status_checks: [GATE_CHECK] } }];
-+const tagRuleset = (change = {}) => ({ id: 1, name: 'groundwork-release-tag-creation', target: 'tag', enforcement: 'active',
++const tagRuleset = (change = {}) => ({ id: 1, name: 'groundwork-release-tag-creation', target: 'tag', enforcement: 'active', current_user_can_bypass: 'never',
 +  conditions: { ref_name: { include: ['refs/tags/v*'], exclude: [] } }, rules: [{ type: 'creation' }], ...change });
 +const LOCKED_TAGS = tagRuleset({ id: 2, name: 'groundwork-release-tag-immutability', rules: [{ type: 'deletion' }] });
 +const configFile = (issueTypeLabels) => ({ encoding: 'base64', content: Buffer.from(JSON.stringify({ issueTypeLabels })).toString('base64') });
@@ -314,14 +314,14 @@ index 0000000..69d51ae
 +    assert.equal(again.text, text.replace('a repository rule refused to create the tag v0.0.0-groundwork-drill', earlier));
 +    // The record counts only while the live rule holds.
 +    world.rulesets[0] = tagRuleset({ enforcement: 'disabled' });
-+    await assert.rejects(world.run(), /keeps the agent App from creating/);
++    await assert.rejects(world.run(), /not proven that the agent App cannot create/);
 +    assert.deepEqual([again.isDone, world.writes], [false, []]);
 +  });
 +
 +  test('nothing is written with another token or before the rules are seen to hold', async () => {
 +    await refuses({ login: 'owner' }, /belongs to owner, not to wimdotgg-agent\[bot\]/);
 +    await refuses({ main: [] }, /main does not require Gate .*; import/);
-+    await refuses({ rulesets: [] }, /no active ruleset keeps the agent App from creating .*; import/);
++    await refuses({ rulesets: [] }, /it is not proven that the agent App cannot create .*; import/);
 +  });
 +
 +  test('a read that is denied or malformed refuses before any write', async () => {

@@ -1,3 +1,5 @@
+> **#416 merged as 5a5989ba, history.** Do not apply the patches here.
+
 > 2026-12-28: `1-416.diff`, `../issue-604/2-604.diff` and `../issue-605/3-605.diff` are repaired for D-160 and D-165; `../issue-609/claim-notes.md` says what changed. All three have no room left, so point 2 under "At each claim" is old.
 > 2026-12-27T15:01Z: the base is a new one, with the repaired Gate of #396 (D-151). `1-416.diff` here and `../issue-604/2-604.diff` are rebuilt on it, `../issue-605/3-605.diff` is unchanged; order and trees are in `../trees.md`. `0-base.diff` is history.
 > Saved 2026-12-26T18:05Z from the worktree of the thread. On this branch: `drafts/0-base.diff` and `drafts/1-416.diff` lie here in `issue-416/`, `drafts/2-604.diff` in `issue-604/`, `drafts/3-605.diff` in `issue-605/`. `pr-notes.md`, `contract.md`, `contract-R2.md` `look-gate-fixture/`, `drill-with-step3/` and `review/imports.txt` lie here too. Every other path (`drafts/commits/`, `work-f`, the rest of `review/`) exists only in that worktree.

@@ -1,3 +1,5 @@
+> **#601 merged as 371259b6, history.** Do not apply the patches here.
+
 > 2026-12-28: built again for D-161 and D-167 (no workflow skip, the sweep starts after every `gate`). Issue texts: `../shared/late-sweep-issue-texts.md`. For later tasks: `../shared/late-sweep-for-later-tasks.md`.
 
 # #601: the sweep names the step of a waiting landing

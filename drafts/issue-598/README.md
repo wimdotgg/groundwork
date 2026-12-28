@@ -1,3 +1,5 @@
+> **#598 merged as accbdfde, history.** Do not apply the patches here.
+
 > 2026-12-28: built again for D-161 and D-167 (no workflow skip, the sweep starts after every `gate`). Issue texts: `../shared/late-sweep-issue-texts.md`. For later tasks: `../shared/late-sweep-for-later-tasks.md`.
 
 # #598: the sweep updates a PR that is behind; the ruleset loses its merge queue

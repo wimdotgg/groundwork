@@ -1,5 +1,12 @@
 # Notes for the claim of #609 (part A) and of its second half (part B)
 
+## Changed on 2026-12-28 by the merged #604: do this at the claim
+Tried on `epic/334` 0abd0f29 with the drafts of #605, #406, #425, #409 and #620. With the points below, `drill-merges`, `drill`, `live-rules`, `on` and `gw` pass after #615: 48 of 48. No point adds a line, no full suite ran, and nobody has reviewed them.
+- **#609, one conflict:** `2-609-change.diff` conflicts with #604 in `scripts/gw.mjs` (`git apply --index -3`). Take the side of the patch in both blocks, but write `args[0]` where the first block says `command`: `runForTarget` of #604 has no such variable.
+- **#609: add `current_user_can_bypass: 'never'` to the constant `TAGS`** in `scripts/groundwork/drill-merges.test.mjs`. #604 refuses a tag ruleset without that field, so the drill stops before its first write. `1-609-tests.diff` creates the constant and #615 uses it.
+- **The rules of `main` in the test data** need `strict_required_status_checks_policy` and `allowed_merge_methods`. `RULES` has both already. The rule that `withChecks` in the same file adds lacks the first: add `strict_required_status_checks_policy: true`. That helper comes with the tests of #615.
+- **#615:** after the change of `TAGS` its `3-new-tests.diff` applies only with `git apply --index -3`, without a conflict; `4-new-change.diff` applies as it is.
+
 ## Changed on 2026-12-28, second repair (D-170): read this first
 - **The forged commit of step 4 has `[skip actions]` too, and its Gate is a commit status** from a workflow `on: create`. No check of the project on `push` or `pull_request` and no signal starts beside it. Why, every state of the project's checks and what is open: `refused-merges.md`.
 - **"was not set by the expected GitHub App" counts in step 4 only.** The sentence is from GitHub's documentation, not seen live. The sitting of #419 records the real answer word for word.
