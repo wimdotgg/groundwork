@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GitHubError, createFixtureClient } from '../lib/github.mjs';
 import { repoRoot } from '../lib/config.mjs';
-import { AGENT, BASE, FLAG, HTML, NOW, RELEASED, SWEEP_RUNS, ago, branch, comment as writtenComment, config, draft, everyKind, fixture, issue,
+import { AGENT, BASE, FLAG, HTML, NOW, RELEASED, SWEEPS_BY_HAND, SWEEP_RUNS, ago, branch, comment as writtenComment, config, draft, everyKind, fixture, issue,
   ok, question, repoRef, sweepRun } from './fixtures/status-world.mjs';
 import { WRAPPER as W, claimStep } from './dead-work.mjs';
 import { collectStatus, formatStatus } from './status.mjs';
@@ -85,17 +85,52 @@ test('#403 AC3: a failed read keeps the other parts and the local branches, and 
 
 test('#403 AC3: a missing, failed or stale sweep names the workflow, and a healthy or absent one is silent', async () => {
   const run = (...args) => [sweepRun(...args)];
-  const cases = [[[], 'no scheduled run'], [run(1, 'failure'), 'ended in failure'], [run(4, 'success'), '4h old'],
-    [run(3, 'success')], [run(1, null, 'in_progress')], [null], [run(9, 'skipped')],
-    [[sweepRun(1, 'cancelled'), sweepRun(2, 'success')]], [[sweepRun(1, 'cancelled'), sweepRun(5, 'success')], '5h old'],
+  const cases = [[[], 'no full sweep has run'], [run(1, 'failure'), 'ended in failure'], [run(24, 'success'), '24h old'],
+    [run(23, 'success')], [run(1, null, 'in_progress')], [null], [run(9, 'skipped')],
+    [[sweepRun(1, 'cancelled'), sweepRun(2, 'success')]], [[sweepRun(1, 'cancelled'), sweepRun(25, 'success')], '25h old'],
     [[sweepRun(1, 'cancelled'), sweepRun(2, 'failure')], 'ended in failure'], [run(1, 'cancelled')],
-    [[sweepRun(1, 'cancelled'), sweepRun(6, 'cancelled')], 'every scheduled run of the last 6h was cancelled']];
+    [[sweepRun(1, 'cancelled'), sweepRun(26, 'cancelled')], 'every full sweep of the last 26h was cancelled']];
   for (const [runs, expected] of cases) {
     const status = await statusOf({ sweep: runs && { oid: 'x' }, routes: { [SWEEP_RUNS]: ok({ workflow_runs: runs }) } });
     assert.match(formatStatus(status, { json: false }), expected ? new RegExp(`^Notices\n  sweep-down: gate-sweep\\.yml: .*${expected}`) : /^nothing waits/);
   }
   const unreadable = await statusOf({ sweep: { oid: 'x' }, routes: { [SWEEP_RUNS]: { status: 403, data: { message: 'no access' } } } });
-  assert.match(formatStatus(unreadable, { json: false }), /^Notices\n  sweep-down: gate-sweep\.yml: the scheduled runs are unreadable \(.*no access/);
+  assert.match(formatStatus(unreadable, { json: false }), /^Notices\n  sweep-down: gate-sweep\.yml: the full sweeps are unreadable \(.*no access/);
+});
+
+test('#408: a full sweep started by hand counts like a scheduled one, and a light one is never read', async () => {
+  const ran = (...args) => ok({ workflow_runs: [sweepRun(...args)] });
+  const cases = [[ran(30, 'success'), ran(2, 'success')], [ran(2, 'success'), ran(1, 'failure'), 'the newest full sweep ended in failure'],
+    [ran(2, 'failure'), ran(1, 'success')], [ran(1, 'success'), ran(2, 'failure')], [ran(40, 'success'), ran(30, 'success'), '30h old'],
+    [ran(1, 'success'), { status: 403, data: { message: 'no access' } }, 'the full sweeps are unreadable']];
+  for (const [bySchedule, byHand, expected] of cases) {
+    const { client, calls } = fixture({ sweep: { oid: 'x' }, routes: { [SWEEP_RUNS]: bySchedule, [SWEEPS_BY_HAND]: byHand } });
+    const { notices } = await collect(client);
+    assert.deepEqual(notices.map(({ kind, message }) => [kind, message.includes(expected)]), expected ? [['sweep-down', true]] : []);
+    assert.ok(notices.every(({ next }) => next.endsWith('gh workflow run gate-sweep.yml --ref main`.')));
+    const events = calls.filter(({ path }) => path.includes('gate-sweep')).map(({ path, query }) => query?.event ?? /event=(\w+)/.exec(path)?.[1]);
+    assert.deepEqual(events.toSorted(), ['schedule', 'workflow_dispatch']);
+  }
+});
+
+test('#408: a plan step of an agent is no owner wait, and an approved plan without the accepted label is one', async () => {
+  const sha = '9'.padStart(40, '0');
+  const plan = (extra) => ({ number: 90, state: 'open', merged_at: null, draft: false, base: { ref: 'epic/70' }, head: { ref: 'plan/70', sha, repo: { full_name: 'wimdotgg/groundwork' } }, ...extra });
+  const file = ok({ sha: 'f', encoding: 'base64', content: Buffer.from('- #71').toString('base64') });
+  const accepted = { event: 'labeled', label: { name: 'accepted' }, actor: { login: 'wianvdm' }, created_at: ago(50) };
+  const merged = plan({ state: 'closed', merged_at: ago(80) });
+  const cases = [[[], [], []], [[plan()], [], [/^the owner approves the current head of plan PR #90/]], [[plan({ draft: true })], [], []],
+    [[merged], [], [/^the owner applies the accepted label/]], [[merged], [accepted], []]];
+  for (const [pulls, timeline, steps] of cases) {
+    const { ownerWaits } = await statusOf({ issues: [issue(70, { type: { name: 'Epic' }, labels: timeline.map(({ label }) => label) })], routes: Object.fromEntries([
+      ['pulls?head=wimdotgg:plan/70&per_page=100&state=all', ok(pulls)], ['issues/70/timeline?per_page=100', ok(timeline)],
+      ['pulls/90/reviews?per_page=100', ok(pulls.includes(merged) ? [{ state: 'APPROVED', commit_id: sha, submitted_at: ago(90), user: { login: 'wianvdm' } }] : [])],
+      ['activity?per_page=100&ref=refs/heads/plan/70', ok([{ activity_type: 'push', after: sha, timestamp: ago(99) }])],
+      [`contents/docs%2Fplans%2F70.md?ref=${sha}`, file], ['contents/docs%2Fplans%2F70.md?ref=epic/70', file],
+    ].map(([path, answer]) => [`GET ${BASE}/${path}`, answer])) });
+    assert.deepEqual(ownerWaits.map(({ key }) => key), steps.map(() => 'proposed-epics'));
+    steps.forEach((step, index) => assert.match(ownerWaits[index].items[0].next, step));
+  }
 });
 
 test('#403 AC4: an untrusted title stays fenced in text and JSON and never reaches a command', async () => {
