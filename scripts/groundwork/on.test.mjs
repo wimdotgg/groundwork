@@ -137,13 +137,13 @@ test('#416 AC2 live rulesets, merge settings and what Look could not read are pr
   const live = [rule('main'), rule('tags\u001b[31m\u202e', 'tag')];
   const hidden = ['allow_squash_merge', 'squash_merge_commit_title', 'squash_merge_commit_message', 'allow_auto_merge',
     'allow_update_branch', 'delete_branch_on_merge'];
-  const repo = { allow_merge_commit: false, ...Object.fromEntries(hidden.map((key) => [key, undefined])) };
+  const repo = { allow_merge_commit: false, allow_rebase_merge: true, ...Object.fromEntries(hidden.map((key) => [key, undefined])) };
   const shop = shopWith({ '/rulesets': live }, { repo });
   const text = await run(shop);
   const settingsPage = `https://github.com/${shop.target}/settings`;
   for (const line of ['"main" | target: "branch" | enforcement: "active"\n',
     '"tags\\u001b[31m\\u202e" | target: "tag" | enforcement: "active" | the keeper App also needs a place in its bypass list',
-    `allow_merge_commit | wanted: true | live: false | ${settingsPage}\n`,
+    ...['allow_merge_commit | wanted: true | live: false', 'allow_rebase_merge | wanted: false | live: true'].map((row) => `${row} | ${settingsPage}\n`),
     ...hidden.map((key) => `${key} | wanted: ${JSON.stringify(settings.repository[key])} | live: unreadable | ${settingsPage}\n`),
     '  WHAT dependency graph WHY 403 hidden NEXT owner']) assert.ok(text.includes(line), line);
   assert.equal(filesOf(shop).length, 5);
