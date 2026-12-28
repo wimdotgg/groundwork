@@ -1,0 +1,62 @@
+// What a project enforces once the owner has imported the rulesets of `gw on`. The drill asks this before its first write:
+// with a loose rule its own forbidden tag or merge would go through. The caller quotes what it prints, names and errors included.
+import { isList, isText } from '../gate/facts.mjs';
+import { GitHubError } from '../lib/github.mjs';
+import { refuse } from './install-preview.mjs';
+
+const GATE = 'Gate';
+const RELEASE_TAGS = ['refs/tags/v*', '~ALL'];
+const IMPORT_FIRST = 'import the rulesets of `gw on` first, then rerun';
+
+const listOf = (value) => (Array.isArray(value) ? value : []);
+const isRuleset = (item) => Number.isSafeInteger(item?.id) && isText(item.name);
+
+export function requireItems(items, isItem, what) {
+  if (!isList(items, isItem)) throw new GitHubError(`GitHub returned malformed ${what}`);
+  return items;
+}
+
+async function requireMainRules({ client, base, keeperId }) {
+  const rules = await client.paginate(`${base}/rules/branches/main`);
+  const isKeepers = (check) => check?.context === GATE && check.integration_id === keeperId;
+  const hasGate = rules.some((rule) => rule?.type === 'required_status_checks' && rule.parameters?.strict_required_status_checks_policy === true
+    && listOf(rule.parameters.required_status_checks).some(isKeepers));
+  if (!hasGate) refuse(`main does not require ${GATE} from the keeper's App ${keeperId} on an up to date branch`, IMPORT_FIRST);
+  const isSquashOnly = rules.some((rule) => rule?.type === 'pull_request' && listOf(rule.parameters?.allowed_merge_methods).join() === 'squash');
+  if (!isSquashOnly) refuse('main does not require a pull request with squash as its only merge method', IMPORT_FIRST);
+  // GitHub expects a check once per name and App, however many rulesets require it.
+  const required = rules.flatMap((rule) => (rule?.type === 'required_status_checks' ? listOf(rule.parameters?.required_status_checks) : []));
+  return new Set(required.map((check) => JSON.stringify([check?.context, check?.integration_id]))).size;
+}
+
+/** The tag rulesets with their rules, which the list leaves out. */
+async function readTagRulesets({ client, base }) {
+  const all = requireItems(await client.paginate(`${base}/rulesets`, { query: { includes_parents: true } }), isRuleset, 'rulesets');
+  const details = [];
+  for (const { id } of all.filter(({ target }) => target === 'tag')) {
+    const { data } = await client.request('GET', `${base}/rulesets/${id}`);
+    details.push(...requireItems([data], (item) => isRuleset(item) && item.id === id && item.target === 'tag', 'ruleset details'));
+  }
+  return details;
+}
+
+function coversReleaseTags({ enforcement, conditions }) {
+  const { include, exclude } = conditions?.ref_name ?? {};
+  const isIncluded = listOf(include).some((pattern) => RELEASE_TAGS.includes(pattern));
+  return enforcement === 'active' && isIncluded && Array.isArray(exclude) && exclude.length === 0;
+}
+
+/**
+ * Refuses unless `main` takes only squashed pull requests that the keeper's Gate passed, and the agent App cannot create a release tag.
+ * @param {{ client: import('../lib/github.mjs').GitHubClient, base: string, keeperId: number }} project `base` is /repos/OWNER/REPO
+ * @returns {Promise<{ checks: number, creation: string[], deletion: string[] }>} how many checks main requires; the rulesets that refuse to create or delete v* tags
+ */
+export async function requireOnRules(project) {
+  const checks = await requireMainRules(project);
+  const covering = (await readTagRulesets(project)).filter(coversReleaseTags);
+  const holding = (type) => covering.filter(({ rules }) => listOf(rules).some((rule) => rule?.type === type));
+  // GitHub names the bypass of whoever asks, here the agent App.
+  const creation = holding('creation').filter(({ current_user_can_bypass: bypass = 'never' }) => bypass === 'never');
+  if (creation.length === 0) refuse(`no active ruleset keeps the agent App from creating ${RELEASE_TAGS[0]}`, IMPORT_FIRST);
+  return { checks, creation: creation.map(({ name }) => name), deletion: holding('deletion').map(({ name }) => name) };
+}
