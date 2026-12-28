@@ -1,6 +1,6 @@
 # Rehearsal of #419 without GitHub, 2026-12-28
 
-`node tools/rehearse.mjs <checkout of groundwork> <output folder>`, about 30 seconds. The checkout is at the end of the row with `419.patch` (tree `4dace98be39b`, run again on 2026-12-28 after D-170) with a local tag `v0.0.419`. Every answer of GitHub comes from local git trees and fixed rows; nothing is sent. Look, the install, `claim`, `gw on` and the drill are the real code. All 32 checks pass:
+`node tools/rehearse.mjs <checkout of groundwork> <output folder>`, about 20 seconds. The checkout is `epic/334` 0eb997bf with #408 and #419 on top, with a local tag `v0.0.419`. Every answer of GitHub comes from local git trees and fixed rows; nothing is sent. Look, the install, `claim`, `gw on` and `gw drill` are the merged code; the last two also run as the session types them, with and without both `--name` pairs of stage 6C. All 38 checks pass:
 
 ```text
 ok   the project is green before groundwork: 2 tests
@@ -31,18 +31,24 @@ ok   `gw on` leaves eight points to the owner, those of the runbook: called code
 ok   the way back of `gw on` names five rulesets and none of the project
 ok   the ruleset of the project is listed as untouched
 ok   five files, only release-tag-creation with a bypass
+ok   `gw on` with both --name: exit 0, three files, the two tag rulesets left out of the way back
+ok   the same command without --name gives the text of the runbook
 ok   the drill says "passed" on "2 of 2 required status checks are expected": after 4 runs
 ok   its steps 4 and 5 rest on that answer
+ok   `gw drill` with both --name: exit 0 and "passed"
+ok   a forgotten --name is refused before the first write, the right one passes
+ok   D-176: a bypass for the agent App on groundwork-main ends in a refusal and never in "passed"
+ok   when the workflow `on: create` never starts, step 4 stays "has no forged Gate yet" and nothing is merged
 ok   an answer that counts a check in progress stays "not proven", nothing worse
 ok   a failed step names groundwork-main for Disabled and leaves project-main on
 ```
 
 ## What it cannot show
 - `--write`, the push and the pull request; the imports; Gate; every live answer of GitHub on a personal account.
-- **The drill:** GitHub is the stand-in of its own tests, where the project is called `acme/shop`. The stand-in was given the rules that `main` has here (`Gate` and `test`) and GitHub's answer "2 of 2 required status checks are expected". That GitHub gives this answer is what the sitting has to show. The wording for a check in progress ("1 expected and 1 pending") is invented; since D-170 no check of the project runs beside either refused merge there.
+- **The drill:** GitHub is the stand-in of its own tests, where the project is called `acme/shop`. The stand-in was given the rules that `main` has here (`Gate` and `test`) and GitHub's answer "2 of 2 required status checks are expected". That GitHub gives this answer is what the sitting has to show. The wording for a check in progress ("1 expected and 1 pending") is invented.
 - What the agent App can read: parents and workflows answer as they did in the live Look of 2026-12-27, with other fields a personal repository may differ.
 - `next` and the plan of the Epic: only the project's side, `test` for `epic/*`, was run.
 - After the install only the format test of the project ran on the red commit. Its whole test command would also start 67 test files of groundwork, which takes minutes.
 
-## The document tests on `419.patch`
-The tests that read one of the five documents, or the code around them, on the end of the row with the patch: 898 of 898 and 1,816 of 1,816. After that two half-sentences about `notices[]` in `docs/spec.md` 13.1 changed, and the tests that read the spec ran again. The full suite belongs to the claim.
+## The full suite on the same tree, `4093ca0d9a5c`
+3,405 of 3,405, none skipped: two groups (1,719 and 1,675) and the edit guard alone (11).

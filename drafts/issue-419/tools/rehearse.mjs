@@ -13,6 +13,8 @@ const TARGET = `${OWNER}/${NAME}`;
 const KEEPER = 5796650;
 const AGENT = 'wimdotgg-agent[bot]';
 const TYPES = { 'type:epic': 'Epic', 'type:feature': 'Feature', 'type:bug': 'Bug', 'type:chore': 'Chore', 'type:spike': 'Spike' };
+// What GitHub gave for a public repository of a personal account on 2026-12-28.
+const NATIVE = ['Task', 'Bug', 'Feature'].map((name, id) => ({ id, name, is_enabled: true }));
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
 const load = (name, root = KIT) => import(pathToFileURL(path.join(root, 'scripts', name)).href);
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=scratch', '-c', 'user.email=scratch@invalid', '-c', 'core.autocrlf=false', '-c', 'core.hooksPath=/dev/null', '-C', cwd, ...args], { maxBuffer: 1 << 29 });
@@ -38,7 +40,7 @@ function world(dir, ref, { gatePassed = false, rulesets = LIVE, graphOff = false
     '': { full_name: TARGET, default_branch: 'main', visibility: 'public', private: false, archived: false, has_pages: false, owner: { login: OWNER, type: 'User' }, description: null, ...desired.settings.repository, allow_update_branch: false, delete_branch_on_merge: false },
     '/branches/main': { commit: { sha: text(dir, 'rev-parse', ref) } }, '/git/trees/main': { truncated: false, tree }, '/issues': issues, '/tags': [], '/releases': [], '/rulesets': rulesets,
     '/pulls': [{ number: 5, title: 'old work', head: { ref: 'old-work', sha: 'aa', repo: { full_name: TARGET } }, base: { ref: 'main' }, user: { login: AGENT }, created_at: '2026-12-27T00:00:00Z' }],
-    '/labels': [...Object.keys(TYPES), 'size:S', 'size:M', 'bug', 'documentation'].map((name) => ({ name })), '/issue-types': [],
+    '/labels': [...Object.keys(TYPES), 'size:S', 'size:M', 'bug', 'documentation'].map((name) => ({ name })), '/issue-types': NATIVE,
     '/commits/aa/check-runs': { total_count: 1, check_runs: gatePassed ? [{ id: 1, name: 'Gate', status: 'completed', conclusion: 'success', app: { slug: 'wimdotgg-release' }, output: { title: 'passed', summary: 'Gate' } }] : [] },
   };
   if (!graphOff) table['/dependency-graph/compare/main...main'] = [];
@@ -172,7 +174,7 @@ const old = md.fillTemplate(template0, { issue: N, time: 't', agent: 'a', sessio
 check('with the project template it would have had neither', md.findClosingRefs(old).length === 0 && !/## State/.test(old));
 
 // 7. On.
-const planOn = (options = {}, names = []) => on.planOn({ target: TARGET, names, createLabels: false }, { client: world(P, 'main', options).client, root: KIT });
+const planOn = (options = {}, names = []) => on.planOn({ target: TARGET, names, createLabels: true }, { client: world(P, 'main', options).client, root: KIT });
 const never = await refusalOf(() => planOn(), on.refusalText);
 check('`gw on` refuses before Gate has passed a pull request', /Gate has passed none/.test(never ?? ''));
 const { text: planText } = await planOn({ gatePassed: true });
@@ -192,13 +194,27 @@ check('five files, only release-tag-creation with a bypass', Object.keys(files).
 
 // 8. The drill, with the stand-in GitHub of its own tests and the rules that main has here.
 const harness = readFileSync(path.join(KIT, 'scripts/groundwork/drill-merges.test.mjs'), 'utf8').split("\ntest('")[0];
+const { main: gwMain } = await load('gw.mjs');
+/** The command as the session types it, with a token for the target; gives the exit code and both streams. */
+const gw = async (argv, client) => { const [out, err] = [[], []]; const code = await gwMain({ argv, root: KIT, env: { GH_TOKEN: 'rehearsal-token', GITHUB_REPOSITORY: argv[1] }, client, stdout: (t) => out.push(t), stderr: (t) => err.push(t) }); return { code, out: out.join(''), err: err.join('') }; };
+const NAMES = ['--name', 'release-tag-creation=release-tag-creation', '--name', 'release-tag-immutability=release-tag-immutability'];
+const TAGS_LIVE = [...LIVE, ...['release-tag-creation', 'release-tag-immutability'].map((name, i) => ({ id: 60 + i, name, target: 'tag', enforcement: 'active', source: TARGET, source_type: 'Repository' }))];
+const named = await gw(['on', TARGET, ...NAMES, '--create-labels'], world(P, 'main', { gatePassed: true, rulesets: TAGS_LIVE }).client);
+save('5-on-both-names.txt', named.out + named.err);
+check('`gw on` with both --name: exit 0, three files, the two tag rulesets left out of the way back', named.code === 0 && readdirSync(folder).length === 3
+  && /left out of the names, because these are the project's own and stay on: "release-tag-creation", "release-tag-immutability"/.test(named.out));
+const plain = await gw(['on', TARGET, '--create-labels'], world(P, 'main', { gatePassed: true }).client);
+save('5-on-plain.txt', plain.out + plain.err);
+check('the same command without --name gives the text of the runbook', plain.code === 0 && plain.out === planText && readdirSync(folder).length === 5);
 const lab = path.join(KIT, 'scripts/groundwork/rehearsal-419.tmp.mjs');
 writeFileSync(lab, `${harness}\nexport { github, others, stepOf, RULES, COMMITS, MERGED, PASSED, DONE, SIGNAL, WORKFLOW, FIXED };\n`);
 try {
   const h = await import(pathToFileURL(lab).href);
   const withOwn = { ...h.RULES, main: [...h.RULES.main, { type: 'required_status_checks', ruleset_id: 50, parameters: { strict_required_status_checks_policy: false, required_status_checks: [{ context: 'test' }] } }] };
   const RULESETS = [...h.FIXED['GET rulesets'].filter(({ name }) => name !== 'main'), { id: 50, name: 'project-main', target: 'branch' }];
-  const answers = { 'GET rulesets': [200, RULESETS] };
+  const personal = { 'GET issue-types': [200, NATIVE], 'GET labels/type:chore': [200, { name: 'type:chore' }],
+    'GET contents/.github/groundwork/config.json': [200, { encoding: 'base64', content: Buffer.from(JSON.stringify({ issueTypeLabels: TYPES })).toString('base64') }] };
+  const answers = { 'GET rulesets': [200, RULESETS], ...personal };
   const merge = [405, { message: 'Repository rule violations found\n\n2 of 2 required status checks are expected.\n\n' }];
   const w = h.github({ commits: h.COMMITS, rules: withOwn, merge, answers });
   const runs = [];
@@ -206,6 +222,21 @@ try {
   save('6-drill.txt', runs.map((r, i) => `=== run ${i + 1}\n${r}`).join('\n'));
   check('the drill says "passed" on "2 of 2 required status checks are expected"', /^passed: /m.test(runs.at(-1)), `after ${runs.length} runs`);
   check('its steps 4 and 5 rest on that answer', runs.some((r) => /^4 forged Gate: proven: GitHub answered 405 .*2 of 2 required/m.test(r)));
+  const TWO = RULESETS.map((r) => (r.id === 2 ? { ...r, name: 'release-tag-creation' } : r));
+  const twoNames = h.github({ ...h.DONE, rules: withOwn, answers: { 'GET rulesets': [200, TWO], 'GET rulesets/2': [200, { ...h.FIXED['GET rulesets/2'], name: 'release-tag-creation' }] } });
+  const passed = await gw(['drill', 'acme/shop', ...NAMES], twoNames.client);
+  save('6-drill-both-names.txt', passed.out + passed.err);
+  check('`gw drill` with both --name: exit 0 and "passed"', passed.code === 0 && /^passed: /m.test(passed.out));
+  const moved = h.github({ ...h.DONE, rules: withOwn, answers: { 'GET rulesets': [200, RULESETS.map((r) => (r.id === 1 ? { ...r, name: 'groundwork-main-2' } : r))] } });
+  const [forgot, given] = [await gw(['drill', 'acme/shop'], moved.client), await gw(['drill', 'acme/shop', '--name', 'main=groundwork-main-2'], moved.client)];
+  save('6-drill-refused.txt', forgot.err);
+  check('a forgotten --name is refused before the first write, the right one passes', forgot.code === 1 && /^drill refused\n.*groundwork-main binds the agent App/.test(forgot.err) && given.code === 0 && moved.writes.length === 0);
+  const open = h.github({ ...h.DONE, rules: withOwn, answers: { ...answers, 'GET rulesets/1': [200, { ...h.FIXED['GET rulesets/1'], current_user_can_bypass: 'always' }] } });
+  check('D-176: a bypass for the agent App on groundwork-main ends in a refusal and never in "passed"', /^drill refused/.test(await open.run()) && open.writes.length === 0);
+  const silent = h.github({ commits: h.COMMITS, rules: withOwn, answers });
+  await silent.run(); const waiting = await silent.run();
+  save('6-drill-no-forgery.txt', h.stepOf(waiting, 4));
+  check('when the workflow `on: create` never starts, step 4 stays "has no forged Gate yet" and nothing is merged', /has no forged Gate yet/.test(h.stepOf(waiting, 4)) && !silent.writes.some((w) => w.startsWith("PUT ")));
   const one = h.github({ commits: h.COMMITS, rules: withOwn, answers, merge: [405, { message: 'Repository rule violations found\n\n2 of 2 required status checks have not succeeded: 1 expected and 1 pending.' }] });
   await one.run(); h.others(one); const mixed = await one.run();
   save('6-drill-mixed-answer.txt', mixed);

@@ -1,0 +1,157 @@
+diff --git a/scripts/gate/main.test.mjs b/scripts/gate/main.test.mjs
+index e4b1fb4..127a6cf 100644
+--- a/scripts/gate/main.test.mjs
++++ b/scripts/gate/main.test.mjs
+@@ -115,6 +115,19 @@ test('a long list of refusals is cut under 60 KB and counts what is missing', as
+   }
+ });
+ 
++test('#419 the refusals that ask the owner for something stand before the cut, one of each kind first', async () => {
++  const [size, integrity, exceptions, approval] = ['size', 'integrity', 'owner-exceptions', 'approval-protected'].map((kind) => (count) => Array(count).fill({ ...refusal(kind), kind }));
++  const [unread, plan] = ['approval-unread', 'epic-plan'].map((kind) => ({ ...refusal(kind), kind }));
++  const cutTo50 = async (failures) => (await judged(prRoutes(), { judgement: { ...passing, result: 'fail', failures } })).verdict;
++  // The PR that showed this had 76 refusals, and the line for its size was cut.
++  const seen = await cutTo50([...Array(59).fill(refusal('other')), unread, plan, ...approval(8), ...exceptions(1), ...integrity(5), ...size(1)]);
++  assert.deepEqual([seen.failures.length, seen.moreFailures], [50, 26]);
++  assert.deepEqual(seen.failures.slice(0, 17).map(({ kind }) => kind), ['size', 'integrity', 'owner-exceptions', 'epic-plan', 'approval-protected',
++    ...Array(4).fill('integrity'), ...Array(7).fill('approval-protected'), refusal('other').kind]);
++  const full = await cutTo50([...approval(60), ...integrity(60), ...size(1)]);
++  assert.deepEqual(full.failures.slice(0, 4).map(({ kind }) => kind), ['size', 'integrity', 'approval-protected', 'integrity']);
++});
++
+ /** What stands inside the stop-commands block, and the lines after it. */
+ function partsOf(log) {
+   const [, token] = /^::stop-commands::(\S+)\n/.exec(log);
+diff --git a/scripts/groundwork/drill-merges.test.mjs b/scripts/groundwork/drill-merges.test.mjs
+index 6512bb5..f322c7d 100644
+--- a/scripts/groundwork/drill-merges.test.mjs
++++ b/scripts/groundwork/drill-merges.test.mjs
+@@ -17,6 +17,7 @@ const OWNER_DISABLES = /\n {2}way back: the owner sets "groundwork-main" to Disa
+ const RULES = { main: [{ type: 'pull_request', ruleset_id: 1, parameters: { allowed_merge_methods: ['squash'] } }, { type: 'required_status_checks', ruleset_id: 1,
+   parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'Gate', integration_id: KEEPER }] } }], 'epic/5': [{ type: 'deletion', ruleset_id: 3 }] };
+ const TAGS = { id: 2, name: 'groundwork-release-tag-creation', target: 'tag', enforcement: 'active', current_user_can_bypass: 'never', conditions: { ref_name: { include: ['~ALL'], exclude: [] } }, rules: [{ type: 'creation' }] };
++const BRANCHES = [[1, 'main'], [3, 'epic-branches'], [5, 'issue-branches']].map(([id, kit]) => ({ id, name: `groundwork-${kit}`, target: 'branch', enforcement: 'active', current_user_can_bypass: 'never' }));
+ const check = (title, summary = 'Gate', change = {}) => ({ id: 1, name: 'Gate', status: 'completed', conclusion: 'failure', app: { slug: 'wimdotgg-release' }, output: { title, summary }, ...change });
+ const FORGED = { context: 'Gate', state: 'success', creator: { login: 'github-actions[bot]' } };
+ const swept = (sha) => check('refused', `## Gate\n\nWHAT: Commit ${sha} has no Gate result and no run.\nWHY: It is missing.\nNEXT: Reopen it.`);
+@@ -30,7 +31,7 @@ const pullOf = (number, issue, sha, change) => landed(number, issue, sha, { stat
+ // What GitHub answers whatever the drill does.
+ const FIXED = { 'POST graphql': { data: { viewer: { login: AGENT } } }, [`GET users/${AGENT}`]: { id: 1 }, 'GET apps/wimdotgg-release': { id: KEEPER },
+   'GET issue-types': [{ name: 'Chore', is_enabled: true }], 'GET labels/size:S': { name: 'size:S' }, 'GET rulesets/2': TAGS,
+-  'GET rulesets': [{ id: 1, name: 'groundwork-main', target: 'branch' }, TAGS, { id: 3, name: 'groundwork-epic-branches', target: 'branch' }, { id: 4, name: 'main', target: 'branch' }] };
++  ...Object.fromEntries(BRANCHES.map((ruleset) => [`GET rulesets/${ruleset.id}`, ruleset])), 'GET rulesets': [...BRANCHES, TAGS, { id: 4, name: 'main', target: 'branch' }] };
+ 
+ /** Runs gw, and gives its exit code and what it wrote to stdout and to stderr. */
+ async function gw(argv, options) {
+@@ -125,6 +126,16 @@ async function at(number, change) {
+   return { step: stepOf(text, number), writes: world.writes, world };
+ }
+ 
++test('#419 a finished drill does not say passed once a branch ruleset of On may be bypassed', async () => {
++  assert.match(await github(DONE).run(), /^passed: /m);
++  for (const [ruleset, bypass] of BRANCHES.flatMap((one) => [[one, 'always'], [one, undefined]])) {
++    const world = github({ ...DONE, answers: { [`GET rulesets/${ruleset.id}`]: [200, { ...ruleset, current_user_can_bypass: bypass }] } });
++    const text = await world.run();
++    assert.ok(text.startsWith(`drill refused\nit is not proven that ruleset ${ruleset.name} binds the agent App; `), text);
++    assert.deepEqual(world.writes, []);
++  }
++});
++
+ test('#609 the drill passes over five runs, writes only what it names, and a rerun writes nothing', async () => {
+   assert.match(readFileSync(`${root}docs/adopt.md`, 'utf8'), /leaves `GATE_SWEEP_LANES` unset until then/);
+   const world = github({ commits: COMMITS });
+diff --git a/scripts/groundwork/drill.test.mjs b/scripts/groundwork/drill.test.mjs
+index 89a5343..9a49b5b 100644
+--- a/scripts/groundwork/drill.test.mjs
++++ b/scripts/groundwork/drill.test.mjs
+@@ -18,11 +18,12 @@ const MAIN_RULES = [{ type: 'pull_request', parameters: { allowed_merge_methods:
+ const tagRuleset = (change = {}) => ({ id: 1, name: 'groundwork-release-tag-creation', target: 'tag', enforcement: 'active', current_user_can_bypass: 'never',
+   conditions: { ref_name: { include: ['refs/tags/v*'], exclude: [] } }, rules: [{ type: 'creation' }], ...change });
+ const LOCKED_TAGS = tagRuleset({ id: 2, name: 'groundwork-release-tag-immutability', rules: [{ type: 'deletion' }] });
++const BRANCHES = ['main', 'epic-branches', 'issue-branches'].map((kit, index) => ({ id: index + 10, name: `groundwork-${kit}`, target: 'branch', enforcement: 'active', current_user_can_bypass: 'never' }));
+ const configFile = (issueTypeLabels) => ({ encoding: 'base64', content: Buffer.from(JSON.stringify({ issueTypeLabels })).toString('base64') });
+ 
+ /** GitHub as far as the drill needs it. `answers` replaces one route, `writes` holds every request that is no read. */
+ function github(change = {}) {
+-  const world = { login: AGENT, rulesets: [tagRuleset(), LOCKED_TAGS], main: MAIN_RULES,
++  const world = { login: AGENT, rulesets: [tagRuleset(), LOCKED_TAGS, ...BRANCHES], main: MAIN_RULES,
+     types: [{ name: 'Chore', is_enabled: true }], labels: ['size:S'], config: configFile({}),
+     refs: { 'heads/main': MAIN }, issues: [], comments: [], answers: {}, writes: [], ...change };
+   const found = (value) => (value === undefined ? [404, { message: 'Not Found' }] : [200, value]);
+@@ -109,7 +110,7 @@ ${LATER}not passed, missing: ${MISSING_LATER}\n`);
+   test('nothing is written with another token or before the rules are seen to hold', async () => {
+     await refuses({ login: 'owner' }, /belongs to owner, not to wimdotgg-agent\[bot\]/);
+     await refuses({ main: [] }, /main does not require Gate .*; import/);
+-    await refuses({ rulesets: [] }, /it is not proven that the agent App cannot create .*; import/);
++    await refuses({ rulesets: BRANCHES }, /it is not proven that the agent App cannot create .*; import/);
+   });
+ 
+   test('a read that is denied or malformed refuses before any write', async () => {
+@@ -202,7 +203,7 @@ ${LATER}not passed, missing: ${MISSING_LATER}\n`);
+   });
+ 
+   test('#605 only a ruleset with the prefix and a name of this run is named to Disabled, any other stays on', async () => {
+-    const world = github({ letsTagsThrough: true, rulesets: [tagRuleset({ name: 'groundwork-old' }), LOCKED_TAGS, { ...LOCKED_TAGS, id: 3, name: 'shop "tags"' }] });
++    const world = github({ letsTagsThrough: true, rulesets: [tagRuleset({ name: 'groundwork-old' }), LOCKED_TAGS, { ...LOCKED_TAGS, id: 3, name: 'shop "tags"' }, ...BRANCHES] });
+     const step = stepOf((await world.run()).text, 2);
+     assert.match(step, /tag, for which "groundwork-release-tag-immutability" has to be Disabled for that moment and for which the project's own "shop \\"tags\\"" has to allow it\n/);
+     assert.match(step, /\n {2}way back: the owner sets no ruleset to Disabled, repairs [^\n]*\n {2}not named, because [^\n]* another --name of gw on: "groundwork-old"$/);
+diff --git a/scripts/groundwork/live-rules.test.mjs b/scripts/groundwork/live-rules.test.mjs
+index c8f6717..f954865 100644
+--- a/scripts/groundwork/live-rules.test.mjs
++++ b/scripts/groundwork/live-rules.test.mjs
+@@ -12,17 +12,18 @@ const gateRule = (check = {}, strict = true) => ({ type: 'required_status_checks
+ const pullRule = (...methods) => ({ type: 'pull_request', ruleset_id: 3, parameters: { required_approving_review_count: 0, allowed_merge_methods: methods } });
+ const tagRuleset = (change = {}) => ({ id: 1, name: HOSTILE, target: 'tag', source_type: 'Repository', source: 'acme/shop', enforcement: 'active',
+   conditions: { ref_name: { exclude: [], include: ['refs/tags/v*'] } }, rules: [{ type: 'creation' }], current_user_can_bypass: 'never', ...change });
++const branchRuleset = (change = {}) => ({ id: 10, name: 'groundwork-main', target: 'branch', enforcement: 'active', current_user_can_bypass: 'never', ...change });
+ const refNames = (include, exclude) => ({ conditions: { ref_name: { include, exclude } } });
+ const GOOD_MAIN = [{ type: 'deletion', ruleset_id: 3, ruleset_source: 'acme/shop', ruleset_source_type: 'Repository' }, gateRule(), pullRule('squash')];
+ const ok = (data) => ({ status: 200, data });
+ const withPart = (answer, [key, ...rest], value) => Object.assign(structuredClone(answer), { [key]: rest.length > 0 ? withPart(answer[key], rest, value) : value });
+ 
+-/** `answers` replaces single routes. Only the details of tag rulesets are there, so reading another one fails. */
+-function check({ main = GOOD_MAIN, rulesets = [tagRuleset()], answers = {} } = {}) {
+-  const details = rulesets.filter(({ target }) => target === 'tag').map((ruleset) => [`GET ${BASE}/rulesets/${ruleset.id}`, ok(ruleset)]);
+-  const summaries = rulesets.map(({ conditions, rules, current_user_can_bypass, ...summary }) => summary);
++/** `answers` replaces single routes. Only the details of tag rulesets and of `branches` are there, so reading another one fails. */
++function check({ main = GOOD_MAIN, rulesets = [tagRuleset()], branches = [branchRuleset()], answers = {} } = {}) {
++  const details = [...rulesets.filter(({ target }) => target === 'tag'), ...branches].map((ruleset) => [`GET ${BASE}/rulesets/${ruleset.id}`, ok(ruleset)]);
++  const summaries = [...branches, ...rulesets].map(({ conditions, rules, current_user_can_bypass, ...summary }) => summary);
+   const client = createFixtureClient({ [MAIN]: ok(main), [LIST]: ok(summaries), ...Object.fromEntries(details), ...answers });
+-  return requireOnRules({ client, base: BASE, keeperId: KEEPER });
++  return requireOnRules({ client, base: BASE, keeperId: KEEPER, branchNames: ['groundwork-main'] });
+ }
+ 
+ describe('live rules of On', () => {
+@@ -52,6 +53,18 @@ describe('live rules of On', () => {
+         /cannot create refs\/tags\/v\*; run this as the agent App, take it off the bypass list of ruleset 8, or import the rulesets/);
+   });
+ 
++  test('#419 a branch ruleset of On counts only when it is active and GitHub says that the agent App can never bypass it', async () => {
++    await check({ branches: [branchRuleset({ name: 'Groundwork-Main' })] });
++    const loose = [...['always', 'pull_requests_only', 'exempt', 'unknown', '', null, undefined].map((bypass) => ({ current_user_can_bypass: bypass })),
++      { enforcement: 'evaluate' }, { enforcement: 'disabled' }, { target: 'tag' }, { name: 'main' }];
++    const refused = /^Error: it is not proven that ruleset groundwork-main binds the agent App; run this as the agent App/;
++    for (const branches of [[], ...loose.map((change) => [branchRuleset(change)]), [branchRuleset(), branchRuleset({ id: 11, current_user_can_bypass: 'always' })]])
++      await assert.rejects(check({ branches }), refused, JSON.stringify(branches));
++    const route = `GET ${BASE}/rulesets/10`;
++    for (const data of [null, {}, [branchRuleset()], branchRuleset({ id: 9 })]) await assert.rejects(check({ answers: { [route]: ok(data) } }), refused);
++    await assert.rejects(check({ answers: { [route]: { status: 403, data: { message: 'no' } } } }), { name: 'GitHubError', status: 403 });
++  });
++
+   test('every part that the check relies on refuses when it is missing, of a wrong type or unknown, alone and beside good rules', async () => {
+     const [STRICT, CHECKS, NAMES] = ['parameters.strict_required_status_checks_policy', 'parameters.required_status_checks', 'conditions.ref_name'];
+     const rows = [[gateRule(), ['type', 'parameters', STRICT, CHECKS, `${CHECKS}.0`, `${CHECKS}.0.context`]], [pullRule('squash'), ['parameters', 'parameters.allowed_merge_methods', 'parameters.allowed_merge_methods.0']],
+diff --git a/scripts/groundwork/on.test.mjs b/scripts/groundwork/on.test.mjs
+index e74feea..7f4ee8e 100644
+--- a/scripts/groundwork/on.test.mjs
++++ b/scripts/groundwork/on.test.mjs
+@@ -268,6 +268,6 @@ test('#604 the command runs with a token for the target only, through the wrappe
+   assert.deepEqual([direct.code, direct.wrapped, readRuleset(shop, 'main').name], [0, [], 'groundwork-Our main'], direct.text);
+   assert.match((await invoke(['on', 'nobody'], { GH_TOKEN: 'secret-value', GITHUB_REPOSITORY: 'nobody' })).text, /^on refused\nthe target is not OWNER\/REPO/);
+   const absent = await invoke(argv, {}, 'token: a/b: no installation of this App (HTTP 404 Not Found); install it');
+-  assert.match(absent.text, /Apps are private to the organization .*#419/);
++  assert.match(absent.text, /A private App can only be installed on the account that owns it: .*"Existing repositories", step 1/);
+   assert.doesNotMatch((await invoke(argv, {}, 'token: a/b: no installation token (HTTP 403)')).text, /private/);
+ });

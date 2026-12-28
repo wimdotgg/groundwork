@@ -1,15 +1,15 @@
-# Decisions made for you on epic #334 (D-43 to D-176)
+# Decisions made for you on epic #334 (D-43 to D-178)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep finishes approved work: a full one starts by schedule or by hand, and a finished run of Gate starts a light one.
 - Nothing here was switched on in `groundwork`. One thing was added there: the environment `main` with the App's key, which nothing uses before the landing (D-154); the App's two new permissions reach `groundwork` too. An agent used your signed-in browser only on your own orders: for #396 (D-152), with two separate permissions for parts A and B and for part C of #401 (D-154), and for steps in the practice repository that you were asked about one by one (D-155).
-- State on 2026-12-28T17:47Z: **the work runs again since 2026-12-28, about 08:57Z, on your word (D-162).** Gate's rules are merged into the epic's branch and switched off; on `main` nothing has changed. 130 of 144 tasks are done, and the stages up to 4B are closed. Your three visits for #401 are done. Your first visit for #408 is done as well; two are left. You have nothing to do before you are asked.
+- State on 2026-12-28T18:02Z: **the work runs again since 2026-12-28, about 08:57Z, on your word (D-162).** Gate's rules are merged into the epic's branch and switched off; on `main` nothing has changed. 130 of 144 tasks are done, and the stages up to 4B are closed. Your three visits for #401 are done. Your first visit for #408 is done as well; two are left. You have nothing to do before you are asked. Next you get two questions in one message: visit 2 for #408 and visit 1 for #419 (D-178).
 
 ## Worth a second look
 
-- Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125, D-133, D-134, D-136, D-144, D-157, D-158, D-171, D-173.
-- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146, D-148, D-149, D-153, D-155, D-160 to D-169, D-171, D-172, D-175.
+- Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125, D-133, D-134, D-136, D-144, D-157, D-158, D-171, D-173, D-177.
+- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146, D-148, D-149, D-153, D-155, D-160 to D-169, D-171, D-172, D-175, D-178.
 - One review round more than the limit: D-57, D-63, D-82, D-95, D-103, D-116, D-126, D-175.
 
 ## Tasks cut into smaller ones
@@ -97,7 +97,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
   - It is built in #598; #404 gives two pieces to it and drops a limit that #401 has shown to be needless. The release helper (#406) starts in the same way, also after the run that prepares a release. The report on changed settings (#425) must not start that way.
   - Proven live only in #408: that the start works, and the first update and merge through it. One condition: a waiting run that a newer one replaces must not lose work.
   - Not chosen: a full sweep on every event (too many requests), Gate starting the sweep itself (more rights, and it could go round in circles), merging inside Gate's own run.
-- D-168: trying each part of the sweep in the practice repository (#408) takes three visits of yours instead of eight. They have 45 clicks (D-175); before it was eight visits with about 95 to 115.
+- D-168: trying each part of the sweep in the practice repository (#408) takes three visits of yours instead of eight. They have 57 clicks (D-175); before it was eight visits with about 95 to 115.
   - Several parts may be switched on at once there, as long as only one of them has a pull request to work on. In return it is shown that a part that is off does nothing, and each part has its own proof and its own way back. In `groundwork` itself (#389) you still switch the parts on one by one.
   - One trial shows that a pull request with GitHub's own automatic merge switched on is merged too. It stays in these three visits if it costs you at most 4 clicks more. Otherwise it moves to the switch-on (#389). There an agent then lists all such pull requests before the rules change, switches their automatic merge off, and shows it on one harmless pull request.
   - 19 changes of the specification that only record earlier tasks move from #408 to #419, if nothing before #419 needs them.
@@ -123,12 +123,16 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
   - For you: nothing. The repair is made right after the landing.
 - D-174: the rules for how a project is read and set up (#409) were built before your three visits for the drills (#408), not after them; they merged on 2026-12-28. #409 needs almost nothing from #408, so the work behind it no longer has to wait for you. The check that the stage with your visits is closed moves to #419, which still comes after them. One session looked for a reason against it and found none; the issues on GitHub have the new order.
   - For you: the same visits, and nothing to do for this.
-- D-175: how your three visits for the drills (#408) run. They have 45 clicks (22, 12 and 11), only in the practice repository. The counts were read from the page; visit 1 (22 clicks) is done, visits 2 and 3 have not been clicked through.
+- D-175: how your three visits for the drills (#408) run. They have 57 clicks (22, 24 and 11), only in the practice repository. The counts were read from the page; visit 1 (22 clicks) is done, visits 2 and 3 have not been clicked through.
   - Your page and the plan behind it are read once more by another vendor before you get them. That is one round more than the limit, only for the last repair.
-  - The report on changed settings will find differences in the practice repository, some of them on purpose. The coordinating session decides each one before your second visit and writes down why. A difference that nobody can explain stays open.
+  - The report on changed settings will find differences in the practice repository, some of them on purpose. The coordinating session decides each one before your second visit and writes down why. A difference that nobody can explain stays open. That is done: all have a reason but one. The practice repository lacks the rule `issue-branches`, so you import it in visit 2, and you look at three pages there without changing anything. That is why visit 2 has 24 clicks, not 12.
   - The practice landing uses an Epic that was already there, with one of its planned tasks opened again. One real update of somebody else's package in a workflow file shows two things with one approval (D-168, D-169).
   - Visits 1 and 3 count for one day only. If you cannot come, they are prepared again for another day and you lose nothing.
-- D-176: the trial of switching groundwork on in a project looks once more, right before it says "passed", whether our agent App may pass by the rules. Until now it trusted refusals from an earlier run and would not have noticed a permission given in between. GitHub tells the App itself whether it may; any answer but "never" means "not proven". #419 will build it, with a failing test first, before your visits there. For you no click changes.
+- D-176: the trial of switching groundwork on in a project looks at the start of every run whether our agent App may pass by the rules. Until now it trusted refusals from an earlier run and would not have noticed a permission given in between. GitHub tells the App itself whether it may; any answer but "never" ends the run before it writes anything. It is built and tested in the draft of #419, and your visit 2 there runs on that version. For you no click changes.
+- D-177: the newest version was copied into the practice repository in one large pull request, and that showed two faults.
+  - GitHub's security scan found one possible fault, in a test file. #408 repairs it; nothing is hidden or dismissed. The scan was quiet afterwards. It cannot rule out finds in older code at the landing (#426).
+  - When Gate refuses for more than 50 reasons, it lists 50. The line that you had to write was among the ones left out. What only you can do now comes first in that list. It is in the draft of #419 and is in before the landing. Known limit: with more than 50 refusals about tests with long file names, not every name fits.
+- D-178: your visit 1 for #419, 24 clicks, comes together with visit 2 for #408, because both need a computer. So you sit down once less. They stay two pages and two questions: you may say yes to one and no to the other, and visit 2 for #408 goes first. Visit 1 for #419 begins with the question whether the two Apps become public (D-127, recommended: yes). After it nothing happens in the new repository until #408 has merged.
 - D-128: a pull request that repairs the settings Gate itself reads is refused by Gate, because Gate cannot judge with broken settings. You then merge it by hand: with your bypass, or, in a project without one, by switching the rule off for that one pull request. A pull request into an unknown branch is refused for that reason alone.
 - D-134: four choices for the hourly sweep. A pull request from another repository never keeps `main` from being brought into a waiting epic. When a finished epic is in conflict with `main`, the sweep only writes a comment. When the sweep skips an update, it still brings `main` in; when it stops because something is wrong, it does not. One known limit: if somebody makes such an update by hand under the name of our release App and Gate lets it pass, your approval of that epic is lost and you approve once more. Nothing reaches `main` without you.
 - D-137: groundwork will tell you when the live settings no longer match the files on `main` (#425). Five choices belong to it:
@@ -270,4 +274,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-179; D-177 and D-178 are given and come with the next batch.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-179.

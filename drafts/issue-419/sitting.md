@@ -1,3 +1,5 @@
+> For the session that sends this page, not for the owner. Decided since (D-178): visit 1 is asked for beside visit 2 of #408, before the claim of #419, as a page and a question of its own; visit 2 of #408 goes first, and a no to one does not stop the other. After visit 1 the agent waits for the merge of #408 and for its claim: say so in place of "about an hour" and of the last sentence of visit 1.
+
 # Try groundwork on a small new project of your own
 
 One new, nearly empty test repository on your personal account, `gw-fresh-419`. None of your real projects is touched, and nothing is deployed. Outside that repository only the two Apps change: they become public (1.1).
@@ -8,9 +10,15 @@ One new, nearly empty test repository on your personal account, `gw-fresh-419`. 
 | 2 Merge, key, rules | **Computer**, because files move | 10 minutes, a wait of about 30, then 10 more | 60 | about three hours, without you |
 | Clean up, not needed for the proof | Together with any later visit after #434 | 3 minutes | 9 | nothing |
 
+**Who clicks, asked anew before every visit:**
+- **A.** An agent does exactly the numbered steps of that visit in the browser you are signed in to, and nothing else. It stops when the last step is done. The record says that an agent did it. In visit 2 that includes merging the install (2.1) and your approval of a plan (2.6). Yours in any case: every password or code that GitHub asks for, and the key in 2.2, from **New key** to deleting the file.
+- **B.** You do the same steps yourself. The agent goes along, one step at a time, and checks each one before the next.
+
+No answer means no.
+
 Use the browser, not the GitHub app. Every pause is safe, also overnight and also inside visit 2. The agent says when a visit can start and fills in every `<...>`. GitHub may ask for your password or a code in between; those clicks are not counted.
 
-**Stop and tell the agent** when a page shows something other than "You see", or when you cannot find a button.
+**Stop and tell the agent** when a page shows something other than "You see", or when you cannot find a button. The address always says **gw-fresh-419**, except on the pages of the two Apps and your installations.
 
 **One question first: may the two Apps become public?**
 - **Yes (recommended):** anybody can then install them on repositories of their own, but gets no key and no access to yours, and you do step 1.1.
@@ -34,10 +42,12 @@ Undo: delete the repository, as under "Clean up".
 **1.3 Switch the dependency graph on.** (2 clicks)
 [Advanced Security](https://github.com/wianvdm/gw-fresh-419/settings/security_analysis) → Dependency graph → **Enable**.
 You see: the button says **Disable**. If it says so from the start, leave it.
+Undo: that button.
 
 **1.4 Set how pull requests merge.** (4 clicks)
 [Settings](https://github.com/wianvdm/gw-fresh-419/settings) → Pull Requests: under **Allow squash merging** choose **Pull request title** as the default message, and tick **Allow auto-merge**.
 You see: after a reload both are still there.
+Undo: the first field back to **Default message**, the tick off.
 
 **1.5 Give the project a rule of its own.** (5 clicks)
 [Rules](https://github.com/wianvdm/gw-fresh-419/settings/rules) → **New ruleset** → **Import a ruleset** → double-click `project-main.json` → **Create**.
@@ -76,7 +86,7 @@ Back on the page of the environment:
 - **Add environment variable** → name `KEEPER_APP_CLIENT_ID` → value `Iv23liaJleQs0W1ikljd` (not secret) → **Add variable**.
 
 You see: one branch rule `main`, one secret, one variable, with exactly these names. Now close Notepad and delete the file with Shift+Delete.
-Undo: on the App's page delete the newest key; the copy here is then dead.
+Undo: on the App's page delete the newest key; the copy here is then dead. The place itself: [Environments](https://github.com/wianvdm/gw-fresh-419/settings/environments) → the bin beside `main`.
 
 **2.3 Switch the check on.** (4 clicks)
 [New repository variable](https://github.com/wianvdm/gw-fresh-419/settings/variables/actions/new) → name `GATE_MODE` → value `active` → **Add variable**. The address must say **gw-fresh-419**.
@@ -107,8 +117,10 @@ Undo: as in 2.5, for each of the five.
 
 **2.5 Try the way back.** (6 clicks) You are still on the page of **groundwork-main** (if not, open it from the list): Enforcement status → **Disabled** → **Save changes**. Tell the agent "off" and wait about a minute for "read". Then the same field → **Active** → **Save changes**.
 You see: Active again, and **project-main** Active all the time.
+Do not leave it on **Disabled**: the test after this visit would refuse to start.
 
 **2.6 Approve a plan.** (4 clicks)
+Your approval is what is being tested here. In answer A an agent gives it in your name, and the record says so: it then shows that groundwork waits for your account, not that you looked.
 [Open its changes](https://github.com/wianvdm/gw-fresh-419/pull/<N2>/files) → **Submit review** (top right) → **Approve** → **Submit review**.
 You see: one new file, `docs/plans/<E>.md`, and then "approved these changes". The agent merges it.
 **Starts by itself:** nothing.
@@ -116,7 +128,8 @@ Undo before the merge: the same button → **Request changes**.
 
 **Tell the agent: "visit 2 done".** It starts the test at once and writes "passed" when it is through.
 
-**If it writes "not passed":** on the [Rules](https://github.com/wianvdm/gw-fresh-419/settings/rules) page set the rulesets that it names to **Disabled**, as in 2.5. It never names **project-main**: that one stays on. The agent repairs the cause and tells you when to set them to **Active** again.
+**If it writes "still open":** a proof is missing, nothing has gone wrong. All rules stay Active, and you do nothing.
+**If it writes "failed":** on the [Rules](https://github.com/wianvdm/gw-fresh-419/settings/rules) page set the rulesets that it names to **Disabled**, as in 2.5. It never names **project-main**: that one stays on. The agent repairs the cause and tells you when to set them to **Active** again.
 
 The repository then stays as it is: #434 uses it once more.
 

@@ -1,3 +1,5 @@
+> Decided since (D-178): visit 1 is asked for beside visit 2 of #408, before the claim of #419, as a page and a question of its own; visit 2 of #408 goes first, and a no to one does not stop the other. So of section 0 only 0.6 comes before visit 1, and of section 1 only the two numbers and links of 1.1; the rest of both waits for the claim. The first Look of 0.3, which has to refuse, belongs before the Apps are installed (1.6 of the page): if there is no `X` yet, run it from any checkout with `GITHUB_REPOSITORY` set to the new repository, or name the missing output in the log.
+
 # Runbook of the agent for #419
 
 Repository `T` = `wianvdm/gw-fresh-419` (free on 2026-12-26; check again). Save every output under `.artifacts/issue-419/evidence/`, named after the step. Where merged code differs from a command here, the code wins.
@@ -5,24 +7,32 @@ Repository `T` = `wianvdm/gw-fresh-419` (free on 2026-12-26; check again). Save 
 `X` = the scratch checkout of groundwork from step 0. `P` = the clone of `T`. `W` = `node scripts/agent/token.mjs exec --`, typed in full. `tools/` = `drafts/issue-419/tools/`, whose files the sitting uses as they are.
 `gw.mjs` calls the wrapper itself, so it stands without `W`.
 
-**Rehearsed without GitHub on 2026-12-28** (`tools/rehearse.mjs`, results in `rehearsal.md`): the texts and refusals of steps 2, 3, 4.9, 6.2 and 6.6, and the way back of the files. Run it once more on the merged code: `node tools/rehearse.mjs X OUTPUT_FOLDER`, all rows `ok`, about 30 seconds. It wants the tag of step 0.2.
+**Rehearsed without GitHub on 2026-12-28 with the merged commands** (`tools/rehearse.mjs`, results in `rehearsal.md`): the texts and refusals of steps 2, 3, 4.9, 6.2 and 6.7, and the way back of the files. Run it once more on `X`: `node tools/rehearse.mjs X OUTPUT_FOLDER`, all 38 rows `ok`, about 20 seconds. It wants the tag of step 0.2.
 
 ## 0. Before visit 1
 
-1. All of #409, #620, #416, #604, #605, #609, #615, #399, #598 and #408 merged; `gate.yml` and `gate-sweep.yml` on `epic/334` in their final form; the keeper App has Checks read/write and Actions read (#401).
-2. `X`: clone groundwork from GitHub, check out the head of `epic/334` (it must be on GitHub: `ci.yml` of `T` will name it), `git tag v0.0.419` **locally only**. Then `git remote set-url origin https://github.com/wianvdm/gw-fresh-419.git` and `git remote set-url --push origin no-push`. Now every wrapper call in `X` acts on `T`, without `GITHUB_REPOSITORY`. Never push from `X`.
+1. **AC10 first:** `W gh issue view 342 --json state,stateReason,closedAt` says `CLOSED` and `COMPLETED`; in the stage 5 entry of `docs/overhaul/log.md` on `epic/334` all seven answers have a link, and none says `no` or `unknown`. If #408 merged without closing #342: `W gh issue close 342 --reason completed`, only after the seven answers hold. A `no` or `unknown` there: stop and tell the overseer. Fill gap 419-44.
+   #408 merged (all others are, `epic/334` 0eb997bf); `gate.yml` and `gate-sweep.yml` on `epic/334` in their final form; the keeper App has Checks read/write and Actions read (#401).
+2. **The drill of the sitting has to hold D-176, and that code is in #419 itself.** So first bring both patches to `issue/419`: `419-tests.patch` as one commit (4 tests red), `419.patch` as the next, pushed, `Check` green, reviewed. `X`: clone groundwork from GitHub, check out that head of `issue/419` with `--detach` (it is on GitHub and stays reachable through the pull request; `ci.yml` of `T` will name it), `git tag v0.0.419` **locally only**. Then `git remote set-url origin https://github.com/wianvdm/gw-fresh-419.git` and `git remote set-url --push origin no-push`. Now every wrapper call in `X` acts on `T`, without `GITHUB_REPOSITORY`. Never push from `X`.
 3. Run `node scripts/look.mjs T` through the wrapper in `X` once: it has to refuse with "no installation of this App". That is the before of AC4.
-4. Look twice on `wimdotgg/groundwork-drill`, which holds groundwork's own control files (`admin-run.yml` among them). Run it from an ordinary checkout of the head of `epic/334`, not from `X`: the token has to be the organization's. It only reads and costs the owner nothing. `cmp`, and record the verdict with each blocker.
+4. Look twice on `wimdotgg/groundwork-drill`, which holds groundwork's own control files (`admin-run.yml` among them). Run it from the ordinary worktree of #419, not from `X`: the token has to be the organization's. It only reads and costs the owner nothing. `cmp`, and record the verdict with each blocker.
    **Expected: `BLOCKED`**, once per live ruleset with the name of one of ours (`main`, `epic-branches`, and the two tag rulesets): the drill repository already has our rules under our names, which On would refuse to add twice. No other blocker: the native types exist there, and `admin-run.yml` starts only by hand, so it must not be called a deploy. If it is, a workflow there starts others without naming them; name that workflow. Any other blocker is a finding.
 5. Snapshot of `wianvdm/winzelle-projects`, GET only, as in `docs/overhaul/conversion/look.md`: issues, labels, rulesets, workflows, pull requests, latest deployment. Compare it again in step 8.
-6. Copy `tools/project-main.json` to `Downloads/gw-fresh-419/`. Write the texts of steps 1, 4.3 and 5.1 beforehand: they decide how long the owner waits in visit 2.
+6. Copy `tools/project-main.json` to `Downloads/gw-fresh-419/`.
+7. **Prepared before visit 1**, so that the owner waits as little as possible. All of it needs the claim and nothing of the owner:
+   - The pull request of #419 with everything but the gaps: code, documents, full suite, review by the other vendor, `Check` green.
+   - `P` as a local folder: the files of `tools/project/`, `npm test` green, the first commit ready; it gets its remote on "created".
+   - As files: the bodies of #a, #b, #c, #s and of the first pull request (1.5, 1.6), the seven label commands (1.4), the decisions of 3.2, the comment on the second commit (3.5), the task and its pull request text of 4.3, the workflow of 4.4, the three answers of 4.7, the Epic, its task and `docs/plans/E.md` of 5.1, and the texts of both drill pull requests (6.6), the second with `## Release notes`.
+   - The second session for the reviews of 4.3 and 6.6 is started and has its order.
+   - Both installation links for visit 1.6 (step 1.1 here), except the number of the repository; the number of the account is 106763852 (read 2026-12-28).
+   - Three messages to the owner, worded and with the links that are known: "visit 1 is ready", "ready" (4.9), "read" (5.4).
 
 ## 1. Visit 1
 
 1. On "created": read the two numbers with `W gh api repos/T --jq .id` and `W gh api users/wianvdm --jq .id`, from the ordinary checkout, because `X` has no installation yet. Send the owner both links: `https://github.com/apps/wimdotgg-agent/installations/new/permissions?suggested_target_id=USER&repository_ids[]=REPO`, and the same with `wimdotgg-release`. GitHub documents this form under "Migrating OAuth apps to GitHub Apps". Without `repository_ids[]` it would select all repositories, so check the link before you send it.
 2. After "visit 1 done": `W gh repo view T --json owner,visibility,defaultBranchRef` in `X`: owner personal, public, `main`. The token came from `GET /repos/OWNER/REPO/installation`: AC4, resolved through the repository.
 3. Read the list of rulesets of `T`: one, `project-main`, active.
-4. Labels, with `W gh label create`: `type:epic`, `type:feature`, `type:bug`, `type:chore`, `type:spike` (a personal account has no native types), `size:S`, `size:M`.
+4. Labels, with `W gh label create`: `type:epic`, `type:feature`, `type:bug`, `type:chore`, `type:spike` (a personal account has only the native types Task, Bug and Feature, read from GitHub on 2026-12-28), `size:S`, `size:M`. Without `type:chore` the drill refuses.
 5. `P`: clone `T`. One branch and one pull request with everything in `tools/project/`, merged by the agent on its green check `test`, which `project-main` requires. Its body is the project's own template, filled in; without the heading `## What changed` the check is red. What the files are for:
 
 | File | Why |
@@ -40,15 +50,15 @@ Repository `T` = `wianvdm/gw-fresh-419` (free on 2026-12-26; check again). Save 
 
 In `X`, twice, into two files: `W node scripts/look.mjs T --type-label type:epic=Epic --type-label type:feature=Feature --type-label type:bug=Bug --type-label type:chore=Chore --type-label type:spike=Spike`. Then `cmp` and `sha256sum`.
 
-Expect exit 0, `NOT PROVEN`, no blocker, and `project-main` under `rulesets`. Any blocker: stop; `dependency graph is off` or a merge setting goes back to visit 1. Until #426 the rows `differs` compare with groundwork's `main`: name them as such.
+Expect exit 0, the first line `Look wianvdm/gw-fresh-419: NOT PROVEN (2 unreadable)`, no line with `[blocks: yes]`, four findings `[blocks: no]` (the labels that stand for `Chore`, `Epic` and `Spike`, and the merge queue), and under `rulesets` the line `"project-main" | target: "branch" | enforcement: "active" | source: "wianvdm/gw-fresh-419"`. Any blocker: stop; `dependency graph is off` or a merge setting goes back to visit 1. Until #426 the rows `differs` compare with groundwork's `main`: name them as such.
 
 Unreadable for the agent App are two fields, and the owner checks both: the installation of the release App (visit 1.6) and the repository secrets (visit 2.3). Record their words. Any other row is new: say so, and add its check to visit 2 before the owner starts it.
 
 ## 3. Install (AC2, AC3)
 
-1. In `X`: `node scripts/gw.mjs install T --clone P --issue s --label type:chore`. It writes the decision file.
+1. In `X`: `node scripts/gw.mjs install T --clone P --issue s --label type:chore`. It writes the decision file and prints `decision file written, every collision is set to keep:`, then the six collisions with their possible words.
 2. Decisions: `.gitignore` and `AGENTS.md` `merge`, `SECURITY.md` `add-beside`, `docs/README.md`, `README.md` and `.github/pull_request_template.md` `keep`. `typeLabels`: the five labels.
-3. The same command: preview, save it. Moved-head proof: merge a one-line pull request in `T` between preview and write, show the refusal ("the decision file has head ..."), rename the decision file, `git fetch` and fast-forward in `P`, run again: the new file has `keep` everywhere. Carry the words and `typeLabels` over from the renamed one, and preview once more.
+3. The same command: preview, save it. Moved-head proof: merge a one-line pull request in `T` between preview and write, show the refusal (`install refused`, then `the decision file has head "<old>", not "<new>"; rename it, rerun for a new one and carry the decisions over`), rename the decision file, `git fetch` and fast-forward in `P`, run again: the new file has `keep` everywhere. Carry the words and `typeLabels` over from the renamed one, and preview once more.
 4. With `--write`: one pull request on `issue/s`. Read it back: one commit of the agent App, no file replaced without `merge`. Its check `test` is red: save the run (F1 and F4).
 5. In a checkout of `issue/s`: `node tools/project-commit.mjs`, and push it as the second commit through the wrapper. It names `test` in `checks.required`, keeps the project's format and tests off groundwork's files, lets `test` run for `epic/*`, and leaves the pull requests of the two Apps to Gate. The project's template is not touched. `test` is green now: save the run. Say in a comment on the pull request what the commit does and why; do not edit its text.
 6. **Visit 2.** Link: that pull request. Not before `test` is green.
@@ -65,44 +75,99 @@ The owner merges, stores the key and waits. Do 1, 3, 4, 6, 7 and the plan pull r
 6. Read `protected` and its source for `main`, and the environments with their branch rule: no classic branch protection, `main` with the one rule `main`, no `admin`. The agent App may read environments (Actions read; #401 read those of `groundwork` that way), only not change them or see values. If GitHub refuses it here, ask the owner for the names on the environments page.
 7. Three answers for the owner, who has to confirm them: what `ci.yml` calls (the reusable workflows at the pinned commit, which neither deploy nor release), `scripts/gate/`, which `gate.yml`, `gate-sweep.yml` and `gate-sweep-pr.yml` run, equals the folder at the tag (`git diff --no-index`), `gate-sweep.yml` neither deploys nor releases, and `release-please.yml` neither deploys nor releases without a checked pull request. Only write them here; 9 sends them. After the owner's "checked": one comment on the setup issue with all eight points that `gw on` leaves to the owner, and their words.
 8. Look twice again, now with groundwork inside: `cmp`, and explain each row.
-9. In `X`: `node scripts/gw.mjs on T --create-labels`. Save the output. Expected: five files; "way back" names the five `groundwork-` rulesets and not `project-main`, which stands under "live rulesets, untouched"; `allow_update_branch` and `delete_branch_on_merge` differ, because the owner left them on purpose. "Look could not read" lists eight points: what `ci.yml` calls, the code of the three workflows of Gate, deployment by `gate-sweep.yml` and by `release-please.yml` (all six in the answers of 7), the release App and the secrets (visits 1.6 and 2.3). Copy the five files to `Downloads/gw-fresh-419/` and send "ready", once, with the answers of 7 and the link for 2.6.
+9. In `X`: `node scripts/gw.mjs on T --create-labels`. Save the output. Expected, word for word as the merged code prints it:
+
+   ```text
+   ruleset files:
+     <X>\.artifacts\on\wianvdm\gw-fresh-419\epic-branches.json
+     (the same for issue-branches, main, release-tag-creation and release-tag-immutability)
+   to import them, the owner opens https://github.com/wianvdm/gw-fresh-419/settings/rules, New ruleset, Import a ruleset, one file at a time; then the drill of docs/adopt.md, with the same --name
+   way back: set these names to Disabled at https://github.com/wianvdm/gw-fresh-419/settings/rules, repair, then run Look again
+   names:
+     "groundwork-epic-branches"
+     "groundwork-issue-branches"
+     "groundwork-main"
+     "groundwork-release-tag-creation"
+     "groundwork-release-tag-immutability"
+   live rulesets, untouched:
+     "project-main" | target: "branch" | enforcement: "active"
+   merge settings to change by hand:
+     allow_update_branch | wanted: true | live: false | https://github.com/wianvdm/gw-fresh-419/settings
+     delete_branch_on_merge | wanted: true | live: false | https://github.com/wianvdm/gw-fresh-419/settings
+   labels created:
+     (16 names, from "accepted" to "autorelease: tagged")
+   Look could not read, for the owner to check:
+     (8 lines that begin with WHAT)
+   the rulesets, workflows, environments and deploys of the project stay as they are, and its existing labels are unchanged
+   ```
+
+   The two merge settings differ because the owner left them on purpose. No `--name` here: the project has no ruleset with one of our names. Both `--name` pairs of stage 6C (`release-tag-creation=release-tag-creation`, `release-tag-immutability=release-tag-immutability`) are rehearsed: three files, and the line `left out of the names, because these are the project's own and stay on: "release-tag-creation", "release-tag-immutability"`. The eight points: what `ci.yml` calls, the code of the three workflows of Gate, deployment by `gate-sweep.yml` and by `release-please.yml` (all six in the answers of 7), the release App and the secrets (visits 1.6 and 2.3). Copy the five files to `Downloads/gw-fresh-419/` and send "ready", once, with the answers of 7 and the link for 2.6.
 
 ## 5. AC9 and the import
 
 1. Before visit 2.6: write the Epic "Project setup" from `scripts/groundwork/stubs/setup/epic.md` with the label `type:epic`, and one task from `01-stack-and-verify.md` as its sub-issue, with the labels `type:feature` and `size:M` (`next` takes no task without a size). Create `epic/E` at the head of `main` and the pull request `plan/E` with `docs/plans/E.md`, which lists that task as `#N`; no line over 100 characters, the format rule of the project reads it. `test` runs on it, because of 3.5: save the run (F6).
 2. `W node scripts/agent/next.mjs` in `P`. Expect the owner's approval of the plan as the missing step. Save it. Do not claim.
-3. After the imports: read the six rulesets back, one by one with their id, and compare the five with the files. Bypass lists are not in the answer; the owner has read them.
+3. After the imports: read the six rulesets back, one by one with their id, and compare the five with the files. Bypass lists are not in the answer; the owner has read them. **Each of the five has to say `"current_user_can_bypass": "never"`**, read by the agent App with the ruleset's id. Without that field the drill refuses (D-176): then stop before 2.5, record the answer and tell the overseer.
 4. On "off": `groundwork-main` is Disabled, the other five are active, and the rules that GitHub lists for the branch `main` still hold the one of `project-main`. Write "read". After "visit 2 done": all six active, and the five as before. That is the rollback result for AC6.
 
 ## 6. The drill, at once
 
 1. `GATE_SWEEP_LANES` stays unset until the drill has said "passed" (D-148): a lane may merge or update the drill's pull requests before their proof is made. Read the log of the newest `gate-sweep` run of `T`: it names no lane. If it names one, stop and ask the owner to delete the variable from the environment `main`.
-2. In `X`: `node scripts/gw.mjs drill T`. Repeat it as its output says. Rehearsed: four runs, when every wait is over. If step 4 still says "has no forged Gate yet" after five minutes, look at `https://github.com/T/actions`: the workflow `groundwork drill` has to have run once for the event `create`. No run is a finding for #615.
-3. **What GitHub answers to the refused merges is the point of D-160.** `main` requires two checks here, `Gate` and `test`. On both drill commits `[skip actions]` holds `test` back, so `Gate` and `test` are missing in step 4 (forged Gate) and in step 5 (missing signal): expect "2 of 2 required status checks are expected", and "proven". Save the full output of both steps, GitHub's words included, letter by letter. In step 4 a forged pass stands beside: GitHub may also say `Required status check "Gate" was not set by the expected GitHub App.`, which counts there. That sentence comes from its documentation and was never seen live. `Required status check "Gate" is expected.` counts in both steps. Any other answer is "not proven": rerun three times, then write it down as a finding for #615, and do not go around the drill.
-4. The missing signal: leave the pull request alone for 30 minutes, then `W gh workflow run gate-sweep.yml` in `P`, and rerun the drill when the run has finished. The scheduled sweep can take hours (D-161).
-5. The two drill pull requests that are merged go through the worker loop; the review comes from a second top-level session on the same computer. No admin App and no admin environment: 1.6 of the visit shows two Apps for `T` and no `wimdotgg-admin`; the list of environments (4.6) has no `admin`; `admin-run.yml` does not exist in `T`; no run of `admin-run` in `groundwork` names `T`.
-6. AC9 and #620: merge the approved plan pull request, `next` offers the task, `claim` accepts it. Save both outputs and the body of the pull request that `claim` opened: `Closes #N`, `## State` and the footer with the session are there, `## What changed` is not. The draft claim stays as it is: `release` has no way to end a task without a merge or a question.
-7. The checked release path of `T`: `release-please.yml`, skipped while `GROUNDWORK_READY` is unset. Name it; do not start it. No release PR arises in this sitting.
-8. Only now the old pull request `old-work`: link it to an open trusted issue. Its branch, head and author stay.
+2. In `X`: `node scripts/gw.mjs drill T`, always without `--name`, as `gw on` ran. Exit 1 is an ordinary answer until the last run. The runs, `#A` and `#B` being the two drill issues:
 
-**"not passed" with a step `FAILED`:** do not go on. The drill names the rulesets to disable; `project-main` is not among them, and when the failed step is about `main` it stands under "not named, because they are the project's own". Send the owner to the end of visit 2, repair as its own task on `epic/334`, new tag and new `X`, Look, `gw on`, then the owner sets the rulesets to Active, drill again.
+   | Run | When | What changes in the output |
+   |---|---|---|
+   | 1 | at once | `1 issues: proven: #A adds groundwork-drill.txt, #B removes it`; `2 tag: proven: a repository rule refused to create the tag v0.0.0-groundwork-drill`; `3 epic branches: proven: the agent App created epic/A and plan/A at the head of main, and plan/A is deleted again; the owner deletes epic/A, ...`; `4 forged Gate: not proven: WHAT: Commit <sha> of drill/gate-A has no forged Gate yet. ...` |
+   | 2 | after step 3 | `4 forged Gate: proven: GitHub answered 405 ... to the merge of PR #N with head <sha>` |
+   | 3 | the pull request of #A is ready, with `[skip actions]` in its last commit | `5 missing signal: not proven: WHAT: The keeper has not answered yet that <sha> has no Gate result. ...` |
+   | 4 | after step 5 | `5 missing signal: proven: GitHub refused to merge <sha> without a Gate result, and the keeper answered there with WHAT, WHY and NEXT` |
+   | 5 | the pull request of #A is merged | `6 merges through Gate: not proven: WHAT: No PR from issue/B is merged into main yet. ...` |
+   | 6 | that of #B too | `6 merges through Gate: proven: the PRs of #A and #B left the right text on main, and groundwork-drill.txt is gone`, then `passed: pull requests from before On may now be taken on, one at a time`, exit 0 |
+
+   Until run 6 the last two lines are `not passed, missing: <steps>` and `Gate may judge pull requests from before On already, but nobody takes them on before this command prints "passed"`. Save every run.
+   `drill refused` with `it is not proven that ruleset <name> binds the agent App; ...`: nothing was written. Read that ruleset by its id (5.3), and go on only when it is Active and says `never`.
+3. **The first thing to watch, one minute after run 1: did the workflow `on: create` start?** Nobody has seen it yet. In `P`: `W gh run list --branch drill/gate-A --json databaseId,name,event,status,conclusion`. Expected: one run `groundwork drill`, event `create`, `success`. Then read the commit statuses of that commit: one status `Gate`, `success`, by `github-actions[bot]`. Save both, then run 2.
+   - Step 4 stays at `has no forged Gate yet` then, which is right. Never post a Gate by hand.
+   - **A failed run:** save its log. Only then delete `drill/gate-A` and rerun the drill twice: the first run makes a new commit, the second tries it. The drill's NEXT asks the owner for that deletion; no visit is needed for it, because the agent App made the branch, no rule holds it, and the drill deletes it itself after every attempt. It fails the same way again: `BLOCKED` to the overseer with the log.
+   - **No run after five minutes:** save the list, leave the branch, `BLOCKED` to the overseer with the answer. A new commit would end the same way.
+   - Either way go on with 5 to 9: they do not need step 4 of the drill.
+4. **What GitHub answers to the refused merges is the point of D-160.** `main` requires two checks here, `Gate` and `test`, and on both commits (forged Gate, missing signal) `[skip actions]` keeps `test` away. Three answers count in step 4 of the drill: `Required status check "Gate" is expected`, `2 of 2 required status checks are expected`, and `Required status check "Gate" was not set by the expected GitHub App`; for the merge without a Gate only the first two. Save each answer word for word (D-170).
+
+   **When step 4 says `not proven`,** no rule is switched off and the owner has nothing to do:
+
+   | WHAT begins with | The session |
+   |---|---|
+   | `Commit <sha> of drill/gate-A has no forged Gate yet` | does point 3 |
+   | `GitHub answered <code> ... to the merge of PR #N` | saves the answer; the drill has closed the pull request and deleted the branch. It reruns twice for one new round: the first run makes a new commit, the second tries it. A first attempt can fail because GitHub has not worked out yet whether the pull request can merge. **After three rounds with the same answer it stops:** `BLOCKED` to the overseer with the answer word for word. The words go into the code as a reviewed repair, never around it; then a new `X`, and the drill again |
+   | `Gate answered on <sha> beside the merge attempt` or `An earlier run broke off with a PR on drill/gate-A` | reruns |
+   | `GitHub gave no usable answer` | waits a minute and reruns, up to three times |
+   | `Branch drill/gate-A is at <sha>, and no record` or `PR #N comes from the branch of the drill` | stops: somebody else wrote there. It tells the overseer |
+
+   The other steps of the drill go on meanwhile; "passed" needs all six.
+5. The missing signal: leave the pull request of #A alone for 30 minutes after run 3, then `W gh workflow run gate-sweep.yml` in `P`, and rerun the drill when the run has finished. The scheduled sweep can take hours (D-161). If run 3 says `PR #N already has a Gate result on <sha>`, push an empty commit with `[skip actions]` and rerun.
+6. The two drill pull requests that are merged go through the worker loop; the review comes from a second top-level session on the same computer. No admin App and no admin environment: 1.6 of the visit shows two Apps for `T` and no `wimdotgg-admin`; the list of environments (4.6) has no `admin`; `admin-run.yml` does not exist in `T`; no run of `admin-run` in `groundwork` names `T`.
+7. AC9 and #620: merge the approved plan pull request, `next` offers the task, `claim` accepts it. Save both outputs and the body of the pull request that `claim` opened: `Closes #N`, `## Evidence`, `## State` with checkpoint 0, `## Review log` and the footer with the session are there, `## What changed` and `## How was it tested` are not. The draft claim stays as it is: `release` has no way to end a task without a merge or a question.
+8. The checked release path of `T`: `release-please.yml`, skipped while `GROUNDWORK_READY` is unset. Name it; do not start it. No release PR arises in this sitting.
+9. Only now the old pull request `old-work`: link it to an open trusted issue. Its branch, head and author stay.
+
+**"not passed" with a step `FAILED`:** do not go on. The drill names the rulesets to disable; `project-main` is not among them, and when the failed step is about `main` it stands under "not named, because they are the project's own". Send the owner to the end of visit 2, repair (on `issue/419`, or as its own task on `epic/334` when it is large), new tag and new `X`, Look, `gw on`, then the owner sets the rulesets to Active, drill again.
 
 ## 7. The way back of the files
 
-Prepare the revert of the install pull request as a branch in `P` at the merge commit (`git revert -m 1` if the owner made a merge commit), and compare the tree with the one before the install: equal in the rehearsal. It is not merged, because the gate in #434 needs the repository.
+Prepare the revert of the install pull request as a branch in `P` at the merge commit (`git revert -m 1` if the owner made a merge commit), and compare the tree with the one before the install: equal in the rehearsal. It is not merged, because #434 needs the repository.
 
 ## 8. Close
 
 1. `winzelle-projects` again, compare with step 0.5.
 2. AC8: list the open sub-issues of #344 (`W gh api repos/wimdotgg/groundwork/issues/344/sub_issues`). For each: do the files in Touches exist on the current `epic/334`, are the blockers right, does the estimate still hold. Correct the issue text through `W gh issue edit N --body-file FILE` with a dated note, links with `--add-blocked-by` and `--remove-blocked-by`. Then `W node scripts/agent/plan-lint.mjs 334 --json` in the background (10 to 15 minutes); it has to exit 0. Save list, changes and output for the log.
-3. Fill the gaps of `419.patch` from the evidence; then the checks of `claim-notes.md`.
-4. Delete `X`, `P` and `Downloads/gw-fresh-419`. `T` stays until the gate in #434 has used it (D419-2, D-171); its clean-up goes into a later visit.
+3. Fill the gaps of `419.patch` from the evidence; then the checks of `claim-notes.md`. After `X` was made only documents may have changed: the diff of `scripts` and `.github` between the commit of `X` and `issue/419` holds nothing but what `epic/334` brought in. Otherwise run the drill once more from a new `X`.
+4. Delete `X`, `P` and `Downloads/gw-fresh-419`. `T` stays until #434 has used it (its AC16); its clean-up goes into any later visit.
 
 ## With two Apps of the owner's own
 
 `gw install`, `gw on` and the drill read the names from their own checkout, so `X` needs them for the whole sitting: `apps.agent`, `apps.release` and `accounts.agent` in `config.json`, and the App ID of `wianvdm-gw-keeper` in `rulesets/main.json` and `rulesets/epic-branches.json`. The commit has to be on GitHub, because `ci.yml` of `T` names it.
 
-1. Make that commit on `issue/419` in the ordinary worktree of #419, not in `X`, and push it through the wrapper.
+1. Make that commit on `issue/419` in the ordinary worktree of #419, on top of those of step 0.2, not in `X`, and push it through the wrapper.
 2. In `X`: `git fetch https://github.com/wimdotgg/groundwork issue/419`, `git checkout --detach FETCH_HEAD`, then `git tag -f v0.0.419`. `X` stays on this commit until step 8.
 3. Before the pull request of #419 is marked ready, revert the commit on `issue/419` in the ordinary worktree. `X` does not follow. The squash of #419 then holds neither, and the pull request keeps the commit reachable. Say this in the PR.
 
