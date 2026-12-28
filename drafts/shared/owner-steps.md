@@ -3,6 +3,8 @@
 > Replaced since 2026-12-28: every row and total here for #408 and #419 (S4, S5, O408-1 to O408-3, O419-1 to O419-4). The pages are `../issue-408/sitting.md` (three visits, about 53 clicks) and `../issue-419/sitting.md` (two visits, 84 clicks).
 >
 > Wrong since D-148: O419-3, O428-2 and O431-1 set `GATE_SWEEP_LANES` for the drill. It stays unset in a project until `gw drill` has said "passed".
+>
+> Replaced since D-172 (2026-12-28): every row for #389, #426, #427 and #613. The pages in `owner-steps/` have four visits with about 50 clicks. Since D-171 #397 comes after #427 and before stage 6C, not after #433.
 
 # Remaining owner steps for epic #334
 

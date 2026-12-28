@@ -1,49 +1,57 @@
 # #389: at the claim
 
-The runbook is `docs/overhaul/cutover-gate.md` of #396 (its draft: `drafts/issue-396/cutover-gate.md`). The order stands in `live-steps-389.md` of #408. The owner's page: `shared/owner-steps/389-switch-on.md`. The lanes here are `merge`, `update`, `sync`, `dependency`; `release` is named as off, because it joins in #427 (correction of 2026-12-26 in the issue). It replaces the older page of the same name (as of f503b1c), whose part on the landing is now `shared/owner-steps/426-landing.md`.
+`389.patch` is the PR: the live runbook and the live record in `docs/overhaul/cutover-gate.md`, on the final tree of the drafts, with 17 marked gaps. The order: `../order.md`. The owner's page: `../../shared/owner-steps/389-switch-on.md`, two visits. `W` = `node scripts/agent/token.mjs exec --`, written out in the shell.
 
-## Live today (2026-12-26, read back)
-- `main` (27449099): three old checks from App 15368, not strict, merge queue, CodeQL, code-owner review, squash only.
-- `epic-branches` (30325801): the same three checks, strict, squash and merge.
-- `require_extra_approval_for_unattributed_changes` is `true` on both: that half of AC8 already holds. Read it again after the apply.
-- Compared with the files of today, the only difference the agent App can see is the required checks of these two (`../evidence/settings-compare-new-scripts.txt`). **The apply writes every declared setting, also those the App cannot see:** secret scanning and push protection, Actions permissions, the event policy for `protected-labels`, variables, environments. So run `W node scripts/admin/request.mjs check --repo groundwork` first. It uses the admin App, so **the owner approves this run too**, step 3.0 of `shared/owner-steps/389-switch-on.md`. Read its log, tell the owner every row that will change, and read the `check` at the end of the apply. The draft of `cutover-gate.md` does not name this first approval; `live-steps-389.md` does since this save. #598 adds more: no queue, strict updates.
-- `allow_merge_commit` is already `true`. Environments: `admin` and `release`; no `main` yet.
-- Bypass lists are not readable for the agent. The owner's page expects what the five files declare.
-- PR #333: one Dependabot commit, no review, `PR metadata` red, `CodeQL` "skipping".
+**Live, read 2026-12-28:** `main` (27449099) with the old three checks, not strict, a merge queue, CodeQL, code-owner review; `epic-branches` (30325801) with the same checks, strict. `require_extra_approval_for_unattributed_changes` is `true` on both. Environments `admin`, `main`, `release`. Nothing is armed. #333: one commit, `BLOCKED`, no conflict with the landing.
 
-## Visit 1 comes before the claim
-The owner reads `GATE_SWEEP_LANES` as absent, approves #613 and sets `shadow` in one visit. Then: #613 merges, the sync merges, #389 is claimed, and only then the sweep that counts for AC2. The hourly sweep may post `Gate (shadow)` before that; it blocks nothing. If a push to #613 voids the approval, the owner approves it again.
+## Order
 
-## The issue "Settings drift" (#425)
-- `shadow`: the first sweep of visit 1 runs the job `drift` for the first time with the real key. Red at the token step: the App lacks one of the three read permissions; switch the state (`issue-425/claim-notes.md`, "A18").
-- Send the link of 3.4 only when (a) the check at the end of the 3.1 run shows no difference in any row that the issue calls `unreadable`, and (b) the issue lists no `differ`, `missing` or `extra`. If (a) cannot be read from the log, the owner compares those rows on the linked pages.
-- `main` and `epic-branches` are listed as drift from visit 1 (in the summary) until 3.1. With #598 merged that includes the merge queue and strict updates.
+1. **Claim** when the sync of #426 has merged. `GATE_MODE` = `shadow` is set by then: step 4 of the landing page.
+2. **Give every open PR to `main` a signal:** `W gh pr update-branch N`, #333 too. For #333 in this order:
+   - A new Dependabot PR may have replaced it. One opened after the landing has a signal and needs no update.
+   - Open a standalone Chore for it, put `Closes #N` on top of its body, the rest unchanged (`W gh pr edit`). First, because after the update the lane `dependency` would no longer make that issue itself: it wants every commit to be Dependabot's.
+   - Then the update. Gate recomputes it and leaves its commit out (#570). From then on Dependabot does not rebuild that branch by itself; a conflict would need the owner's `@dependabot recreate`.
+   - All five updates minor or patch. **Who reviews:** the session that reviews #613, never the one that updated it. **When it merges:** in visit 2, after 2.5, by the lane `dependency`. Nothing waits for a comment of the owner.
+3. **Four right verdicts in `shadow`, posted with the App's key here (D-172).** Without all four no visit 1. Read each back: check `Gate (shadow)`, App ID 5796650, title and text (`W gh api repos/wimdotgg/groundwork/commits/SHA/check-runs`). Its conclusion is always `neutral`; the title says `passed` or `refused`.
 
-## Read again
-- The merged `cutover-gate.md`: its FILL marks and "Differences the drill found".
-- Results of A8 and A10 (#401), and the lanes that passed their drill (#408). A lane without a drill stays off; shorten the table in `shared/owner-steps/389-switch-on.md`.
-- `main.json` after #598: no queue and strict. Then an armed PR waits for an update instead of a queue. If A8 failed: the queue stays and no lane that writes is switched on.
-- #613 merged and synced. Every open PR updated once: `W gh pr update-branch N`; #333 by the owner's comment.
-- `apply-settings` runs the scripts of `main` with the files at `LANDING_SHA`. #613 changes neither. Another merge that changes `.github/groundwork/`: ask before using the older SHA.
-- `apply-settings` requires Gate only when one of the 30 last updated PRs has a passed `Gate` in mode `active` (`gate-rules.mjs`). The PR of #389 gives that.
-- **Condition for the switch (D-156):** steps 8.17 and 8.18 of #401 have every result as planned. `BLOCKED` is planned only for the title that Gate refuses. Any other result, an unclear one or no record: no switch. The merge queue with results of the App is shown by neither step.
-- **The first `check` run (3.0) is also a proof:** `gate-rules.mjs` reads PRs and check runs with the token of the admin App, which asks for neither permission. That works only because the repository is public. A 403 stops the switch.
-- **After the switch** PRs read `UNSTABLE` while the old checks still run (until #397). The lane `merge` takes them (D-157).
+   | Base | Verdict | PR | If it does not exist |
+   |---|---|---|---|
+   | `main` | refused, only for the owner's approval | #613, ready and reviewed. It has to be open and ready before the clean sweep | Wait for it: without #613 there is no switch |
+   | `main` | passed | #599, the edit guard tests: ready, reviewed by another session; no protected path, so no owner is needed. It wants a size label first (an agent may set it) and stays open and unmerged for visit 2 | A standalone Chore of size S with one unprotected docs file, reviewed. Not ready in a day: take this way |
+   | `epic/*` | refused, for missing evidence | The PR of #389 itself, as the draft that `claim` opens: its Evidence is still empty | Save its first verdict before you fill the body. Too late: a throwaway edit of the Evidence section, read, put back |
+   | `epic/*` | passed | The same PR, with `389.patch`, the evidence so far and green checks | Repair what the verdict names |
 
-## From the drill of #396 (2026-12-27)
-- **An import never replaces a ruleset of the same name:** GitHub refuses it (D-153). Where a way back asks for an import: rename the live one, import, read back, delete the renamed one. The owner's page asks for no import.
-- **An auto-merge armed while a rule blocked the PR does not start when the rule goes.** After the switch: `W gh pr merge N --disable-auto`, then arm it again.
-- **A PR that stays blocked although its newest Gate passed:** a new commit frees it. The cause belongs to the stand-in of the drill, which posts with the workflow token; that an unfinished check blocks is unproven (D-156, `../../shared/blocked-prs.md`).
-- The rehearsal of the owner's steps was done by an agent, in the drill, on the owner's one-off order (D-152). Here the coordinating session asks the owner before each visit who does the steps, and only a yes for the named steps counts (D-155).
+   A verdict is right when it says what `AGENTS.md` and the spec say about that PR, no more and no less. A wrong one, or none: no switch. The owner deletes `GATE_MODE` or leaves it, the fault goes through a task into `main`, and all four start again.
+4. **The sweep in `shadow`, by hand:** `W gh workflow run gate-sweep.yml --ref main`, until it is clean. First live proof of the App's key here: red at the token step means a wrong key or a missing grant. Then the owner deletes `GATE_MODE`, and a new key follows C1 of `../../issue-401/sitting.md`. The job `choose` prints `GATE_SWEEP_LANES` in its step environment: empty.
+5. **Visit 1** (asked by the coordinating session, D-155). After 1.1: a sweep by hand, then `Gate (epic)` passed on the PR of #389, and on that of #613 a `Gate` that lacks only the owner's approval. `apply-settings` wants one such pass among the 30 newest PRs (`gate-rules.mjs`); without it the run would keep the old checks and say so.
+6. Before the link for 1.2: nothing armed, nothing queued (`W gh pr list --state open --json number,title,autoMergeRequest,mergeStateStatus`; disarm with `W gh pr merge N --disable-auto`). Save both rulesets. Tell every session: no merge, no arming until "the new rules are right". #599 stays unarmed.
+7. `check`: read the group "admin-run summary" in its log, `W gh run view RUN --log`. Send the owner every row that differs. Expected: `required_status_checks` of `main` and `epic-branches`, `merge_queue` of `main` (`extra`), the policy `protected-labels-events`. A `gh` error 403 on PRs or check runs, or a row `unreadable`: no switch. Notice "keep the old checks": Gate has not passed a PR yet, back to 5.
+8. `apply-settings` with `--ref LANDING_SHA`. It runs the scripts of `main` with the files at that commit. Another merge since that changes `.github/groundwork/`: ask before you use the older SHA.
+9. Read back, and "the new rules are right". A full sweep; then close "Settings drift" with the link of the green `check`, when only `unreadable` rows are left. A row `differ`, `missing` or `extra`: leave it open and look.
+10. Merge the PR of #389 without `release`: `W gh pr merge PR --squash --match-head-commit SHA`. **Not the chained command of `AGENTS.md`: it would close the task before the lanes.**
+11. #613: 1.4 of the page, its merge, its sync (`../613/claim-notes.md`). **A wrong verdict on #613 after the switch** (refused although all is right, or passed before the approval): the way back of the runbook, at once. No exception line, no bypass, no disabled ruleset.
+12. **Visit 2.** One lane after the other (D-168). After each change read the run that a finished `gate` started, or start one. Clean means: green, `choose` names the lane, `act` did nothing else. #333 waits for 2.5; then the lane updates it, Gate judges the new head with both reviews kept, and the next run merges it.
+13. Record steps 4 and 5 of the runbook as a comment on #389, the text `Log entry` in the body of its merged PR. Then `release 389 --merged`.
+
+## Leaving something out
+- A lane without a passed drill in #408 stays off with that reason; send the owner the shorter value.
+- **An armed PR (D-151, D-168):** row 4.4 of #408 shows whether GitHub starts one that was armed while a rule blocked it. Only if it did not: arm one harmless docs PR before step 6, leave that one armed, and let the lane `merge` take it in visit 2. Way back: disarm it; after a merge, a revert PR.
+- #333 cannot be saved: record why; #613 has proven `main` already.
+
+## After the switch
+- PRs read `UNSTABLE` while an old check beside Gate is red: on `epic/*` until #397, on `main` until #440. The lane `merge` takes them (D-157), the lane `release` does not (D-158).
+- Every PR has to be up to date with `main` before it merges.
+- A PR that stays blocked although its newest Gate passed: with the App as the author that should not happen (#401, 8.17 and 8.18). Take the way back.
+- An auto-merge armed while a rule blocked: `W gh pr merge N --disable-auto`, then arm it again.
 
 ## Proofs
-AC1 PR list and sync · AC2 shadow run link · AC3 both check runs with App 5796650 · AC4 both rulesets before and after, field by field · AC5 commits, trailers, reviews of #333 · AC6 one run per lane · AC7 runs of the three old jobs on an open PR, and the way back per point · AC8 the owner's words and the read-back
+AC1 PR list and sync · AC2 shadow run · AC3 both check runs with App 5796650, 8.17 and 8.18 · AC4 rulesets before and after, both runs, the merge on `Gate (epic)` · AC5 #613, then #333 · AC6 one run per lane · AC7 runs of the three old jobs, the way back per step · AC8 the closing `check`
 
-## Gaps
-- **[GAP]** Whether CodeQL reports on #333 after the rebase. `main` requires a result, so without one #333 cannot merge and the standalone Chore proves `main`.
-- **[GAP]** The queue or strict updates: depends on A8.
-- **[GAP]** Lanes that passed their drill (#408).
-- **[GAP]** The keeper key, the hourly start and `apply-settings` with Gate rules have never run on groundwork.
-- **[GAP]** Whether the rows of the `check` run stand in its log. The agent cannot read a job summary through the API; if the log lacks them, the owner reads the table aloud.
-- **[GAP]** `gate-sweep.yml` calls `gate-sweep-pr.yml`, and the key comes from environment `main` in the called job. By GitHub's documentation ("Reuse workflows", using environment secrets) that job receives it. No run with the real key has shown it; the first shadow sweep does. A red App token step there: delete `GATE_MODE`, repair through a task.
-- **[GAP]** The run link, and the exact words on the approval page.
+## Gaps, only the live steps show them
+- The App's key in `groundwork`; `gate-sweep-pr.yml` gets it from the environment in the called job.
+- Whether CodeQL reports on #333. Until now it skipped, because Dependabot was the pusher; after the update an agent App is. Without a result `main` refuses the PR.
+- Whether #599 merges by the lanes `merge` or `update` in visit 2. It is their natural candidate, not a condition.
+- That the admin App's token can read PRs and check runs. It asks for neither grant, and that works only because the repository is public.
+- That GitHub takes the queue out with the PUT (`../order.md`).
+- The way back through `apply-settings`: tested in code, not run live.
+- The run links and the words on the approval page.

@@ -1,3 +1,5 @@
+> 2026-12-28: "Text for #389" below is history. The owner's page has no step for the issue "Settings drift" any more: an agent closes it with the link of the green `check` (`../issue-426/389/claim-notes.md`, step 9).
+
 > 2026-12-28: rebuilt on the sweep that starts from an event (D-167). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 > 2026-12-26T23:48Z: the texts for #408 and #389 below are posted. They stand in the note on #408, in `issue-408/live-steps-389.md`, `issue-408/spec-text-sweep.md`, `shared/owner-steps/389-switch-on.md` and `issue-426/389/claim-notes.md`.

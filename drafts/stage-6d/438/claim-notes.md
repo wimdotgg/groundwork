@@ -1,0 +1,21 @@
+# Claim notes for #438
+
+**Before the claim:** #436 merged; the evidence of #428 to #431 for AC2.
+
+1. Apply `438-guides.diff` on the merged base, `git apply --index --3way`. It fits on the row of drafts with #419, then #397 with its guides, #434 and #436. #408, #389, #427 and #431 change the same files before: expect conflicts in `docs/spec.md` and `docs/adopt.md`, and read each against the code.
+2. `node tools/texts.mjs CHECKOUT 260`: outside spec 19 to 21 no line may stand in the columns #434, #436 and #437.
+3. Relative links and anchors, then the test files that read guides, then the full suite.
+
+Rehearsed on 2026-12-28: 226 lines added and 755 deleted in 6 files, so it needs the size exception (981/6). No integrity line.
+
+## New in the guides
+- The owner sets `GROUNDWORK_READY` after On, and `DEPLOY_ENABLED` in a project that deploys. Without the first no release PR opens.
+- A copied control repository has no labels, and `gw on --create-labels` refuses there: the agent creates them one by one.
+- D2 of the spec no longer says "no personal-account fallback": 14.5 supports personal accounts since stage 6A. It is a row of the decisions record, so read it at the claim.
+- Issue types, settings, environments and rulesets are the owner's, by hand; the drift report names each difference.
+
+## Gaps
+- [GAP 438-1: evidence of the conversion, from #428 to #431.] It stands in `docs/adopt.md`.
+- [GAP 438-2: `gw drill` was never run on a copied control repository.] It stands in `docs/setup.md`.
+- [GAP 438-3: permissions of the keeper. Compare spec 2.3 and 2.4 with what #401 and #389 recorded, before all whether updates of workflow files (D-169) need Workflows.]
+- The gaps 419-1, 419-3, 419-4 and 419-5 in the text belong to #419 and are filled there.

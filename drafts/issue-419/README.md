@@ -30,7 +30,7 @@ State 2026-12-28: papers changed for D-160, rehearsed without GitHub, no claim. 
 
 | | Before | Now |
 |---|---|---|
-| Visits | 4 | **2**; the clean-up goes into any later visit |
+| Visits | 4 | **2**; the clean-up goes into a visit after #434 |
 | Clicks for the proof | 82, and 87 with the ruleset of D-160 | **84** |
 | Clean-up | 9 | 9, not needed for the proof (AC7 lets the repository stay) |
 | Together | 91, and 96 with that ruleset | 93 |
@@ -52,7 +52,7 @@ Fewer visits came from the order of spec 14.5: the key and `GATE_MODE` are neede
 | 2.4 five imports | 25 | 25 | No: Administration | They are files; GitHub takes one ruleset per file |
 | 2.5 the way back | 8 | 6 | No | `main.json` comes last, so its page is open already |
 | 2.6 approval of the plan | 4 | 4 | No: it has to be the owner | No; AC9 asks for this step |
-| Clean-up | 9 | 9 | No | With any later visit |
+| Clean-up | 9 | 9 | No | With a visit after #434 |
 
 The question whether the two Apps become public (D-127, recommended: yes) stands at the top of visit 1, with one sentence for each answer.
 

@@ -18,7 +18,7 @@ Rebuilt by p408-1 on 2026-12-28. Earlier decisions and proofs: commit d50cb0d3 o
 ## Order
 
 1. #598, #601, #590, #405 and #406 are merged; #401 (2e2e7e17) and #404 (b8f2ead1) are. Merge `epic/334` in.
-2. The texts of `issue-text.md` stand in the issues since 2026-12-28. `docs/setup.md` still has to name #613 beside the two approvals. Run `plan-lint 334` once.
+2. The texts of `issue-text.md` stand in the issues since 2026-12-28. `docs/setup.md`: "the proof PRs of #389" are the PRs of #389 and #613 (D-172). Run `plan-lint 334` once.
 3. Apply `408-tests.diff`, commit, keep the failing run (6 of 56 fail), then `408-change.diff`.
    ```sh
    git apply --index 408-tests.diff      # moved base: git apply --index -3
@@ -70,7 +70,7 @@ Not here, because #409 and #604 merge later: spec 14.5 (D-165) and `createMissin
 
 ## Not proven
 
-- **A text nobody changes yet:** `docs/setup.md` says "Review changes" for the owner's approval of a release PR ("Field"). GitHub's button is **Submit review**, top right on **Files changed**. The file is in Touches: one line, take it with the gaps.
+- **Two old names of a button, not in the draft yet:** `docs/setup.md` says "Review changes" for the owner's approval of a release PR ("Field"), and `approveStep` in `scripts/gate/approvals.mjs` tells the owner to "submit Review changes, Approve". GitHub's button is **Submit review**, top right on **Files changed**. Change both, the second with a test in `approvals.test.mjs` that fails first. All three files are in Touches; count the lines again (limit 400).
 - Everything the drills show: the live start by `gate` and `release-please`, an update and a merge through it.
 - That GitHub leaves an armed PR alone when its last open thread is resolved (row 4.4).
 - That Gate accepts a second landing of Epic 109. Read in `pr-metadata.mjs` and `epic-plan.mjs`: nothing there forbids it. If it refuses: a new Epic, and one visit more for its plan.

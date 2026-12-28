@@ -1,0 +1,23 @@
+##[group]admin-run summary
+## admin-run apply
+
+Result: **pass**
+
+- Op: `check`
+- Target: `wimdotgg/groundwork` (the control repository)
+- Ref: none
+- Token: restricted to `groundwork`
+
+## check wimdotgg/groundwork
+
+Result: **pass** (88 rows, all match or deferred).
+
+Counts:
+
+- match: 87
+- differ: 0
+- missing: 0
+- extra: 0
+- unreadable: 0
+- deferred: 1
+

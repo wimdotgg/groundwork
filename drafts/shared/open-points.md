@@ -36,15 +36,13 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 - #428 AC6: a pick-up also sets type and size when they are missing. Check.
 - #334: decisions from D-89 on, D-85 corrected by D-95. Check: #334 was being updated at the same time as this file.
 - `apply-settings` must not run on `groundwork` before #426: `main` does not declare `epic-branches`, so the run would delete the live ruleset.
-- #389: the owner reads the bypass lists of both rulesets (step 9 of the list), and the undeclared live setting `require_extra_approval_for_unattributed_changes` has to be settled.
+- #389: the bypass lists are read in the log of the green `check`, not by the owner (D-172); `require_extra_approval_for_unattributed_changes` is declared since #370 and read back live there.
 
 > **Old; see `HANDOFF.md`, section 6**, and section 7 for what is not proven.
 
 Not run live yet: `claim` takeover, `release --decision` and fork PRs with the new footer rule; a declared sync conflict on a GitHub runner; `resolve-thread` on a landing PR; an explicit squash text with auto-merge armed before the approval; release-please on a real landing; an update of a real project; the wrapper's token on a personal account; anything on macOS by hand.
 
 Platform facts to record when a probe shows them: `workflow_run` after a `merge_group` signal; approvals and check runs across a base change; importing a ruleset over an existing name (A19, answered in #396: refused, D-153); a required check bound to an App that never posted (#401); the merge queue on a Free organization.
-
-Words of GitHub's pages that the code still gives in the old form (seen 2026-12-28, no task yet): `scripts/gate/approvals.mjs` tells the owner to "submit Review changes, Approve"; the button is **Submit review**. The same words stand in `docs/setup.md`, which #408 touches.
 
 ## The practice repository, 2026-12-25
 

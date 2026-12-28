@@ -15,8 +15,8 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `shared/` | rules, decisions, open points, owner steps | current, except the files its README calls history |
 | `trees.md`, `order.txt`, `row-differences.md`, `issue-texts.md`, `0-repair-gate-3.diff` | files, not folders | the row of all drafts from #404 on: order and trees, what the rebuilds of 2026-12-27 and 2026-12-28 changed, the issue texts that went with it, and the repair of Gate, merged with #396 |
 | `issue-401` | keeper probes | merged on 2026-12-28 (PR #616), history; raw results of the first two visits in `evidence/` |
-| `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | rebuilt on 2026-12-28 with the start by a finished run of Gate; reviewed and tested; #404 has merged, PR #621 |
-| `issue-405` | dependency updates | rebuilt on the new sweep drafts, reviewed; the part for #613 rests on the older one |
+| `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | rebuilt on 2026-12-28 with the start by a finished run of Gate; reviewed and tested; #404 (PR #621) and #598 (PR #622) have merged, #601 is claimed |
+| `issue-405` | dependency updates | rebuilt on the new sweep drafts, reviewed; the part for #613 is replaced by `issue-426/613/` |
 | `issue-406` | release lane, first-push scan | rebuilt with its start by a finished run, reviewed |
 | `issue-408` | lane drills, closes stage 5 | rebuilt on 2026-12-28 for three visits, reviewed and tested |
 | `issue-409` | contract of Look, install and On | rebuilt with the row, reviewed |
@@ -25,9 +25,10 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `issue-609` | second and third part of the drill of On: #609 and #615 | repaired (D-160, D-170) and rebuilt with the row, reviewed |
 | `issue-419` | evidence of On, closes stage 6A | rebuilt on 2026-12-28 for two visits, rehearsed and reviewed, with marked gaps |
 | `issue-425` | settings drift report | rebuilt with the row, reviewed |
-| `issue-426` | landing, switch and release: #426, #613, #389, #427 | papers ready |
+| `issue-426` | landing, switch and release: #426, #389, #613, #427 | rebuilt on 2026-12-28 for four visits (D-172), reviewed; patches with marked gaps |
 | `stage-6c` | conversion of `winzelle-projects`: #428 to #431 | papers ready; the owner answers when the stage is next (D-164) |
-| `stage-6d` | clean-up: #397, #434, #436, #438, #440 | rehearsed, with the former #437 in #436; scripts are drafts, texts only listed |
+| `stage-6d` | clean-up: #397, #434, #436, #438, #440 | rehearsed up to #440, reviewed; scripts and texts are drafts with marked gaps; #397 goes before stage 6C (D-171) |
+| `order-6d` | why #397 goes first, and the issue texts for it | written to GitHub on 2026-12-28 |
 
 In each: `README.md` first; `criteria.md` is a copy of the live issue's criteria from 2026-12-26 about 10:00Z.
 

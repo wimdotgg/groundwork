@@ -1,7 +1,0 @@
-May the agent App edit the text of a published release? Checked 2026-12-26 about 22:00Z.
-1. GitHub REST permission data (github/docs, src/github-apps/data/fpt-2022-11-28/fine-grained-pat-permissions.json): PATCH /repos/{owner}/{repo}/releases/{release_id} needs Contents: write.
-2. App wimdotgg-agent, read live (gh api apps/wimdotgg-agent): contents write.
-3. GitHub docs, "Immutable releases": "Only the assets and tag are locked. You can still edit the title and release notes of a published immutable release".
-4. Our rules: no deny rule in .claude/settings.json and no line in AGENTS.md names gh release. Forbidden are merging release PRs, pushing tags and gh api writes; `gh release edit` is a gh subcommand. #406 AC1 keeps merge, tag and publication from the agent App, not the text.
-Not tried: a real edit.
-App wimdotgg-release, read live at the same time: contents, issues, pull_requests write; metadata read. Checks and Actions are not there yet (#401, visit 1).

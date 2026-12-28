@@ -6,7 +6,7 @@ One new, nearly empty test repository on your personal account, `gw-fresh-419`. 
 |---|---|---|---|---|
 | 1 Prepare | **Computer**, because a file moves | 10 minutes | 24 | about an hour |
 | 2 Merge, key, rules | **Computer**, because files move | 10 minutes, a wait of about 30, then 10 more | 60 | about three hours, without you |
-| Clean up, not needed for the proof | Together with any later visit after #397 | 3 minutes | 9 | nothing |
+| Clean up, not needed for the proof | Together with any later visit after #434 | 3 minutes | 9 | nothing |
 
 Use the browser, not the GitHub app. Every pause is safe, also overnight and also inside visit 2. The agent says when a visit can start and fills in every `<...>`. GitHub may ask for your password or a code in between; those clicks are not counted.
 
@@ -118,9 +118,9 @@ Undo before the merge: the same button → **Request changes**.
 
 **If it writes "not passed":** on the [Rules](https://github.com/wianvdm/gw-fresh-419/settings/rules) page set the rulesets that it names to **Disabled**, as in 2.5. It never names **project-main**: that one stays on. The agent repairs the cause and tells you when to set them to **Active** again.
 
-The repository then stays as it is: #397 uses it once more.
+The repository then stays as it is: #434 uses it once more.
 
-## Clean up, after #397
+## Clean up, after #434
 
 Any time, best together with another visit. (9 clicks)
 **The repository:** [Settings](https://github.com/wianvdm/gw-fresh-419/settings) → Danger Zone → **Delete this repository** → follow the two questions → type the name → **Delete**. The address must say **gw-fresh-419**.

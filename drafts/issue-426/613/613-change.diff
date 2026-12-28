@@ -1,0 +1,166 @@
+diff --git a/docs/spec.md b/docs/spec.md
+index 3e87b71..d05da93 100644
+--- a/docs/spec.md
++++ b/docs/spec.md
+@@ -923,7 +923,7 @@ PR runs (`refs/pull/*`) and runs on any branch other than `main` match no enviro
+ 
+ Ecosystems: `github-actions` always; the project's package ecosystems added by the setup epic. Weekly, cooldown 7 days, minor and patch grouped, labels `dependencies`, commit prefix `build`. Majors open as separate PRs that need a Chore issue (8.3).
+ Nobody owns Dependabot PRs by claim. Each needs a second agent's review of its current head, whatever its class; a release PR needs none, because you approve it (7.2). Any working session reviews the waiting updates that `review-queue` lists before it takes a new task; without a session they wait. The reviewer may enqueue the `enqueue #N` lines.
+-With `dependency` in `GATE_SWEEP_LANES` the sweep does the rest as the release App, one step of each kind per run: it opens a Chore issue for an update without one and puts `Closes #N` on top of the PR body, updates a PR that is behind, and merges it once `Gate` has passed. It finds its issue again by a marker, so an update never gets a second one. Unset, empty or another value: it writes nothing. It never pushes a change of its own, approves, or edits a title.
++With `dependency` in `GATE_SWEEP_LANES` the sweep does the rest as the release App, one step of each kind per run: it opens a Chore issue for an update without one and puts `Closes #N` on top of the PR body, updates a PR that is behind, and merges it once `Gate` has passed. It finds its issue again by a marker, so an update never gets a second one, and closes it with a comment when the PR is closed, unless another open PR closes it, its text changed or another account did something to it. Unset, empty or another value: it writes nothing. It never pushes a change of its own, approves, or edits a title.
+ What an update can wait for, as the log of the sweep and `Gate` say:
+ - Review missing or for an older head: an agent reviews the current head from another session.
+ - Major, or a class that cannot be read: you approve the current head; `dependency.majorApproval` is `on` by default, and `off` drops only this approval. Protected file: you approve the current head, for every class.
+diff --git a/scripts/gate/dependency-lane.mjs b/scripts/gate/dependency-lane.mjs
+index 9ad64d2..9c50d8a 100644
+--- a/scripts/gate/dependency-lane.mjs
++++ b/scripts/gate/dependency-lane.mjs
+@@ -4,12 +4,17 @@ import { resolveIssueType } from '../lib/issue-model.mjs';
+ import { addMarker, findClosingRefs, hasMarker } from '../lib/markdown.mjs';
+ import { isTrustedAuthor, sameLogin } from '../lib/trust.mjs';
+ import { get, pathOf } from './lanes.mjs';
+-import { readPull } from './post.mjs';
++import { findOwnComment, readPull, saveComment } from './post.mjs';
++import { readOpenPulls } from './read-pr.mjs';
+ 
+ const DEPENDABOT = 'dependabot[bot]';
+ const MAX_BODY_LENGTH = 65535;
+ export const CONFLICT_ADVICE = { why: 'Dependabot rebuilds a branch that only it wrote to, and a commit by a session would end that.',
+   next: 'Wait for Dependabot to rebuild the branch. If anyone else wrote to it, ask the owner to comment `@dependabot recreate`' };
++const MARKED = /<!-- groundwork:dependency-pr-([1-9]\d{0,14}) -->/;
++const CLASSES = ['patch', 'minor', 'major'];
++// What a mention elsewhere leaves in a timeline. Anything else by another account counts as work on the issue.
++const PASSIVE_EVENTS = ['cross-referenced', 'mentioned', 'subscribed'];
+ const markerOf = (number) => `dependency-pr-${number}`;
+ 
+ export const isDependabotPull = ({ user }) => sameLogin(user?.login, DEPENDABOT);
+@@ -28,9 +33,13 @@ export async function readLink(context, { body }) {
+   return isTrusted && isChore ? { issue: number } : { reason: `#${number}, which it closes, is no Chore issue of a trusted author` };
+ }
+ 
++async function readOwnIssues(context, state) {
++  const issues = await context.client.paginate(pathOf(context, 'issues'), { query: { creator: context.keeper, state } });
++  return issues.filter((issue) => sameLogin(issue.user?.login, context.keeper) && !issue.pull_request);
++}
++
+ async function findIssue(context, number) {
+-  const issues = await context.client.paginate(pathOf(context, 'issues'), { query: { creator: context.keeper, state: 'all' } });
+-  const own = issues.filter((issue) => sameLogin(issue.user?.login, context.keeper) && !issue.pull_request && hasMarker(issue.body ?? '', markerOf(number)));
++  const own = (await readOwnIssues(context, 'all')).filter((issue) => hasMarker(issue.body ?? '', markerOf(number)));
+   return own.find(({ state }) => state === 'open') ?? own[0];
+ }
+ 
+@@ -66,8 +75,53 @@ async function createIssue(context, number, updateType) {
+   return data.number;
+ }
+ 
++async function isUntouched(context, { number: issue, title, body }, number) {
++  const text = body.replaceAll('\r\n', '\n').trimEnd();
++  const isAsWritten = CLASSES.map((type) => issueFor(number, type, context.config)).some((written) => written.title === title && written.body.trimEnd() === text);
++  if (!isAsWritten) return false;
++  const timeline = await context.client.paginate(pathOf(context, 'issues/{number}/timeline', { number: issue }));
++  return timeline.every(({ event, actor, user }) => PASSIVE_EVENTS.includes(event) || sameLogin((actor ?? user)?.login, context.keeper));
++}
++
++// Somebody may have pointed the replacement of a closed PR at the same issue. Read afresh, because act asks again before it closes.
++async function findCloser(context, issue) {
++  const own = `${context.repo.owner}/${context.repo.repo}`;
++  const isIssue = ({ owner, repo, number }) => number === issue && (owner === null || sameLogin(`${owner}/${repo}`, own));
++  return (await readOpenPulls(context.client, context.repo)).find(({ body }) => findClosingRefs(body ?? '').some(isIssue));
++}
++
++async function keptReason(context, issue, number) {
++  const closer = await findCloser(context, issue.number);
++  if (closer) return `the open PR #${closer.number} closes it`;
++  return await isUntouched(context, issue, number) ? null : `PR #${number} is closed, but somebody else worked on the issue`;
++}
++
++/** The first open issue of the keeper whose PR is closed, or the one of the PR `only`. */
++export async function findLeftover(context, only) {
++  for (const issue of await readOwnIssues(context, 'open')) {
++    const number = Number(MARKED.exec(issue.body ?? '')?.[1]);
++    if (!number || (only !== undefined && number !== only)) continue;
++    const live = await readPull(context, number);
++    if (live.state !== 'closed') continue;
++    const reason = await keptReason(context, issue, number);
++    if (!reason) return { live, plan: { leftover: issue.number, isMerged: live.merged === true } };
++    context.say(`issue #${issue.number} stays open: ${reason}`);
++  }
++  return null;
++}
++
++async function closeLeftover(context, number, { leftover, isMerged }) {
++  const body = addMarker(`Closed by the sweep, because PR #${number} was ${isMerged ? 'merged' : 'closed without a merge'}.`, 'dependency-closed');
++  const own = await findOwnComment(context, leftover, 'dependency-closed');
++  await saveComment({ ...context, client: context.writer }, leftover, { own, body });
++  await context.writer.request('PATCH', pathOf(context, 'issues/{number}', { number: leftover }), { body: { state: 'closed', state_reason: isMerged ? 'completed' : 'not_planned' } });
++  if ((await get(context, 'issues/{number}', { number: leftover }))?.state !== 'closed') throw new Error(`issue #${leftover} is still open`);
++  return `closed its issue #${leftover}`;
++}
++
+ /** Repeating it is safe: a created issue is found again by its marker. */
+ export async function writeIssue(context, { number, body }, plan) {
++  if (plan.leftover) return closeLeftover(context, number, plan);
+   const issue = plan.issue ?? await createIssue(context, number, plan.updateType);
+   // On top: below, an unclosed comment or fence of the old text would hide it.
+   const linked = `Closes #${issue}\n\n${body ?? ''}`.slice(0, MAX_BODY_LENGTH);
+diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
+index 09f4e30..dff5870 100644
+--- a/scripts/gate/lanes.mjs
++++ b/scripts/gate/lanes.mjs
+@@ -10,7 +10,7 @@ import { loadConfig, repoRoot } from '../lib/config.mjs';
+ import { apiPath, createClient as createClientDefault, repoFromEnv } from '../lib/github.mjs';
+ import { addMarker } from '../lib/markdown.mjs';
+ import { isTrustedAuthor, resolveActor, sameLogin } from '../lib/trust.mjs';
+-import { CONFLICT_ADVICE, isDependabotPull, planIssue, readLink, writeIssue } from './dependency-lane.mjs';
++import { CONFLICT_ADVICE, findLeftover, isDependabotPull, planIssue, readLink, writeIssue } from './dependency-lane.mjs';
+ import { isList, isSha, isText, isTime } from './facts.mjs';
+ import { readGateResult } from './gate-result.mjs';
+ import { createFailure, quote, renderFailure } from './guidance.mjs';
+@@ -162,6 +162,11 @@ async function prepare(context, found) {
+   return { live, plan, step: lane === 'sync' ? { ...step, sync: await syncFacts(context, plan) } : step };
+ }
+ 
++async function prepareLeftover(context, only) {
++  const found = await findLeftover(context, only);
++  return found && { ...found, step: { lane: 'dependency', number: found.live.number, headSha: found.live.head.sha, digest: await digestOf(context, found.live) } };
++}
++
+ /** One PR at a time: the oldest keeper update that has not merged, unless it is stopped or its Gate refuses it for more than an approval. */
+ async function findHolder(context, pulls) {
+   for (const listed of pulls) {
+@@ -233,7 +238,14 @@ async function choose({ appendFile, ...input }) {
+   const others = openPulls.filter((pull) => pull.number !== merge?.number);
+   const holder = offers.update.some((offer) => isOn(context, offer)) ? await orReason(() => findHolder(context, others)) : {};
+   const update = await takeLane(context, offers.update.map((offer) => ({ ...offer, holder })));
+-  const steps = [merge, update, await takeLane(context, offers.sync), await takeLane(context, offers.dependency)].filter(Boolean);
++  const sync = await takeLane(context, offers.sync);
++  let issue = await takeLane(context, offers.dependency);
++  if (!issue && context.lanes.includes('dependency')) {
++    const left = await orReason(() => prepareLeftover(context));
++    if (left) context.say(left.reason ? `no leftover issue is closed, ${left.reason}` : `#${left.live.number}: chosen to close its issue #${left.plan.leftover}`);
++    issue = left?.step;
++  }
++  const steps = [merge, update, sync, issue].filter(Boolean);
+   if (steps.length > 0 && context.mode === 'active') await appendFile(context.env.GITHUB_OUTPUT, `steps=${JSON.stringify(steps)}\n`);
+   if (context.mode === 'shadow') context.say('Nothing was written, because Gate is in mode `shadow`.');
+   return 0;
+@@ -259,7 +271,8 @@ async function lookAgain(context, step) {
+   const open = step.lane === 'update' ? (await readOpenPulls(now.client, now.repo)).toSorted(byAge) : [];
+   const found = heldBy(await findHolder(now, open), step.number) ?? await place(now, step.number);
+   if (!found.reason && !isOn(now, found)) return { reason: `lane \`${found.lane}\` is off` };
+-  const ready = found.reason ? found : await prepare(now, found);
++  const left = found.reason && step.lane === 'dependency' && now.lanes.includes('dependency') ? await prepareLeftover(now, step.number) : null;
++  const ready = left ?? (found.reason ? found : await prepare(now, found));
+   return ready.reason || isDeepStrictEqual(ready.step, step) ? ready : { reason: 'it is not what was judged any more' };
+ }
+ 
+@@ -358,7 +371,7 @@ async function carryOut(context, step) {
+     return { code: 0, isDone: true, line: await WRITES[step.lane](context, live, plan) };
+   } catch (error) {
+     // No stop: repeating this step is safe, so the next run goes on from what is there.
+-    if (step.lane === 'dependency') return { code: 1, line: `not linked to its issue: ${quote(error.message)}` };
++    if (step.lane === 'dependency') return { code: 1, line: `the step for its issue failed: ${quote(error.message)}` };
+     const failed = { lane: step.lane, live, epic, error };
+     const found = isRefusal(error) ? await overtaken(context, failed).catch((unread) => ({ unread })) : {};
+     return found.reason ? skip(step, found.reason) : stopAfter(context, { ...failed, unread: found.unread });

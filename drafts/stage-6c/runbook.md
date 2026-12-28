@@ -8,7 +8,7 @@ The same steps, with `T` = `wianvdm/winzelle-projects`, are the live run of #430
 
 ## 0. Before visit 1
 
-1. `W gh issue view 129 --repo wianvdm/winzelle-projects --json state,url`: `CLOSED`, or stop. #344 closed as completed, #427 closed, #615 closed, #419 closed.
+1. `W gh issue view 129 --repo wianvdm/winzelle-projects --json state,url`: `CLOSED`, or stop. #344 closed as completed, #427, #397, #615 and #419 closed.
 2. Both Apps are public (visit 1 of #419). Otherwise use its fallback, `../issue-419/runbook.md`, last section: then `X` stands on the commit that names the own Apps. `project-commit.mjs` takes both names from the installed `config.json`. Put the real name of the keeper App into 2.3, 3.2, 4.2, 5.1, 9.2 and the way back of `visits.md`, and the links of the own Apps into 1.2, 1.5, 5.3, 5.5, 7.1 and 7.2, before you send a page.
 3. `X`: clone groundwork, `git checkout vX.Y.Z`, `git remote set-url origin https://github.com/T.git`, `git remote set-url --push origin no-push`. Every wrapper call in `X` now acts on `T`. Check: `git tag --points-at HEAD` prints exactly one `vX.Y.Z`.
 4. Look twice on the real repository, from an ordinary checkout at the same tag:
@@ -119,3 +119,26 @@ Tried here on 2026-12-27 with a local origin, twice, with later work on `main`: 
 | Both ways back, with later work in between | The project's bypass lists and secrets: not readable |
 | Old issues stay byte for byte, seen by the agent App | Behaviour with 81 real issues and their history; the copy has nine |
 | | Real Dependabot pull requests after On |
+
+## 9. When Gate of groundwork itself fails during this stage
+
+The project is not touched by it: its Gate runs from the files on its own `main`. Its own way back is section 7. No step of this runbook falls back to the old checks of groundwork.
+
+Only the records of #428 to #431 and syncs go into `epic/334` during this stage. So:
+
+1. **First choice: wait and repair.** Hold the open PRs into `epic/334`. A standalone Chore on `main` repairs Gate, by "Broken Gate" in `docs/overhaul/cutover-gate.md`; Gate runs from `main`, so `epic/334` needs nothing.
+2. **The old checks on `main`:** the way back in the same file works at once, because `main` keeps the old jobs until #440. It takes one approval of the owner, for the run.
+3. **The old checks on `epic/*`:** not at once, because #397 has taken the jobs out of `epic/334`. The steps:
+
+| | Who | Step | Proof |
+|---|---|---|---|
+| 0 | Agent, owner | The run of point 2: `apply-settings` with `{"requiredChecks":"old"}`, approved by the owner. It writes the old three checks into **both** rulesets, `epic-branches` too. From here no PR into `epic/334` can merge until step 3 | Agent reads the old three checks, App 15368, in both |
+| 1 | Agent | Reopen and claim #397, `git revert SQUASH_OF_397` on its branch, PR into `epic/334`. Another session reviews it | `verify`, `security`, `scripts` and `settings-plan` green. `Check` is red there, and `PR metadata` and `pr-size` are green without having judged: their scripts come from the base |
+| 2 | Owner | Approve that head; ruleset `epic-branches` to **Disabled** | Agent reads `disabled` |
+| 3 | Agent | Merge that one PR | `git diff` against the commit before #397 shows later work only |
+| 4 | Owner | Ruleset `epic-branches` to **Active**. That changes no check: the old three stand in it since step 0 | Agent reads `active` and the old three checks |
+| 5 | Agent | Update every open PR into `epic/334` from its base | One run of each old job that judged |
+
+No exception is needed while the ruleset is off. While Gate still answers, do step 1 under Gate and before step 0: the owner's size exception and one integrity exception, for `scripts/groundwork/repository-files.test.mjs`, and no ruleset goes off.
+
+Stage 6C stops while this lasts: a release or a drill of the project does not start before Gate of groundwork decides again. Tried on 2026-12-28 in a scratch clone (`drafts/stage-6d/tools/way-back.sh`): no conflict after five commits of this stage, and the tree of before #397 plus those commits. [GAP: claim of a reopened #397 was not tried.]

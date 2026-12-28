@@ -1,88 +1,75 @@
 # Switch Gate on
 
-Four short visits. Use the browser, not the GitHub app. The agent writes when a visit can start; every pause is safe, also overnight.
+Two visits in the browser, not the GitHub app. Phone or computer.
+
+| Visit | Your time | Clicks | Starts when the agent writes |
+|---|---|---|---|
+| 1. The switch | about 30 minutes, most of it waiting | 15 | "the trial run gave the right answers, #613 is reviewed" |
+| 2. The helpers | about 25 minutes, most of it waiting | 14 | "the switch is recorded, PR `<333>` is reviewed" |
+
+**You may stop after every step, also overnight;** each step says how it is then and how to go back. Go on only when the agent has answered. Visit 2 may follow visit 1 at once.
 Stop and tell the agent when a page shows something other than "You see".
 
-Done before: the App may post checks (#401), and environment `main` holds its key (#401). The agent starts only when it has checked what it can see of both.
-Tested before, in the practice repository (#401): each new result of the App counts, also after a review, a new title, and a close and reopen (D-156). The App does not need the permission **Workflows: Read and write**.
-Not tested: a merge queue with results of the App, and a run on the schedule that posts with the App's key.
-**About the sweep:** GitHub starts it on a schedule, but often hours late or not at all: 2 runs in the first 14 planned hours of the practice repository. So the agent starts the first run by hand each time, and you never wait for the schedule.
+Done before: the trial run (`GATE_MODE` = `shadow`, in the visit of the landing). With the App's key it has given a right "passed" and a right "refused", both for `main` and for an Epic.
+Tested before, in the practice repository: Gate alone decides merges, and each new result of the App counts (#396, #401).
 
-## Visit 1 (phone): one approval and the trial run
+## Visit 1: the switch
 
-Start when the agent sends the link for 1.2.
-
-**1.1** [Environments](https://github.com/wimdotgg/groundwork/settings/environments) → **main**. Only look, and tell the agent.
-You see: no `GATE_SWEEP_LANES`. If it is there, stop.
-
-**1.2** A small clean-up for Gate (#613); its files need your approval since the landing: `<LINK PR 613/files>` → **Submit review** (top right) → **Approve** → **Submit review**.
-You see: "approved these changes". The agent merges. **Starts by itself:** nothing; the change works only once Gate and its helpers are on.
-Undo before the merge: **Submit review** → **Request changes**. After it: tell the agent "back"; it sends a PR that reverts it.
-
-**1.3** [Repository variables](https://github.com/wimdotgg/groundwork/settings/variables/actions) → **New repository variable** → name `GATE_MODE` → value `shadow` → **Add variable**.
-You see: `GATE_MODE` with `shadow`. **Starts by itself:** Gate judges every open pull request, when something changes on it or when the sweep runs, and writes only a check named `Gate (shadow)`. Nothing is blocked or merged by it. You need not wait for the merge of 1.2. The agent now starts the sweep by hand and repeats it until it is clean.
-Undo: delete `GATE_MODE`.
-
-## Visit 2 (phone): Gate answers, the old checks still decide
-
-**2.1** [The same page](https://github.com/wimdotgg/groundwork/settings/variables/actions) → pencil at `GATE_MODE` → `active` → **Update variable**.
-**Starts by itself:** Gate now writes its real result on every pull request, and the sweep looks for missing results and for settings that differ. The agent starts its first run by hand. It merges nothing.
-You see, after that run: an issue **Settings drift**. Leave it open and follow none of its steps. The switch in visit 3 repairs what it lists.
+**1.1** [Repository variables](https://github.com/wimdotgg/groundwork/settings/variables/actions) → pencil at `GATE_MODE` → `active` → **Update variable**.
+You see: `GATE_MODE` with `active`.
+**Starts by itself:** Gate writes its real result on pull requests. The old checks still decide, and nothing is merged by it. An issue **Settings drift** may appear: leave it alone, the agent looks after it.
 Undo: delete `GATE_MODE`. No rule has changed yet.
+**If you stop here:** the old checks decide, as today.
+**Wait** for "Gate passed a PR", about 10 minutes. The agent sends the link for 1.2.
 
-**2.2** [PR 333](https://github.com/wimdotgg/groundwork/pull/333) → comment exactly `@dependabot rebase`. Do not press "Update branch".
-You see, after some minutes: a red check **Gate**. That is right: reviews are still missing.
+**1.2** A run that only reads: `<LINK CHECK RUN>` → compare in the summary of `plan`: **Op** `check`; **Target** `wimdotgg/groundwork`; **Ref** `none`; **Args** `{}`. One differs: do not approve, tell the agent. Then → **Review deployments** → tick **admin** → **Approve and deploy**.
+You see: the run ends red. Red is right here: it means "something differs". It changes nothing, so there is no undo.
+**Starts by itself:** nothing.
+**If you stop here:** nothing has changed since 1.1.
+**Wait** for the agent's list of everything the switch will change. Expected, and nothing else: the required checks of **main** and **epic-branches**; **main** loses its merge queue and wants branches up to date; a policy for the workflow `protected-labels`. Something else on the list that you do not want: stop here.
 
-## Visit 3: the switch
+**1.3** The switch: `<LINK APPLY RUN>` → compare: **Op** `apply-settings`; **Target** `wimdotgg/groundwork`; **Ref** `<LANDING_SHA>`; **Args** `{}`. One differs: do not approve, tell the agent. Then → **Review deployments** → tick **admin** → **Approve and deploy**.
+You see: a green run after about 5 minutes. From now on Gate decides.
+**Starts by itself:** GitHub refuses a merge without Gate's yes. Nothing merges by itself yet.
+Undo: tell the agent "back". It sends a second run with the same entries, but **Args** holds `"requiredChecks":"old"`. Approve it, and the old checks decide again.
+**If you stop here:** Gate decides. PRs merge when a session merges them, not by themselves.
+**Wait** for "the new rules are right", a few minutes. The agent has read every field, the bypass lists too.
 
-Start when the agent writes "Gate passed a PR" and sends the link of the first run. Plan about 15 minutes, some of them waiting.
+**1.4** The first merge under Gate, a small clean-up for Gate itself: `<LINK PR 613/files>` → **Submit review** (top right) → **Approve** → **Submit review**.
+You see: "approved these changes"; a few minutes later **Gate** is green, and the agent merges.
+**Starts by itself:** Gate judges the PR again.
+Undo before the merge: **Submit review** → **Request changes**. After it: tell the agent "back"; it sends a PR that reverts it.
+**If Gate gives a wrong answer here,** the agent writes "back" to you and sends the run of "If something goes wrong". There is no other way out: do not use your rights as administrator to merge.
+**If you stop here:** the switch is complete.
 
-**3.0** First a run that only reads: `<LINK CHECK RUN>` → compare in the summary of `plan`: **Op** `check`; **Target** groundwork; **Ref** none; **Args** `{}`. One differs: do not approve, tell the agent. Then → **Review deployments** → tick **admin** → **Approve and deploy**.
-You see: the run finishes, perhaps red. Red is expected here: it means "something differs". It changes nothing, so there is no undo.
-The agent now sends a list of everything the switch will change, and the link for 3.1. Expected: the required checks of two rulesets, the merge queue if the agent says so, and perhaps small settings. Something on the list you do not want: do not approve 3.1, tell the agent.
+## Visit 2: the helpers, one after the other
 
-**3.1** `<LINK RUN>` → read the summary of `plan` and compare four entries: **Op** `apply-settings`; **Target** groundwork; **Ref** `<LANDING_SHA>`; **Args** `{}`. One differs: do not approve, tell the agent. Then → **Review deployments** → tick **admin** → **Approve and deploy**.
-You see: a green run. From now on Gate decides. **Starts by itself:** GitHub refuses a merge without Gate's yes. Nothing merges by itself yet; that is visit 4.
-Undo: tell the agent "back". It sends you a second run. The same four entries, but **Args** holds `"requiredChecks": "old"`. Approve it, and the old checks decide again.
+**2.1** Updates of the actions we use: `<LINK PR 333/files, or the PR that replaced it>` → **Submit review** → **Approve** → **Submit review**.
+You see: "approved these changes". Nothing merges yet: its helper comes last, in 2.5. The agent has had it reviewed; you need not write a comment there.
+Undo: **Submit review** → **Request changes**.
+**If you stop here:** the PR waits.
 
-**3.2** [PR 333](https://github.com/wimdotgg/groundwork/pull/333/files) → **Submit review** → **Approve** → **Submit review**.
-You see: **Gate** turns green, and the agent merges. If the agent wrote that PR 333 cannot be saved, skip this.
-Undo before the merge: **Request changes**.
+**2.2** [Environments](https://github.com/wimdotgg/groundwork/settings/environments) → **main** → **Add environment variable** → name `GATE_SWEEP_LANES` → value `merge` → **Add variable**.
+You see: `GATE_SWEEP_LANES` with `merge`.
+**Starts by itself:** from now on an approved pull request that is green and up to date is merged within minutes, without a session. So approve only what may go.
+**Wait** for "clean", about 5 minutes.
 
-**3.3** [Rules](https://github.com/wimdotgg/groundwork/settings/rules) → open each of the five → read its **Bypass list** to the agent. Change nothing.
+Then on the same page, pencil at `GATE_SWEEP_LANES` → the new value → **Update variable**, and wait for "clean" each time:
 
-| Ruleset | You see |
-|---|---|
-| main | Organization admins, for pull requests only |
-| epic-branches | nobody |
-| issue-branches | nobody |
-| release-tag-creation | only wimdotgg-release |
-| release-tag-immutability | nobody |
-
-**3.4** `<LINK ISSUE "Settings drift">`, when the agent writes that the sweep has read the new rules. → **Close issue**.
-You see: closed. You need not compare its rows marked `unreadable`: the check at the end of 3.1 read those settings, and you read the bypass lists in 3.3. It opens again only for something new. If the agent names a row that is still `differ`, `missing` or `extra`, leave it open.
-Undo: **Reopen issue**.
-
-## Visit 4 (phone), up to four times: the helpers
-
-[Environments](https://github.com/wimdotgg/groundwork/settings/environments) → **main** → variable `GATE_SWEEP_LANES` (the first time: **Add environment variable**) → this value:
-
-| Time | Value | The helper |
+| Step | Value | The new helper |
 |---|---|---|
-| 1 | `merge` | merges approved green PRs |
-| 2 | `merge,update` | updates one PR that is behind |
-| 3 | `merge,update,sync` | brings `main` into an Epic |
-| 4 | `merge,update,sync,dependency` | handles Dependabot |
+| **2.3** | `merge,update` | updates one approved PR that is behind |
+| **2.4** | `merge,update,sync` | brings `main` into an Epic whose landing you have approved |
+| **2.5** | `merge,update,sync,dependency` | handles the updates of Dependabot; it now takes the PR of 2.1 |
 
-**Starts by itself:** when the sweep runs, the helpers that you have named here, and no others. The agent starts the first run of each helper by hand; after that GitHub starts it on the schedule, sometimes hours late.
-Until the old checks are taken out (#397), a release pull request beside which one of them is red waits (D-158).
-
-When the agent says that a test of these helpers failed in #401, skip this visit. Otherwise it writes after each clean run. It may leave a helper out and send another value; take the agent's. Never add `release` here.
+You see: the value you typed. **Starts by itself:** the helpers you have named, whenever Gate has finished a judgement.
+If the agent leaves a helper out because its test in the practice repository failed, take the value it sends. Never add `release` here.
 Undo: put the previous value back. All off: delete the variable.
+**If you stop after any of these steps:** the helpers you have named go on working, the others stay off.
 
 ## If something goes wrong
 
-- Before 3.1: delete `GATE_MODE`. Nothing else has changed.
-- After 3.1: tell the agent "back", and approve the run it sends, with `"requiredChecks": "old"` under **Args** and the same **Ref** as in 3.1. When that run is green, delete `GATE_SWEEP_LANES` first and `GATE_MODE` second.
+- Before 1.3: delete `GATE_MODE`. Nothing else has changed.
+- After 1.3: tell the agent "back" and approve the run it sends: **Args** `{"requiredChecks":"old"}`, the same **Ref** as in 1.3. When it is green, delete `GATE_SWEEP_LANES` first, if it exists, and `GATE_MODE` second. The merge queue does not come back, and nothing needs it.
 - If that run is red: [Rules](https://github.com/wimdotgg/groundwork/settings/rules) → in **main** and in **epic-branches** replace the required check by **Check**, **PR metadata** and **pr-size**, each with source **GitHub Actions** → **Save changes**. Then the two deletions.
-- The issue **Settings drift** opens again after a way back: that is right, because the old checks are not what the files say. Do not follow its import steps. After you have deleted `GATE_MODE`, close it.
+- If the agent writes that the run could not read a bypass list: [Rules](https://github.com/wimdotgg/groundwork/settings/rules) → open each of the five and read its **Bypass list** to the agent. Expected: **main** organization admins, for pull requests only; **release-tag-creation** only wimdotgg-release; the other three nobody.

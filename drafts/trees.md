@@ -6,7 +6,7 @@ The row is new from #404 on: a finished `gate` starts the sweep (D-167), the ski
 
 **The base has moved from bb712135 to 2e2e7e17 (#401).** That adds two documents, `docs/overhaul/probes/stage-5.md` and `stage-6.md`, and nothing else. So every tree here is new and no patch changed: every order below was applied again in a scratch clone, and at each step the tree without these two files is the one that stood here before. The test runs named here ran on those older trees; no test names either document.
 
-**#404 has merged as b8f2ead1 (PR #621), exactly as drafted:** `epic/334` has the tree of row 1, `49ebf47e2002`. The row goes on from #598.
+**#404 has merged as b8f2ead1 (PR #621), exactly as drafted:** `epic/334` has the tree of row 1, `49ebf47e2002`. **#598 has merged as accbdfde (PR #622)** with one commit more than its draft, a comment and two test names: tree `849d77cde1a2`, not that of row 2. So the trees below no longer hold from #598 on. Known by `s5-3`: #601 applies unchanged, `3bb65941c353`, then `4f071f09565b`; #590 needs one context line in `590-change.diff` (line 42 = the new text of `lanes.mjs:29`), then `d5a6fcfe0093` and `5cfd8b6c4c8f`. For the others compare the diff, not the tree.
 
 With #408 in between, the trees at the claims differ: compare the diff, not the tree. Older rows are in the history of this branch; the last one with older patches is in d50cb0d, the last trees on bb712135 are in 968b7ddd.
 
@@ -52,4 +52,4 @@ Both were applied from these files on 2026-12-28, without `--3way`, with these t
 
 Expected at the claim of #408: a small conflict with #405 in the imports of `scripts/human/inbox.mjs` and in one row of `docs/spec.md`. #408 merges before #419 and changes `docs/spec.md` too, so #419 can meet conflicts there; `issue-408/tools/edits-for-419.txt` has the 19 edits of D-168 as old and new texts.
 
-#613 (`issue-405/7a`, `7b`) starts after the landing; `issue-405/changes-for-613.md` says how to port it.
+#613 starts after the landing: `issue-426/613/`, its port to the end of the row with #419 and #408. The patches of #389 and #427 rest there too: `issue-426/389/389.patch`, `issue-426/427/427.patch`; `issue-426/tools/final-tree.sh` builds that tree. The texts of stage 6D rest on the end of the row: `stage-6d/README.md`.

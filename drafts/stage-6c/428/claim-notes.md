@@ -1,6 +1,6 @@
 # Claim notes for #428 (S6C-1: rehearsal)
 
-**Before the claim:** `wianvdm/winzelle-projects#129` closed (open on 2026-12-27, 21 of 21 sub-issues open). #427 and #615 closed; #344 closed as completed. F2 repaired in #615, seen to work in a project with checks of its own. Decisions recorded, at least provisionally.
+**Before the claim:** `wianvdm/winzelle-projects#129` closed (open on 2026-12-27, 21 of 21 sub-issues open). #427, #397 (D-171) and #615 closed; #344 closed as completed. F2 repaired in #615, seen to work in a project with checks of its own. Decisions recorded, at least provisionally.
 **Needs from before:** the release tag of #427 (the installer runs only at a tag); public Apps or the fallback from #419; `gw install`, `gw on`, `gw drill`, `gw pick-up` as merged.
 **Gives:** `docs/overhaul/conversion/rehearsal.md`, two proven ways back, the tested decision file.
 

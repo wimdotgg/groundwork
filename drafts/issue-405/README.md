@@ -13,7 +13,7 @@ State 2026-12-28: built again on the new #404, #598, #601 and #590 (D-161, D-167
 |---|---|
 | `405-tests.diff`, `405-change.diff` | the failing tests, then the change |
 | `claim-notes.md`, `pr-lines.md`, `log-entry.md` | steps at the claim, lines for the PR, text for the log |
-| `7a-405-leftover-tests.diff`, `7b-405-leftover-change.diff` | #613, written on the older #405; `changes-for-613.md` says how to port them |
+| `7a-405-leftover-tests.diff`, `7b-405-leftover-change.diff` | #613, written on the older #405; **use the port in `../issue-426/613/` instead**; `changes-for-613.md` says how it was made |
 | `5c-590-fixture.diff` | history: it was inside the old `issue-590/590-tests.diff` |
 | `contract.md`, `question-2.md` | what was built and why; the question is answered (D-135) |
 | `handover.md` | state and evidence of the thread |

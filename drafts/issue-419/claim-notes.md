@@ -1,6 +1,6 @@
 # Claim notes for #419
 
-**Base of `419.patch`:** `epic/334` 2e2e7e17 with the whole row of `trees.md`, end tree `63cb2b8364e3`; with the patch `b97aea01144b`. On 2026-12-28 two context lines in `docs/adopt.md` followed the new words of #609 and #615 (D-170); no added or removed line changed. #408 is not in it. `git apply --index 419.patch`.
+**Base of `419.patch`:** `epic/334` 2e2e7e17 with the whole row of `trees.md`, end tree `63cb2b8364e3`; with the patch `b97aea01144b`. On 2026-12-28 two context lines in `docs/adopt.md` followed the new words of #609 and #615 (D-170); no added or removed line changed. #408 is not in it. `git apply --index 419.patch`. Since D-171 the gate of stage 6D is in #434: the line of the patch for `docs/overhaul/log.md` that names #397 as the next user of the small project has to name #434; change it at the claim.
 
 ## Order at the claim
 1. All of #409, #620, #416, #604, #605, #609, #615, #399, #598 and #408 merged. Where merged sentences differ, the merged text wins.
@@ -37,7 +37,7 @@ V = visit in `sitting.md`, R = step in `runbook.md`.
 | 4 | Look refuses before the installation and works after it; the job off `main` is refused; `winzelle-projects` equal before and after, read only | R0.3, V1.1, R1.2, R4.4, R0.5, R8.1 |
 | 5 | `419.patch`; every documented command followed against the record | R8.3 |
 | 6 | Log: children, counts, outputs, way back of the rules and of the files, seven answers | V2.5, R5.4, R7, R8 |
-| 7 | `release 419 --merged`, then close #343; the repository stays for #397 | after the merge |
+| 7 | `release 419 --merged`, then close #343; the repository stays for the gate in #434 | after the merge |
 | 8 | List of the open tasks of #344, `plan-lint` exit 0 | R8.2 |
 | 9 | `next` before the approval names the missing step, after it offers the task, `claim` accepts it; its pull request is complete although the project keeps its own template | R5.2, V2.6, R6.6 |
 

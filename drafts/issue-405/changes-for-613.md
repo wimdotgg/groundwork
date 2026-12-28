@@ -1,3 +1,5 @@
+> Done on 2026-12-28 by `p426-1`: the port is `../issue-426/613/` (151 lines, 4 files).
+
 # What this changes for the drafts of #613 (7a, 7b)
 
 Tried with `git apply --index --3way` on the rebuilt #405. Not rebuilt: #613 starts from `main` after the landing.

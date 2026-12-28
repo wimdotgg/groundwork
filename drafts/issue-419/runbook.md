@@ -89,14 +89,14 @@ The owner merges, stores the key and waits. Do 1, 3, 4, 6, 7 and the plan pull r
 
 ## 7. The way back of the files
 
-Prepare the revert of the install pull request as a branch in `P` at the merge commit (`git revert -m 1` if the owner made a merge commit), and compare the tree with the one before the install: equal in the rehearsal. It is not merged, because #397 needs the repository.
+Prepare the revert of the install pull request as a branch in `P` at the merge commit (`git revert -m 1` if the owner made a merge commit), and compare the tree with the one before the install: equal in the rehearsal. It is not merged, because the gate in #434 needs the repository.
 
 ## 8. Close
 
 1. `winzelle-projects` again, compare with step 0.5.
 2. AC8: list the open sub-issues of #344 (`W gh api repos/wimdotgg/groundwork/issues/344/sub_issues`). For each: do the files in Touches exist on the current `epic/334`, are the blockers right, does the estimate still hold. Correct the issue text through `W gh issue edit N --body-file FILE` with a dated note, links with `--add-blocked-by` and `--remove-blocked-by`. Then `W node scripts/agent/plan-lint.mjs 334 --json` in the background (10 to 15 minutes); it has to exit 0. Save list, changes and output for the log.
 3. Fill the gaps of `419.patch` from the evidence; then the checks of `claim-notes.md`.
-4. Delete `X`, `P` and `Downloads/gw-fresh-419`. `T` stays until #397 (D419-2); its clean-up goes into any later visit.
+4. Delete `X`, `P` and `Downloads/gw-fresh-419`. `T` stays until the gate in #434 has used it (D419-2, D-171); its clean-up goes into a later visit.
 
 ## With two Apps of the owner's own
 

@@ -1,20 +1,21 @@
+# checker: scripts of main
 
 ## pr-size, labels []
 fail
 errors 2
-- 30616 changed lines exceed the limit of 400
-- 197 files exceed the limit of 20
+- 37016 changed lines exceed the limit of 400
+- 223 files exceed the limit of 20
 warnings 0
 
-30616 changed lines across 197 files (excluding lockfiles, snapshots and generated files).
+37016 changed lines across 223 files (excluding lockfiles, snapshots and generated files).
 
 ## pr-size, labels [size-exception]
 pass
 errors 0
 
 warnings 1
-- size-exception applied: 30616 changed lines exceed the limit of 400; 197 files exceed the limit of 20
-30616 changed lines across 197 files (excluding lockfiles, snapshots and generated files).
+- size-exception applied: 37016 changed lines exceed the limit of 400; 223 files exceed the limit of 20
+37016 changed lines across 223 files (excluding lockfiles, snapshots and generated files).
 
 ## test-integrity, complete patches
 pass
@@ -22,7 +23,7 @@ errors 0
 
 warnings 0
 
-197 files checked.
+223 files checked.
 
 ## test-integrity, spec.md patch omitted
 fail
@@ -43,7 +44,71 @@ integrity-exception label applied: failures reported as warnings.
 ## settings loader of the checker on the landing tree
 ok
 
-#426 ancestors [[344,"Feature",[]],[334,"Epic",["accepted"]]] blockedBy [{"number":424,"state":"closed"},{"number":425,"state":"open"},{"number":419,"state":"open"},{"number":488,"state":"closed"},{"number":501,"state":"closed"},{"number":503,"state":"closed"},{"number":504,"state":"closed"},{"number":532,"state":"closed"},{"number":540,"state":"closed"},{"number":542,"state":"closed"},{"number":551,"state":"closed"},{"number":558,"state":"closed"},{"number":565,"state":"closed"},{"number":566,"state":"closed"},{"number":570,"state":"closed"},{"number":575,"state":"closed"},{"number":588,"state":"closed"},{"number":591,"state":"closed"}] labels [ 'size:S' ]
+#426 ancestors [[344,"Feature",[]],[334,"Epic",["accepted"]]] blockedBy [{"number":424,"state":"closed"},{"number":425,"state":"open"},{"number":419,"state":"open"},{"number":488,"state":"closed"},{"number":501,"state":"closed"},{"number":503,"state":"closed"},{"number":504,"state":"closed"},{"numbe
+
+## pr-metadata, today
+fail
+errors 1
+- Issue #426 is blocked by open #425, #419
+warnings 0
+
+Closes issue #426 (Feature).
+
+## pr-metadata, blockers closed
+pass
+errors 0
+
+warnings 0
+
+Closes issue #426 (Feature).
+
+# checker: scripts of the landing
+
+## pr-size, labels []
+fail
+errors 2
+- 37016 changed lines exceed the limit of 400
+- 223 files exceed the limit of 20
+warnings 0
+
+37016 changed lines across 223 files (excluding lockfiles, snapshots and generated files).
+
+## pr-size, labels [size-exception]
+pass
+errors 0
+
+warnings 1
+- size-exception applied: 37016 changed lines exceed the limit of 400; 223 files exceed the limit of 20
+37016 changed lines across 223 files (excluding lockfiles, snapshots and generated files).
+
+## test-integrity, complete patches
+pass
+errors 0
+
+warnings 0
+
+223 files checked.
+
+## test-integrity, spec.md patch omitted
+fail
+errors 1
+- docs/spec.md: patch omitted by GitHub, cannot verify (+423 -143). GitHub leaves the diff out when a file's change or the whole PR is too large, so the check cannot see which lines changed. Split the change over smaller PRs until GitHub shows the diff, or ask the owner for the integrity-exception l
+warnings 0
+
+
+
+## test-integrity, spec.md omitted, integrity-exception
+pass
+errors 0
+
+warnings 1
+- docs/spec.md: patch omitted by GitHub, cannot verify (+423 -143). GitHub leaves the diff out when a file's change or the whole PR is too large, so the check cannot see which lines changed. Split the change over smaller PRs until GitHub shows the diff, or ask the owner for the integrity-exception l
+integrity-exception label applied: failures reported as warnings.
+
+## settings loader of the checker on the landing tree
+ok
+
+#426 ancestors [[344,"Feature",[]],[334,"Epic",["accepted"]]] blockedBy [{"number":424,"state":"closed"},{"number":425,"state":"open"},{"number":419,"state":"open"},{"number":488,"state":"closed"},{"number":501,"state":"closed"},{"number":503,"state":"closed"},{"number":504,"state":"closed"},{"numbe
 
 ## pr-metadata, today
 fail

@@ -37,7 +37,7 @@ if (process.argv.includes('--issue')) {
   const body = await readFile(process.argv[process.argv.indexOf('--issue') + 1], 'utf8');
   const { findClosingRefs } = await load('scripts/lib/markdown.mjs');
   const stateTemplate = await readFile(path.join(checker, '.github/groundwork/templates/state-section.md'), 'utf8');
-  const pr = { number: 0, title: 'feat(gate): land the epic branch before the conversion', body, draft: false, author: 'wimdotgg-agent[bot]', headRef: 'issue/426', headRepo: 'wimdotgg/groundwork', headSha: 'x', labels: [], validLabels: [] };
+  const pr = { number: 0, title: 'feat(gate)!: add Gate and its sweep, Epic branches, Look and the additive install', body, draft: false, author: 'wimdotgg-agent[bot]', headRef: 'issue/426', headRepo: 'wimdotgg/groundwork', headSha: 'x', labels: [], validLabels: [] };
   const facts = { eventName: event, action: 'opened', repo: 'wimdotgg/groundwork', pr, closingRefs: findClosingRefs(body), issue, noIssueLabeledAt: null, headArrivedAt: null, files: [], stateTemplate, commitAuthors: [], renamedBy: [] };
   show('pr-metadata, today', metadata.evaluate(facts, config));
   show('pr-metadata, blockers closed', metadata.evaluate({ ...facts, issue: { ...issue, blockedBy: [] } }, config));

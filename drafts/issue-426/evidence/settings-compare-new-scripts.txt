@@ -22,5 +22,6 @@ differ rulesets epic-branches.rules.required_status_checks
 unreadable rulesets issue-branches.bypass_actors
 unreadable rulesets main.bypass_actors
 differ rulesets main.rules.required_status_checks
+extra rulesets main.rules.merge_queue
 unreadable rulesets release-tag-creation.bypass_actors
 unreadable rulesets release-tag-immutability.bypass_actors
