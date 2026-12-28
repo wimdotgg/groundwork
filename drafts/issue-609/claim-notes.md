@@ -1,14 +1,14 @@
 # Notes for the claim of #609 (part A) and of its second half (part B)
 
-## Changed on 2026-12-28 by the merged #604: do this at the claim
-Tried on `epic/334` 3ea34f34 with the drafts of #605, #425, #409 and #620. With the points below, `drill-merges`, `drill`, `live-rules`, `on` and `gw` pass after #615: 48 of 48. No point adds a line, no full suite ran, and nobody has reviewed them.
-- **#609, one conflict:** `2-609-change.diff` conflicts with #604 in `scripts/gw.mjs` (`git apply --index -3`). Take the side of the patch in both blocks, but write `args[0]` where the first block says `command`: `runForTarget` of #604 has no such variable.
-- **#609: add `current_user_can_bypass: 'never'` to the constant `TAGS`** in `scripts/groundwork/drill-merges.test.mjs`. #604 refuses a tag ruleset without that field, so the drill stops before its first write. `1-609-tests.diff` creates the constant and #615 uses it.
-- **The rules of `main` in the test data** need `strict_required_status_checks_policy` and `allowed_merge_methods`. `RULES` has both already. The rule that `withChecks` in the same file adds lacks the first: add `strict_required_status_checks_policy: true`. That helper comes with the tests of #615.
-- **#615:** after the change of `TAGS` its `3-new-tests.diff` applies only with `git apply --index -3`, without a conflict; `4-new-change.diff` conflicts with #409 in `docs/adopt.md`, in the line under "On (not available yet)". Neither side is true after #615: #409 says that the drill is not built, the patch says that #416 and #604 "will build". Write what is built by then, in one line.
-- **#409 and #620** do not touch `scripts/gw.mjs`. #609 and #615 need not wait for #408 (D-174) and were not tried after it.
+## Carried over on 2026-12-28 to the merged #604, #605, #409 and #620: read this first
+- **#609 is claimed** by `p416-1`, PR #633; its branch wins. #615 follows it.
+- **The four patches in `drafts/` are the ports.** They replace the older ones; 3 and 4 were called `3-new-tests.diff` and `4-new-change.diff`. The conflicts with #604 and #409 and the test data that #604 refuses are solved in them. They have the same hardening as #605: a malformed answer of GitHub is an error, with one table test per part. 400 lines in 6 files and 398 in 3.
+- **Trees on 0ee94c7a:** `../trees.md`. All four apply without `-3`.
+- **Reviewed and tested:** Kimi, pass in round 1, no findings; full suite 3,390 of 3,390 on dbcf0546 with the drafts of #409 and #620. On 0ee94c7a only the tests of their files and neighbours ran, 83 of 83.
+- **After that review** two old lines in `4-615-change.diff` changed, both in `docs/adopt.md`: the merged #409 names only #609 and #615 as the missing drill, no longer #605. No added line changed.
+- **After #615** `docs/adopt.md` says that the drill has not passed on a live project yet; #419 corrects that.
 
-## Changed on 2026-12-28, second repair (D-170): read this first
+## Changed on 2026-12-28, second repair (D-170)
 - **The forged commit of step 4 has `[skip actions]` too, and its Gate is a commit status** from a workflow `on: create`. No check of the project on `push` or `pull_request` and no signal starts beside it. Why, every state of the project's checks and what is open: `refused-merges.md`.
 - **"was not set by the expected GitHub App" counts in step 4 only.** The sentence is from GitHub's documentation, not seen live. The sitting of #419 records the real answer word for word.
 - **`"Gate" is failing` no longer counts** in either step (finding of Kimi, in `drill.mjs` of #609): it does not say whose Gate is red.
@@ -21,22 +21,22 @@ Tried on `epic/334` 3ea34f34 with the drafts of #605, #425, #409 and #620. With 
 - **The mark of On is the prefix `groundwork-`.** `gw on` refuses a new ruleset without it. The way back of `gw on` and of the drill names a ruleset only if it has the prefix and is among the names of this run. Therefore `gw drill` takes the same `--name KIT=NAME` as `gw on`. Any other ruleset is named only as one that stays on.
 - **"N of N required status checks are expected"** counts when N is the number of different checks (name and App) in the live rules of `main`. `requireOnRules` (#604) gives that number once per run, before the first write; `isForWantOfGate` (in #609) compares; #615 uses it.
 - **Moved to stay under 400 lines:** the way back of `gw on` with AC2 is in #416. The later steps, the export list and the last lines of `runDrill` went from #609 to #605. #605 alone still says "not passed" with four steps missing.
-- **No room anywhere now:** #416 400, #604 400, #605 399, #609 400, #615 400 of 400.
+- **No room anywhere now:** #416 400, #604 400, #605 399, #609 400, #615 398 of 400.
 - **Known limits:** a project's own ruleset with exactly the name `groundwork-<kit>` counts as On's, until `--name` says otherwise; `gw on` prints that hint. Classic branch protection is not in the live rules: with it the numbers differ, and the step stays "not proven". The count is not yet seen against live GitHub with own checks beside Gate: #419 and #428 show it.
 - **For #408:** `docs/spec.md` 14.5, "named `groundwork-<name>` unless `--name` says otherwise", lacks that a new name has to begin with `groundwork-`, and that `gw drill` takes the same `--name`.
 - Texts for rec-1: `texts/2026-12-28.md`.
 
 ## Order
-1. #399, #598, #409, #416, #604, #605 and #620 are merged into `epic/334`. Then part A, then part B. #419 and #428 wait for part B: only there can the drill say "passed".
+1. #399, #598, #409, #416, #604, #605 and #620 have merged into `epic/334`. Part A is claimed, then part B. #419 and #428 wait for part B: only there can the drill say "passed".
 2. Per part: `git apply --index` on the live epic, two commits, tests first; `base.md` has the order and the trees of this draft.
 3. Read again what changed since db512a5 (next section), have the difference read by Kimi, full suite.
 4. Widen Touches, `plan-lint` once.
 
 ## Touches to widen
 - Part A: add `scripts/groundwork/drill.test.mjs` (its later steps are stand-ins now).
-- Part B (#615, text in `texts/new.md`): `scripts/groundwork/drill-merges.mjs`, `scripts/groundwork/drill-merges.test.mjs`, `docs/adopt.md`. Its first line under "On" names #605 and #609: add #615.
+- Part B (#615, text in `texts/new.md`): `scripts/groundwork/drill-merges.mjs`, `scripts/groundwork/drill-merges.test.mjs`, `docs/adopt.md`.
 - Texts for GitHub: `texts/609.md`, `new.md`, `431.md`, `corrections.md`. With them no Touches are missing.
-- `docs/setup.md` and `docs/spec.md` still say that On is not available yet; after part B that is wrong, so leave a dated note for #408 or #419, with no Touch here.
+- `docs/setup.md` and `docs/spec.md` say that On is not available yet, because the drill of #609 and #615 is not built. After part B that reason is wrong: #419 corrects it, with no Touch here.
 
 ## Read again after the merges
 | Merged | Read | Why |
@@ -48,11 +48,11 @@ Tried on `epic/334` 3ea34f34 with the drafts of #605, #425, #409 and #620. With 
 | #605 | exports and `readRecord` of `drill.mjs`, `live-rules.mjs` | part A changes both ends |
 | any | `readGateResult`, `landingSquashMessage`, `TITLES`, `assertVoice` | used as they are |
 
-**The sentence for AC4 of #615.** In `docs/adopt.md`, at the end of the paragraph that begins "Every run prints which of the six steps are proven". `4-new-change.diff` adds that paragraph, so the sentence costs no line:
+**The sentence for AC4 of #615.** In `docs/adopt.md`, at the end of the paragraph that begins "Every run prints which of the six steps are proven". `4-615-change.diff` adds that paragraph, so the sentence costs no line:
 
 > The owner leaves `GATE_SWEEP_LANES` unset until then, because a lane may merge or update the pull requests of the drill before their proof is made. After `passed` they switch the lanes on, one at a time.
 
-It is in `4-new-change.diff` since 2026-12-28, with a test.
+It is in `4-615-change.diff` since 2026-12-28, with a test.
 
 ## What the live drill has to show (#419, then #428)
 1. The REST answer to a refused merge: status, and the words `Required status check "Gate" is expected`. When a project requires a second check, GitHub may answer with a number ("2 of 2 required status checks are expected") and no name. That counts since 2026-12-28 when the number is the number of all required checks.

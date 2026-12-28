@@ -1,9 +1,9 @@
 # #609 and #615: the second and third part of the drill of On
 
-State 2026-12-26T21:42Z: both written, reviewed and tested, no claim. **Start with `handover.md`, then `claim-notes.md`.** #609 comes after #399, #409 and #605; #615 after #609.
+State 2026-12-28T16:33Z: #609 is claimed by `p416-1`, PR #633; #615 follows it. Both are carried over to the merged #604, #605, #409 and #620 and reviewed. **Start with `claim-notes.md`, then `handover.md`.**
 
 - **At the claim of #615** add the sentence of its AC4 (`claim-notes.md`, "Read again after the merges"): no lane of the sweep before the drill has said "passed" (D-148). `answer-615.md` has the reasons.
-- **The base is a new one** since 2026-12-27: `../trees.md`. Both drafts are rebuilt on the repaired Gate of #396 (D-151): a pass of Gate beside an unfinished check does not count as a pass. 399 lines each, one free.
+- **The base is a new one** since 2026-12-27: `../trees.md`. Both drafts were rebuilt on the repaired Gate of #396 and changed again since: a pass of the keeper counts, also beside an older unfinished check (D-158). 400 and 398 lines.
 
 | File | For |
 |---|---|

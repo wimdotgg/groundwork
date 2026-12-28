@@ -1,4 +1,6 @@
-> **2026-12-28, D-174: #409 goes before #408.** Claimed by `p409-1`, draft PR #631. The patches here are carried over to the merged #405, #406, #416 and #604: trees, sizes and tests are in `port.md`, which wins over the table and the numbers below.
+> **#409 merged as bf2d7821 (PR #631), history.** Do not apply the patches here.
+
+> **2026-12-28, D-174: #409 goes before #408.** The patches here are carried over to the merged #405, #406, #416 and #604: trees, sizes and tests are in `port.md`, which wins over the table and the numbers below.
 >
 > 2026-12-28: rebuilt on the sweep that starts from an event (D-167). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 >

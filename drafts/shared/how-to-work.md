@@ -29,7 +29,7 @@ Read your handover file, the live issue, the draft folder, then the spec clauses
 - At most 4 claimed tasks at a time in the repository. A task that only waits for the owner does not count. Claim when the overseer sends `CLAIM N`.
 - Without a claim, work in a scratch checkout of `origin/epic/334` under your own `.artifacts/`. Everything on GitHub needs the claim. The edit guard blocks tracked files before it.
 - Session id: your own harness session id, read again after every restart. Never copy one from a draft or handover.
-- Use the scripts of a worktree that is up to date with `epic/334`.
+- Use the scripts of a worktree that is up to date with `epic/334`. A claim starts from a checkout with `epic/334` merged in: `claim` runs the code of its own checkout, and since #620 it fills `.github/groundwork/templates/pull-request.md`.
 - A task runs early: mentions of `main`, of a stage gate or of an open earlier task in its body are stage order only, unless the order says otherwise.
 - No new task and no cut without asking: all open stages are full (12 sub-issues each), and #336, #337 and #338 have no place left.
 
@@ -61,6 +61,7 @@ Read your handover file, the live issue, the draft folder, then the spec clauses
 ## PR and merge
 - Finish body, evidence and checkpoint before you mark the PR ready. No closing words beside other issue numbers. Check the author of every commit before a push.
 - Each merge makes every other PR outdated. So one at a time: before "ready" and again before the merge, list the open PRs into `epic/334` that are not drafts. If another one is ready, wait for it; the lower number goes first. If it is red or has not moved for 20 minutes, tell the overseer and go on.
+- A watch on a PR may never fire. Do not wait for it alone: read the checks yourself with `node scripts/agent/token.mjs exec -- gh pr checks N`, when they should be done and again right before the merge.
 - Merge with the chained command in `AGENTS.md` ("Commands"). Do not close the issue by hand.
 - `protected-labels` ends in `startup_failure` on every PR until #389 and is not required.
 - **No label, title edit or reopening on a PR that Gate has passed with the workflow token**, in the drill or before #389: a newer run of the workflow that holds the check makes the pass not count, and only a new commit freed such a PR (D-156, `blocked-prs.md`).

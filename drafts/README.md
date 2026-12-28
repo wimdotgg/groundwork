@@ -13,16 +13,12 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `HANDOFF.md` | a file: the state of 2026-12-28 and the next steps | current |
 | `handover/` | one file per line of work | current |
 | `shared/` | rules, decisions, open points, owner steps | current, except the files its README calls history |
-| `trees.md`, `order.txt`, `row-differences.md`, `issue-texts.md`, `0-repair-gate-3.diff` | files, not folders | the row of all drafts from #425 on: order and trees, what the rebuilds of 2026-12-27 and 2026-12-28 changed, the issue texts that went with it, and the repair of Gate, merged with #396 |
+| `trees.md`, `order.txt`, `row-differences.md`, `issue-texts.md`, `0-repair-gate-3.diff` | files, not folders | the row of the drafts that are left: order and trees, what the rebuilds of 2026-12-27 and 2026-12-28 changed, the issue texts that went with it, and the repair of Gate, merged with #396 |
 | `issue-401` | keeper probes | merged on 2026-12-28 (PR #616), history; raw results of the first two visits in `evidence/` |
 | `issue-599` | timing tests of the edit guard | draft of 2026-12-28, reviewed; claimed right after #426 |
-| `issue-408` | lane drills, closes stage 5 | rebuilt on 2026-12-28 for three visits, reviewed; carried over to #409 and #620 |
-| `issue-409` | contract of Look, install and On | claimed, PR #631; goes before #408 (D-174) |
-| `issue-620` | `claim` in a project with its own PR template | in the row after #409, reviewed |
-| `issue-604`, `issue-605` | command of On, first drill | #604 has merged (PR #626), its folder is history; #605 is claimed, PR #628 |
-| `issue-609` | second and third part of the drill of On: #609 and #615 | repaired (D-160, D-170) and rebuilt with the row, reviewed |
+| `issue-408` | lane drills, closes stage 5 | rebuilt on 2026-12-28 for three visits, reviewed; carried over to #409 and #620; `p408-1` finishes the papers |
+| `issue-609` | second and third part of the drill of On: #609 and #615 | carried over to the merged tasks, reviewed; #609 is claimed, PR #633 |
 | `issue-419` | evidence of On, closes stage 6A | rebuilt on 2026-12-28 for two visits, rehearsed and reviewed, with marked gaps; its patch has to be built again after #408 |
-| `issue-425` | settings drift report | claimed, PR #630 |
 | `issue-426` | landing, switch and release: #426, #389, #613, #427 | rebuilt on 2026-12-28 for four visits (D-172), reviewed; patches with marked gaps |
 | `stage-6c` | conversion of `winzelle-projects`: #428 to #431 | papers ready; the owner answers when the stage is next (D-164) |
 | `stage-6d` | clean-up: #397, #434, #436, #438, #440 | rehearsed up to #440, reviewed; scripts and texts are drafts with marked gaps; #397 goes before stage 6C (D-171) |
@@ -32,7 +28,7 @@ In each: `README.md` first; `criteria.md` is a copy of the live issue's criteria
 
 ## History, because the task has merged
 
-`issue-379`, `issue-380`, `issue-381`, `issue-382`, `issue-383`, `issue-384`, `issue-385`, `issue-387`, `issue-388`, `issue-390`, `issue-392`, `issue-393`, `issue-395`, `issue-396`, `issue-399`, `issue-400`, `issue-404`, `issue-405`, `issue-406`, `issue-410`, `issue-415`, `issue-416`, `issue-421`, `issue-424`, `issue-481`, `issue-484`, `issue-485`, `issue-552`, `issue-559`, `issue-564`, `issue-570`, `issue-571`, `issue-572`, `issue-575`, `issue-576`, `issue-578`, `issue-590`, `issue-594`, `issue-598`, `issue-601`, `issue-604` and `gate-series`. The drafts of #550, #558 and #563 were in `issue-415` and are taken out, because they have merged.
+`issue-379`, `issue-380`, `issue-381`, `issue-382`, `issue-383`, `issue-384`, `issue-385`, `issue-387`, `issue-388`, `issue-390`, `issue-392`, `issue-393`, `issue-395`, `issue-396`, `issue-399`, `issue-400`, `issue-404`, `issue-405`, `issue-406`, `issue-409`, `issue-410`, `issue-415`, `issue-416`, `issue-421`, `issue-424`, `issue-425`, `issue-481`, `issue-484`, `issue-485`, `issue-552`, `issue-559`, `issue-564`, `issue-570`, `issue-571`, `issue-572`, `issue-575`, `issue-576`, `issue-578`, `issue-590`, `issue-594`, `issue-598`, `issue-601`, `issue-604`, `issue-605`, `issue-620` and `gate-series`. The drafts of #550, #558 and #563 were in `issue-415` and are taken out, because they have merged.
 
 ## How the files got here
 

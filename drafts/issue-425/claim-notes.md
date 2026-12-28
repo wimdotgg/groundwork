@@ -1,8 +1,8 @@
+> **#425 merged as 493dc666 (PR #630), history.** Do not apply the patches here.
+
 > 2026-12-28: rebuilt on the sweep that starts from an event (D-167). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #425 at the claim
-
-**No claim is granted.** Wait for `CLAIM 425`: after the merge of #405; #401 and #404 have merged.
 
 **Touches**, to change at the claim, then `plan-lint` once: exact text in `../issue-texts.md`, #425, with the new words of AC1 and AC4 and the verification commands.
 

@@ -1,8 +1,8 @@
 diff --git a/docs/adopt.md b/docs/adopt.md
-index 6701111..88bdcf3 100644
+index 53ef280..5e3b3e7 100644
 --- a/docs/adopt.md
 +++ b/docs/adopt.md
-@@ -78,9 +78,9 @@ This is what #416 (checks and rules), #604 (`gw on`) and #605 with a second task
+@@ -78,9 +78,9 @@ The contact page still shows the old phone number.
  - **Owner:** the steps under "Existing repositories" in [setup.md](setup.md#existing-repositories): both Apps, the keeper key in an environment that only `main` can use, and `GATE_MODE`.
  - **Agent:** once Gate has passed one pull request, runs `node scripts/gw.mjs on <account>/<repo>`. It writes the rulesets as files, named `groundwork-main` and so on, and lists the labels of ours that are missing; `--create-labels` adds them.
  - **Owner:** imports the files under Settings, Rules, Rulesets. Your own rulesets stay.
@@ -17,10 +17,10 @@ index 6701111..88bdcf3 100644
  |---|---|
 diff --git a/scripts/groundwork/drill-merges.mjs b/scripts/groundwork/drill-merges.mjs
 new file mode 100644
-index 0000000..095764a
+index 0000000..242ad6c
 --- /dev/null
 +++ b/scripts/groundwork/drill-merges.mjs
-@@ -0,0 +1,160 @@
+@@ -0,0 +1,154 @@
 +// The part of the drill about branches and merges: what Gate has to refuse, and what a merge that it passed leaves on main.
 +import { landingSquashMessage } from '../ci/pr-metadata.mjs';
 +import { isList, isNullOr, isSha, isText, isTime } from '../gate/facts.mjs';
@@ -35,9 +35,7 @@ index 0000000..095764a
 +import { refusalText as installRefusalText } from './install-preview.mjs';
 +import { requireItems } from './live-rules.mjs';
 +
-+const UNMADE = 'A check that was not made proves nothing.';
-+const RERUN = 'Rerun this command.';
-+const WRAPPER = 'node scripts/agent/token.mjs exec --';
++const [UNMADE, RERUN, WRAPPER] = ['A check that was not made proves nothing.', 'Rerun this command.', 'node scripts/agent/token.mjs exec --'];
 +const REVIEW = 'With one person and one computer, the review comes from a second top-level session on the same machine with its own session ID, '
 +  + 'started with `Review the open groundwork PRs`.';
 +
@@ -52,18 +50,14 @@ index 0000000..095764a
 +
 +const isFile = (item) => isText(item?.filename) && isText(item.status);
 +const isPull = (item) => isNumbered(item) && isSha(item.head?.sha) && isText(item.head.ref) && isText(item.base?.ref) && isText(item.title)
-+  && isNullOr(item.body, (body) => typeof body === 'string') && isNullOr(item.merged_at, isTime);
++  && isNullOr(item.body, (body) => typeof body === 'string') && isNullOr(item.merged_at, isTime) && isNullOr(item.merge_commit_sha, isSha) && typeof item.draft === 'boolean'
++  && ['open', 'closed'].includes(item.state) && isNullOr(item.user, (user) => isText(user?.login)) && isNullOr(item.head.repo, (repo) => isText(repo?.full_name));
 +const isCommit = (item) => typeof item?.commit?.message === 'string' && isList(item.files, isFile);
 +const isHere = ({ target }, pull) => String(pull.head.repo?.full_name).toLowerCase() === target.toLowerCase();
-+
-+async function guarded(step) {
-+  try {
-+    return await step();
-+  } catch (error) {
-+    if (!(error instanceof GitHubError)) throw error;
-+    return open({ what: `GitHub gave no usable answer: ${said(error.message)}`, why: UNMADE, next: RERUN });
-+  }
-+}
++const guarded = (step) => step().catch((error) => {
++  if (!(error instanceof GitHubError)) throw error;
++  return open({ what: `GitHub gave no usable answer: ${said(error.message)}`, why: UNMADE, next: RERUN });
++});
 +
 +/** The live names of the rulesets behind the rules of one type on a branch. */
 +async function rulesetsOn({ client, base }, branch, type) {
@@ -114,7 +108,7 @@ index 0000000..095764a
 +async function drillEpicBranches(facts) {
 +  const { client, base, head, issue } = facts;
 +  const [epic, plan] = [`epic/${issue}`, `plan/${issue}`];
-+  const recorded = await readRecord(facts, 'epic');
++  const recorded = [await readRecord(facts, 'epic')].find(isSha);
 +  const live = new Map([[epic, await readSha(facts, `heads/${epic}`)], [plan, await readSha(facts, `heads/${plan}`)]]);
 +  const [foreign] = [...live].find(([, sha]) => sha !== null && sha !== recorded) ?? [];
 +  if (foreign) return open({ what: `Branch ${foreign} exists, and no record of the agent App says that the drill made it at this commit`,
@@ -182,33 +176,33 @@ index 0000000..095764a
 +/** The whole drill. It says passed only when each of its six steps is proven. */
 +export const drill = (request, deps) => runDrill(request, deps, STEPS);
 diff --git a/scripts/groundwork/drill.mjs b/scripts/groundwork/drill.mjs
-index abf806e..435888d 100644
+index 8b27d01..705ed5b 100644
 --- a/scripts/groundwork/drill.mjs
 +++ b/scripts/groundwork/drill.mjs
-@@ -19,6 +19,9 @@ const NOT_FOUND = 404;
- const CREATED = 201;
- const REFUSED = [403, 409, 422];
- const RULE_REFUSAL = 'Repository rule violations found';
+@@ -16,6 +16,9 @@ const [CHORE, SIZE_LABEL, TAG] = ['Chore', 'size:S', 'v0.0.0-groundwork-drill'];
+ // What is exported here and not called elsewhere is for the steps after the tag, which have a module of their own.
+ export const [CREATED, NOT_FOUND, REFUSED] = [201, 404, [403, 409, 422]];
+ const [KINDS, RULE_REFUSAL, RERUN] = [['add', 'remove'], 'Repository rule violations found', 'then rerun'];
 +// The answer to a merge may come without the line that starts every other refusal by a rule.
 +const NAMES_GATE = /required status check "Gate" is expected/i;
 +const ALL_EXPECTED = /^(\d+) of \1 required status checks are expected\.?\r?$/im;
- const RERUN = 'then rerun';
- // The reasons for a close that say the work was not done.
- const DROPPED = ['not_planned', 'duplicate'];
-@@ -34,6 +37,11 @@ const proven = (detail) => ({ state: 'proven', detail });
- const notProven = (detail) => ({ state: 'not proven', detail });
- const failed = (detail, rulesets) => ({ state: 'FAILED', detail, rulesets });
+ const TAG_RECORD = `A repository rule refused to create the tag \`${TAG}\`.`;
+ // The reasons for a close that say the work was not done, and the others that GitHub gives.
+ const [DROPPED, KEPT] = [['not_planned', 'duplicate'], ['completed', 'reopened', null]];
+@@ -34,6 +37,11 @@ export const proven = (detail) => ({ state: 'proven', detail });
+ export const notProven = (detail) => ({ state: 'not proven', detail });
+ export const failed = (detail, rulesets) => ({ state: 'FAILED', detail, rulesets });
  
 +/** With several checks missing GitHub gives their number and no name; when all are missing, Gate is one of them. */
 +export function isForWantOfGate(message, checks) {
-+  return NAMES_GATE.test(message) || Number(ALL_EXPECTED.exec(message)?.[1]) === checks;
++  return isText(message) && (NAMES_GATE.test(message) || Number(ALL_EXPECTED.exec(message)?.[1]) === checks);
 +}
 +
  async function readTypeLabels({ client, base }) {
    const { data } = await client.request('GET', `${base}/contents/${CONFIG_DIR}/config.json`);
    try {
 diff --git a/scripts/gw.mjs b/scripts/gw.mjs
-index b46a000..2caa05f 100644
+index 3baf549..c6cd415 100644
 --- a/scripts/gw.mjs
 +++ b/scripts/gw.mjs
 @@ -17,10 +17,11 @@ import './agent/token.mjs';
@@ -224,13 +218,13 @@ index b46a000..2caa05f 100644
  const GITHUB_API = /^(https:\/\/api\.github\.com\/*)?$/;
  const NOT_INSTALLED = /^token: \S+: no installation of this App /;
  const PRIVATE_APPS = "\nToday's Apps are private to the organization that owns them, so they can only be installed on that account."
-@@ -308,14 +309,16 @@ async function runForTarget({ args, tokenFor, load, explain = () => '' }, contex
+@@ -307,14 +308,16 @@ async function runForTarget({ args, tokenFor, load, explain = () => '' }, contex
    if (!hasToken) {
      const result = await runWithToken(args, context, tokenFor ? { GITHUB_REPOSITORY: tokenFor } : {});
      context.writeOut(redact(result.stdout, context.env));
 +    // A drill that is not passed yet is an answer; any other command that fails owes a reason.
-+    if (command === 'drill' && result.code === 1 && result.stdout && !result.stderr) return 1;
-     const failure = redact(result.stderr, context.env).trimEnd() || `${command} exited ${result.code} without a reason; run the same command again`;
++    if (args[0] === 'drill' && result.code === 1 && result.stdout && !result.stderr) return 1;
+     const failure = redact(result.stderr, context.env).trimEnd() || `${args[0]} exited ${result.code} without a reason; run the same command again`;
      return result.code === 0 ? 0 : refuse(context, `${failure}${setupHint(failure)}${explain(failure)}`);
    }
    const { run, refusalText } = await load();
@@ -243,7 +237,7 @@ index b46a000..2caa05f 100644
    } catch (error) {
      return refuse(context, redact(refusalText(error), context.env));
    }
-@@ -348,20 +351,33 @@ function onRequest(argv) {
+@@ -347,19 +350,32 @@ function onRequest(argv) {
    }
  }
  
@@ -252,22 +246,20 @@ index b46a000..2caa05f 100644
 -  if (!existsSync(module)) return refuse(context, 'on runs from a groundwork checkout, not from a project; run it there');
 -  const request = onRequest(argv);
 -  if (!request) return refuse(context, ON_USAGE);
--  const { target, names, createLabels } = request;
--  const args = ['on', target, ...names.map((name) => `--name=${name}`), ...(createLabels ? ['--create-labels'] : [])];
+-  const args = ['on', request.target, ...request.names.map((name) => `--name=${name}`), ...(request.createLabels ? ['--create-labels'] : [])];
 +/** Runs `start` of a module that does not ship to projects, on the project that `request` names. */
 +async function runFromCheckout({ command, file, start, usage, request, flags = [] }, context) {
 +  const module = path.join(context.root, 'scripts/groundwork', file);
 +  if (!existsSync(module)) return refuse(context, `${command} runs from a groundwork checkout, not from a project; run it there`);
 +  if (!request) return refuse(context, usage);
-+  const { target } = request;
-+  const args = [command, target, ...flags];
++  const args = [command, request.target, ...flags];
    const load = async () => {
 -    const { planOn, refusalText } = await import(pathToFileURL(module).href);
 -    return { run: (deps) => planOn(request, deps), refusalText };
 +    const { [start]: run, refusalText } = await import(pathToFileURL(module).href);
 +    return { run: (deps) => run(request, deps), refusalText };
    };
-   return runForTarget({ args, tokenFor: target, load, explain: (failure) => (NOT_INSTALLED.test(failure) ? PRIVATE_APPS : '') }, context);
+   return runForTarget({ args, tokenFor: request.target, load, explain: (failure) => (NOT_INSTALLED.test(failure) ? PRIVATE_APPS : '') }, context);
  }
  
 +function turnOn(argv, context) {
@@ -286,7 +278,7 @@ index b46a000..2caa05f 100644
  export async function main(options) {
    const { argv, env = process.env, root = repoRoot(import.meta.url) } = options;
    const context = { ...options, env, root, runWrapped: options.runWrapped ?? ((args, extraEnv) => runProcess(args, { env: { ...env, ...extraEnv }, root })),
-@@ -371,6 +387,7 @@ export async function main(options) {
+@@ -369,6 +385,7 @@ export async function main(options) {
    if (argv[0] === 'pick-up') return pickUpMain(argv, context);
    if (argv[0] === 'install') return install(argv, context);
    if (argv[0] === 'on') return turnOn(argv, context);

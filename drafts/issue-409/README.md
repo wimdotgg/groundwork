@@ -1,8 +1,10 @@
+> **#409 merged as bf2d7821 (PR #631), history.** Do not apply the patches here.
+
 > 2026-12-28: rebuilt on the sweep that starts from an event (D-167). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #409: the contract of Look, install and On, and the branch rule of older PRs
 
-State 2026-12-28: built again on the new row (D-167), with the repair for the late sweep folded in, reviewed and tested; then carried over to 0abd0f29 with #406 and reviewed again (`port.md`). **Claimed by `p409-1`, draft PR #631. Start with `port.md`, then `claim-notes.md`.** It goes before #408 (D-174).
+State 2026-12-28: built again on the new row (D-167), with the repair for the late sweep folded in, reviewed and tested; then carried over to 0abd0f29 with #406 and reviewed again (`port.md`). It merged before #408 (D-174). The merged text differs in five sentences: they name only #609 and #615 as the missing drill.
 
 - **Before the port** it applied on `epic/334` 2e2e7e17 and then #404, #598, #601, #590, #405, #406 on it: tree `bfb66baf8f09`. After `409-tests.diff` the tree is `5797342f321c`, after `409-change.diff` `368765840892`. Use `git apply --index`, never `git am`.
 - **#425 may merge before or after it:** both ways the tree is `058fa137b7de`. #425 has nothing to add to the list of known lines in `look-files.mjs`.

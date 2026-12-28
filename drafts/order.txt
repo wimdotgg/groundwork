@@ -1,11 +1,4 @@
-605 issue-605/3-605.diff
-425-tests issue-425/425-tests.diff
-425-change issue-425/425-change.diff
-409-tests issue-409/409-tests.diff
-409-change issue-409/409-change.diff
-620-tests issue-620/tests.diff
-620-change issue-620/change.diff
 609-tests issue-609/drafts/1-609-tests.diff
 609-change issue-609/drafts/2-609-change.diff
-615-tests issue-609/drafts/3-new-tests.diff
-615-change issue-609/drafts/4-new-change.diff
+615-tests issue-609/drafts/3-615-tests.diff
+615-change issue-609/drafts/4-615-change.diff

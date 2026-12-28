@@ -1,7 +1,8 @@
 # Claim notes for #419
 
-> **2026-12-28, D-174: build `419.patch` again.** It no longer applies: after #409, #620 and #408 it conflicts in `docs/adopt.md`, `docs/overhaul/log.md`, `docs/setup.md` and `docs/spec.md`. This wins over the paragraph on its base.
+> **2026-12-28, D-174: build `419.patch` again.** It no longer applies: on 0ee94c7a, with #409 and #620 merged, it conflicts in `docs/adopt.md`, `docs/setup.md` and `docs/spec.md`, and after #408 in `docs/overhaul/log.md` too. This wins over the paragraph on its base.
 > - **Old texts that #409 has changed:** in `docs/adopt.md` the lines "On is not available yet" and "This is what #416 ..."; in `docs/setup.md` step 3 of "Existing repositories"; in spec 14.5 the first paragraph and the one on "On".
+> - **After #615** `docs/adopt.md` says in two places that the drill has not passed on a live project yet. Once it has, this task corrects both. The issue has a note on it, and on what the sitting has to show of #620.
 > - **AC10 is new:** #342 is closed as completed, with its seven answers in the log. Before, #409 checked that. The runbook needs a step for it.
 > - **#408 merges after #409 and before this task,** and `tools/edits-for-419.txt` in `drafts/issue-408/` stays the source of the 19 edits.
 

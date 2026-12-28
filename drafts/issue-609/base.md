@@ -1,6 +1,6 @@
 # The base of #609 and #615
 
-State 2026-12-27T15:01Z. Order, patches and trees are in `../trees.md`: #609 is row 11 there, #615 row 12. `patches/` is history as a whole.
+State 2026-12-28T16:33Z. Order, patches and trees are in `../trees.md`: #609 is row 1 there, #615 row 2. `patches/` is history as a whole.
 
 - #609: 400 lines in 6 files, none is free. #615: 398 lines in 3 files, 2 are free.
 

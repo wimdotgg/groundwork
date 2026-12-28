@@ -1,32 +1,23 @@
-# The row of drafts from #425 to #615, with every tree
+# The row of drafts that is left: #609, #615 and #408, with every tree
 
-State 2026-12-28T15:25Z. Base: `epic/334` at 3ea34f34, tree `35fb27ecfdcc`, with #404, #598, #601, #590, #416, #604, #405 and #406 merged. Then `git apply --index <patch>`, one commit per patch, in the order of `order.txt`. Paths are from `drafts/`. Every patch was tried from these files in a scratch clone on 2026-12-28. The row before, with its trees on 2e2e7e17, is in 1031781e.
+State 2026-12-28T16:33Z. Base: `epic/334` at 0ee94c7a, tree `cb36a81e11da`, with #605, #425, #409 and #620 merged. Then `git apply --index <patch>`, one commit per patch, in the order of `order.txt`. Paths are from `drafts/`. Every patch was tried from these files on 2026-12-28. The row before, with its trees on 3ea34f34, is in 46006133.
 
-**No full suite ran on these trees.** The test counts are from the row before the last merges; at its end the full suite passed, 3,395 of 3,395. Each claim runs its own.
-
-**#605 (PR #628), #425 (PR #630) and #409 (PR #631) are in work and not merged.** The row uses their saved patches; their branches win.
+**#609 (PR #633) is in work and not merged.** The row uses its saved patches; its branch wins.
 
 | # | Task | Lines, files | Patches | Tree after the tests | Tree after the change | Applies | Tests |
 |---|---|---|---|---|---|---|---|
-| 1 | #605, claimed | 399, 2 | `issue-605/3-605` | | ea06bba238d7 | yes | 7 of 7; three test lines are new since |
-| 2 | #425, claimed | 400, 9 | `issue-425/`: `425-tests`, `425-change` | c13941dc2ba5 | 2bd595301ca4 | yes | full suite 3,395 of 3,395 |
-| 3 | #409, claimed | 400, 17 | `issue-409/`: `409-tests`, `409-change`, carried over | 6dcc5ee3a31d | d74622dcd347 | yes | full suite 3,363 of 3,363 on 0abd0f29 with #406, one sentence of a guide changed since |
-| 4 | #620 | 226, 16 | `issue-620/`: `tests`, `change` | eff0b0e2eb61 | 248c26317f00 | yes | 294 of 294, after the carried-over #409 |
-| 5 | #609 | 400, 6 | `issue-609/drafts/`: `1-609-tests`, `2-609-change` | 0baa5f83cee0 | 5021e79b4599, repaired | tests yes; **the change conflicts with #604** in `scripts/gw.mjs` | 27 of 27 |
-| 6 | #615 | 400, 3 | `issue-609/drafts/`: `3-new-tests`, `4-new-change` | 85401dced027, repaired | depends on the repair | tests with `-3` after the repair of #609; **the change conflicts with #409** in `docs/adopt.md` | 32 of 32 |
+| 1 | #609, claimed | 400, 6 | `issue-609/drafts/`: `1-609-tests`, `2-609-change` | f980846c49f6 | 5b9617cf01dd | yes | with #615, below |
+| 2 | #615 | 398, 3 | `issue-609/drafts/`: `3-615-tests`, `4-615-change` | f5417971008c | 88ab51cc7106 | yes | 83 of 83: `drill-merges`, `drill`, `live-rules`, `on`, `check` and `gw` |
 
-**Without #605 and #425 before them,** right on 3ea34f34: #409 `4270f1388118`, `2dfa6aec1c45`; #620 `d3db4bd70ae7`, `10a18c59f1b2`; #408 `90cc3a2e1a78`, `a37674e12e81`.
+**No full suite ran on these trees.** It passed on the same patches before #425 had merged, 3,390 of 3,390; since then two old lines in `docs/adopt.md` differ (`issue-609/claim-notes.md`). Each claim runs its own.
 
-## #609 and #615 need repairs at the claim
-`issue-609/claim-notes.md` has them, first section. With them the tests of `drill-merges`, `drill`, `live-rules`, `on` and `gw` pass after #615, 48 of 48.
-
-## #408 comes after #620
-Its patches in `issue-408/` are carried over to #409 and #620, 319 lines in 12 files. They are not in `order.txt`, because #609 and #615 need not wait for them. On the tree after #620 above both apply: `3adba1385314` (tests), `1b128f828923` (change). `issue-408/after-409.md` says what met what and what its papers still need. #609 and #615 were not tried after #408.
+## #408 stands beside them
+Its patches in `issue-408/`, 319 lines in 12 files, apply right on 0ee94c7a: `e6d940c76bcf` (tests), `3a5e0bab9e54` (change). After #615 they apply too: `301c02117168`, `00d349ecac6b`. They are not in `order.txt`, because #609 and #615 need not wait for them. `p408-1` is finishing the papers in that folder, so its patches may be newer than these trees.
 
 ## #419 comes last
-`issue-419/419.patch` no longer applies. After #408 it conflicts in `docs/adopt.md`, `docs/overhaul/log.md`, `docs/setup.md` and `docs/spec.md`; `-3` leaves a conflict in each. Its session builds it again: `issue-419/claim-notes.md`, first section.
+`issue-419/419.patch` does not apply. On 0ee94c7a it conflicts in `docs/adopt.md`, `docs/setup.md` and `docs/spec.md`; after #408 in `docs/overhaul/log.md` too. Its session builds it again: `issue-419/claim-notes.md`, first section.
 
 ## Beside the row
-- **#599:** `issue-599/change.diff` was tried on 0abd0f29: `daa049bae5df`. Its claim starts from `main` after #426.
-- **#613** starts after the landing: `issue-426/613/`, its port to the end of the older row with #419 and #408. On 0abd0f29 its tests apply, but `613-change.diff` does not: one place at `scripts/gate/dependency-lane.mjs:28`, because the merged #405 counts a linked issue only when its text names `PR #N`.
-- **#389 and #427** rest on that older end too: `issue-426/389/389.patch`, `issue-426/427/427.patch`. `issue-426/tools/final-tree.sh` builds that tree and stops at #609 until its patch is repaired. The texts of stage 6D rest on the end of the older row: `stage-6d/README.md`. None of these was tried again here.
+- **#599:** `issue-599/change.diff` applies on 0ee94c7a: `1c90ac9e022f`. Its claim starts from `main` after #426.
+- **#613** starts after the landing: `issue-426/613/`. On 0ee94c7a its tests apply (`e085cb6e72a6`); `613-change.diff` applies only with `git apply --index -3`, without a conflict (`47571546a9f1`), because the merged #405 changed the lines around `scripts/gate/dependency-lane.mjs:28`: a linked issue counts only when its text names `PR #N`. Its test file passes there, 34 of 34. Nobody has reviewed that result.
+- **#389 and #427** rest on the end of an older row with #419 and #408: `issue-426/389/389.patch`, `issue-426/427/427.patch`. `issue-426/tools/final-tree.sh` builds that tree and stops at `419.patch` until it is built again. The texts of stage 6D rest on the end of the older row: `stage-6d/README.md`. None of these was tried again here.

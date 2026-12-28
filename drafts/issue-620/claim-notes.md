@@ -1,10 +1,12 @@
+> **#620 merged as 0ee94c7a (PR #632), history.** Do not apply the patches here.
+
 > 2026-12-28: `tests.diff` and `change.diff` apply unchanged after the carried-over #409; tests of its files 294 of 294. Trees on 3ea34f34: `../trees.md`; the table below is from the older base. Since D-174 #408 waits for this task.
 >
 > 2026-12-28: rebuilt on the sweep that starts from an event (D-167). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #620, at the claim
 
-**No claim is granted.** The issue is written; `issue.md` is its text of 2026-12-28, the live one wins. Place: right after #409, before #408, #609 and #419 (D-160, D-163, D-166). It sits under #346.
+The issue is written; `issue.md` is its text of 2026-12-28, the live one wins. Place: right after #409, before #408, #609 and #419 (D-160, D-163, D-166). It sits under #346.
 
 ## Patches
 | Step | Tree |

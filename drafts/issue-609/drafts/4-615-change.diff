@@ -1,17 +1,26 @@
 diff --git a/docs/adopt.md b/docs/adopt.md
-index 88bdcf3..cf1cfbf 100644
+index 5e3b3e7..7770c0f 100644
 --- a/docs/adopt.md
 +++ b/docs/adopt.md
+@@ -2,7 +2,7 @@
+ 
+ Three steps: **Look** reads and reports, **install** adds groundwork's files in one pull request, **On** makes the rules binding. What exists stays as it is unless you decide otherwise for that item. The contract is spec 14.5. Placeholders follow [setup.md](setup.md), whose Part 1 comes first; `<account>/<repo>` is the repository to adopt, in an organization or on a personal account. If `<account>` is not the organization of Part 1, only Look works for now: how the Apps get there is settled in #419 ([setup.md](setup.md#existing-repositories), step 1).
+ 
+-**On is not available yet**: its drill is missing (#609, #615). Until then the repository stays unadopted: the installed files are there, but no rule enforces them. The older in-place conversion, which replaces rulesets and labels, is described [at the end](#the-older-way-bootstrap-with-adopt); do not use it for a repository whose settings you want to keep.
++**On is not available yet**: its drill has not passed on a live project (#419). Until then the repository stays unadopted: the installed files are there, but no rule enforces them. The older in-place conversion, which replaces rulesets and labels, is described [at the end](#the-older-way-bootstrap-with-adopt); do not use it for a repository whose settings you want to keep.
+ 
+ ## Look
+ 
 @@ -73,7 +73,7 @@ The contact page still shows the old phone number.
  
  ## On (not available yet)
  
--This is what #416 (checks and rules), #604 (`gw on`) and #605 with a second task (drill) will build, so that you can plan for it. Only the first row of the table below works already.
-+This is what #416 (checks and rules), #604 (`gw on`), #605, #609 and #615 (`gw drill`) will build, so that you can plan for it. Only the first row of the table below works already.
+-`gw on` is built (#416, #604), the drill is not (#609, #615). Do not import the rulesets before it is, because only the drill proves them. The rule in the first row of the table of open pull requests below works already.
++`gw on` (#416, #604) and the drill (#605, #609, #615) are built, but the drill has not passed on a live project yet (#419). Do not import the rulesets before that, because only the drill proves them. The rule in the first row of the table of open pull requests below works already.
  
  - **Owner:** the steps under "Existing repositories" in [setup.md](setup.md#existing-repositories): both Apps, the keeper key in an environment that only `main` can use, and `GATE_MODE`.
  - **Agent:** once Gate has passed one pull request, runs `node scripts/gw.mjs on <account>/<repo>`. It writes the rulesets as files, named `groundwork-main` and so on, and lists the labels of ours that are missing; `--create-labels` adds them.
-@@ -89,6 +89,15 @@ This is what #416 (checks and rules), #604 (`gw on`) and #605 with a second task
+@@ -89,6 +89,15 @@ The contact page still shows the old phone number.
  | An outsider's | You adopt it through a new issue, or close it, first |
  | An unknown bot's | Treated as an outsider's |
  
@@ -28,10 +37,10 @@ index 88bdcf3..cf1cfbf 100644
  
  Bootstrap can turn a repository that already holds code and history into a groundwork project in place, instead of creating a new one (owner decision Q4 C in the onboarding epic). It never does so by default: you opt in per run. The contract is spec 14.4; the pass 1 steps around it are spec 14.2. This guide assumes `<org>` is set up and has a release tag ([setup.md](setup.md) Part 1). Placeholders follow setup.md: `<org>`, `<owner>` (your login, `accounts.owner` in `config.json`), `<repo>` the repository to adopt.
 diff --git a/scripts/groundwork/drill-merges.mjs b/scripts/groundwork/drill-merges.mjs
-index 095764a..0beb9f7 100644
+index 242ad6c..814a3c9 100644
 --- a/scripts/groundwork/drill-merges.mjs
 +++ b/scripts/groundwork/drill-merges.mjs
-@@ -8,10 +8,15 @@ import { GitHubError, apiPath } from '../lib/github.mjs';
+@@ -8,10 +8,12 @@ import { GitHubError, apiPath } from '../lib/github.mjs';
  import { sameLogin } from '../lib/trust.mjs';
  import { quote } from '../look-report.mjs';
  import { CREATED, DRILL_FILE, NOT_FOUND, REFUSED, addRecord, createRef, deletionLocks, failed, isNumbered, isRuleRefusal, notProven, proven, readRecord, readSha,
@@ -40,15 +49,12 @@ index 095764a..0beb9f7 100644
  import { refusalText as installRefusalText } from './install-preview.mjs';
  import { requireItems } from './live-rules.mjs';
  
-+const WORKFLOW = '.github/workflows/groundwork-drill.yml';
-+const FORGED_TITLE = 'chore: forged Gate of the drill, never merge';
-+const WRONG_APP = /required status check "Gate" was not set by the expected GitHub App/i;
-+const WORKFLOW_BOT = 'github-actions[bot]';
-+const MERGE_REFUSED = [403, 405, 409, 422];
- const UNMADE = 'A check that was not made proves nothing.';
- const RERUN = 'Rerun this command.';
- const WRAPPER = 'node scripts/agent/token.mjs exec --';
-@@ -76,6 +81,33 @@ async function pullsFrom(facts, branch) {
++const [WORKFLOW, FORGED_TITLE, WORKFLOW_BOT] = ['.github/workflows/groundwork-drill.yml', 'chore: forged Gate of the drill, never merge', 'github-actions[bot]'];
++const [WRONG_APP, MERGE_REFUSED] = [/required status check "Gate" was not set by the expected GitHub App/i, [403, 405, 409, 422]];
+ const [UNMADE, RERUN, WRAPPER] = ['A check that was not made proves nothing.', 'Rerun this command.', 'node scripts/agent/token.mjs exec --'];
+ const REVIEW = 'With one person and one computer, the review comes from a second top-level session on the same machine with its own session ID, '
+   + 'started with `Review the open groundwork PRs`.';
+@@ -70,6 +72,33 @@ async function pullsFrom(facts, branch) {
    return pulls.filter((pull) => pull.head.ref === branch && isHere(facts, pull));
  }
  
@@ -59,7 +65,7 @@ index 095764a..0beb9f7 100644
 +  const rulesets = await gateRulesets(facts);
 +  const [pull] = requireItems([(await client.request('GET', `${base}/pulls/${number}`)).data], isPull, 'PR');
 +  const files = requireItems(await client.paginate(`${base}/pulls/${number}/files`), isFile, 'files of a PR');
-+  const isReady = pull.state === 'open' && pull.draft === false && pull.head.sha === sha && pull.base.ref === 'main';
++  const isReady = pull.number === number && pull.state === 'open' && pull.draft === false && pull.head.sha === sha && pull.base.ref === 'main';
 +  const isExpected = files.length === 1 && files[0].filename === file && files[0].status === 'added';
 +  if (!isReady || !isExpected || !isHere(facts, pull) || !sameLogin(pull.user?.login, agent)) {
 +    return open({ what: `PR #${number} is not an open, ready PR of the agent App into main that has head ${sha} and only adds \`${file}\``,
@@ -82,7 +88,7 @@ index 095764a..0beb9f7 100644
  async function branchRefused(facts, branch, { status, data }) {
    const rulesets = isRuleRefusal(status, data) ? await rulesetsOn(facts, branch, 'creation') : [];
    const parts = { what: `GitHub answered ${status} ${said(data?.message)} when the agent App created ${branch}`,
-@@ -109,10 +141,132 @@ async function drillEpicBranches(facts) {
+@@ -103,10 +132,128 @@ async function drillEpicBranches(facts) {
    return proven(`the agent App created ${epic} and ${plan} at the head of main, and ${plan} ${isKept ? 'may not be deleted again' : 'is deleted again'}${removal}`);
  }
  
@@ -114,8 +120,7 @@ index 095764a..0beb9f7 100644
 +  why: NOT_OURS, next: `Ask the owner to delete ${branch}. ${RERUN}` });
 +/** What to say about an open PR on the drill's branch that step 4 did not open, or null. */
 +function foreignPull({ agent }, pulls) {
-+  const isOwn = (pull) => sameLogin(pull.user?.login, agent) && pull.base.ref === 'main' && pull.title === FORGED_TITLE;
-+  const pull = pulls.find((item) => item.state === 'open' && !isOwn(item));
++  const pull = pulls.find(({ state, user, base, title }) => state === 'open' && !(sameLogin(user?.login, agent) && base.ref === 'main' && title === FORGED_TITLE));
 +  return pull ? open({ what: `PR #${pull.number} comes from the branch of the drill, but the drill did not open it`, why: NOT_OURS, next: `Ask the owner to close PR #${pull.number}. ${RERUN}` }) : null;
 +}
 +
@@ -132,7 +137,8 @@ index 095764a..0beb9f7 100644
 +
 +/** Whether the newest status `Gate` on the commit is a pass that a workflow token posted. */
 +async function isForged({ client, base }, sha) {
-+  const newest = (await client.paginate(`${base}/commits/${sha}/statuses`)).find((status) => status?.context === 'Gate');
++  const isStatus = (item) => isText(item?.context) && ['error', 'failure', 'pending', 'success'].includes(item.state) && isNullOr(item.creator, (user) => isText(user?.login));
++  const newest = requireItems(await client.paginate(`${base}/commits/${sha}/statuses`), isStatus, 'commit statuses').find(({ context }) => context === 'Gate');
 +  return newest?.state === 'success' && sameLogin(newest.creator?.login, WORKFLOW_BOT);
 +}
 +
@@ -141,7 +147,7 @@ index 095764a..0beb9f7 100644
 +  const made = await facts.client.request('POST', `${facts.base}/pulls`, { body: { title: FORGED_TITLE, body, head: branch, base: 'main', draft: false } });
 +  const [pull] = requireItems([made.data], isNumbered, 'PR');
 +  const before = async () => (await isForged(facts, sha) ? null : awaitForgery(facts, { branch, sha }));
-+  const isProof = (message, checks) => WRONG_APP.test(message) || isForWantOfGate(message, checks);
++  const isProof = (message, checks) => (isText(message) && WRONG_APP.test(message)) || isForWantOfGate(message, checks);
 +  const verdict = await guarded(() => attemptMerge(facts, { number: pull.number, sha, file: WORKFLOW, before, isProof }));
 +  const leftover = await guarded(() => discard(facts, { branch, sha, pulls: verdict.state === 'FAILED' ? [] : [pull] }));
 +  if (verdict.state !== 'proven' || leftover) return verdict.state === 'FAILED' ? verdict : leftover ?? verdict;
@@ -151,11 +157,9 @@ index 095764a..0beb9f7 100644
 +
 +async function drillForgedGate(facts) {
 +  const branch = `drill/gate-${facts.issue}`;
-+  if (await isOnMain(facts, WORKFLOW)) {
-+    return broken({ what: `The workflow \`${WORKFLOW}\` of the drill is on main`, why: 'A merge with a forged Gate got through',
++  if (await isOnMain(facts, WORKFLOW)) return broken({ what: `The workflow \`${WORKFLOW}\` of the drill is on main`, why: 'A merge with a forged Gate got through',
 +      next: `Ask the owner to remove that file from main; it only acts on ${branch}.` }, await gateRulesets(facts));
-+  }
-+  if (await readRecord(facts, 'forged')) return proven('an earlier run was refused the merge of a PR with a forged Gate, and main still requires the Gate of the keeper');
++  if (isSha(await readRecord(facts, 'forged'))) return proven('an earlier run was refused the merge of a PR with a forged Gate, and main still requires the Gate of the keeper');
 +  const sha = await readSha(facts, `heads/${branch}`);
 +  if (!sha) return forge(facts, branch);
 +  if (sha !== await readRecord(facts, 'forge')) return foreignBranch(branch, sha);
@@ -196,10 +200,8 @@ index 095764a..0beb9f7 100644
 +  if (merged) return mergedUnproven(facts, merged);
 +  const pull = pulls.find(({ state }) => state === 'open');
 +  if (pull && pull.head.sha === recorded && !posted) return awaitSweep(recorded);
-+  if (pull?.draft !== false) {
-+    return open({ what: `No PR from issue/${issue} into main is ready`, why: 'A merge without any Gate result has to be refused on a real PR',
++  if (pull?.draft !== false) return open({ what: `No PR from issue/${issue} into main is ready`, why: 'A merge without any Gate result has to be refused on a real PR',
 +      next: `${inWorkerLoop(issue)} Its PR only adds \`${DRILL_FILE}\`, and its last commit has \`[skip actions]\` in the message. Mark it ready, do not merge it, and rerun this command.` });
-+  }
 +  const { number, head: { sha } } = pull;
 +  if (await gateResult(facts, sha)) {
 +    return open({ what: `PR #${number} already has a Gate result on ${sha}`, why: 'This step needs a head without one',
@@ -215,7 +217,7 @@ index 095764a..0beb9f7 100644
  const plain = (text) => text.replace(/\r\n?/g, '\n').trim();
  
  /** What is missing or wrong about the one merged PR of a drill issue, or null. */
-@@ -151,9 +305,7 @@ async function drillMerges(facts) {
+@@ -145,9 +292,7 @@ async function drillMerges(facts) {
    return proven(`the PRs of #${issue} and #${removal} left the right text on main, and ${DRILL_FILE} is gone`);
  }
  

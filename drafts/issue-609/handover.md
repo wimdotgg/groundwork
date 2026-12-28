@@ -1,3 +1,4 @@
+> 2026-12-28, 16:32Z: #609 is claimed, PR #633. The patches are the ports to the merged #604, #605, #409 and #620; `claim-notes.md`, first section, wins over this text.
 > 2026-12-28, later: repaired once more for D-170 (step 4 with a forged commit status); `refused-merges.md` has the reasons.
 > 2026-12-28: repaired for D-160 and D-165; `claim-notes.md` says what changed, `../trees.md` has the trees.
 > 2026-12-27: the patches in this branch are newer than this text: rebuilt on the repaired Gate of #396 (D-151). Trees, sizes and test counts below are the older ones; the new ones are in `trees.md`. An armed PR no longer waits (`row-differences.md`).
