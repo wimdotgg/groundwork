@@ -320,6 +320,7 @@ test('KIT_PATHS match the kit and never the project, stub or deploy paths', () =
     '.claude/skills/groundwork-worker/SKILL.md',
     '.github/workflows/plan-lint.yml',
     ...GATE_WORKFLOWS,
+    '.github/workflows/release-sweep.yml',
     '.github/groundwork/rulesets/epic-branches.json',
     'scripts/kit-update.mjs',
   ];
