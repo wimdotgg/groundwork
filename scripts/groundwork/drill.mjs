@@ -2,7 +2,7 @@
 import { isList, isNullOr, isSha, isText } from '../gate/facts.mjs';
 import { CONFIG_DIR, loadConfig } from '../lib/config.mjs';
 import { GitHubError, apiPath } from '../lib/github.mjs';
-import { resolveIssueType, validateIssueSyntax } from '../lib/issue-model.mjs';
+import { resolveIssueType } from '../lib/issue-model.mjs';
 import { loadDesiredState, lookupAppId } from '../lib/settings.mjs';
 import { normalizeLabel, sameLogin } from '../lib/trust.mjs';
 import { quote } from '../look-report.mjs';
@@ -15,7 +15,7 @@ export const DRILL_FILE = 'groundwork-drill.txt';
 const [CHORE, SIZE_LABEL, TAG] = ['Chore', 'size:S', 'v0.0.0-groundwork-drill'];
 // What is exported here and not called elsewhere is for the steps after the tag, which have a module of their own.
 export const [CREATED, NOT_FOUND, REFUSED] = [201, 404, [403, 409, 422]];
-const [RULE_REFUSAL, RERUN] = ['Repository rule violations found', 'then rerun'];
+const [KINDS, RULE_REFUSAL, RERUN] = [['add', 'remove'], 'Repository rule violations found', 'then rerun'];
 const TAG_RECORD = `A repository rule refused to create the tag \`${TAG}\`.`;
 // The reasons for a close that say the work was not done, and the others that GitHub gives.
 const [DROPPED, KEPT] = [['not_planned', 'duplicate'], ['completed', 'reopened', null]];
@@ -101,7 +101,7 @@ function newIssue(kind, fields) {
   return { title: `chore: ${kind} ${DRILL_FILE}`, body, ...fields };
 }
 
-function issueProblem([issue, ...extra], type) {
+function issueProblem([issue, ...extra], type, kind) {
   const numbers = [issue, ...extra].map(({ number }) => `#${number}`).join(', ');
   if (extra.length > 0) return `${numbers} have the same marker: the owner closes the extra ones as not planned`;
   if (DROPPED.includes(issue.state_reason)) return `${numbers} was closed as not planned: reopen it`;
@@ -109,20 +109,20 @@ function issueProblem([issue, ...extra], type) {
   if (resolveIssueType(issue, type) !== CHORE) return `${numbers} does not have the type ${CHORE}: set it`;
   const isSmall = ({ name }) => normalizeLabel(name) === normalizeLabel(SIZE_LABEL);
   if (!issue.labels.some(isSmall)) return `${numbers} lacks the label ${SIZE_LABEL}: add it`;
-  const [error] = validateIssueSyntax({ type: CHORE, body: issue.body }).errors;
-  return error ? `${numbers} is no longer a valid ${CHORE} (${quote(error)}): restore its text` : null;
+  const isIntact = issue.body.replaceAll('\r\n', '\n').trim() === newIssue(kind, type.fields).body.trim();
+  return isIntact ? null : `${numbers} no longer has the text that the drill gave it: restore it from its edit history`;
 }
 
 async function drillIssues({ client, base, type, findIssues }) {
   const issues = [];
-  for (const kind of ['add', 'remove']) {
+  for (const kind of KINDS) {
     const found = findIssues(kind);
     // Two runs at the same moment can both get here and make two; the next run names them.
     issues.push(found.length > 0 ? found : [(await client.request('POST', `${base}/issues`, { body: newIssue(kind, type.fields) })).data]);
     requireItems(issues.at(-1), (item) => isIssue(item) && lineOf(item.body, 0) === marker(kind), 'issues');
   }
   const [[{ number: issue }], [second]] = issues;
-  const problems = issues.map((found) => issueProblem(found, type)).filter(Boolean);
+  const problems = issues.map((found, index) => issueProblem(found, type, KINDS[index])).filter(Boolean);
   if (problems.length > 0) return { ...notProven(`${problems.join('; ')}; ${RERUN}`), issue, removal: second.number };
   return { ...proven(`#${issue} adds ${DRILL_FILE}, #${second.number} removes it`), issue, removal: second.number };
 }
@@ -162,7 +162,7 @@ async function drillTag(facts) {
   return proven(`a repository rule refused to create the tag ${TAG}`);
 }
 
-const attempt = (step) => step().catch((error) => (error instanceof GitHubError ? notProven(`${quote(error.message)}; rerun`) : Promise.reject(error)));
+const attempt = (step) => Promise.resolve().then(step).catch((error) => (error instanceof GitHubError ? notProven(`${quote(error.message)}; rerun`) : Promise.reject(error)));
 
 function stepLines({ target, chosen }, { name, state, detail, rulesets }) {
   if (state !== 'FAILED') return [`${name}: ${state}: ${detail}`];
