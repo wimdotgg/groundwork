@@ -21,7 +21,7 @@ The clicks are read from the pages, not walked.
 
 Four clicks are new: a comment of the owner on one line, for the PR that is armed while a rule blocks it. The older plan had a gap there.
 
-**The patches:** 319 changed lines in 12 files, on the end of the row as far as it is final: `epic/334` bb712135, the eight patches of #404 to #590 (tree `212919270039`), the four of #406 (tree `b9d0de9c5e7d`). #405 is not in this base; at the claim solve the conflicts that `claim-notes.md` names against the merged #405. `408-tests.diff` gives tree `5f811845c1e6`, `408-change.diff` `6d79ecdfe2bb`. Apply with `git apply --index`, never `git am`.
+**The patches:** 319 changed lines in 12 files, on the end of the row as far as it is final: `epic/334` 2e2e7e17, the eight patches of #404 to #590 (tree `ffd3e3a7ce1f`), the four of #406 (tree `373faef9892e`). #405 is not in this base; at the claim solve the conflicts that `claim-notes.md` names against the merged #405. `408-tests.diff` gives tree `674ba931424b`, `408-change.diff` `0cfd58a357a3`. Apply with `git apply --index`, never `git am`.
 
 | File | For |
 |---|---|

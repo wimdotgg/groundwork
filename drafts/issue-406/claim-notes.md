@@ -4,9 +4,11 @@
 
 # #406 at the claim
 
-**No claim is granted.** Wait for `CLAIM 406`. Order of the epic: #594, #404, #598, #601, #590, #405, #406, then #408. Part B also needs the result of probe A10 (#401).
+**No claim is granted.** Wait for `CLAIM 406`. Order of the epic: #594, #404, #598, #601, #590, #405, #406, then #408. Probe A10 (#401) has passed: apply part B.
 
 ## Pick the state
+**A10 has passed (2026-12-28), so the first row holds.** The fallback and every "A10 failed" here are history.
+
 | A10 | Apply, in this order | Changed lines | Files |
 |---|---|---|---|
 | passed | `a1-tests`, `a2-change`, `b1-tests`, `b2-change` | 400 | 6 |
@@ -17,19 +19,19 @@ Part A alone (`a1`, `a2`) is 93 lines in 3 files. The fallback goes on part A on
 **Touches**, A10 passed: the six files of the live issue, as they are. A10 failed: `.github/workflows/reusable-security.yml`, `scripts/groundwork/bootstrap-tree.test.mjs`, `docs/spec.md`; take the other three out, and AC8, AC9 and AC10 with them, because the lane does not exist.
 
 ## Trees
-Base: `epic/334` bb712135, the eight patches of #404 to #590, the two of #405: `caa30b726059`.
+Base: `epic/334` 2e2e7e17, the eight patches of #404 to #590, the two of #405: `fdf1a164c0a3`.
 
 | After | Tree |
 |---|---|
-| `a1-tests` | `ff138077afdb` |
-| `a2-change` | `71a289e30ef5` |
-| `b1-tests` | `620455dfcadc` |
-| `b2-change` | `63b2ec10aa24` |
-| `a2` + fallback | `c99fb7efbcdb` |
+| `a1-tests` | `9a5efa41eb82` |
+| `a2-change` | `d03cc71a8e62` |
+| `b1-tests` | `8d1ac5261222` |
+| `b2-change` | `bfb66baf8f09` |
+| `a2` + fallback | `2cac8e8383c0` |
 
 If anything merged differently, compare the diff and not the tree.
 
-The rest of the row applies on top and ends in `bebae0895705`, wherever #425 stands (`../trees.md`).
+The rest of the row applies on top and ends in `63cb2b8364e3`, wherever #425 stands (`../trees.md`).
 
 ## The start from an event (2026-12-28)
 `on: workflow_run`, `workflows: [gate, release-please]`, `types: [completed]`. Checked against the code:
@@ -57,7 +59,7 @@ One file: `docs/spec.md`, in other sections. #405 merges first. All four patches
 
 ## Commands
 ```sh
-git fetch origin && git log --oneline bb712135..origin/epic/334 -- <Touches>
+git fetch origin && git log --oneline 2e2e7e17..origin/epic/334 -- <Touches>
 git apply --index a1-tests.diff      # moved base: git apply --index -3
 node --test --test-name-pattern='#406' scripts/groundwork/bootstrap-tree.test.mjs       # red, below
 node scripts/agent/token.mjs exec -- git commit -m "test(security): cover the commit range of the secret scan (#406)"
@@ -86,7 +88,8 @@ A10 failed: after `a2-change.diff` apply `fallback-if-a10-fails.diff` and commit
 ## Read again
 | What | Why |
 |---|---|
-| Result of A10 (#401), 10.3, 8.7 to 8.10, 10.6 | Decides part B. The keeper's update and merge are proven only there |
+| A10 (#401), `docs/overhaul/probes/stage-5.md`, 10.1 to 10.8 | Passed. An approved release PR that is behind reads `BEHIND`, once `UNKNOWN` just before. The keeper's update keeps the approval, and Gate passes with it alone. Opening, tagging and publishing need no Workflows permission. The merge starts the real `release-please.yml`, which published `v0.12.0` and opened no new release PR |
+| `release-please` after other merges | Every merge into `main` starts it. When the notes of an open, approved release PR change, it gets a new head and the approval ends; the lane then waits for a new one. Read, not seen live |
 | `scripts/gate/post.mjs` | The lane takes check run `Gate` of the release App with `success`; shadow posts another name |
 | `.github/groundwork/rulesets/main.json` | No merge queue, strict updates: the lane needs both |
 | `release-please.yml` | Unchanged by this task; the App token pin has to stay equal, a test compares them |

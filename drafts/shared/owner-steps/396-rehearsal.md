@@ -23,17 +23,17 @@ Use the browser, not the GitHub app. The agent fills in every `<...>` and writes
 You see: the label on the PR, and after a minute **pr-size** is green.
 Undo: untick it.
 
-**1.2** [Open its changes](https://github.com/wimdotgg/groundwork-drill/pull/84/files) → **Review changes** → **Approve** → **Submit review**.
+**1.2** [Open its changes](https://github.com/wimdotgg/groundwork-drill/pull/84/files) → **Submit review** (top right) → **Approve** → **Submit review**.
 You see: "approved these changes". The agent merges.
-Undo before the merge: **Review changes** → **Request changes**. After it: tell the agent "back"; it sends a PR that reverts it.
+Undo before the merge: **Submit review** → **Request changes**. After it: tell the agent "back"; it sends a PR that reverts it.
 
 ## Visit 2 (phone)
 
-**2.1** [Gate on](https://github.com/wimdotgg/groundwork-drill/pull/89/files) → **Review changes** → **Approve** → **Submit review**.
+**2.1** [Gate on](https://github.com/wimdotgg/groundwork-drill/pull/89/files) → **Submit review** (top right) → **Approve** → **Submit review**.
 You see: two changed lines, `shadow` becomes `active`. More than two: stop.
 Undo: **Request changes**. After the merge: tell the agent "back"; the old checks still decide.
 
-**2.2** [The plan](https://github.com/wimdotgg/groundwork-drill/pull/87/files) of the practice Epic → **Review changes** → **Approve** → **Submit review**.
+**2.2** [The plan](https://github.com/wimdotgg/groundwork-drill/pull/87/files) of the practice Epic → **Submit review** (top right) → **Approve** → **Submit review**.
 You see: one new file, `docs/plans/85.md`.
 Undo: **Request changes**.
 
@@ -58,7 +58,7 @@ Undo: see the end.
 
 **3.3 Two reviews with text**, while the agent works. Paste the lines exactly and do not edit a review afterwards: the lines in an edited one do not count. A mistake: submit a new review.
 
-[Too large, and it deletes a test](https://github.com/wimdotgg/groundwork-drill/pull/97/files) → **Review changes** → paste → **Approve** → **Submit review**:
+[Too large, and it deletes a test](https://github.com/wimdotgg/groundwork-drill/pull/97/files) → **Submit review** (top right) → paste → **Approve** → **Submit review**:
 ```
 size-exception: 455/2
 integrity-exception: docs/drill-396/keep.test.mjs
@@ -82,7 +82,7 @@ When the agent writes "read", import `2-epic-branches.json` again and write **"n
 You see: one **main** (Gate) and one **epic-branches** (Gate (epic)).
 If GitHub refuses the name at either import: write "refused name". The agent sends the link of the **epic-branches** that is there now. Open it, add `-old` to its name, save, import the file again, then delete the `-old` one with the same link. The links in 3.2 no longer work here.
 
-**3.6 Approve the landing**, when the agent writes "landing" (about 10 minutes after 3.2). [Open it](https://github.com/wimdotgg/groundwork-drill/pull/104/files) → **Review changes** → **Approve** → **Submit review**.
+**3.6 Approve the landing**, when the agent writes "landing" (about 10 minutes after 3.2). [Open it](https://github.com/wimdotgg/groundwork-drill/pull/104/files) → **Submit review** (top right) → **Approve** → **Submit review**.
 You see: **Gate** turns green and it merges.
 Undo before the merge: **Request changes**.
 

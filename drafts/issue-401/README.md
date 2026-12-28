@@ -1,4 +1,4 @@
-> **2026-12-28: visit 3 is done** (11:39Z), PR 146 is merged in the drill. Never repeat a visit. What this file says about visit 3 as the next step is history; the branch `issue/401` and PR #616 win.
+> **#401 has merged on 2026-12-28 at 12:08Z as 2e2e7e17 (PR #616). This folder is history.** The records are `docs/overhaul/probes/stage-5.md` and `stage-6.md` on `epic/334`; the copies here are older. All three visits are done: never repeat one.
 
 # #401: the keeper probes in the practice repository, with those of the former #420
 

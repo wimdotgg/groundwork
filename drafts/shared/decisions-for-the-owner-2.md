@@ -4,7 +4,7 @@ This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. T
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep finishes approved work: a full one starts by schedule or by hand, and a finished run of Gate starts a light one.
 - Nothing here was switched on in `groundwork`. One thing was added there: the environment `main` with the App's key, which nothing uses before the landing (D-154); the App's two new permissions reach `groundwork` too. An agent used your signed-in browser only on your own orders: for #396 (D-152), with two separate permissions for parts A and B and for part C of #401 (D-154), and for steps in the practice repository that you were asked about one by one (D-155).
-- State on 2026-12-28T12:01Z: **the work runs again since 2026-12-28, about 08:57Z, on your word (D-162).** Gate's rules are merged into the epic's branch and switched off; on `main` nothing has changed. 115 of 144 tasks are done, and the stages up to 4B are closed. Your three visits for #401 are done. Now you have nothing to do; next come your visits for #408.
+- State on 2026-12-28T12:37Z: **the work runs again since 2026-12-28, about 08:57Z, on your word (D-162).** Gate's rules are merged into the epic's branch and switched off; on `main` nothing has changed. 117 of 144 tasks are done, and the stages up to 4B are closed. Your three visits for #401 are done. Now you have nothing to do; next come your visits for #408.
 
 ## Worth a second look
 
@@ -245,4 +245,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-171.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-173; D-171 and D-172 are taken and come with the next batches.

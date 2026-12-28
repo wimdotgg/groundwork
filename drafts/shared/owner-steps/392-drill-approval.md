@@ -9,7 +9,7 @@ You see: the label on the PR. After about a minute **pr-size** turns green.
 Why: the PR copies the newest rules in one go, about 18,000 lines. The limit is 400.
 
 **2. Approve**
-[Open the changes](https://github.com/wimdotgg/groundwork-drill/pull/<N>/files) → **Review changes** → **Approve** → **Submit review**.
+[Open the changes](https://github.com/wimdotgg/groundwork-drill/pull/<N>/files) → **Submit review** (top right) → **Approve** → **Submit review**.
 You see: "approved these changes". The agent merges it, starts the trial run and posts the result on [#392](https://github.com/wimdotgg/groundwork/issues/392).
 
 ## Stop and tell the agent if
@@ -17,5 +17,5 @@ You see: "approved these changes". The agent merges it, starts the trial run and
 - the page asks for anything else, such as a setting or a key.
 
 ## Undo
-- Before the merge: remove the label, or **Review changes** → **Request changes**. Nothing merges.
+- Before the merge: remove the label, or **Submit review** → **Request changes**. Nothing merges.
 - After the merge: tell the agent "back". It opens a PR that takes the copy out again. That PR needs the same two steps.

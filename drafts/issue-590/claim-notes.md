@@ -6,7 +6,7 @@ Common steps: `../issue-594/claim-notes-common.md`. Waits for #601. Unlocks #405
 
 **Touches** (as in the issue): `scripts/gate/sync-lane.mjs`, `scripts/gate/sync-lane.test.mjs`, `scripts/gate/lanes.mjs`, `scripts/gate/lanes.test.mjs`, `.github/workflows/gate-sweep.yml`.
 
-**Size:** 395 changed lines in 5 files; 5 are free. **Tree** before: `b374a4a3d386`, after the tests: `1e82a88da82c`, after the change: `212919270039`.
+**Size:** 395 changed lines in 5 files; 5 are free. **Tree** before: `ae43266ddf1b`, after the tests: `5273d072217a`, after the change: `ffd3e3a7ce1f`.
 
 **Tests of this rebuild:** Full suite 3,290 of 3,290. Kimi: first round one fault (R1, two overlapping sweeps could update two PRs) and one wrong sentence, both repaired; second round pass, no findings. The claim runs the full suite.
 

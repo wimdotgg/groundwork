@@ -4,8 +4,8 @@
 
 State 2026-12-28: built again on the new row (D-167), with the repair for the late sweep folded in, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #408.
 
-- **Applies on** `epic/334` bb712135 and then #404, #598, #601, #590, #405, #406 on it: tree `63b2ec10aa24`. After `409-tests.diff` the tree is `2c191a84e198`, after `409-change.diff` `4fe550d5bd38`. Use `git apply --index`, never `git am`.
-- **#425 may merge before or after it:** both ways the tree is `faf0d395833b`. #425 has nothing to add to the list of known lines in `look-files.mjs`.
+- **Applies on** `epic/334` 2e2e7e17 and then #404, #598, #601, #590, #405, #406 on it: tree `bfb66baf8f09`. After `409-tests.diff` the tree is `5797342f321c`, after `409-change.diff` `368765840892`. Use `git apply --index`, never `git am`.
+- **#425 may merge before or after it:** both ways the tree is `058fa137b7de`. #425 has nothing to add to the list of known lines in `look-files.mjs`.
 - 400 changed lines in 17 files, none is free. Tests of this rebuild: touched files, 749 of 749. Kimi: pass in round 3, no findings; rounds 1 and 2 found gaps in the import steps of #425, repaired; nothing found in #405 and #409. The claim runs the full suite.
 - Trees at the claim: compare the diff, not the tree, because #408 merges before.
 - These patches replace `part-409.patch`, which is in commit b2c0257 of this branch, and `../issue-609/patches/3-409.diff`.

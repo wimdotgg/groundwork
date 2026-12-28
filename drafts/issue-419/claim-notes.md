@@ -1,12 +1,12 @@
 # Claim notes for #419
 
-**Base of `419.patch`:** `epic/334` bb712135 with the whole row of `trees.md`, end tree `bebae0895705`; with the patch `4dace98be39b`. On 2026-12-28 two context lines in `docs/adopt.md` followed the new words of #609 and #615 (D-170); no added or removed line changed. #401 and #408 are not in it. `git apply --index 419.patch`.
+**Base of `419.patch`:** `epic/334` 2e2e7e17 with the whole row of `trees.md`, end tree `63cb2b8364e3`; with the patch `b97aea01144b`. On 2026-12-28 two context lines in `docs/adopt.md` followed the new words of #609 and #615 (D-170); no added or removed line changed. #408 is not in it. `git apply --index 419.patch`.
 
 ## Order at the claim
 1. All of #409, #620, #416, #604, #605, #609, #615, #399, #598 and #408 merged. Where merged sentences differ, the merged text wins.
 2. Check that the issue has the texts of `issue-text.md`.
 3. Run `node tools/rehearse.mjs X OUTPUT_FOLDER` on the merged code; every row says `ok`. Compare each sentence of `docs/adopt.md` on `gw on` and `gw drill` with its outputs `5-on.txt` and `6-drill*.txt`.
-4. The patch holds the 19 edits of the spec that come from #408 (D-168), and the rule on names of D-165. #408 merges first and touches the same file: where a line conflicts, `drafts/issue-408/tools/edits-for-419.txt` has the 19 edits as old and new texts.
+4. The patch holds the 19 edits of the spec that come from #408 (D-168), and the rule on names of D-165. #408 merges first and touches the same file: where a line conflicts, `drafts/issue-408/tools/edits-for-419.txt` has the 19 edits as old and new texts. In `docs/setup.md` one line around a change still says "Generate a private key", because the file says so today; #408 changes it to **Credentials**, **Key pairs**, **New key**. Take the text of #408 there.
 5. The question of D-127 and visit 1, then the runbook, steps 0 to 8. AC8. Fill the gaps, only from saved evidence or live GitHub.
 6. `git grep -n 'GAP 419' docs` prints nothing before ready.
 7. No code, so no failing test first. Full suite in two groups, `plan-lint` once in the background.

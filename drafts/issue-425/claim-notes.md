@@ -2,19 +2,19 @@
 
 # #425 at the claim
 
-**No claim is granted.** Wait for `CLAIM 425`: after #401, #404 and the merge of #405.
+**No claim is granted.** Wait for `CLAIM 425`: after the merge of #405; #401 and #404 have merged.
 
 **Touches**, to change at the claim, then `plan-lint` once: exact text in `../issue-texts.md`, #425, with the new words of AC1 and AC4 and the verification commands.
 
 **Size:** 400 changed lines (390 + 10) in 9 files. **Nothing is free**: a repair needs a line back elsewhere.
-**Trees:** right after #405: base `caa30b726059`, after the tests `191873e02835`, after the change `fd29210469ef`. Elsewhere in the row: `../trees.md`.
+**Trees:** right after #405: base `fdf1a164c0a3`, after the tests `9c660132bdea`, after the change `81edd9fd38ee`. Elsewhere in the row: `../trees.md`.
 **Red run** on the tests tree: 68 of 72 pass, 4 fail (`drift.test.mjs` as one, for the missing module; one each in the other three).
 **Tests:** right after #405 the touched files and the lanes, 111 of 111; at the end of the row the full suite, in `../trees.md`.
 **Review:** Kimi: pass in round 3, no findings; rounds 1 and 2 found gaps in the import steps of #425, repaired; nothing found in #405 and #409. Not checked: live GitHub, a real import.
 **Lint:** actionlint 1.7.12 and zizmor 1.31.1 (offline) on the workflows at the end of the row: no finding.
 
 ## Steps
-1. `git fetch origin`; read #425 live; `git log --oneline bb712135..origin/epic/334 -- <Touches> scripts/lib/settings.mjs scripts/kit-update.mjs .github/groundwork`. Only #404, #598, #601, #590 and #405: the trees above can hold. Anything else: compare the diff, not the tree.
+1. `git fetch origin`; read #425 live; `git log --oneline 2e2e7e17..origin/epic/334 -- <Touches> scripts/lib/settings.mjs scripts/kit-update.mjs .github/groundwork`. Only #404, #598, #601, #590 and #405: the trees above can hold. Anything else: compare the diff, not the tree.
 2. After the claim, on `issue/425`, from the folder of these files:
    ```sh
    git apply --index 425-tests.diff      # on a moved base: git apply --index -3

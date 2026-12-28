@@ -7,12 +7,12 @@
 **Touches:** the 15 files the issue names, no more: `scripts/gate/{dependency-lane.mjs,lanes.mjs,lanes.test.mjs,judge.mjs,judge.test.mjs}`, `scripts/ci/pr-metadata.mjs`, `scripts/agent/review-queue.mjs` and its test, `scripts/human/inbox.mjs` and its test, `scripts/groundwork/check.test.mjs`, `.github/workflows/gate-sweep.yml`, `docs/spec.md`, `AGENTS.md`, `.claude/skills/groundwork-worker/SKILL.md`.
 
 **Size:** 397 changed lines in 15 files; 3 are free.
-**Trees:** base `212919270039` (epic bb712135 + #404, #598, #601, #590), after the tests `fe1c676c18d5`, after the change `caa30b726059`.
+**Trees:** base `ffd3e3a7ce1f` (epic 2e2e7e17 + #404, #598, #601, #590), after the tests `d88330c2c283`, after the change `fdf1a164c0a3`.
 **Tests of this rebuild:** full suite 3,301 of 3,301 (1,372 and 1,918 side by side, `edit-guard` alone 11). Red run on the tests tree: 13 of 148 fail in the five test files, `judge.test.mjs` as one, for the missing module.
 **Review:** Kimi: pass in round 3, no findings; rounds 1 and 2 found gaps in the import steps of #425, repaired; nothing found in #405 and #409. Not checked: live GitHub, App grants.
 
 ## Steps
-1. `git fetch origin`; read #405 live; `git log --oneline bb712135..origin/epic/334 -- <Touches>`. Only #404, #598, #601 and #590: the trees above can hold. Anything else: compare the diff, not the tree.
+1. `git fetch origin`; read #405 live; `git log --oneline 2e2e7e17..origin/epic/334 -- <Touches>`. Only #404, #598, #601 and #590: the trees above can hold. Anything else: compare the diff, not the tree.
 2. After the claim, on `issue/405`, from the folder of these files:
    ```sh
    git apply --index 405-tests.diff      # on a moved base: git apply --index -3
@@ -33,7 +33,7 @@
 |---|---|
 | #399 as merged: `requireGateFolder()` in `review-queue.mjs` and `inbox.mjs` | This task adds `cleanUpdates, withoutUpdates` from `judge.mjs` behind that call. A static import breaks AC8 of #399: its test in `kit-update.test.mjs` turns red (tried) |
 | #404 and #598 as merged: `stop`, `carryOut`, `overtaken`, `lookAgain`, `findHolder`, `prepare` in `lanes.mjs` | This task changes each but `overtaken`; Git may merge a change there without a conflict |
-| #401: writes on PRs with workflow files | Answered: the keeper needs no Workflows permission. The rule of D-135 is gone; a real Dependabot PR of that kind is a drill of #408 |
+| #401: writes on PRs with workflow files | Answered: the keeper needs no Workflows permission, so the rule of D-135 is gone. Shown with drill PR 141, a bump of `actions/setup-node` in one workflow file, written by the agent App: updated while behind, the owner's approval and the second agent's review kept, merged by the keeper (8.8, 8.9 in `docs/overhaul/probes/stage-5.md`). Not shown: Dependabot as the author; #408 drills it with a real one |
 | #570 rule for Dependabot's own commits (`dependabotCommitsAreTrusted`) | Used as it is; no second one |
 | D-98 | The lane stays off. No session updates a Dependabot PR before #426 |
 

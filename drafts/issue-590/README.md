@@ -4,7 +4,7 @@
 
 State 2026-12-28: built again for D-161 and D-167, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #601. The order of the five is #594, #404, #598, #601, #590.
 
-- **Applies on** `epic/334` bb712135 with the tasks before it: tree `b374a4a3d386`. After `590-tests.diff` the tree is `1e82a88da82c`, after `590-change.diff` `212919270039`. Use `git apply --index`, never `git am`.
+- **Applies on** `epic/334` 2e2e7e17 with the tasks before it: tree `ae43266ddf1b`. After `590-tests.diff` the tree is `5273d072217a`, after `590-change.diff` `ffd3e3a7ce1f`. Use `git apply --index`, never `git am`.
 - 395 changed lines in 5 files, 5 are free. Full suite 3,290 of 3,290. Kimi read what changed: first round one fault (R1, two overlapping sweeps could update two PRs) and one wrong sentence, both repaired; second round pass, no findings. The claim runs the full suite.
 - These patches replace the ones for the older base 7764cde, which are in commit e7a51ad of this branch. `issue-405/5c-590-fixture.diff` is inside `590-tests.diff`: do not apply it again.
 

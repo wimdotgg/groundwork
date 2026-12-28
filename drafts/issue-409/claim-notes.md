@@ -11,19 +11,19 @@ Order: #404, #598, #601, #590, #405, #406, #408, then #409. After it: #620, #416
 ## Patches
 | Step | Tree |
 |---|---|
-| Base: `epic/334` bb712135, #404, #598, #601, #590, #405, #406 with part B | `63b2ec10aa24` |
-| `409-tests.diff` | `2c191a84e198` |
-| `409-change.diff` | `4fe550d5bd38` |
+| Base: `epic/334` 2e2e7e17, #404, #598, #601, #590, #405, #406 with part B | `bfb66baf8f09` |
+| `409-tests.diff` | `5797342f321c` |
+| `409-change.diff` | `368765840892` |
 
 400 changed lines in 17 files: **no line is free.** If the live rebuild needs one, save it in `scripts/look-files.test.mjs` without losing a row: put "the code of another repository" on the line of "the code of another branch" (286 and 287), then "an action by tag" on the line of "another action" (279 and 280). That frees two. The trees hold only on exactly this base. #408 merges in between, so expect another tree and compare the diff.
 
-**If A10 of #401 failed**, #406 has only part A and `release-sweep.yml` does not exist. The same two patches apply; nothing to change. Base tree `c99fb7efbcdb` (#405, #406 with its fallback), final tree `facec212ea0c`. `look-files.test.mjs` is green there, 19 of 19.
+**A10 of #401 has passed, so this case is history, with the trees of the old base.** If it had failed, #406 has only part A and `release-sweep.yml` does not exist. The same two patches apply; nothing to change. Base tree `c99fb7efbcdb` (#405, #406 with its fallback), final tree `facec212ea0c`. `look-files.test.mjs` is green there, 19 of 19.
 
-**#425 may merge before or after this task.** Both orders apply cleanly and give the same tree, `faf0d395833b`. Look already knows its job `drift`; #425 has nothing to add to the list.
+**#425 may merge before or after this task.** Both orders apply cleanly and give the same tree, `058fa137b7de`. Look already knows its job `drift`; #425 has nothing to add to the list.
 
 ## Commands
 ```sh
-git log --oneline bb712135..origin/epic/334 -- <Touches>
+git log --oneline 2e2e7e17..origin/epic/334 -- <Touches>
 git apply --index 409-tests.diff      # on a moved base: git apply --index -3
 node --test scripts/look-files.test.mjs scripts/look-lists.test.mjs scripts/look-report.test.mjs scripts/look-tree.test.mjs scripts/lib/adoption.test.mjs scripts/ci/pr-metadata.test.mjs   # red: keep the output
 node scripts/agent/token.mjs exec -- git commit -m "test: cover the pre-adoption branch rule and Gate's own workflows in Look"

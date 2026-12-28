@@ -2,12 +2,12 @@
 
 **Work runs again since 2026-12-28, about 08:57Z, on the owner's word (D-162). State and next steps: `HANDOFF.md`.** This file keeps the lists of drafts, files and conflicts. Where another file here says that no new work may start, or speaks of a pause, this line wins.
 
-State of 2026-12-28T12:01Z. Where texts differ: live GitHub and the code first, then the issue, then `HANDOFF.md`, then this file, then the handovers and the READMEs of the drafts. Many of those were saved at about 10:00Z, during the first pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
+State of 2026-12-28T12:37Z. Where texts differ: live GitHub and the code first, then the issue, then `HANDOFF.md`, then this file, then the handovers and the READMEs of the drafts. Many of those were saved at about 10:00Z, during the first pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
 
 The coordinating session reads `HANDOFF.md`, then this file, then one handover file per line of work. A thread reads its handover, then its issue, then the draft folders named there. Nothing else is needed to start, but the order of the coordinating session.
 
-- `epic/334` is bb712135, `main` is ea455381. 115 of 144 planned tasks are done; count again on GitHub.
-- Merged since the first pause: #552, #388, #576, #392, #570, #591, #571, #423, #572, #415, #390, #588, #393, #559, #575, #600, #395, #564, #578, #396, #399, #594, #400. Claimed: #401 (PR #616); all visits of the owner for it are done.
+- `epic/334` is b8f2ead1, `main` is ea455381. 117 of 144 planned tasks are done; count again on GitHub.
+- Merged since the first pause: #552, #388, #576, #392, #570, #591, #571, #423, #572, #415, #390, #588, #393, #559, #575, #600, #395, #564, #578, #396, #399, #594, #400, #401, #404. Claimed: #598 (PR #622).
 - Why drill PRs stayed `BLOCKED` although Gate had passed them is known (D-156): `shared/blocked-prs.md`. The second half of the proof ran on 2026-12-27, every result as planned, so that condition of #389 is met.
 - Dependabot's PR #333 is open too. Nobody touches it before #570 is on `main` with #426 (D-98).
 - Gate, the new single merge check, is merged in parts and switched off. The old three checks decide.
@@ -20,28 +20,27 @@ Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archiv
 
 | Line | Tasks | State | Read | Waits for |
 |---|---|---|---|---|
-| s5-3 | #404, #598, #601, #590 | rebuilt on 2026-12-28: a finished run of Gate starts the sweep (D-167), no skip for workflow files (D-169); reviewed and tested | `trees.md`, then `claim-notes.md` in the folder of the task | #404: #401. Then one after the other |
-| p401-1 | #401, with the probes of the former #420 | claimed, PR #616; the three visits are done, A8, A15 and A18 are answered (D-154, D-155) | PR #616, then `issue-401/handover.md` | nothing: 10.8, clean-up, suite, merge |
+| s5-3 | #404, #598, #601, #590 | rebuilt on 2026-12-28: a finished run of Gate starts the sweep (D-167), no skip for workflow files (D-169); reviewed and tested; #404 is merged, **#598 is claimed**, PR #622 | `trees.md`, then `claim-notes.md` in the folder of the task | #598: nothing. Then one after the other |
+| p401-1 | #401, with the probes of the former #420 | merged on 2026-12-28, PR #616; A8, A10, A15 and A18 passed | `docs/overhaul/probes/stage-5.md` and `stage-6.md` on `epic/334` | nothing |
 | p405-1 | #405, #613 | #405 rebuilt on the new sweep drafts, reviewed, full suite passed; #613 written on the older #405, with a list for its port | `issue-405/README.md` | #405: #590. #613: #426 |
-| p406-1 | #406 | rebuilt with the start by a finished run of `gate` or `release-please` (D-167), reviewed, full suite passed | `issue-406/README.md` | #405; the release lane also needs #401 |
+| p406-1 | #406 | rebuilt with the start by a finished run of `gate` or `release-please` (D-167), reviewed, full suite passed | `issue-406/README.md` | #405; A10 has passed, so the lane ships |
 | p408-1 | #408 | rebuilt on 2026-12-28 for lanes that an event starts (D-167) and three visits (D-168); reviewed, full suite passed | `issue-408/claim-notes.md` | #406 |
 | p409-1 | #409 | rebuilt with the row, reviewed; Look knows the new lines of `gate-sweep.yml` and `release-sweep.yml` | `issue-409/README.md` | #408 |
 | p409-1 | #620, `claim` in a project with its own PR template | in the row right after #409, reviewed (D-163, D-166) | `issue-620/claim-notes.md` | #409 |
 | p416-1 | #416, #604, #605, #609, #615 | rebuilt on 2026-12-28 with the repairs of D-160, D-165 and D-170, reviewed, full suite passed | `issue-416/handover.md`; for #609 and #615 `issue-609/handover.md` and `issue-609/claim-notes.md` | #416: #404, #598. Then one after the other; #609 also needs #409 and #620 |
 | p419-1 | #419 | rebuilt on 2026-12-28: a small project with a ruleset and a PR template of its own (D-160), the 19 spec edits from #408 (D-168), two visits; rehearsed without GitHub, reviewed | `issue-419/claim-notes.md` | #408, #409, #620, #416, #615 |
-| p425-1 | #425 | rebuilt with the row: it compares in a full sweep only (D-167), and the import steps of D-153 are in; reviewed, full suite passed | `issue-425/README.md` | #401, #404; and #405, because it rests on it |
+| p425-1 | #425 | rebuilt with the row: it compares in a full sweep only (D-167), and the import steps of D-153 are in; reviewed, full suite passed | `issue-425/README.md` | #405, because it rests on it |
 | p426-1 | #426, #613, #389, #427 | **at work now** on the papers, without a claim. Saved here: runbook, trial landing, notes for each claim, three pages for the owner | `handover/p426-1.md`, then `issue-426/order.md` | #426: #419, #425. Then #613, #389 (steps 8.17 and 8.18 of #401 are clean), #427, which also needs #620 |
 | p428-1 | #428, #429, #430, #431 | papers ready: findings, decisions for the owner, runbook, ten visits | `handover/p428-1.md`, then `stage-6c/README.md` | #427, #615 and `wianvdm/winzelle-projects#129` |
 | p434-1 | #397, #434, #436, #438, #440 | **at work now**, without a claim: which part can go before stage 6C, and the missing texts. Saved here: rehearsed in scratch clones, with the former #437 in #436 (D-163): scripts for the deletions, sizes, tests that go; the new texts are only listed | `handover/p434-1.md`, then `stage-6d/README.md` | #397: #431. Then one after the other |
 
 ## Order
 
-1. #401, claimed: its merge.
-2. #404 after #401, then #598, #601 and #590, in that order.
-3. #405, #406, then #408 and #409. #620 after #409 and before #609 and #419 (D-163). #416 after #598, then #604 and #605; #609 after #605, #409 and #620, then #615.
-4. #425 after #405.
-5. After #419 and #425: #426, #613, #389 and #427, one after the other, with a sync after #426 and after #613 (`issue-426/order.md`).
-6. Stage 6C: #428 to #431. Then stage 6D: #397, #434, #436, #438, #440 (D-147, D-163).
+1. #598, claimed, then #601 and #590, in that order.
+2. #405, #406, then #408 and #409. #620 after #409 and before #609 and #419 (D-163). #416 after #598, then #604 and #605; #609 after #605, #409 and #620, then #615.
+3. #425 after #405.
+4. After #419 and #425: #426, #613, #389 and #427, one after the other, with a sync after #426 and after #613 (`issue-426/order.md`).
+5. Stage 6C: #428 to #431. Then stage 6D: #397, #434, #436, #438, #440 (D-147, D-163).
 
 The rest of #416: #604 (the subcommand `gw on`), then #605 (the first drill), then #609 (`gw drill`) and #615 (the forbidden merges, the first possible "passed") (D-127, D-129, D-131, D-143). #434 deletes both first parts of the admin runner; #435 is folded into it (D-131).
 
@@ -90,20 +89,20 @@ The older list `shared/owner-steps.md` is partly out of date.
 - Every draft needs, after its claim: a rebuild on the live epic, the full suite, and an outside reading of what changed.
 - The handovers of s4b-6, s4b-11, s5-3, p400-1, p401-1, p405-1, p406-1, p408-1, p416-1, p419-1, p425-1, p426-1, p428-1 and p434-1 are from after the first pause; the other three in `handover/` are from that pause.
 
-**One row of drafts.** The drafts of #404, #598, #601, #590, #405, #406, #409, #620, #416, #604, #605, #609 and #615 apply in this order, each on the one before, and #425 at any place after #405. The base is `epic/334` bb712135, where #594 and #400 have merged. The whole row was built again on 2026-12-28 (D-160, D-165, D-167, D-169, D-170). Trees and tests are in `trees.md`, the patches in order in `order.txt`. #401 and #408 merge in between and are not in that row. Each claim runs the full suite. What changed: `row-differences.md`.
+**One row of drafts.** The drafts of #404, #598, #601, #590, #405, #406, #409, #620, #416, #604, #605, #609 and #615 apply in this order, each on the one before, and #425 at any place after #405. The base is `epic/334` 2e2e7e17, where #594, #400 and #401 have merged; the two documents of #401 change every tree and no patch. #404 has merged since, exactly as drafted (b8f2ead1), so the row goes on from #598. The whole row was built again on 2026-12-28 (D-160, D-165, D-167, D-169, D-170). Trees and tests are in `trees.md`, the patches in order in `order.txt`. #408 merges in between and is not in that row. Each claim runs the full suite. What changed: `row-differences.md`.
 
 Finished drafts, base and what the claim still needs:
 
 | Task | Files | Base | The claim still needs |
 |---|---|---|---|
-| #404 | `issue-404/`: `404-tests.diff`, then `404-change.diff` | `epic/334` bb712135 | suite; the results of #401; spec text for #408 with `issue-408/spec-differences.md`; the log entry is there; 400 lines, none free |
-| #598 | `issue-598/`: `598-tests.diff`, then `598-change.diff` | #404 | the same; its spec text also with `issue-598/spec-text.md`; it carries the ruleset without a merge queue; 399 lines, 1 free |
+| #404 | `issue-404/`, history | `epic/334` 2e2e7e17 | nothing: merged with PR #621, exactly as drafted. Its spec text for #408 and its log entry stand in that PR |
+| #598 | `issue-598/`: `598-tests.diff`, then `598-change.diff` | #404 | claimed, PR #622. Suite; the results of #401 are in it (D-169); spec text for #408 with `issue-408/spec-differences.md`, its own also with `issue-598/spec-text.md`; it carries the ruleset without a merge queue; 399 lines, 1 free |
 | #601 | `issue-601/`: `601-tests.diff`, then `601-change.diff` | #598 | the same; 388 lines, 12 free |
 | #590 | `issue-590/`: `590-tests.diff`, then `590-change.diff` | #601 | the same; run its proof with the live `clean-update.mjs`. `issue-405/5c-590-fixture.diff` is inside, do not apply it again; 395 lines, 5 free |
-| #406 | `issue-406/`: `a1`, `a2`, `b1`, `b2`; when A10 fails `a1`, `a2` and the fallback | #405 | the result of A10; the full suite; 400 lines, none free |
+| #406 | `issue-406/`: `a1`, `a2`, `b1`, `b2` | #405 | the full suite; 400 lines, none free |
 | #405 | `issue-405/`: `405-tests.diff`, then `405-change.diff` | #590 | compare with the merged tasks, #400 above all; suite; `issue-405/pr-lines.md` for the PR; 397 lines, 3 free |
 | #613 | `issue-405/`: 7a, then 7b | the older #405 (59ba574), then `main` after #426 | the port in `issue-405/changes-for-613.md`, suite, reading of the port; about 149 lines |
-| #409 | `issue-409/`: `409-tests.diff`, then `409-change.diff` | #406; the same patches when A10 fails | read the merged #408 for new lines in the Gate workflows; suite; AC1 and AC2 again; 400 lines, none free |
+| #409 | `issue-409/`: `409-tests.diff`, then `409-change.diff` | #406 | read the merged #408 for new lines in the Gate workflows; suite; AC1 and AC2 again; 400 lines, none free |
 | #620 | `issue-620/`: `tests.diff`, then `change.diff` | #409 | suite; 226 lines, 16 files |
 | #416 | `issue-416/1-416.diff` | #620 | compare with the merged tasks, reading of what changed, full suite; `issue-416/pr-notes.md` for the PR; 400 lines, none free |
 | #604 | `issue-604/2-604.diff` | #416 | the same; 400 lines, none free |
@@ -137,8 +136,8 @@ Conflicts known in that order, for the folders here:
 | `decision-8/` | the proof for the order of #399, with the patches rebuilt on the way |
 | `issue-396/` | the papers of #396 from before its drill; history since it merged, `docs/overhaul/cutover-gate.md` and `gates/stage-4b.md` on `epic/334` win: gate record, runbook, agent steps, notes for the claim, and the test changes for the practice repository |
 | `issue-400/` | history since #400 merged: its draft, its steps at the claim, and the reading of stage 5 behind D-145 |
-| `issue-401/` | the papers of #401 for three visits, with the raw results in `evidence/`. Start with `handover.md` |
-| `issue-406/` | the draft of #406: patches, a fallback when A10 fails, contract, notes for its claim. Start with `README.md` |
+| `issue-401/` | history since #401 merged: its papers for three visits, with the raw results in `evidence/` |
+| `issue-406/` | the draft of #406: patches, a fallback that is not needed since A10 passed, contract, notes for its claim. Start with `README.md` |
 | `issue-408/` | the draft of #408: tests, change, runbook of the lane drills, owner page, spec text for the sweep tasks. Start with `claim-notes.md` |
 | `issue-409/` | the draft of #409: tests, change, notes for its claim, text for its PR. Start with `README.md` |
 | `issue-620/` | the draft of #620: tests, change, text of the issue, notes for its claim. Start with `claim-notes.md` |
@@ -156,7 +155,7 @@ Conflicts known in that order, for the folders here:
 ## Also worth knowing
 
 - `shared/how-to-work.md`: how threads work, report, review and merge.
-- `shared/decisions-for-the-owner-2.md`: D-43 to D-170 in plain words, for the summary at the end. New ones continue at D-171.
+- `shared/decisions-for-the-owner-2.md`: D-43 to D-170 in plain words, for the summary at the end. New ones continue at D-173 (D-171 and D-172 are taken).
 - `shared/blocked-prs.md`: why practice PRs stayed blocked although Gate had passed them, and both halves of the experiment.
 - `shared/open-points.md`: small gaps without a task, and texts that are still owed. Its row about `findCleanUpdates` and `sync/E` is repaired by #588, merged.
 - `README.md`: which folders are live and which are history.

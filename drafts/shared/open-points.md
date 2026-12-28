@@ -44,6 +44,8 @@ Not run live yet: `claim` takeover, `release --decision` and fork PRs with the n
 
 Platform facts to record when a probe shows them: `workflow_run` after a `merge_group` signal; approvals and check runs across a base change; importing a ruleset over an existing name (A19, answered in #396: refused, D-153); a required check bound to an App that never posted (#401); the merge queue on a Free organization.
 
+Words of GitHub's pages that the code still gives in the old form (seen 2026-12-28, no task yet): `scripts/gate/approvals.mjs` tells the owner to "submit Review changes, Approve"; the button is **Submit review**. The same words stand in `docs/setup.md`, which #408 touches.
+
 ## The practice repository, 2026-12-25
 
 > **Old; see `HANDOFF.md`, section 6.**

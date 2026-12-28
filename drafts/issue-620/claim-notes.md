@@ -7,9 +7,9 @@
 ## Patches
 | Step | Tree |
 |---|---|
-| Base: `epic/334` bb712135 and the row of `trees.md` up to #409 | `4fe550d5bd38` |
-| `tests.diff` | `95400df101b7` |
-| `change.diff` | `2908f76f30a5` |
+| Base: `epic/334` 2e2e7e17 and the row of `trees.md` up to #409 | `368765840892` |
+| `tests.diff` | `4c81f4506f4e` |
+| `change.diff` | `a869623a290c` |
 
 226 changed lines (195 added, 31 removed) in 16 files. Apply with `git apply --index`, tests first, never `git am`. #401 and #408 merge in between, so the trees at the claim differ: compare the diff.
 

@@ -14,8 +14,8 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `handover/` | one file per line of work | current |
 | `shared/` | rules, decisions, open points, owner steps | current, except the files its README calls history |
 | `trees.md`, `order.txt`, `row-differences.md`, `issue-texts.md`, `0-repair-gate-3.diff` | files, not folders | the row of all drafts from #404 on: order and trees, what the rebuilds of 2026-12-27 and 2026-12-28 changed, the issue texts that went with it, and the repair of Gate, merged with #396 |
-| `issue-401` | keeper probes | claimed, PR #616; the three visits are done, raw results of the first two in `evidence/`; the branch `issue/401` is newer |
-| `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | rebuilt on 2026-12-28 with the start by a finished run of Gate; reviewed and tested |
+| `issue-401` | keeper probes | merged on 2026-12-28 (PR #616), history; raw results of the first two visits in `evidence/` |
+| `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | rebuilt on 2026-12-28 with the start by a finished run of Gate; reviewed and tested; #404 has merged, PR #621 |
 | `issue-405` | dependency updates | rebuilt on the new sweep drafts, reviewed; the part for #613 rests on the older one |
 | `issue-406` | release lane, first-push scan | rebuilt with its start by a finished run, reviewed |
 | `issue-408` | lane drills, closes stage 5 | rebuilt on 2026-12-28 for three visits, reviewed and tested |

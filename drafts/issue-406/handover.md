@@ -2,7 +2,7 @@
 
 > 2026-12-28, later: p405-1 put the patches on the rebuilt row; the trees below are those of the old one, the new ones are in `claim-notes.md`.
 
-State 2026-12-28, 11:45 SAST. No claim, no write to GitHub. #406 waits for #405, its lane also for A10 of #401. Overseer: {{SESSION_ID}}.
+State 2026-12-28, 11:45 SAST. No claim, no write to GitHub. #406 waits for #405. A10 of #401 has passed: the lane ships. Overseer: {{SESSION_ID}}.
 
 - **Result:** `.artifacts/c28/out/` in the worktree `overseer-epic-334-p406--37865733c2ac5209`. Start with `issue-406/claim-notes.md`.
 - **For drafts/334:** the whole folder `out/issue-406/` in the place of `drafts/issue-406/`. New: `issue-text.md`. Changed: `b1-tests.diff`, `b2-change.diff`, `claim-notes.md`, `README.md`, `log-entry.md`, `handover.md`, `SHA256SUMS`. Unchanged: `a1-tests.diff`, `a2-change.diff`, `fallback-if-a10-fails.diff`, `contract.md`. `out/trees-rows.md` has the new rows for `trees.md`; the top `SHA256SUMS` has to be made again.
