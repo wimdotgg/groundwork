@@ -433,7 +433,7 @@ test('AC5: a conflict gives one comment that is edited in place for a new head, 
 
 const LANE = { GATE_SWEEP_LANES: 'dependency' };
 const update = (number, change) => pull(number, { ref: `dependabot/npm/${number}`, title: 'build: bump foo from 1.0.0 to 1.1.0', body: 'Bumps foo.', user: BOT, ...change });
-const chore = (number, change) => ({ number, state: 'open', user: KEEPER, type: { name: 'Chore' }, body: `x\n\n<!-- groundwork:dependency-pr-${number - 47} -->\n`, ...change });
+const chore = (number, change) => ({ number, state: 'open', user: KEEPER, type: { name: 'Chore' }, body: `PR #${number - 47}.\n\n<!-- groundwork:dependency-pr-${number - 47} -->\n`, ...change });
 const LINKED = { body: 'Closes #50\n\nBumps foo.' };
 const [CREATE, LINK] = ['POST issues', 'PATCH pulls/3'];
 
@@ -487,7 +487,7 @@ test('#405 AC1: strangers, forged commits and wrong or closed issues get no writ
     // An issue from before the foreign commit links nothing either.
     [{ commits: [ownCommit(pull(3), trailer('minor'), false)] }, /not every commit is proven/, [chore(50)]], [{ pusher: other }, /not every commit is proven/, [chore(50)]],
     [{}, /issue #50 is closed/, [chore(50, { state: 'closed' })]], [LINKED, /issue #50 is closed/, [chore(50, { state: 'closed' })]],
-    [LINKED, /no Chore issue of a trusted author/, [chore(50, { user: other })]], [LINKED, /no Chore issue/, [chore(50, { type: null })]], [LINKED, /no Chore issue/, [chore(50, { pull_request: {} })]],
+    [LINKED, /no Chore issue of a trusted author/, [chore(50, { user: other })]], [LINKED, /no Chore issue/, [chore(50, { type: null })]], [LINKED, /no Chore issue/, [chore(50, { pull_request: {} })]], [LINKED, /that names PR #3/, [chore(50, { body: 'PR #31' })]],
     [{ body: 'Closes #50, closes #51' }, /exactly one issue/], [{ body: 'Closes other/groundwork#50' }, /exactly one issue/], [LINKED, /a read failed/]]) {
     const world = gitHub([update(3, change)], { issues });
     const { code, log } = await sweep(world, LANE);

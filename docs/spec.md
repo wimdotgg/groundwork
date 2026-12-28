@@ -901,7 +901,7 @@ What an update can wait for, as the log of the sweep and `Gate` say:
 - Review missing or for an older head: an agent reviews the current head from another session.
 - Major, or a class that cannot be read: you approve the current head; `dependency.majorApproval` is `on` by default, and `off` drops only this approval. Protected file: you approve the current head, for every class.
 - Conflict: Dependabot rebuilds a branch that only it wrote to. Otherwise you comment `@dependabot recreate`.
-- Issue closed, or the text closes something else: an agent reopens the issue or corrects the PR body, or closes the PR. A commit that is not proven to be Dependabot's: an agent moves it to its own PR.
+- Issue closed, or the text closes something else than one Chore issue that names `PR #N`: an agent reopens the issue or corrects the PR body, or closes the PR. A commit that is not proven to be Dependabot's: an agent moves it to its own PR.
 
 ---
 

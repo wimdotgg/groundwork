@@ -14,8 +14,8 @@ const markerOf = (number) => `dependency-pr-${number}`;
 
 export const isDependabotPull = ({ user }) => sameLogin(user?.login, DEPENDABOT);
 
-/** The one issue a PR closes. The body holds release notes of strangers, so a reference in it counts only when its issue does. */
-export async function readLink(context, { body }) {
+/** The one issue a PR closes. The body holds release notes of strangers, so a reference in it counts only when its issue names the PR. */
+export async function readLink(context, { number: pull, body }) {
   const { config, repo, keeper } = context;
   const refs = findClosingRefs(body ?? '');
   if (refs.length === 0) return { issue: null };
@@ -24,8 +24,8 @@ export async function readLink(context, { body }) {
   const issue = await get(context, 'issues/{number}', { number });
   if (issue?.state !== 'open') return { reason: `issue #${number} is closed: reopen it, or close the PR` };
   const isTrusted = sameLogin(issue.user?.login, keeper) || isTrustedAuthor({ login: issue.user?.login, kind: 'issue' }, config);
-  const isChore = !issue.pull_request && resolveIssueType(issue, config) === 'Chore';
-  return isTrusted && isChore ? { issue: number } : { reason: `#${number}, which it closes, is no Chore issue of a trusted author` };
+  const isChore = !issue.pull_request && resolveIssueType(issue, config) === 'Chore' && new RegExp(`\\bPR #${pull}\\b`).test(issue.body ?? '');
+  return isTrusted && isChore ? { issue: number } : { reason: `#${number}, which it closes, is no Chore issue of a trusted author that names PR #${pull}` };
 }
 
 async function findIssue(context, number) {
