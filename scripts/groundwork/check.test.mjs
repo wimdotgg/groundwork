@@ -184,7 +184,7 @@ test('#404: the sweep that replaces the merge queue writes only from act, with t
     assert.ok(job.includes('GATE_SWEEP_LANES: ${{ vars.GATE_SWEEP_LANES }}'));
   }
   assert.doesNotMatch(choose, /KEEPER|secrets\./);
-  assert.deepEqual(act.match(/permission-.*/g), ['permission-contents: write', 'permission-pull-requests: write']);
+  assert.deepEqual(act.match(/permission-.*/g), ['permission-contents: write', 'permission-pull-requests: write', 'permission-issues: write']);
   assert.match(act, /GITHUB_TOKEN: \$\{\{ github\.token \}\}\n +KEEPER_TOKEN: \$\{\{ steps\.keeper\.outputs\.token \}\}\n/);
   // The lanes work only under these rules, so the file and the code have to agree.
   const { rulesets } = await loadDesiredState({ root: REAL_ROOT });

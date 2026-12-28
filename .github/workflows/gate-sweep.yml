@@ -138,6 +138,7 @@ jobs:
           private-key: ${{ secrets.KEEPER_APP_KEY }}
           permission-contents: write
           permission-pull-requests: write
+          permission-issues: write
       - name: Carry out the chosen steps
         env:
           GITHUB_TOKEN: ${{ github.token }}
