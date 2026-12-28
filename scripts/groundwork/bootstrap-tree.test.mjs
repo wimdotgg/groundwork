@@ -565,7 +565,7 @@ function releaseLane(context, answers) {
 }
 
 test('#406: the release lane is on only for its exact name', (context) => {
-  const lanes = { '': false, merge: false, release: true, 'merge, release': true, prerelease: false, Release: false };
+  const lanes = { '': false, merge: false, release: true, 'merge, release': true, prerelease: false, Release: false, 'r e l e a s e': false };
   for (const [value, expected] of [[undefined, false], ...Object.entries(lanes)]) {
     const { passed, read } = runStep(context, 'Read the lanes', { env: { GATE_SWEEP_LANES: value } });
     assert.deepEqual([passed, read('output')], [true, `release=${expected}\n`], value);
