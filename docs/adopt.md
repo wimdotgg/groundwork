@@ -1,5 +1,94 @@
 # Adopting an existing repository
 
+Three steps: **Look** reads and reports, **install** adds groundwork's files in one pull request, **On** makes the rules binding. What exists stays as it is unless you decide otherwise for that item. The contract is spec 14.5. Placeholders follow [setup.md](setup.md), whose Part 1 comes first; `<account>/<repo>` is the repository to adopt, in an organization or on a personal account. If `<account>` is not the organization of Part 1, only Look works for now: how the Apps get there is settled in #419 ([setup.md](setup.md#existing-repositories), step 1).
+
+**On is not available yet**: its drill is missing (#605, #609, #615). Until then the repository stays unadopted: the installed files are there, but no rule enforces them. The older in-place conversion, which replaces rulesets and labels, is described [at the end](#the-older-way-bootstrap-with-adopt); do not use it for a repository whose settings you want to keep.
+
+## Look
+
+- **Agent:** runs `node scripts/agent/token.mjs exec -- node scripts/look.mjs <account>/<repo>`. It only reads and can be repeated at any time. On a personal account, which has no issue types, it adds one `--type-label LABEL=Type` for each type that a label stands for, such as `--type-label type:maintenance=Chore`.
+- **Owner:** reads the first line. `BLOCKED` names what stops On, each with its next step. `NOT PROVEN` means no blocker, but fields that Look could not read; today that is the best result. Follow the `NEXT` of every line under `unreadable`: most name a page for you to check, some name work for the agent.
+- **Owner:** also checks what Look does not read: who may bypass the existing rulesets, classic branch protection, and the environments.
+- **Verify:** the report lists every open issue, open pull request, label, ruleset, workflow and tag. A second run prints the same text.
+
+Common blockers: the repository is private, the default branch is not `main`, a repository-level secret exists (Look names it, never its value), a push to `main` deploys, releases do not go through a pull request, or a ruleset has the name of one of ours. They do not stop the install.
+
+## Install
+
+- **Agent:** opens a setup issue in `<repo>`, clones `<repo>`, and in a groundwork checkout at a release tag runs `node scripts/gw.mjs install <account>/<repo> --clone <folder> --issue <N>`. The first run writes the decision file, `.artifacts/adoption/<account>-<repo>.json`, with `keep` for every collision, and lists the words that are possible for each. It refuses first when something of yours is in the way of `.github/groundwork/config.json` or `kit-version.txt`: move that, then run it again.
+- **Owner:** decides each row. The agent puts the words into the file:
+
+| Your file | `keep` | `merge` | `add-beside` |
+|---|---|---|---|
+| `.gitignore`, `.github/CODEOWNERS` | yes | our lines above yours, so yours win | yes |
+| `AGENTS.md`, `CLAUDE.md` | yes | our marked block below your text | yes |
+| `.github/workflows/ci.yml` and other workflows we ship | yes | no | yes |
+| Issue and pull request templates, `SECURITY.md`, `.github/dependabot.yml` | yes | no | yes |
+| `LICENSE`, your readme, your release files | yes, the only choice | no | no |
+
+`keep` leaves your file alone, now and in later kit updates. `add-beside` puts ours in `.groundwork/groundwork/`, where nothing uses it until you move it. For example:
+
+```json
+"files": { ".github/CODEOWNERS": "merge", ".github/workflows/ci.yml": "keep", "AGENTS.md": "merge" },
+"leaveOut": [],
+"typeLabels": { "type:bug": "Bug", "type:maintenance": "Chore" }
+```
+
+- **Agent:** runs the same command again for the preview, with `--label` for each label the project's own checks want, then once more with `--write`. That opens one pull request from `issue/<N>`.
+- **Owner:** reads the pull request: files with a decision, files added, workflows that start after the merge, what Look found and could not read. Merge it under the rules the repository has now; groundwork never merges it.
+- **Verify:** the project's rulesets, labels and settings are unchanged, and so is every issue but the setup issue, which the merge closes. Way back: revert this one pull request.
+
+If the default branch moves before the write, the command refuses: rename the decision file, run again and carry the words over.
+
+## Existing issues
+
+Every issue that existed, open or closed, is on a list, `.github/groundwork/adoption.json`, and stays as it is. `issue-format` does not check it and `next` does not offer it. The list never changes.
+
+To work on one, the agent picks it up: `node scripts/gw.mjs pick-up --issue 103 --type Chore --size S --sections <file>` shows the new text, and the command it prints at the end writes it. An issue #103 before:
+
+```markdown
+The contact page still shows the old phone number.
+```
+
+After, shortened:
+
+```markdown
+<!-- groundwork:picked-up -->
+## Outcome
+
+The contact page shows the current phone number.
+
+(the other required headings, filled in)
+
+## Original text
+
+The contact page still shows the old phone number.
+```
+
+- The original text is unchanged and stays last.
+- The parent stays. If #103 hangs under #90 and no Epic stands above it, #103 is a standalone task and still hangs under #90.
+- A native issue type wins. Without one, a label counts that `issueTypeLabels` names exactly, such as `type:maintenance` for `Chore`; two such labels are refused.
+
+## On (not available yet)
+
+`gw on` is built (#416, #604), the drill is not (#605, #609, #615). Do not import the rulesets before it is, because only the drill proves them. The rule in the first row of the table of open pull requests below works already.
+
+- **Owner:** the steps under "Existing repositories" in [setup.md](setup.md#existing-repositories): both Apps, the keeper key in an environment that only `main` can use, and `GATE_MODE`.
+- **Agent:** once Gate has passed one pull request, runs `node scripts/gw.mjs on <account>/<repo>`. It writes the rulesets as files, named `groundwork-main` and so on, and lists the labels of ours that are missing; `--create-labels` adds them.
+- **Owner:** imports the files under Settings, Rules, Rulesets. Your own rulesets stay.
+- **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
+- **Owner:** if the drill fails, Settings, Rules, Rulesets: set each groundwork ruleset to **Disabled**. The repository is not On; repair, then run Look again.
+- **Agent:** only after the drill has passed, handles each pull request that is older than the adoption (`adoptedAt` in `adoption.json`), one at a time:
+
+| Open pull request | What happens |
+|---|---|
+| Yours or a trusted author's | Keeps its branch, commits and author; it links an open trusted issue and needs evidence and reviews like any other |
+| Dependabot's | The same, with an issue of type Chore |
+| An outsider's | You adopt it through a new issue, or close it, first |
+| An unknown bot's | Treated as an outsider's |
+
+## The older way: bootstrap with `adopt`
+
 Bootstrap can turn a repository that already holds code and history into a groundwork project in place, instead of creating a new one (owner decision Q4 C in the onboarding epic). It never does so by default: you opt in per run. The contract is spec 14.4; the pass 1 steps around it are spec 14.2. This guide assumes `<org>` is set up and has a release tag ([setup.md](setup.md) Part 1). Placeholders follow setup.md: `<org>`, `<owner>` (your login, `accounts.owner` in `config.json`), `<repo>` the repository to adopt.
 
 Supported on any OS Claude Code runs on (owner decision Q7 A); nothing here has run live yet, so treat each step as expected and verify it.

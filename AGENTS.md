@@ -95,7 +95,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
 
 ## Adoption
 
-- Look is read-only and rerunnable. On is the only adopted state. Install and On are not available yet: say so. Adoption never permits using the owner login.
+- Look is read-only and rerunnable. On is the only adopted state. On is not available yet: say so. Adoption never permits using the owner login.
 - An adoption baseline records existing issues. Each stays unchanged until explicitly picked up; never convert in bulk. The native issue type wins; `issueTypeLabels` labels are only the fallback.
 - A picked-up issue without an Epic ancestor is standalone, its parent link unchanged. Required headings wrap its original text, never replace it.
 - Every colliding path and existing PR gets its own additive decision: keep, merge or add-beside. Existing CI and project files stay. Never bulk-delete or rename labels, rulesets or workflows. Link an open PR that Look lists on its existing branch, to trusted issues only.

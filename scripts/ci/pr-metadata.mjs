@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { adoptionStateOf, readAdoption } from '../lib/adoption.mjs';
+import { adoptionStateOf, isFromBeforeAdoption, readAdoption } from '../lib/adoption.mjs';
 import { readActivity } from '../lib/approval-view.mjs';
 import { runValidator } from '../lib/ci.mjs';
 import { CONFIG_DIR } from '../lib/config.mjs';
@@ -24,7 +24,8 @@ import {
 /** @typedef {import('../lib/issue-model.mjs').IssueFacts} IssueFacts */
 /** @typedef {{ filename: string, previousFilename: string|null, status: string, additions: number, deletions: number, patch: string|null }} PrFile */
 /** @typedef {{ number: number, title: string, body: string, draft: boolean, author: string, headRef: string,
- *   headRepo: string, headSha: string, baseRef: string|null, labels: string[], validLabels: string[] }} PrFacts   headRepo is owner/name */
+ *   headRepo: string, headSha: string, baseRef: string|null, labels: string[], validLabels: string[], keepsBranch?: true }} PrFacts   headRepo is owner/name;
+ *   keepsBranch: from before the adoption, by a trusted author, so its branch needs no issue/N */
 /** @typedef {{ eventName: string, action?: string|null, repo: string, pr: PrFacts|null, closingRefs: Array<{ keyword: string, owner: string|null, repo: string|null, number: number }>,
  *   issue: IssueFacts|null, pair: object|null, expectedBase: string|null, noIssueLabeledAt: string|null, headArrivedAt: string|null, files: PrFile[], stateTemplate: string|null,
  *   commitAuthors: string[], commitMessages: string[], renamedBy: string[] }} PrMetadataFacts
@@ -297,6 +298,9 @@ export async function collect(ctx) {
   const closingRefs = findClosingRefs(pr.body);
   const pair = pairFor(pr.headRef);
   const adopted = { ...ctx, adoption: await readAdoption({ root: ctx.root }) };
+  // The work of anybody else is first adopted on a branch of ours.
+  const isTrusted = isTrustedAuthor({ login: author, kind: 'pull-request' }, ctx.config);
+  if (isTrusted && isFromBeforeAdoption(adopted.adoption, livePull.created_at)) pr.keepsBranch = true;
   const pairFacts = pair ? await loadPair(adopted, pair, pr, params) : null;
   const issue = pair ? null : await loadClosedIssue(adopted, closingRefs);
   const epicNumber = issue?.ancestors.some((ancestor) => ancestor.type === 'Epic')
@@ -640,7 +644,8 @@ function dependabotIssueErrors(issue) {
 }
 
 function branchErrors(facts) {
-  const { headRef } = facts.pr;
+  const { headRef, keepsBranch } = facts.pr;
+  if (keepsBranch) return [];
   const expected = facts.issue ? `issue/${facts.issue.number}` : null;
   if (expected !== null && headRef !== expected) return [`Branch ${inlineCode(headRef)} must be ${inlineCode(expected)}`];
   if (expected === null && !BRANCH_PATTERN.test(headRef)) return [`Branch ${inlineCode(headRef)} must be ${inlineCode('issue/N')}`];
