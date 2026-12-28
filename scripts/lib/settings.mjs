@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { CONFIG_DIR, ConfigError } from './config.mjs';
 import { GitHubError, apiPath } from './github.mjs';
-import { resolveActor, sameLogin } from './trust.mjs';
+import { normalizeLabel, resolveActor, sameLogin } from './trust.mjs';
 
 /** @typedef {import('./config.mjs').Config} Config */
 /** @typedef {{ name: string, color: string, description: string }} Label */
@@ -837,4 +837,19 @@ export async function readSignals(client, repo, { repoKind: kind }) {
   });
   const pass2Ran = await nullWhenUnreadable(() => readPass2Ran(client, repo));
   return { kitInstalled, codeScanningConfigured, pass2Ran };
+}
+
+/**
+ * Spec 14.4: before the kit merge an adopted repository only gains the kit labels it lacks (Dependabot needs
+ * `dependencies`), so a refused commit leaves no project label changed or deleted.
+ * @param {{ client: import('./github.mjs').GitHubClient, org: string, repo: string, labels: Label[] }} options the kit labels
+ * @returns {Promise<number>} how many were created
+ */
+export async function createMissingLabels({ client, org, repo, labels }) {
+  const live = new Set((await list(client, `${REPO_PATH}/labels`, { owner: org, repo })).map((label) => normalizeLabel(label.name)));
+  const missing = labels.filter((label) => !live.has(normalizeLabel(label.name)));
+  for (const { name, color, description } of missing) {
+    await client.request('POST', apiPath(`${REPO_PATH}/labels`, { owner: org, repo }), { body: { name, color, description } });
+  }
+  return missing.length;
 }
