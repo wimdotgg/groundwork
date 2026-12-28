@@ -10,7 +10,7 @@ const IMPORT_FIRST = 'import the rulesets of `gw on` first, then rerun';
 
 const listOf = (value) => (Array.isArray(value) ? value : []);
 const isRuleset = (item) => Number.isSafeInteger(item?.id) && isText(item.name);
-const isCheck = (item) => isText(item?.context) && (item.integration_id == null || Number.isSafeInteger(item.integration_id));
+const isCheck = (item) => isText(item?.context) && (item.integration_id === undefined || Number.isSafeInteger(item.integration_id));
 
 export function requireItems(items, isItem, what) {
   if (!isList(items, isItem)) throw new GitHubError(`GitHub returned malformed ${what}`);
