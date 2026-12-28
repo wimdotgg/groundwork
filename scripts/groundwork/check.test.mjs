@@ -169,22 +169,24 @@ test('#395 AC3-AC4: each branch class requires only the check that Gate posts fo
   assert.deepEqual(parametersOf('epic-branches', 'pull_request'), { ...review, require_code_owner_review: false, allowed_merge_methods: ['squash', 'merge'] });
 });
 
-test('the job that chooses in the sweep only reads, one run at a time, and finds the merge queue in the ruleset file', async () => {
+test('#404: the sweep that replaces the merge queue writes only from act, with the keeper token, and one run at a time', async () => {
   const text = readFileSync(path.join(REAL_ROOT, '.github', 'workflows', 'gate-sweep.yml'), 'utf8').replaceAll('\r\n', '\n');
-  const [head, , , choose] = text.split(/\n {2}(?=(?:plan|sweep|choose):\n)/);
+  const [head, , , choose, act] = text.split(/\n {2}(?=(?:plan|sweep|choose|act):\n)/);
   assert.match(head, /\npermissions: \{\}\n[^]*\nconcurrency:\n {2}group: gate-sweep\n {2}cancel-in-progress: false\n/);
   const reads = /\n {4}permissions:\n {6}actions: read\n {6}checks: read\n {6}contents: read\n {6}issues: read\n {6}pull-requests: read\n {4}\w/;
-  for (const [job, condition, timeout] of [[choose, "always() && needs.plan.outputs.mode != ''", 20]]) {
+  for (const [job, condition, timeout] of [[choose, "always() && needs.plan.outputs.mode != ''", 20], [act, "needs.plan.outputs.mode == 'active' && needs.choose.outputs.steps != '' && !cancelled()", 10]]) {
     for (const line of [`if: ${condition}`, `timeout-minutes: ${timeout}`, 'environment: main']) assert.ok(job.includes(`\n    ${line}\n`), line);
     assert.match(job, reads);
     assert.deepEqual([job.match(/persist-credentials: false/g).length, job.match(/uses: (?!\S+@[0-9a-f]{40} # v)/)], [1, null]);
     assert.ok(job.includes('GATE_SWEEP_LANES: ${{ vars.GATE_SWEEP_LANES }}'));
   }
-  assert.doesNotMatch(choose, /KEEPER|secrets\.|outputs:/);
+  assert.doesNotMatch(choose, /KEEPER|secrets\./);
+  assert.deepEqual(act.match(/permission-.*/g), ['permission-contents: write', 'permission-pull-requests: write']);
+  assert.match(act, /GITHUB_TOKEN: \$\{\{ github\.token \}\}\n +KEEPER_TOKEN: \$\{\{ steps\.keeper\.outputs\.token \}\}\n/);
   // The lanes work only under these rules, so the file and the code have to agree.
   const { rulesets } = await loadDesiredState({ root: REAL_ROOT });
   const lines = [];
-  const client = createFixtureClient({ [`GET ${R}/rules/branches/main?per_page=100`]: ok(rulesets.find(({ name }) => name === 'main').rules) });
+  const client = createFixtureClient({ [`GET ${R}/rules/branches/main?per_page=100`]: ok(rulesets.find(({ name }) => name === 'main').rules), [`GET ${R}/pulls?per_page=100&state=open`]: ok([]) });
   const env = { GITHUB_REPOSITORY: `${OWNER}/${REPO}`, GATE_MODE: 'active', GATE_SWEEP_LANES: 'merge' };
   await runLanes('choose', { env, createClient: () => client, stdout: (line) => lines.push(line) });
   assert.match(lines.join(''), /^No lane works in this run: `main` has a merge queue\.$/m);
