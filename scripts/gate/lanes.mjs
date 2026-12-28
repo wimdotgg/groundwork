@@ -1,4 +1,4 @@
-// The lanes `merge` and `update` of the sweep (spec 7.2, #404). `choose` judges and writes nothing; `act` holds the keeper token and judges nothing.
+// The lanes of the sweep (spec 7.2, #404); sync-lane.mjs has the steps of `sync`. `choose` judges and writes nothing; `act` holds the keeper token and judges nothing.
 import { createHash } from 'node:crypto';
 import { appendFile as appendFileDefault } from 'node:fs/promises';
 import path from 'node:path';
@@ -17,11 +17,13 @@ import { parseMode, renderCrash } from './main.mjs';
 import { TITLES, findOwnComment, inert, readPull, saveComment } from './post.mjs';
 import { readOpenPulls, readPullEvidence } from './read-pr.mjs';
 import { pullKind } from './requirements.mjs';
+import { describePlan, planSync } from './sync-lane.mjs';
 
-const LANES = ['merge', 'update']; // act keeps this order: an update is chosen as if the merge had happened.
+const LANES = ['merge', 'update', 'sync']; // act keeps this order: an update is chosen as if the merge had happened.
 const MARKER = 'gate-lanes';
 const STOP_WHY = 'The sweep does not try this commit again, because a session has to remove the cause first.';
-const EPIC_HEAD = 'epic/';
+export const EPIC_HEAD = 'epic/';
+export const CONFLICT = 'it conflicts with `main`';
 const LANDING = 'it is a landing, which this lane does not merge yet (#590). With the approval of the owner a session runs';
 const WRAPPER = 'node scripts/agent/token.mjs exec --';
 const PAUSE_MS = 5000;
@@ -35,19 +37,19 @@ const CO_AUTHOR = 'co-authored-by: ';
 const OTHER_LANES = { dependabot: 'a dependency update waits for lane `dependency` (#405)', release: 'a release PR waits for lane `release` (#406)' };
 const COMMANDS = { choose, act };
 
-const pathOf = ({ repo }, template, values) => apiPath(`/repos/{owner}/{repo}/${template}`, { ...values, ...repo });
+export const pathOf = ({ repo }, template, values) => apiPath(`/repos/{owner}/{repo}/${template}`, { ...values, ...repo });
 const get = async (context, template, values) => (await context.client.request('GET', pathOf(context, template, values))).data;
 const put = (context, template, { number, body }) => context.writer.request('PUT', pathOf(context, template, { number }), { body });
 /** A read that fails is a reason to do nothing, like any other. */
 const orReason = (read) => read().catch((error) => ({ reason: `a read failed: ${quote(error.message)}` }));
 
-async function readBehind(context, base, head) {
+export async function readBehind(context, base, head) {
   const behind = (await get(context, 'compare/{base}...{head}', { base, head }))?.behind_by;
   if (!Number.isSafeInteger(behind)) throw new Error('GitHub did not say how far a branch is behind');
   return behind;
 }
 
-async function readCommit(context, sha) {
+export async function readCommit(context, sha) {
   const { author, parents, commit } = (await get(context, 'commits/{sha}', { sha })) ?? {};
   if (!isList(parents, (parent) => isSha(parent?.sha)) || !isText(commit?.message)) throw new Error(`commit ${sha} is malformed`);
   return { author: author?.login, parents: parents.map((parent) => parent.sha), message: commit.message.replaceAll('\r\n', '\n') };
@@ -84,7 +86,7 @@ async function readSettled(context, number) {
   return readPull(context, number);
 }
 
-const readPosted = (context, { head, base }) => readGateResult(context, { headSha: head.sha, baseRef: base.ref, modes: ['active'] });
+export const readPosted = (context, { head, base }) => readGateResult(context, { headSha: head.sha, baseRef: base.ref, modes: ['active'] });
 
 async function gateProblem(context, live) {
   const posted = await readPosted(context, live);
@@ -101,6 +103,8 @@ async function isStopped(context, { number, head }) {
   return comment?.body.includes(head.sha) ?? false;
 }
 
+const laneBehind = ({ head }) => (head.ref.startsWith(EPIC_HEAD) ? 'sync' : 'update');
+
 /** The lane of a PR, or the first reason against any. */
 async function place(context, number) {
   const live = await readSettled(context, number);
@@ -109,9 +113,10 @@ async function place(context, number) {
   if (await isStopped(context, live)) return { reason: 'the keeper stopped at this head, as its comment says' };
   const reason = await gateProblem(context, live);
   if (reason) return { reason };
-  return { live, lane: await readBehind(context, 'main', live.head.sha) === 0 ? 'merge' : 'update' };
+  return { live, lane: await readBehind(context, 'main', live.head.sha) === 0 ? 'merge' : laneBehind(live) };
 }
 
+const conflictUnread = ({ mergeable }) => (typeof mergeable === 'boolean' ? null : 'GitHub has not computed whether it conflicts');
 const LANE_PROBLEMS = {
   merge({ number, head, auto_merge: armed, mergeable_state: state }) {
     // GitHub does not start an auto-merge that was armed while a rule blocked, so an armed PR is taken like any other.
@@ -119,10 +124,8 @@ const LANE_PROBLEMS = {
     if (!['clean', 'unstable'].includes(state)) return `GitHub gives its merge state as ${quote(state)}`;
     return head.ref.startsWith(EPIC_HEAD) ? `${LANDING} \`${WRAPPER} gh pr merge ${number} --auto --squash --subject "<title> (#${number})" --body "<release notes or empty>"\`` : null;
   },
-  update({ head, mergeable }) {
-    if (head.ref.startsWith(EPIC_HEAD)) return `it is a landing, and ${quote(`sync/${head.ref.slice(EPIC_HEAD.length)}`)} brings \`main\` in`;
-    return typeof mergeable === 'boolean' ? null : 'GitHub has not computed whether it conflicts';
-  },
+  update: conflictUnread,
+  sync: conflictUnread,
 };
 
 async function digestOf(context, live) {
@@ -136,9 +139,12 @@ async function digestOf(context, live) {
 /** Everything a step needs besides a fresh judgement. act repeats it before its write. */
 async function prepare(context, found) {
   const { live, lane } = found;
-  const reason = LANE_PROBLEMS[lane](live);
-  if (reason) return { reason };
-  return { live, step: { lane, number: live.number, headSha: live.head.sha, digest: await digestOf(context, live) } };
+  const unfit = LANE_PROBLEMS[lane](live);
+  if (unfit) return { reason: unfit };
+  const plan = lane === 'sync' ? await planSync(context, live) : null;
+  if (plan?.reason) return { reason: plan.reason };
+  const step = { lane, number: live.number, headSha: live.head.sha, digest: await digestOf(context, live) };
+  return { live, plan, step };
 }
 
 /** One PR at a time: the oldest keeper update that has not merged, unless it is stopped or its Gate refuses it for more than an approval. */
@@ -155,6 +161,11 @@ async function findHolder(context, pulls) {
   return {};
 }
 
+async function judgementProblem(context, live) {
+  const { result, failures = [] } = await context.judge(context, { live, openPulls: context.openPulls }, context.rules);
+  return result === 'pass' ? null : `a fresh judgement gives ${quote(result)}: ${quote(failures[0]?.what)}`;
+}
+
 const heldBy = ({ number } = {}, own) => (number && number !== own ? { reason: `one PR at a time: the keeper updated #${number}, which has not merged` } : null);
 
 async function decide(context, { live, lane, holder }) {
@@ -163,11 +174,17 @@ async function decide(context, { live, lane, holder }) {
   const ready = heldBy(holder, live.number) ?? await prepare(context, { live, lane });
   if (ready.reason) return ready;
   // After the digest, so that a change between the two makes act refuse.
-  const { result, failures = [] } = await context.judge(context, { live, openPulls: context.openPulls }, context.rules);
-  return result === 'pass' ? ready : { reason: `a fresh judgement gives ${quote(result)}: ${quote(failures[0]?.what)}` };
+  const problem = await judgementProblem(context, live);
+  if (problem) return { reason: problem };
+  const { step, pull } = ready.plan ?? {};
+  const syncProblem = step === 'merge' ? await judgementProblem(context, pull) : null;
+  return syncProblem ? { reason: `sync PR #${pull.number} waits: ${syncProblem}` } : ready;
 }
 
-const describeChoice = ({ live, lane }) => `chosen for lane \`${lane}\`${live.mergeable === false ? ', only to comment on its conflict,' : ''} at ${live.head.sha}${live.mergeable_state === 'unstable' ? ', beside a check that does not decide and is not green' : ''}`;
+function describeChoice({ live, plan, step: { lane } }) {
+  if (plan) return describePlan(plan);
+  return `chosen for lane \`${lane}\`${live.mergeable === false ? ', only to comment on its conflict,' : ''} at ${live.head.sha}${live.mergeable_state === 'unstable' ? ', beside a check that does not decide and is not green' : ''}`;
+}
 
 /** Offers a lane to its PRs, oldest first, until one takes it. */
 async function takeLane(context, offers) {
@@ -175,7 +192,7 @@ async function takeLane(context, offers) {
   for (const offer of offers) {
     const next = taken ? { reason: `lane \`${taken.lane}\` goes to #${taken.number} in this run` } : await orReason(() => decide(context, offer));
     taken ??= next.step;
-    context.say(`#${offer.live.number}: ${next.reason ? `skipped, ${next.reason}` : describeChoice(offer)}`);
+    context.say(`#${offer.live.number}: ${next.reason ? `skipped, ${next.reason}` : describeChoice(next)}`);
   }
   return taken;
 }
@@ -192,7 +209,7 @@ async function choose({ appendFile, ...input }) {
   }
   const openPulls = (await readOpenPulls(input.client, input.repo)).toSorted(byAge);
   const context = { ...input, gateApp, openPulls };
-  const offers = { merge: [], update: [] };
+  const offers = { merge: [], update: [], sync: [] };
   for (const pull of openPulls) {
     const passed = passedOver(context, pull);
     const found = passed ? { reason: passed } : await orReason(() => place(context, pull.number));
@@ -202,13 +219,15 @@ async function choose({ appendFile, ...input }) {
   const merge = await takeLane(context, offers.merge);
   const others = openPulls.filter((pull) => pull.number !== merge?.number);
   const holder = offers.update.length > 0 && context.lanes.includes('update') ? await orReason(() => findHolder(context, others)) : {};
-  const steps = [merge, await takeLane(context, offers.update.map((offer) => ({ ...offer, holder })))].filter(Boolean);
+  const update = await takeLane(context, offers.update.map((offer) => ({ ...offer, holder })));
+  await takeLane(context, offers.sync); // It only names a step until #590 writes, so nothing of it is handed over.
+  const steps = [merge, update].filter(Boolean);
   if (steps.length > 0 && context.mode === 'active') await appendFile(context.env.GITHUB_OUTPUT, `steps=${JSON.stringify(steps)}\n`);
   if (context.mode === 'shadow') context.say('Nothing was written, because Gate is in mode `shadow`.');
   return 0;
 }
 
-const isStep = (step) => isDeepStrictEqual(Object.keys(step ?? {}).sort(), ['digest', 'headSha', 'lane', 'number']) && LANES.includes(step.lane)
+const isStep = (step) => isDeepStrictEqual(Object.keys(step ?? {}).sort(), ['digest', 'headSha', 'lane', 'number']) && Object.hasOwn(WRITES, step.lane)
   && Number.isSafeInteger(step.number) && step.number > 0 && isSha(step.headSha) && DIGEST.test(step.digest);
 
 function readSteps(text) {
@@ -243,6 +262,10 @@ async function merge(context, live) {
   await put(context, 'pulls/{number}/merge', { number, body: { sha: head.sha, merge_method: 'squash', commit_title: subject, commit_message: '' } });
   const merged = await readPull(context, number);
   if (merged.merged !== true || merged.head.sha !== head.sha) throw new Error('GitHub does not show the PR as merged at this head');
+  if (merged.base.ref !== 'main') {
+    const stopCause = `the PR was merged into ${quote(merged.base.ref)}, not into \`main\``;
+    throw Object.assign(new Error(stopCause), { stopCause });
+  }
   const { parents, message } = await readCommit(context, merged.merge_commit_sha);
   if (parents.length !== 1 || !isMessage(message, subject)) throw new Error(`merge commit ${merged.merge_commit_sha} has another parent or message than asked for`);
   if (await readBehind(context, merged.merge_commit_sha, 'main') !== 0) throw new Error(`merge commit ${merged.merge_commit_sha} is not on main`);
@@ -290,7 +313,7 @@ async function stopAfter(context, { lane, live, error, unread }) {
   const { number, head } = live;
   const now = isRefusal(error) ? { head, unread } : await readPull(context, number).catch((problem) => ({ head, unread: problem }));
   const doubt = now.unread ? `, and the PR could not be read again: ${quote(now.unread.message)}` : '';
-  const cause = `the ${lane} failed: ${quote(error.message)}`;
+  const cause = error.stopCause ?? `the ${lane} failed: ${quote(error.message)}`;
   return stop(context, { number, headSha: now.head.sha, cause: `${cause}${doubt}`, code: 1 });
 }
 
@@ -309,7 +332,7 @@ async function overtaken(context, { lane, live, error }) {
 async function carryOut(context, step) {
   const { reason, live } = await orReason(() => lookAgain(context, step));
   if (reason) return { code: 0, line: `skipped, ${reason}` };
-  if (live.mergeable === false) return stop(context, { ...step, cause: 'it conflicts with `main`', code: 0 });
+  if (live.mergeable === false) return stop(context, { ...step, cause: CONFLICT, code: 0 });
   try {
     return { code: 0, isDone: true, line: await WRITES[step.lane](context, live) };
   } catch (error) {
