@@ -22,7 +22,7 @@ const UNREAD = /^ {2}(?=WHAT )/;
 // Rules for a keeper, an agent or an owner that this checkout does not know would trust somebody else.
 const SAME_IDENTITY = [['apps', 'agent'], ['apps', KEEPER_KEY], ['accounts', 'owner']];
 const MERGE_SETTINGS = ['allow_squash_merge', 'allow_merge_commit', 'squash_merge_commit_title', 'squash_merge_commit_message', 'allow_auto_merge',
-  'allow_update_branch', 'delete_branch_on_merge'];
+  'allow_update_branch', 'allow_rebase_merge', 'delete_branch_on_merge'];
 
 export const refusalText = (error) => installRefusalText(error).replace(/^install refused/, 'on refused');
 
