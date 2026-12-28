@@ -378,6 +378,8 @@ test('#405 AC2, AC3: every class needs a review of this head and green checks, a
       assert.deepEqual(await found({ [REVIEWS]: ok([reviewed, approved]), [JOBS]: jobs('completed', 'failure') }), ['check-failed']);
     }
   }
+  const workflow = (reviews) => judged({ ...world(typed('minor')), [FILES]: ok([file({ filename: '.github/workflows/ci.yml' })]), [REVIEWS]: ok(reviews) }, { rules: { dependency: { majorApproval: 'off' } } });
+  assert.deepEqual([kinds(await workflow([reviewed])), kinds(await workflow([reviewed, approved]))], [['approval-protected'], []]);
   // The issue of the keeper counts for Dependabot's own work only.
   const author = async (...input) => kinds(await judged(world(...input))).includes('issue-author');
   assert.deepEqual([await author(typed('major')), await author(typed('major'), 'stranger'), await author(typed('major'), RELEASER, AGENT), await author(commitBy(AGENT), RELEASER, AGENT)], [false, true, true, true]);
