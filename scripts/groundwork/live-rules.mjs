@@ -10,6 +10,7 @@ const IMPORT_FIRST = 'import the rulesets of `gw on` first, then rerun';
 
 const listOf = (value) => (Array.isArray(value) ? value : []);
 const isRuleset = (item) => Number.isSafeInteger(item?.id) && isText(item.name);
+const isCheck = (item) => isText(item?.context) && (item.integration_id == null || Number.isSafeInteger(item.integration_id));
 
 export function requireItems(items, isItem, what) {
   if (!isList(items, isItem)) throw new GitHubError(`GitHub returned malformed ${what}`);
@@ -17,16 +18,16 @@ export function requireItems(items, isItem, what) {
 }
 
 async function requireMainRules({ client, base, keeperId }) {
-  const rules = await client.paginate(`${base}/rules/branches/main`);
+  const rules = requireItems(await client.paginate(`${base}/rules/branches/main`), (rule) => isText(rule?.type), 'rules of main');
   const isKeepers = (check) => check?.context === GATE && check.integration_id === keeperId;
-  const hasGate = rules.some((rule) => rule?.type === 'required_status_checks' && rule.parameters?.strict_required_status_checks_policy === true
+  const hasGate = rules.some((rule) => rule.type === 'required_status_checks' && rule.parameters?.strict_required_status_checks_policy === true
     && listOf(rule.parameters.required_status_checks).some(isKeepers));
   if (!hasGate) refuse(`main does not require ${GATE} from the keeper's App ${keeperId} on an up to date branch`, IMPORT_FIRST);
-  const isSquashOnly = rules.some((rule) => rule?.type === 'pull_request' && listOf(rule.parameters?.allowed_merge_methods).join() === 'squash');
+  const isSquashOnly = rules.some((rule) => rule.type === 'pull_request' && listOf(rule.parameters?.allowed_merge_methods).join() === 'squash');
   if (!isSquashOnly) refuse('main does not require a pull request with squash as its only merge method', IMPORT_FIRST);
   // GitHub expects a check once per name and App, however many rulesets require it.
-  const required = rules.flatMap((rule) => (rule?.type === 'required_status_checks' ? listOf(rule.parameters?.required_status_checks) : []));
-  return new Set(required.map((check) => JSON.stringify([check?.context, check?.integration_id]))).size;
+  const required = rules.flatMap((rule) => (rule.type === 'required_status_checks' ? rule.parameters?.required_status_checks : []));
+  return new Set(requireItems(required, isCheck, 'required checks of main').map((check) => JSON.stringify([check.context, check.integration_id]))).size;
 }
 
 /** The tag rulesets with their rules, which the list leaves out. */
@@ -56,7 +57,7 @@ export async function requireOnRules(project) {
   const covering = (await readTagRulesets(project)).filter(coversReleaseTags);
   const holding = (type) => covering.filter(({ rules }) => listOf(rules).some((rule) => rule?.type === type));
   // GitHub names the bypass of whoever asks, here the agent App.
-  const creation = holding('creation').filter(({ current_user_can_bypass: bypass = 'never' }) => bypass === 'never');
+  const creation = holding('creation').filter((ruleset) => ruleset.current_user_can_bypass === 'never');
   if (creation.length === 0) refuse(`no active ruleset keeps the agent App from creating ${RELEASE_TAGS[0]}`, IMPORT_FIRST);
   return { checks, creation: creation.map(({ name }) => name), deletion: holding('deletion').map(({ name }) => name) };
 }
