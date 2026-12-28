@@ -49,9 +49,8 @@ describe('live rules of On', () => {
   });
 
   test('a tag rule that does not keep the agent App from every v* tag refuses, without a word of the project', async () => {
-    const loose = [{ enforcement: 'evaluate' }, { enforcement: 'disabled' }, { target: 'branch' },
-      { rules: [{ type: 'update' }] }, { rules: [null] }, { rules: null }, { conditions: null },
-      refNames(['refs/tags/x*'], []), refNames(null, []), refNames(['refs/tags/v*'], ['refs/tags/v0*']), refNames(['refs/tags/v*'], undefined)];
+    const loose = [{ enforcement: 'evaluate' }, { enforcement: 'disabled' }, { target: 'branch' }, { rules: [{ type: 'update' }] }, { rules: [] },
+      { conditions: undefined }, refNames([], []), refNames(['refs/tags/x*'], []), refNames(['refs/tags/v*'], ['refs/tags/v0*'])];
     const message = 'no active ruleset keeps the agent App from creating refs/tags/v*; import the rulesets of `gw on` first, then rerun';
     for (const rulesets of [[], ...loose.map((change) => [tagRuleset(change)])]) await assert.rejects(check({ rulesets }), { message });
     for (const bypass of ['always', 'exempt', undefined])
@@ -66,5 +65,7 @@ describe('live rules of On', () => {
       [DETAIL, null], [DETAIL, {}], [DETAIL, tagRuleset({ name: ' ' })], [DETAIL, tagRuleset({ id: 9 })], [DETAIL, tagRuleset({ target: 'branch' })]];
     const broken = [null, {}, { type: 'required_status_checks' }, gateRule({ context: ' ' }), gateRule({ integration_id: 'x' }), gateRule({ integration_id: null })];
     for (const [route, data] of [...malformed, ...broken.map((rule) => [MAIN, [gateRule(), pullRule('squash'), rule]])]) await assert.rejects(check({ answers: { [route]: ok(data) } }), GitHubError);
+    const halves = [{ rules: null }, { rules: [{ type: 'creation' }, null] }, { enforcement: undefined }, { conditions: null }, { conditions: {} }, refNames(null, []), refNames([null], []), refNames(['~ALL'], undefined)];
+    for (const half of halves) await assert.rejects(check({ rulesets: [tagRuleset(), tagRuleset({ id: 2, ...half })] }), GitHubError);
   });
 });
