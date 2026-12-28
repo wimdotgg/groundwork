@@ -842,8 +842,7 @@ export async function readSignals(client, repo, { repoKind: kind }) {
 /**
  * Spec 14.4: before the kit merge an adopted repository only gains the kit labels it lacks (Dependabot needs
  * `dependencies`), so a refused commit leaves no project label changed or deleted.
- * @param {{ client: import('./github.mjs').GitHubClient, org: string, repo: string,
- *   labels: Array<{ name: string, color: string, description: string }> }} options the kit labels
+ * @param {{ client: import('./github.mjs').GitHubClient, org: string, repo: string, labels: Label[] }} options the kit labels
  * @returns {Promise<number>} how many were created
  */
 export async function createMissingLabels({ client, org, repo, labels }) {

@@ -4,16 +4,19 @@ import { isList, isText } from '../gate/facts.mjs';
 import { GitHubError } from '../lib/github.mjs';
 import { refuse } from './install-preview.mjs';
 
-const GATE = 'Gate';
+const [GATE, CHECKS] = ['Gate', 'required_status_checks'];
 const RELEASE_TAGS = ['refs/tags/v*', '~ALL'];
 const IMPORT_FIRST = 'import the rulesets of `gw on` first, then rerun';
 
-const listOf = (value) => (Array.isArray(value) ? value : []);
-const isRuleset = (item) => Number.isSafeInteger(item?.id) && isText(item.name);
+// Whatever GitHub leaves out, sends in another type or names in a word unknown here refuses, also beside rules that would do.
+const isOneOf = (...words) => (value) => words.includes(value);
 const isRule = (item) => isText(item?.type);
-const isTagRuleset = (item) => isRuleset(item) && item.target === 'tag' && isText(item.enforcement) && isList(item.rules, isRule)
-  && (item.conditions === undefined || ['include', 'exclude'].every((key) => isList(item.conditions?.ref_name?.[key], isText)));
+const isRuleset = (item) => Number.isSafeInteger(item?.id) && isText(item.name) && isOneOf('branch', 'tag', 'push', 'repository')(item.target);
+const isTagRuleset = (item) => isRuleset(item) && item.target === 'tag' && isOneOf('active', 'evaluate', 'disabled')(item.enforcement) && isList(item.rules, isRule)
+  && ['include', 'exclude'].every((key) => isList(item.conditions?.ref_name?.[key], isText));
 const isCheck = (item) => isText(item?.context) && (item.integration_id === undefined || Number.isSafeInteger(item.integration_id));
+const isMainRule = (item) => isRule(item) && (item.type !== 'pull_request' || isList(item.parameters?.allowed_merge_methods, isOneOf('merge', 'squash', 'rebase')))
+  && (item.type !== CHECKS || (isOneOf(true, false)(item.parameters?.strict_required_status_checks_policy) && isList(item.parameters.required_status_checks, isCheck)));
 
 export function requireItems(items, isItem, what) {
   if (!isList(items, isItem)) throw new GitHubError(`GitHub returned malformed ${what}`);
@@ -21,15 +24,14 @@ export function requireItems(items, isItem, what) {
 }
 
 async function requireMainRules({ client, base, keeperId }) {
-  const rules = requireItems(await client.paginate(`${base}/rules/branches/main`), isRule, 'rules of main');
-  const hasGate = rules.some((rule) => rule.type === 'required_status_checks' && rule.parameters?.strict_required_status_checks_policy === true
-    && listOf(rule.parameters.required_status_checks).some((check) => check?.context === GATE && check.integration_id === keeperId));
+  const rules = requireItems(await client.paginate(`${base}/rules/branches/main`), isMainRule, 'rules of main');
+  const hasGate = rules.some(({ type, parameters }) => type === CHECKS && parameters.strict_required_status_checks_policy
+    && parameters.required_status_checks.some((check) => check.context === GATE && check.integration_id === keeperId));
   if (!hasGate) refuse(`main does not require ${GATE} from the keeper's App ${keeperId} on an up to date branch`, IMPORT_FIRST);
-  const isSquashOnly = rules.some((rule) => rule.type === 'pull_request' && listOf(rule.parameters?.allowed_merge_methods).join() === 'squash');
+  const isSquashOnly = rules.some(({ type, parameters }) => type === 'pull_request' && parameters.allowed_merge_methods.join() === 'squash');
   if (!isSquashOnly) refuse('main does not require a pull request with squash as its only merge method', IMPORT_FIRST);
   // GitHub expects a check once per name and App, however many rulesets require it.
-  const required = rules.flatMap((rule) => (rule.type === 'required_status_checks' ? rule.parameters?.required_status_checks : []));
-  return new Set(requireItems(required, isCheck, 'required checks of main').map((check) => JSON.stringify([check.context, check.integration_id]))).size;
+  return new Set(rules.filter(({ type }) => type === CHECKS).flatMap(({ parameters }) => parameters.required_status_checks).map((check) => JSON.stringify([check.context, check.integration_id]))).size;
 }
 
 /** The tag rulesets with their rules, which the list leaves out. */
@@ -41,10 +43,8 @@ async function readTagRulesets({ client, base }) {
   }));
 }
 
-function coversReleaseTags({ enforcement, conditions }) {
-  const { include = [], exclude = [] } = conditions?.ref_name ?? {};
-  return enforcement === 'active' && exclude.length === 0 && include.some((pattern) => RELEASE_TAGS.includes(pattern));
-}
+const coversReleaseTags = ({ enforcement, conditions: { ref_name: { include, exclude } } }) =>
+  enforcement === 'active' && exclude.length === 0 && include.some(isOneOf(...RELEASE_TAGS));
 
 /**
  * Refuses unless `main` takes only squashed pull requests that the keeper's Gate passed, and the agent App cannot create a release tag.
@@ -55,10 +55,10 @@ export async function requireOnRules(project) {
   const checks = await requireMainRules(project);
   const covering = (await readTagRulesets(project)).filter(coversReleaseTags);
   const holding = (type) => covering.filter(({ rules }) => rules.some((rule) => rule.type === type));
-  const creating = holding('creation');
   // GitHub names the bypass of whoever asks, here the agent App, and only when one ruleset is read by its id.
-  const creation = creating.filter((ruleset) => ruleset.current_user_can_bypass === 'never');
-  const bypassed = creating.length > 0 ? `run this as the agent App, take it off the bypass list of ruleset ${creating.map(({ id }) => id).join(', ')}, or ` : '';
-  if (creation.length === 0) refuse(`no active ruleset keeps the agent App from creating ${RELEASE_TAGS[0]}`, `${bypassed}${IMPORT_FIRST}`);
+  const [creation, open] = [true, false].map((isBound) => holding('creation').filter((ruleset) => (ruleset.current_user_can_bypass === 'never') === isBound));
+  const isUnknown = open.some((ruleset) => !isOneOf('always', 'pull_requests_only', 'exempt')(ruleset.current_user_can_bypass));
+  const bypassed = open.length > 0 ? `run this as the agent App, take it off the bypass list of ruleset ${open.map(({ id }) => id).join(', ')}, or ` : '';
+  if (creation.length === 0 || isUnknown) refuse(`it is not proven that the agent App cannot create ${RELEASE_TAGS[0]}`, `${bypassed}${IMPORT_FIRST}`);
   return { checks, creation: creation.map(({ name }) => name), deletion: holding('deletion').map(({ name }) => name) };
 }

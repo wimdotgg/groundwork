@@ -300,15 +300,14 @@ function installRequest(argv) {
  * `tokenFor` names the repository whose own installation has to give the token; without it any token of the agent App will do.
  */
 async function runForTarget({ args, tokenFor, load, explain = () => '' }, context) {
-  const [command] = args;
   // The token goes wherever this variable points, in this run and in the wrapper's.
-  if (tokenFor && !GITHUB_API.test(context.env.GITHUB_API_URL ?? '')) return refuse(context, `${command} refused\nGITHUB_API_URL points elsewhere than GitHub; unset it, then rerun`);
+  if (tokenFor && !GITHUB_API.test(context.env.GITHUB_API_URL ?? '')) return refuse(context, `${args[0]} refused\nGITHUB_API_URL points elsewhere than GitHub; unset it, then rerun`);
   // The wrapper takes the repository from this variable.
   const hasToken = context.env.GH_TOKEN && (!tokenFor || context.env.GITHUB_REPOSITORY === tokenFor);
   if (!hasToken) {
     const result = await runWithToken(args, context, tokenFor ? { GITHUB_REPOSITORY: tokenFor } : {});
     context.writeOut(redact(result.stdout, context.env));
-    const failure = redact(result.stderr, context.env).trimEnd() || `${command} exited ${result.code} without a reason; run the same command again`;
+    const failure = redact(result.stderr, context.env).trimEnd() || `${args[0]} exited ${result.code} without a reason; run the same command again`;
     return result.code === 0 ? 0 : refuse(context, `${failure}${setupHint(failure)}${explain(failure)}`);
   }
   const { run, refusalText } = await load();
@@ -353,13 +352,12 @@ async function turnOn(argv, context) {
   if (!existsSync(module)) return refuse(context, 'on runs from a groundwork checkout, not from a project; run it there');
   const request = onRequest(argv);
   if (!request) return refuse(context, ON_USAGE);
-  const { target, names, createLabels } = request;
-  const args = ['on', target, ...names.map((name) => `--name=${name}`), ...(createLabels ? ['--create-labels'] : [])];
+  const args = ['on', request.target, ...request.names.map((name) => `--name=${name}`), ...(request.createLabels ? ['--create-labels'] : [])];
   const load = async () => {
     const { planOn, refusalText } = await import(pathToFileURL(module).href);
     return { run: (deps) => planOn(request, deps), refusalText };
   };
-  return runForTarget({ args, tokenFor: target, load, explain: (failure) => (NOT_INSTALLED.test(failure) ? PRIVATE_APPS : '') }, context);
+  return runForTarget({ args, tokenFor: request.target, load, explain: (failure) => (NOT_INSTALLED.test(failure) ? PRIVATE_APPS : '') }, context);
 }
 
 export async function main(options) {
