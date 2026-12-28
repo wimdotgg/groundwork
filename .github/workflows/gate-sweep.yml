@@ -138,7 +138,7 @@ jobs:
           private-key: ${{ secrets.KEEPER_APP_KEY }}
           permission-contents: write
           permission-pull-requests: write
-      - name: Merge and update
+      - name: Carry out the chosen steps
         env:
           GITHUB_TOKEN: ${{ github.token }}
           KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}
