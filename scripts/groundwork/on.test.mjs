@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { main } from '../gw.mjs';
 import { createClient } from '../lib/github.mjs';
 import { loadDesiredState } from '../lib/settings.mjs';
 import { planOn, refusalText } from './on.mjs';
@@ -13,6 +14,7 @@ const TEMP = mkdtempSync(path.join(os.tmpdir(), 'gw-on-'));
 after(() => rmSync(TEMP, { recursive: true, force: true }));
 const { rulesets: KIT_RULESETS, settings, labels: KIT_LABELS } = await loadDesiredState({ root: ROOT });
 const KITS = KIT_RULESETS.map(({ name }) => name);
+const AGENT = 'wimdotgg-agent[bot]';
 const KEEPER_ID = 5796650;
 const [ADOPTION, CONFIG] = ['adoption', 'config'].map((name) => `/contents/.github/groundwork/${name}.json`);
 const IDENTITY = { apps: { agent: 'wimdotgg-agent', release: 'wimdotgg-release' }, accounts: { owner: 'wianvdm' } };
@@ -22,6 +24,8 @@ let sequence = 0;
 function checkout(edit = () => {}) {
   const root = path.join(TEMP, `kit${sequence += 1}`);
   cpSync(path.join(ROOT, '.github/groundwork'), path.join(root, '.github/groundwork'), { recursive: true });
+  mkdirSync(path.join(root, 'scripts/groundwork'), { recursive: true });
+  writeFileSync(path.join(root, 'scripts/groundwork/on.mjs'), `export * from ${JSON.stringify(new URL('on.mjs', import.meta.url).href)};\n`);
   const file = path.join(root, '.github/groundwork/rulesets/main.json');
   const ruleset = JSON.parse(readFileSync(file, 'utf8'));
   edit(ruleset.rules);
@@ -42,19 +46,20 @@ function shopWith(routes = {}, { repo, root = KIT } = {}) {
     '/issues': [], '/pulls': [{ number: 1, head: { sha: 'b1' }, base: { ref: 'main' } }], '/commits/b1/check-runs': gate('passed'),
     '/rulesets': [], '/labels': KIT_LABELS,
     [ADOPTION]: contents({ schemaVersion: 1, adoptedAt: '2026-02-01T00:00:00Z', issues: [] }), ...configOf(),
-    '/apps/wimdotgg-release': { id: KEEPER_ID }, ...routes };
+    '/installation/repositories': { total_count: 1, repositories: [{ full_name: target }] },
+    '/apps/wimdotgg-release': { id: KEEPER_ID }, [`/users/${AGENT}`]: { id: 1 }, '/graphql': { data: { viewer: { login: AGENT } } }, ...routes };
   const shop = { target, root, calls: [], posts: [], folder: path.join(root, '.artifacts/on', target) };
-  const fetchImpl = async (url, { method }) => {
+  const fetchImpl = async (url, { method, body }) => {
     const route = decodeURIComponent(new URL(url).pathname).replace(`/repos/${target}`, '');
     shop.calls.push(url);
-    if (method !== 'GET') shop.posts.push([method, route]);
-    if (table[route]) return Response.json(table[route]);
+    if (method !== 'GET' && route !== '/graphql') shop.posts.push([method, route, JSON.parse(body)]);
+    if (table[route] || method !== 'GET') return Response.json(table[route] ?? {});
     return Response.json({ message: 'hidden' }, { status: route === ADOPTION ? 404 : 403 });
   };
   return Object.assign(shop, { client: createClient({ env: {}, token: 'unused', fetchImpl }) });
 }
 
-const run = async (shop, request) => (await planOn({ target: shop.target, names: [], ...request }, shop)).text;
+const run = async (shop, request) => (await planOn({ target: shop.target, names: [], createLabels: false, ...request }, shop)).text;
 const refuses = (promise, pattern) => assert.rejects(promise, (error) => {
   assert.match(refusalText(error), pattern);
   return true;
@@ -106,12 +111,12 @@ test('#416 AC1 a checkout with a merge queue, another keeper or a main that does
   ];
   for (const [pattern, edit] of cases) {
     const shop = shopWith({}, { root: checkout(edit), repo: { owner: { type: 'Organization' } } });
-    await refuses(run(shop), pattern);
+    await refuses(run(shop, { createLabels: true }), pattern);
     assert.deepEqual([existsSync(shop.folder), shop.posts], [false, []]);
   }
 });
 
-test('#416 AC3 every missing condition refuses before a file is written', async () => {
+test('#416 AC3 every missing condition refuses before a file is written or a label is created', async () => {
   const cases = [
     [/is now "Acme\/new"; rerun with that name/, {}, { full_name: 'Acme/new' }],
     [/not installed on the default branch/, { [ADOPTION]: undefined }],
@@ -123,12 +128,14 @@ test('#416 AC3 every missing condition refuses before a file is written', async 
     [/apps\.release of the project is "x"/, configOf({ apps: { ...IDENTITY.apps, release: 'x' } })],
     [/accounts\.owner of the project is "x"/, configOf({ accounts: { owner: 'x' } })],
     [/Gate has passed none .*\(1 read\).*the environment .*GATE_MODE active, one pull request .* the import/, { '/commits/b1/check-runs': gate('refused') }],
+    [/agent App installation WHY cannot tell[^]*unset GH_TOKEN/, { '/installation/repositories': { total_count: 1, repositories: [{ full_name: 'Other/a' }] } }],
+    [/agent App installation WHY 403 hidden/, { '/installation/repositories': undefined }],
     [/could not read the rulesets/, { '/rulesets': undefined }],
     [/could not read the labels/, { '/labels': undefined }],
   ];
   for (const [pattern, routes, repo] of cases) {
     const shop = shopWith(routes, { repo });
-    await refuses(run(shop), pattern);
+    for (const createLabels of [false, true]) await refuses(run(shop, { createLabels }), pattern);
     assert.deepEqual([existsSync(shop.folder), shop.posts], [false, []], String(pattern));
   }
 });
@@ -186,7 +193,7 @@ test('#416 AC2 the way back holds only the names of this run with the prefix, an
     assert.equal(wayBack(text), `names:\n${others}left out of the names, because these are the project's own and stay on: "release-tag-creation"`);
   }
   const shop = shopWith({ '/labels': [] });
-  await refuses(run(shop, options), /no live ruleset has the name "release-tag-creation", and a new one needs a name that begins with groundwork-/);
+  await refuses(run(shop, { ...options, createLabels: true }), /no live ruleset has the name "release-tag-creation", and a new one needs a name that begins with groundwork-/);
   await refuses(run(shop, options), /; pass a name with the prefix, for example --name release-tag-creation=groundwork-release-tag-creation-2$/);
   assert.deepEqual([existsSync(shop.folder), shop.posts], [false, []]);
   for (const names of [[], ['main=groundwork-main-2']]) {
@@ -200,9 +207,67 @@ test('#416 AC2 the way back holds only the names of this run with the prefix, an
   }
 });
 
-test('#416 AC2 the labels that the project lacks are listed without regard to case, and none is created', async () => {
+test('#604 AC5 with nothing left to import the run says whether the live rules hold, and a reason why not does not make it fail', async () => {
+  const live = KIT_RULESETS.map((ruleset, index) => ({ ...ruleset, id: index + 1, name: `groundwork-${ruleset.name}` }));
+  const details = Object.fromEntries(live.map((ruleset) => [`/rulesets/${ruleset.id}`, ruleset]));
+  const cases = [
+    [/\n {2}they hold for the agent App\n/, MAIN.rules], [/\n {2}not proven: "main does not require Gate .*"\n/, []],
+    [/\n {2}not proven: "GET .*\/rules\/branches\/main.*: 403 hidden"\n/, undefined],
+  ];
+  for (const [pattern, rules] of cases) {
+    const text = await run(shopWith({ '/rulesets': live, ...details, '/rules/branches/main': rules }));
+    assert.match(text, pattern);
+    assert.match(text, /\nnothing to import; next is the drill/);
+    assert.equal(text.match(/live, not compared/g).length, KITS.length);
+  }
+  assert.doesNotMatch(await run(shopWith()), /live rules of main/);
+});
+
+test('#604 --create-labels creates only the labels that are missing without regard to case', async () => {
   const [first, second, ...rest] = KIT_LABELS;
-  const shop = shopWith({ '/labels': [...rest, { name: first.name.toUpperCase() }, { name: 'own' }] });
-  assert.match(await run(shop), new RegExp(`labels the project lacks:\\n {2}"${second.name}"\\n\\S`));
-  assert.deepEqual(shop.posts, []);
+  const routes = { '/labels': [...rest, { name: first.name.toUpperCase() }, { name: 'own' }] };
+  const [listed, created] = [shopWith(routes), shopWith(routes)];
+  const untouched = await run(listed);
+  assert.match(untouched, new RegExp(`--create-labels creates them:\\n {2}"${second.name}"\\n\\S`));
+  assert.match(untouched, /\nthe rulesets, workflows, labels, environments and deploys of the project stay as they are\n$/);
+  const text = await run(created, { createLabels: true });
+  assert.match(text, new RegExp(`labels created:\\n {2}"${second.name}"\\n\\S`));
+  assert.match(text, /\nthe rulesets, workflows, environments and deploys of the project stay as they are, and its existing labels are unchanged\n$/);
+  assert.deepEqual([listed.posts, created.posts], [[], [['POST', '/labels', second]]]);
+});
+
+test('#604 a token that is not the agent App refuses before anything of the project is read, also when no label is to be created', async () => {
+  for (const createLabels of [false, true]) {
+    const shop = shopWith({ '/graphql': { data: { viewer: { login: 'wianvdm' } } } });
+    await refuses(run(shop, { createLabels }), /GH_TOKEN belongs to wianvdm, not to wimdotgg-agent\[bot\]/);
+    assert.deepEqual(shop.calls.filter((url) => url.includes(shop.target)), []);
+  }
+});
+
+test('#604 the command runs with a token for the target only, through the wrapper otherwise, and sends it to GitHub only', async () => {
+  const shop = shopWith();
+  const invoke = async (argv, env, stderr = '') => {
+    const [wrapped, out] = [[], []];
+    const runWrapped = async (args, extraEnv) => wrapped.push([args.slice(5), extraEnv]) && { code: stderr ? 1 : 0, stdout: 'done\n', stderr };
+    const code = await main({ argv, env, root: KIT, client: shop.client, runWrapped, stdout: (text) => out.push(text), stderr: (text) => out.push(text) });
+    return { code, wrapped, text: out.join('') };
+  };
+  const argv = ['on', shop.target, '--name', 'main=groundwork-Our main', '--create-labels'];
+  const own = { GH_TOKEN: 'secret-value', GITHUB_REPOSITORY: shop.target };
+  for (const wrong of [['on'], ['on', 'a/b', 'c/d'], ['on', 'a/b', '--force']]) assert.match((await invoke(wrong, own)).text, /^usage: gw\.mjs on OWNER\/REPO/);
+  for (const env of [{}, { GH_TOKEN: 'secret-value' }, { ...own, GITHUB_REPOSITORY: 'o/r' }]) {
+    const { code, wrapped } = await invoke(argv, env);
+    assert.deepEqual([code, wrapped], [0, [[['on', shop.target, '--name=main=groundwork-Our main', '--create-labels'], { GITHUB_REPOSITORY: shop.target }]]]);
+  }
+  for (const env of [{}, own]) {
+    const { code, wrapped, text } = await invoke(argv, { ...env, GITHUB_API_URL: 'https://api.github.com.evil.example' });
+    assert.deepEqual([code, wrapped, text], [1, [], 'on refused\nGITHUB_API_URL points elsewhere than GitHub; unset it, then rerun\n']);
+  }
+  assert.equal(existsSync(shop.folder), false);
+  const direct = await invoke(argv, own);
+  assert.deepEqual([direct.code, direct.wrapped, readRuleset(shop, 'main').name], [0, [], 'groundwork-Our main'], direct.text);
+  assert.match((await invoke(['on', 'nobody'], { GH_TOKEN: 'secret-value', GITHUB_REPOSITORY: 'nobody' })).text, /^on refused\nthe target is not OWNER\/REPO/);
+  const absent = await invoke(argv, {}, 'token: a/b: no installation of this App (HTTP 404 Not Found); install it');
+  assert.match(absent.text, /Apps are private to the organization .*#419/);
+  assert.doesNotMatch((await invoke(argv, {}, 'token: a/b: no installation token (HTTP 403)')).text, /private/);
 });
