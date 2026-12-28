@@ -111,7 +111,7 @@ test('a PR that a lane may not take is never chosen and gets its reason', async 
     [{ gate: null }, /`Gate` is missing/], [{ gate: 'refused' }, /`Gate` is `refused`/], [{ gate: 'waiting for project checks' }, /waiting/],
     [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'has_hooks' }, /`has_hooks`/],
     [{ mergeable: null, mergeable_state: 'unknown' }, /`unknown`/], [{ mergeable: false, mergeable_state: 'dirty' }, /`dirty`/],
-    [{ ...BEHIND, mergeable: null }, /not computed/], [{ ...BEHIND, ref: 'epic/9' }, /landing, and `sync\/9`/],
+    [{ ...BEHIND, mergeable: null }, /not computed/], [{ ...BEHIND, ref: 'epic/9' }, /lane `sync` is off/],
     [{ ref: 'epic/9' }, /it is a landing.* \(#590\)\. With the approval of the owner a session runs `node \S+ exec -- gh pr merge 3 --auto --squash --subject /],
   ];
   for (const [change, reason] of rows) {
@@ -134,7 +134,7 @@ const UNFIT = [
   [[rule({}, [{ context: 'Gate', integration_id: 1 }])], /another App/],
 ];
 test('a lane that is not named, an unset mode and rules that do not fit choose no PR', async () => {
-  for (const [extra, isOn] of [[{ GATE_SWEEP_LANES: undefined }, false], [{ GATE_SWEEP_LANES: '' }, false], [{ GATE_SWEEP_LANES: 'Merge,sync, dependency' }, false],
+  for (const [extra, isOn] of [[{ GATE_SWEEP_LANES: undefined }, false], [{ GATE_SWEEP_LANES: '' }, false], [{ GATE_SWEEP_LANES: 'Merge,synch, dependency' }, false],
     [{ GATE_SWEEP_LANES: 'update, merge' }, true], [{ GATE_MODE: undefined }, false], [{ GATE_MODE: '' }, false]]) {
     const world = gitHub([pull(3)]);
     const { code, log } = await start('choose', world, extra);
@@ -247,6 +247,14 @@ test('AC1, AC5: a write that is refused, lost or read back wrong ends red with o
   }
   const silent = gitHub([pull(3)], { routes: { [merge]: lost, 'POST issues/3/comments': status(403) } });
   assert.deepEqual([(await sweep(silent)).code, written(silent)], [1, [merge, 'POST issues/3/comments']]);
+});
+
+test('a PR that GitHub merged into another base is named with both bases, and nothing else is written', async () => {
+  // As if the base had changed between the last read of act and the merge, which the request cannot prevent.
+  const world = gitHub([pull(3), pull(4, BEHIND)], { after: ({ pull: first }) => Object.assign(first, { base: { ref: 'epic/9' } }) });
+  const { code, log } = await sweep(world);
+  assert.deepEqual([code, written(world), lineOf(log, 3).at(-1)], [1, ['PUT pulls/3/merge', 'POST issues/3/comments'], '#3: stopped, the PR was merged into `epic/9`, not into `main`']);
+  assert.ok(world.comments[0].body.startsWith(`WHAT: The sweep stopped at commit ${sha(3)}: the PR was merged into \`epic/9\`, not into \`main\`.\n`), world.comments[0].body);
 });
 
 test('a refused write is a skip when its PR has moved on, and a stop when it has not or cannot be read', async () => {

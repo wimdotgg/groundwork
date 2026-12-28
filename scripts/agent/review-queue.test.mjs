@@ -33,7 +33,7 @@ const reviewsRoute = (number, reviews, { timeline = [], events = [] } = {}) => (
 });
 const countedRoute = (number) => reviewsRoute(number, [review(COUNTED, { commit_id: shaOf(number) })]);
 const filesRoute = (number, files = [{ filename: 'package.json' }]) => ({ [`GET ${REPO}/pulls/${number}/files?per_page=100`]: found(files) });
-const checksRoute = (number, runs) => ({ [`GET ${REPO}/commits/${shaOf(number)}/check-runs?per_page=100`]: found({ check_runs: runs }) });
+const checksRoute = (number, runs) => ({ [`GET ${REPO}/commits/${shaOf(number)}/check-runs?filter=all&per_page=100`]: found({ check_runs: runs }) });
 const passing = { id: 1, name: 'Check', status: 'completed', conclusion: 'success' };
 const commitMessage = (type = 'patch') => ['---', 'updated-dependencies:', '- dependency-name: x', `  update-type: version-update:semver-${type}`, '...'].join('\n');
 const commitsRoute = (number, messages = [commitMessage()], login = 'dependabot[bot]', { verified = true, pusher = login } = {}) => ({
@@ -192,7 +192,7 @@ test('AC4: shared trailer evidence controls the queue and armed PRs cause no com
   const judged = (number) => [`${REPO}/pulls/${number}/reviews?per_page=100`, `${REPO}/issues/${number}/timeline?per_page=100`, `${REPO}/issues/${number}/events?per_page=100`];
   const commits = (number) => `${REPO}/pulls/${number}/commits?per_page=100`;
   const activity = (number) => `${REPO}/activity?per_page=100&ref=refs%2Fheads%2Fdependabot%2F${number}`;
-  assert.deepEqual(calls.slice(1), [...judged(1), commits(1), activity(1), `${REPO}/commits/${shaOf(1)}/check-runs?per_page=100`, `${REPO}/pulls/1/files?per_page=100`,
+  assert.deepEqual(calls.slice(1), [...judged(1), commits(1), activity(1), `${REPO}/commits/${shaOf(1)}/check-runs?filter=all&per_page=100`, `${REPO}/pulls/1/files?per_page=100`,
     ...judged(2), commits(2), activity(2), ...judged(3), commits(3), activity(3), ...judged(4), commits(4), ...judged(5)]);
 });
 
@@ -322,6 +322,7 @@ test('AC3: a Dependabot PR is listed for review with its head and checks until a
   const cases = [
     ['minor', {}, [], [passing], 'green'],
     ['major', {}, [], [{ ...passing, conclusion: 'failure' }], 'not green'],
+    ['minor', {}, [], [{ ...passing, status: 'queued', conclusion: null }, { ...passing, id: 2 }], 'not green'],
     ['patch', { auto_merge: { merge_method: 'squash' } }, [], [passing], 'green'],
     ['patch', {}, [review(COUNTED, { commit_id: OLD_HEAD })], [passing], 'green'],
   ];
