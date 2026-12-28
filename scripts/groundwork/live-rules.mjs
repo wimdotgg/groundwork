@@ -10,6 +10,9 @@ const IMPORT_FIRST = 'import the rulesets of `gw on` first, then rerun';
 
 const listOf = (value) => (Array.isArray(value) ? value : []);
 const isRuleset = (item) => Number.isSafeInteger(item?.id) && isText(item.name);
+const isRule = (item) => isText(item?.type);
+const isTagRuleset = (item) => isRuleset(item) && item.target === 'tag' && isText(item.enforcement) && isList(item.rules, isRule)
+  && (item.conditions === undefined || ['include', 'exclude'].every((key) => isList(item.conditions?.ref_name?.[key], isText)));
 const isCheck = (item) => isText(item?.context) && (item.integration_id === undefined || Number.isSafeInteger(item.integration_id));
 
 export function requireItems(items, isItem, what) {
@@ -18,7 +21,7 @@ export function requireItems(items, isItem, what) {
 }
 
 async function requireMainRules({ client, base, keeperId }) {
-  const rules = requireItems(await client.paginate(`${base}/rules/branches/main`), (rule) => isText(rule?.type), 'rules of main');
+  const rules = requireItems(await client.paginate(`${base}/rules/branches/main`), isRule, 'rules of main');
   const isKeepers = (check) => check?.context === GATE && check.integration_id === keeperId;
   const hasGate = rules.some((rule) => rule.type === 'required_status_checks' && rule.parameters?.strict_required_status_checks_policy === true
     && listOf(rule.parameters.required_status_checks).some(isKeepers));
@@ -33,18 +36,15 @@ async function requireMainRules({ client, base, keeperId }) {
 /** The tag rulesets with their rules, which the list leaves out. */
 async function readTagRulesets({ client, base }) {
   const all = requireItems(await client.paginate(`${base}/rulesets`, { query: { includes_parents: true } }), isRuleset, 'rulesets');
-  const details = [];
-  for (const { id } of all.filter(({ target }) => target === 'tag')) {
+  return Promise.all(all.filter(({ target }) => target === 'tag').map(async ({ id }) => {
     const { data } = await client.request('GET', `${base}/rulesets/${id}`);
-    details.push(...requireItems([data], (item) => isRuleset(item) && item.id === id && item.target === 'tag', 'ruleset details'));
-  }
-  return details;
+    return requireItems([data], (item) => isTagRuleset(item) && item.id === id, 'ruleset details')[0];
+  }));
 }
 
 function coversReleaseTags({ enforcement, conditions }) {
-  const { include, exclude } = conditions?.ref_name ?? {};
-  const isIncluded = listOf(include).some((pattern) => RELEASE_TAGS.includes(pattern));
-  return enforcement === 'active' && isIncluded && Array.isArray(exclude) && exclude.length === 0;
+  const { include = [], exclude = [] } = conditions?.ref_name ?? {};
+  return enforcement === 'active' && exclude.length === 0 && include.some((pattern) => RELEASE_TAGS.includes(pattern));
 }
 
 /**
@@ -55,7 +55,7 @@ function coversReleaseTags({ enforcement, conditions }) {
 export async function requireOnRules(project) {
   const checks = await requireMainRules(project);
   const covering = (await readTagRulesets(project)).filter(coversReleaseTags);
-  const holding = (type) => covering.filter(({ rules }) => listOf(rules).some((rule) => rule?.type === type));
+  const holding = (type) => covering.filter(({ rules }) => rules.some((rule) => rule.type === type));
   const creating = holding('creation');
   // GitHub names the bypass of whoever asks, here the agent App, and only when one ruleset is read by its id.
   const creation = creating.filter((ruleset) => ruleset.current_user_can_bypass === 'never');
