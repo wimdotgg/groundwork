@@ -1,9 +1,11 @@
+> **#609 merged as 81061693 (PR #633) and #615 as 0eb997bf (PR #635) on 2026-12-28, history.** Do not apply the patches here. For the live runs: `after-merge.md`, `drill-outputs.md`, `on-outputs.md`.
+
 # Notes for the claim of #609 (part A) and of its second half (part B)
 
 ## Carried over on 2026-12-28 to the merged #604, #605, #409 and #620: read this first
-- **#609 is claimed** by `p416-1`, PR #633; its branch wins. #615 follows it.
+- Both have merged; the notes below are from before.
 - **The four patches in `drafts/` are the ports.** They replace the older ones; 3 and 4 were called `3-new-tests.diff` and `4-new-change.diff`. The conflicts with #604 and #409 and the test data that #604 refuses are solved in them. They have the same hardening as #605: a malformed answer of GitHub is an error, with one table test per part. 400 lines in 6 files and 398 in 3.
-- **Trees on 0ee94c7a:** `../trees.md`. All four apply without `-3`.
+- **Trees on 0ee94c7a:** in `base.md`. All four applied without `-3`.
 - **Reviewed and tested:** Kimi, pass in round 1, no findings; full suite 3,390 of 3,390 on dbcf0546 with the drafts of #409 and #620. On 0ee94c7a only the tests of their files and neighbours ran, 83 of 83.
 - **After that review** two old lines in `4-615-change.diff` changed, both in `docs/adopt.md`: the merged #409 names only #609 and #615 as the missing drill, no longer #605. No added line changed.
 - **After #615** `docs/adopt.md` says that the drill has not passed on a live project yet; #419 corrects that.

@@ -1,3 +1,5 @@
+> **#609 merged as 81061693 (PR #633) and #615 as 0eb997bf (PR #635) on 2026-12-28, history.** Do not apply the patches here. For the live runs: `after-merge.md`, `drill-outputs.md`, `on-outputs.md`.
+
 > 2026-12-28, 16:32Z: #609 is claimed, PR #633. The patches are the ports to the merged #604, #605, #409 and #620; `claim-notes.md`, first section, wins over this text.
 > 2026-12-28, later: repaired once more for D-170 (step 4 with a forged commit status); `refused-merges.md` has the reasons.
 > 2026-12-28: repaired for D-160 and D-165; `claim-notes.md` says what changed, `../trees.md` has the trees.

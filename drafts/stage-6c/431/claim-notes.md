@@ -1,3 +1,5 @@
+> 2026-12-28: `gw on` and `gw drill` are merged (#615 as 0eb997bf). What they print, their commands with both `--name`, and what only a live run can show: `../../issue-609/after-merge.md`, `drill-outputs.md` and `on-outputs.md` beside it. The `gw on` texts are copied from the source, not from a run.
+
 # Claim notes for #431 (S6C-4: On, drill, first issue, closing record)
 
 **Before the claim:** #430 closed, `GATE_MODE` active, `GATE_SWEEP_LANES` unset.

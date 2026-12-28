@@ -1,6 +1,8 @@
+> **#609 merged as 81061693 (PR #633) and #615 as 0eb997bf (PR #635) on 2026-12-28, history.** Do not apply the patches here. For the live runs: `after-merge.md`, `drill-outputs.md`, `on-outputs.md`.
+
 # The base of #609 and #615
 
-State 2026-12-28T16:33Z. Order, patches and trees are in `../trees.md`: #609 is row 1 there, #615 row 2. `patches/` is history as a whole.
+Last trees before the merges, on 0ee94c7a: after #609 `5b9617cf01dd`, after #615 `88ab51cc7106`; both merged with exactly these.
 
 - #609: 400 lines in 6 files, none is free. #615: 398 lines in 3 files, 2 are free.
 

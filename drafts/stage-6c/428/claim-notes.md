@@ -1,3 +1,5 @@
+> 2026-12-28: `gw on` and `gw drill` are merged (#615 as 0eb997bf). What they print, their commands with both `--name`, and what only a live run can show: `../../issue-609/after-merge.md`, `drill-outputs.md` and `on-outputs.md` beside it. The `gw on` texts are copied from the source, not from a run.
+
 # Claim notes for #428 (S6C-1: rehearsal)
 
 **Before the claim:** `wianvdm/winzelle-projects#129` closed (open on 2026-12-27, 21 of 21 sub-issues open). #427, #397 (D-171) and #615 closed; #344 closed as completed. F2 repaired in #615, seen to work in a project with checks of its own. Decisions recorded, at least provisionally.

@@ -25,7 +25,7 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 | `scripts/owner/steps.test.mjs` takes 7 to 8 minutes and sets the length of every full suite | none |
 | (Old; see `HANDOFF.md`, section 6.) Gate judged Dependabot's PR 1 in the practice repository rightly: that repository lacks the label `dependencies`, which an agent creates at the reseed (D-121) | #396 |
 | Until #426 the repository check compares files with `main`, but rulesets and labels with its own checkout | #415 pins one version for both |
-| `readGateResult` in `scripts/gate/gate-result.mjs` checks the title and summary of a check run, but not whether its `status` and `conclusion` are well-formed, and it skips an empty list that stands in place of a check run. The drill of On (#605, #609, #615) refuses such answers in its own reads | whoever next changes the sweep or the inbox |
+| `readGateResult` in `scripts/gate/gate-result.mjs` checks the title and summary of a check run, but not whether its `status` and `conclusion` are well-formed, and it skips an empty list that stands in place of a check run. The drill of On (#605, #609, #615, all merged) refuses such answers in its own reads | whoever next changes the sweep or the inbox |
 
 ## Texts and steps that are still owed
 
