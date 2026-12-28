@@ -199,8 +199,7 @@ test('#425 AC1: the drift job mints a keeper token that only reads, and only its
   const drift = readFileSync(path.join(REAL_ROOT, '.github', 'workflows', 'gate-sweep.yml'), 'utf8').replaceAll('\r\n', '\n').split('\n  drift:\n')[1].split(/\n {2}(?=\S)/)[0];
   assert.match(drift, /\n {4}if: needs\.plan\.outputs\.mode != '' && github\.event_name != 'workflow_run'\n[^]*\n {4}environment: main\n {4}permissions:\n {6}contents: read\n {6}issues: write\n {4}\w/);
   assert.match(drift, /GITHUB_TOKEN: \$\{\{ github\.token \}\}\n +KEEPER_TOKEN: \$\{\{ steps\.keeper\.outputs\.token \}\}\n.*\n +run: node scripts\/gate\/sweep\.mjs drift\n/);
-  assert.deepEqual([drift.match(/persist-credentials: false/g).length, drift.match(/uses: (?!\S+@[0-9a-f]{40} # v)/), ...drift.match(/(?:ref|permission-\w+): .*/g)],
-    [1, null, 'ref: ${{ github.event.repository.default_branch }}', 'permission-actions: read', 'permission-contents: read', 'permission-issues: read']);
+  assert.deepEqual([drift.match(/persist-credentials: false/g).length, drift.match(/uses: (?!\S+@[0-9a-f]{40} # v)/), ...drift.match(/(?:ref|permission-\w+): .*/g)], [1, null, 'ref: ${{ github.event.repository.default_branch }}', 'permission-actions: read', 'permission-contents: read', 'permission-issues: read']);
 });
 
 function yamlBlock(text, name) {

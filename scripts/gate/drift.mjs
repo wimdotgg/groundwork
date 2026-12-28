@@ -11,23 +11,27 @@ import { inert } from './post.mjs';
 
 const [MARKER, TITLE, BOT_LOGIN, REPO_PATH, REST] = ['settings-drift', 'Settings drift', 'github-actions[bot]', '/repos/{owner}/{repo}', '(anything not declared)'];
 const MAX_OTHER_ROWS = 200; // Only foreign names are unbounded, and GitHub takes 65536 characters.
-const [DENIED, DRIFT, LEAF_SECTIONS] = [[403, 404], ['differ', 'missing', 'extra'], ['repository', 'security', 'actions']];
+const [DENIED, DRIFT, LEAF_SECTIONS, CODE_SCANNING] = [[403, 404], ['differ', 'missing', 'extra'], ['repository', 'security', 'actions'], { __proto__: null, configured: true, 'not-configured': false }];
 const isFlag = (value) => typeof value === 'boolean';
+const hasRules = ({ rules }) => Array.isArray(rules) && rules.every(({ type }) => typeof type === 'string');
 // Requests that hide only these fields when they are denied. vulnerability-alerts answers 404 for "off" and for "not allowed".
 const FIELD_REQUESTS = [
   [/\/(vulnerability-alerts|private-vulnerability-reporting|automated-security-fixes|code-scanning\/default-setup)$/, 'security', ([, name]) => name.replace(/[-/]/g, '_')],
-  [/\/environments\/([^/]+)\/(secrets|variables)$/, 'environments', ([, name, list]) => `${decodeURIComponent(name)}.${list}`],
-  [/\/actions\/workflows$/, 'workflows', () => REST],
+  [/\/environments\/([^/]+)\/(secrets|variables)$/, 'environments', ([, name, list]) => `${decodeURIComponent(name)}.${list}`], [/\/actions\/workflows$/, 'workflows', () => REST],
 ];
-// What an answer must hold, because the settings library reads a part that is not there as "off", "none" or "not yet".
-const COMPLETE = { private_vulnerability_reporting: (data) => isFlag(data?.enabled), automated_security_fixes: (data) => isFlag(data?.enabled) && isFlag(data.paused),
-  code_scanning_default_setup: (data) => ['configured', 'not-configured'].includes(data?.state) };
-const PAGES = {
-  repository: ['Settings → General', 'settings'], 'repository.security_and_analysis': ['Settings → Advanced Security', 'settings/security_analysis'],
+// What an answer must hold, because the settings library reads a part that is not there as "off", "none" or "not yet". ENTRY_GAPS names the fields that an entry of a list, or a policy, leaves out.
+const COMPLETE = { vulnerability_alerts: ({ status }) => status === 204, private_vulnerability_reporting: ({ data }) => isFlag(data?.enabled),
+  automated_security_fixes: ({ data }) => isFlag(data?.enabled) && isFlag(data.paused), code_scanning_default_setup: ({ data }) => data?.state in CODE_SCANNING };
+const ENTRY_GAPS = [
+  [/\/environments$/, 'environments', environmentGaps],
+  [/\/labels$/, 'labels', ({ name, description }) => (description === undefined ? [name] : [])], [/\/actions\/variables$/, 'variables', ({ name, value }) => (typeof value === 'string' ? [] : [name])],
+  [/\/actions\/policies$/, 'actions', ({ name }) => (typeof name === 'string' ? [] : ['eventPolicies'])],
+  [/\/actions\/policies\/[^/]+$/, 'actions', (policy) => (['name', 'enforcement', 'conditions', 'rules', 'source_type'].every((field) => policy[field]) ? [] : ['eventPolicies'])],
+];
+const PAGES = { repository: ['Settings → General', 'settings'], 'repository.security_and_analysis': ['Settings → Advanced Security', 'settings/security_analysis'],
   security: ['Settings → Advanced Security', 'settings/security_analysis'], teamAccess: ['Settings → Collaborators and teams', 'settings/access'], actions: ['Settings → Actions → General', 'settings/actions'],
   'actions.eventPolicies': ['Settings → Actions → Policies', 'settings/actions'], variables: ['Settings → Secrets and variables → Actions', 'settings/variables/actions'], environments: ['Settings → Environments', 'settings/environments'],
-  labels: ['Issues → Labels', 'labels'], rulesets: ['Settings → Rules → Rulesets', 'settings/rules'], workflows: ['Actions', 'actions'],
-};
+  labels: ['Issues → Labels', 'labels'], rulesets: ['Settings → Rules → Rulesets', 'settings/rules'], workflows: ['Actions', 'actions'] };
 // GitHub refuses to import a ruleset whose name exists (#396), so the live one gives up its name first and stays active.
 const IMPORT_STEPS = [
   '1. A file that requires `Gate` or `Gate (epic)`: import it only when a PR in this repository already shows the check `Gate` as passed. Before that nothing could merge, so leave that ruleset as it is.',
@@ -42,8 +46,7 @@ const blankRow = (section, key, result) => ({ section, key, desired: null, live:
 const cell = (text) => quote(text).replaceAll('|', '¦');
 function environmentGaps({ name, protection_rules: rules, deployment_branch_policy: policy }) {
   const isKnown = ({ type, reviewers, prevent_self_review: flag }) => typeof type === 'string' && (type !== 'required_reviewers' || (Array.isArray(reviewers) && isFlag(flag)));
-  const gaps = [...(Array.isArray(rules) && rules.every(isKnown) ? [] : ['reviewers', 'prevent_self_review']), ...(policy === null || isFlag(policy?.custom_branch_policies) ? [] : ['deployment_refs'])];
-  return gaps.map((gap) => ({ section: 'environments', key: `${name}.${gap}`, onlyDeclared: true }));
+  return [...(Array.isArray(rules) && rules.every(isKnown) ? [] : ['reviewers', 'prevent_self_review']), ...(policy === null || isFlag(policy?.custom_branch_policies) ? [] : ['deployment_refs'])].map((gap) => `${name}.${gap}`);
 }
 
 /** A client that only reads. A field whose request is denied or answered in part goes to `hidden`; a denied one answers empty. */
@@ -52,13 +55,13 @@ export function fieldReader(client, hidden) {
     const [pattern, section, keyOf] = FIELD_REQUESTS.find(([candidate]) => candidate.test(path)) ?? [];
     const answer = await send().catch((error) => {
       // A plain error, because the settings library takes any GitHubError on the way to an App ID for "cannot be resolved".
-      if (!DENIED.includes(error.status)) throw new Error(error.message);
-      if (!section) throw error;
-      return empty;
+      if (section && DENIED.includes(error.status)) return empty;
+      throw DENIED.includes(error.status) ? error : new Error(error.message);
     });
     const key = section && keyOf(pattern.exec(path));
-    if (section && (answer === empty || DENIED.includes(answer.status) || COMPLETE[key]?.(answer.data) === false)) hidden.push({ section, key });
-    if (path.endsWith('/environments')) hidden.push(...answer.flatMap(environmentGaps));
+    if (section && (answer === empty || DENIED.includes(answer.status) || COMPLETE[key]?.(answer) === false)) hidden.push({ section, key });
+    const [, listed, gapsOf] = ENTRY_GAPS.find(([candidate]) => candidate.test(path)) ?? [];
+    if (gapsOf) hidden.push(...(Array.isArray(answer) ? answer : [answer.data]).flatMap(gapsOf).map((gap) => ({ section: listed, key: gap, onlyDeclared: true })));
     return answer;
   };
   return { paginate: (path, options) => read(path, () => client.paginate(path, options), []), request: async (method, path, options) => {
@@ -71,30 +74,28 @@ function markUnreadable(rows, hidden, live) {
   const isBelow = (row, field) => row.section === field.section && `${row.key}.`.startsWith(`${field.key}.`);
   // GitHub leaves a field out when the token may not see it, so a declared one without a live value was never read either.
   const isLeftOut = ({ section, key, live: value, result }) => (value ?? null) === null && (result === 'differ' || (LEAF_SECTIONS.includes(section) && !key.startsWith('eventPolicies.')));
-  const isHidden = (row) => hidden.some((field) => isBelow(row, field)) || isLeftOut(row);
   const unlisted = Object.keys(live).filter((name) => !live[name].readable && (!LEAF_SECTIONS.includes(name) || !rows.some(({ section }) => section === name)));
   const added = [...hidden.filter((field) => !field.onlyDeclared && !rows.some((row) => isBelow(row, field))), ...unlisted.map((section) => ({ section, key: REST }))];
-  return [...rows.map((row) => (isHidden(row) ? { ...row, live: null, result: 'unreadable' } : row)), ...added.map(({ section, key }) => blankRow(section, key, 'unreadable'))];
+  return [...rows.map((row) => (isLeftOut(row) || hidden.some((field) => isBelow(row, field)) ? { ...row, live: null, result: 'unreadable' } : row)), ...added.map(({ section, key }) => blankRow(section, key, 'unreadable'))];
 }
 
 async function readState({ client, repo, root }) {
   const [config, desired, hidden] = [await loadConfig({ root }), await loadDesiredState({ root }), []];
   const [kind, reader] = [repoKind(repo.repo, config), fieldReader(client, hidden)];
   const keepUnresolved = (ruleset) => hidden.push({ section: 'rulesets', key: `${ruleset.name}.bypass_actors` }) && ruleset;
-  const rulesets = await Promise.all(desired.rulesets.map((ruleset) => resolvePlaceholders(ruleset, { client: reader, config })
-    .catch((error) => (error instanceof SettingsError ? keepUnresolved(ruleset) : Promise.reject(error)))));
+  const rulesets = await Promise.all(desired.rulesets.map((ruleset) => resolvePlaceholders(ruleset, { client: reader, config }).catch((error) => (error instanceof SettingsError ? keepUnresolved(ruleset) : Promise.reject(error)))));
   const live = await readLiveState(reader, repo, { environmentNames: environmentNamesFor(desired.settings, kind), eventPolicies: true });
-  hidden.push(...(live.rulesets.value ?? []).filter(({ rules }) => !Array.isArray(rules)).map(({ name }) => ({ section: 'rulesets', key: `${name}.rules`, onlyDeclared: true })));
+  hidden.push(...desired.rulesets.filter(({ name }) => live.rulesets.value?.some((ruleset) => ruleset.name === name && !hasRules(ruleset))).map(({ name }) => ({ section: 'rulesets', key: `${name}.rules` })));
   // This job runs only because the variable is set, so it counts as live even when the list does not name it: the keeper values are due.
   if (live.variables.readable && !live.variables.value.some(({ name }) => name === 'GATE_MODE')) live.variables.value.push({ name: 'GATE_MODE' });
   const workflows = await reader.paginate(apiPath(`${REPO_PATH}/actions/workflows`, repo), { itemsKey: 'workflows' });
-  const isOurs = kind === 'control' ? (file) => file.startsWith('.github/workflows/') : isKitPath;
-  // The plain client: an empty answer of the reader would turn an unread signal into false. Only a denied kit version throws a 403.
-  const signals = await readSignals(client, repo, { repoKind: kind }).catch((error) => (error.status === 403 ? {} : Promise.reject(error)));
-  if (hidden.some(({ key }) => key === 'code_scanning_default_setup')) signals.codeScanningConfigured = null;
+  // Only the kit version comes from this read: the other two signals would take a part that is not there for "no". Only a denied kit version throws a 403.
+  const { kitInstalled } = await readSignals(client, repo, { repoKind: kind }).catch((error) => (error.status === 403 ? {} : Promise.reject(error)));
+  const main = live.rulesets.value?.find(({ name }) => name === 'main') ?? { rules: live.rulesets.readable ? [] : null };
+  const signals = { kitInstalled, codeScanningConfigured: CODE_SCANNING[live.security.value?.code_scanning_default_setup.state] ?? null, pass2Ran: hasRules(main) ? main.rules.some(({ type }) => type === 'code_scanning') : null };
   // An undeclared parameter already makes its rule differ, so its own row would be the second one for one setting.
   const rows = markUnreadable(comparedRows({ ...desired, rulesets }, live, { repoKind: kind, config, signals }), hidden, live).filter((row) => row.result !== 'extra' || row.desired === null);
-  const others = [...(live.variables.readable ? [] : [['variables', 'GATE_MODE']]), ...workflows.filter((workflow) => !isOurs(workflow.path)).map((workflow) => ['workflows', workflow.path])];
+  const others = [...(live.variables.readable ? [] : [['variables', 'GATE_MODE']]), ...workflows.filter(({ path }) => !(kind === 'control' ? path.startsWith('.github/workflows/') : isKitPath(path))).map(({ path }) => ['workflows', path])];
   return { rows: [...rows, ...others.map(([section, key]) => blankRow(section, key, 'not ours'))], files: desired.rulesets, rulesets };
 }
 
@@ -131,17 +132,15 @@ function renderReport(state, repoUrl) {
   const table = ['### For the owner', '', 'Open the page and set the desired value; for a drifted ruleset, follow the import steps instead. To undo a value, set the live one of the row again.', '',
     '| Section | Key | Desired | Live | Result | Page |', '|---|---|---|---|---|---|', ...ownerLines, ''];
   const rest = select('deferred', 'not ours', 'match').map(({ section, key, result }) => `| ${[section, key, result].map(cell).join(' | ')} |`).sort();
-  const more = rest.length > MAX_OTHER_ROWS ? ['', `${rest.length - MAX_OTHER_ROWS} more names are not listed.`] : [];
-  const lines = [`## ${TITLE}`, '', `WHAT: ${what}`, '', `WHY: ${why}`, '', `NEXT: ${next}`, '', ...importLines(state, repoUrl),
-    ...(ownerLines.length > 0 ? table : []), '### Nothing to do', '', '| Section | Key | Result |', '|---|---|---|', ...rest.slice(0, MAX_OTHER_ROWS), ...more];
+  const lines = [`## ${TITLE}`, '', `WHAT: ${what}`, '', `WHY: ${why}`, '', `NEXT: ${next}`, '', ...importLines(state, repoUrl), ...(ownerLines.length > 0 ? table : []), '### Nothing to do', '',
+    '| Section | Key | Result |', '|---|---|---|', ...rest.slice(0, MAX_OTHER_ROWS), ...(rest.length > MAX_OTHER_ROWS ? ['', `${rest.length - MAX_OTHER_ROWS} more names are not listed.`] : [])];
   return { text: lines.join('\n'), ownerLines };
 }
 
 async function saveIssue(client, repo, { text, ownerLines }) {
   const issuesPath = apiPath(`${REPO_PATH}/issues`, repo);
-  const issues = await client.paginate(issuesPath, { query: { state: 'all', creator: BOT_LOGIN } });
   // The creator filter is not trusted alone, as in failure-alert.mjs.
-  const [issue] = issues.filter((each) => each.pull_request === undefined && each.user?.login === BOT_LOGIN && hasMarker(each.body ?? '', MARKER)).sort((a, b) => a.number - b.number);
+  const [issue] = (await client.paginate(issuesPath, { query: { state: 'all', creator: BOT_LOGIN } })).filter((each) => each.pull_request === undefined && each.user?.login === BOT_LOGIN && hasMarker(each.body ?? '', MARKER)).sort((a, b) => a.number - b.number);
   const body = addMarker(text, MARKER);
   if (!issue) return ownerLines.length === 0 ? null : client.request('POST', issuesPath, { body: { title: TITLE, body } });
   const old = issue.body.replaceAll('\r\n', '\n').trimEnd();
@@ -154,8 +153,7 @@ async function saveIssue(client, repo, { text, ownerLines }) {
 export async function run({ env, stdout, appendFile = appendFileDefault, createClient = createClientDefault, root = repoRoot(import.meta.url) }) {
   const repo = repoFromEnv(env);
   // An absent token would make the client fall back to another one, so it is passed as empty and refused.
-  const state = await readState({ client: createClient({ env, token: env.KEEPER_TOKEN ?? '' }), repo, root });
-  const report = renderReport(state, `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}`);
+  const report = renderReport(await readState({ client: createClient({ env, token: env.KEEPER_TOKEN ?? '' }), repo, root }), `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}`);
   stdout(inert([report.text]));
   await appendFile(env.GITHUB_STEP_SUMMARY, `${report.text}\n`);
   if (env.GATE_MODE === 'active') await saveIssue(createClient({ env, token: env.GITHUB_TOKEN ?? '' }), repo, report);

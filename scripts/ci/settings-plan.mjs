@@ -96,7 +96,7 @@ export async function collect(ctx) {
 }
 
 function foreignRow([section, prefix, names, declared]) {
-  const isTwin = (live) => declared.some((own) => own.toLowerCase() === live.toLowerCase());
+  const isTwin = (live) => declared.map((own) => own.toLowerCase()).includes(live.toLowerCase());
   return names.filter((live, index) => !declared.includes(live) || names.indexOf(live) !== index).map((live) => ({ section, key: `${prefix}${live}`,
     ...(isTwin(live) ? { desired: 'one of each name; the owner decides which one stays', live, result: 'differ' } : { desired: null, live: null, result: 'not ours' }) }));
 }
@@ -107,8 +107,7 @@ function foreignRows({ settings, labels, rulesets }, live, kind) {
   const entriesOf = (section) => (live[section]?.readable ? live[section].value : []);
   const environments = environmentNamesFor(settings, kind);
   const declared = { teamAccess: namesOf(settings.teamAccess ?? []), variables: Object.keys(settings.variables ?? {}), environments, labels: namesOf(labels), rulesets: namesOf(rulesets) };
-  const inside = entriesOf('environments').filter((entry) => environments.includes(entry.name)).flatMap((entry) => ['secrets', 'variables']
-    .map((list) => ['environments', `${entry.name}.${list}.`, entry[list] ?? [], settings.environments[entry.name][list] ?? []]));
+  const inside = entriesOf('environments').filter((entry) => environments.includes(entry.name)).flatMap((entry) => ['secrets', 'variables'].map((list) => ['environments', `${entry.name}.${list}.`, entry[list] ?? [], settings.environments[entry.name][list] ?? []]));
   return [...Object.entries(declared).map(([section, names]) => [section, '', namesOf(entriesOf(section)), names]), ...inside].flatMap(foreignRow);
 }
 

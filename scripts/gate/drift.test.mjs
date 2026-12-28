@@ -15,6 +15,7 @@ after(() => rm(root, { recursive: true, force: true }));
 await cp(new URL('../lib/fixtures/config-root', import.meta.url), root, { recursive: true });
 await mkdir(path.join(root, '.github/groundwork/rulesets'));
 for (const [name, content] of Object.entries(files)) await writeFile(path.join(root, `.github/groundwork/${name}.json`), JSON.stringify(content));
+await writeFile(path.join(root, '.github/groundwork/config.json'), (await readFile(path.join(root, '.github/groundwork/config.json'), 'utf8')).replace('"deploy": "none"', '"deploy": "scripts"'));
 const [BOT, RULESETS] = [{ login: 'github-actions[bot]' }, [MAIN, { ...TAGS, bypass_actors: [{ ...TAGS.bypass_actors[0], actor_id: 77 }] }]];
 const KEEPER_DENIED = /^(teams|vulnerability-alerts|automated-security-fixes|code-scanning\/default-setup|actions\/(permissions.*|policies|variables)|environments\/main\/(secrets|variables))$/;
 
@@ -30,7 +31,8 @@ function gitHub({ routes = {}, rulesets = RULESETS, denied, appStatus = 200 } = 
     if (method === 'PATCH') Object.assign(issues.find(({ number }) => name === `issues/${number}`), sent);
     if (method !== 'GET' || name === 'issues') return Response.json(issues);
     if (name.startsWith('/apps/')) return Response.json({ id: 77 }, { status: appStatus });
-    return Response.json(known[name] ?? {}, { status: denied && KEEPER_DENIED.test(name) ? denied : known[name]?.status ?? (name in known ? 200 : 404) });
+    const status = denied && KEEPER_DENIED.test(name) ? denied : known[name]?.status ?? (name in known ? 200 : 404);
+    return new Response(status === 204 ? null : JSON.stringify(known[name] ?? {}), { status });
   };
   return { calls, routes: known, fetchImpl, writes: () => calls.filter(({ method }) => method !== 'GET').map(({ method, name, state }) => `${method} ${name} ${state}`) };
 }
@@ -49,8 +51,7 @@ test('#425 AC1: the keeper token only reads, the built-in token only touches the
   await start(world);
   assert.deepEqual([...new Set(world.calls.map(({ token, method, name }) => (token === 'keeper' ? `keeper ${method}` : `${token} ${method} ${name}`)))], ['keeper GET', 'built-in GET issues', 'built-in POST issues']);
   await assert.rejects(start(unread, { KEEPER_TOKEN: undefined }), /token is empty/);
-  const reader = fieldReader(createClient({ env: {}, token: 'keeper', fetchImpl: unread.fetchImpl }), []);
-  for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) await assert.rejects(reader.request(method, '/x'), /only reads/);
+  for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) await assert.rejects(fieldReader(createClient({ env: {}, token: 'keeper', fetchImpl: unread.fetchImpl }), []).request(method, '/x'), /only reads/);
   assert.deepEqual(unread.calls, []);
 });
 
@@ -58,9 +59,9 @@ test('#425 AC3: what the token may not read is unreadable per field, never match
   const rulesets = RULESETS.map(({ bypass_actors: _hidden, ...ruleset }) => ruleset);
   for (const denied of [403, 404]) {
     const { rows, all } = await start(gitHub({ denied, rulesets, routes: { '': { has_wiki: false } } }));
-    assert.deepEqual(rows.sort(), [...['actions permissions.enabled', 'environments main.secrets.APP_KEY', 'environments main.variables.APP_ID', 'repository allow_merge_commit', 'repository security_and_analysis.secret_scanning.status',
+    assert.deepEqual(rows.sort(), [...['actions eventPolicies.protected-labels-events', 'actions permissions.enabled', 'environments main.secrets.APP_KEY', 'environments main.variables.APP_ID', 'repository allow_merge_commit', 'repository security_and_analysis.secret_scanning.status',
       'rulesets main.bypass_actors', 'rulesets tags.bypass_actors', 'security automated_security_fixes', 'security code_scanning_default_setup.state', 'security vulnerability_alerts',
-      'teamAccess (anything not declared)', 'teamAccess devs', 'variables (anything not declared)', 'variables READY'].map((row) => `${row}: unreadable`), 'variables GATE_MODE: not ours'].sort());
+      'teamAccess (anything not declared)', 'teamAccess devs', 'variables (anything not declared)', 'variables DEPLOY', 'variables READY'].map((row) => `${row}: unreadable`), 'variables GATE_MODE: not ours'].sort());
     for (const row of ['environments,main.can_admins_bypass', 'environments,main.deployment_refs', 'security,private_vulnerability_reporting']) assert.ok(all.includes(`${row},match`), row);
   }
 });
@@ -68,7 +69,7 @@ test('#425 AC3: what the token may not read is unreadable per field, never match
 test('#425 AC1, AC2, AC3: a setting drifts in one row, a second or differently cased name drifts, and names of the project are only "not ours"', async () => {
   const strict = { ...MAIN, rules: [MAIN.rules[0], { type: 'pull_request', parameters: { strict: true, extra: 5 } }, { type: 'update' }] };
   const routes = { labels: [{ ...LABEL, color: 'ffffff' }, { ...LABEL, name: 'theirs' }], teams: [{ slug: 'ops', permission: 'pull' }],
-    'actions/variables': { variables: [{ name: 'READY', value: 'true' }, { name: 'THEIRS', value: 'their-value' }, { name: 'GATE_MODE', value: 'active' }] },
+    'actions/variables': { variables: [...LIVE['actions/variables'].variables, { name: 'THEIRS', value: 'their-value' }, { name: 'GATE_MODE', value: 'active' }] },
     environments: { environments: [...LIVE.environments.environments, { name: 'staging' }] }, 'environments/main/secrets': { secrets: [{ name: 'APP_KEY' }, { name: 'THEIR_KEY' }] },
     'actions/workflows': { workflows: ['dynamic/pages', '.github/workflows/own.yml', '.github/workflows/plan-lint.yml'].map((file) => ({ path: file })) } };
   const { rows, text } = await start(gitHub({ routes, rulesets: [strict, MAIN, { ...MAIN, name: 'Tags' }, RULESETS[1], { ...MAIN, name: 'theirs' }] }));
@@ -93,13 +94,17 @@ test('#425 AC3: an answer that leaves a part out, or holds an unknown one, is un
   const security = 'security code_scanning_default_setup.state', main = ['conditions', 'enforcement', 'rules.deletion', 'rules.pull_request', 'target'].map((field) => `rulesets main.${field}`);
   const rule = { type: 'required_reviewers', reviewers: [], prevent_self_review: false }, guards = ['main.prevent_self_review', 'main.reviewers'].map((field) => `environments ${field}`);
   const release = (change) => ({ environments: { environments: [{ ...LIVE.environments.environments[0], ...change }, { name: 'theirs' }] } });
-  const cases = [[{ 'private-vulnerability-reporting': {} }, ['security private_vulnerability_reporting']], [{ 'automated-security-fixes': { enabled: true } }, ['security automated_security_fixes']],
-    [{ 'code-scanning/default-setup': {} }, [security]], [{ 'code-scanning/default-setup': { state: 'new-state' } }, [security]], [{ 'actions/permissions': {} }, ['actions permissions.enabled']],
+  const policies = (...entries) => ({ 'actions/policies': { policies: entries }, 'actions/policies/1': {} }), unread = ['actions eventPolicies.protected-labels-events'];
+  const cases = [[{ 'vulnerability-alerts': { enabled: false } }, ['security vulnerability_alerts']], [{ labels: [{ name: 'bug', color: 'cc0000' }] }, ['labels bug']], [policies({ id: 1, name: 'protected-labels-events' }), unread], [policies({ id: 1 }), unread],
+    [{ 'actions/variables': { variables: [{ name: 'READY' }, LIVE['actions/variables'].variables[1]] } }, ['variables READY'], 'app'], [{ 'rulesets/1': { ...RULESETS[1], rules: undefined } }, ['rulesets tags.rules']],
+    ...[[undefined], [[{}], 'rulesets main.rules.undefined']].map(([rules, ...more]) => [{ 'code-scanning/default-setup': { state: 'not-configured' }, 'rulesets/0': { ...MAIN, rules } }, [...main.slice(2, 4), ...more, security, 'variables DEPLOY']]),
+    [{ 'private-vulnerability-reporting': {} }, ['security private_vulnerability_reporting']], [{ 'automated-security-fixes': { enabled: true } }, ['security automated_security_fixes']],
+    ...[{}, { state: 'new-state' }].map((setup) => [{ 'code-scanning/default-setup': setup }, [security, 'variables DEPLOY']]), [{ 'actions/permissions': {} }, ['actions permissions.enabled']],
     [{ '': { ...LIVE[''], allow_merge_commit: null } }, ['repository allow_merge_commit']], [{ teams: [{ slug: 'devs' }] }, ['teamAccess devs']], [{ 'rulesets/0': { name: 'main', bypass_actors: [] } }, main],
     [release({ can_admins_bypass: undefined }), ['environments main.can_admins_bypass']], [release({ deployment_branch_policy: undefined }), ['environments main.deployment_refs']],
     ...[undefined, [{}], [{ ...rule, reviewers: undefined }], [{ ...rule, prevent_self_review: undefined }]].map((rules) => [release({ protection_rules: rules }), guards]), [release({ protection_rules: [rule] }), []]];
-  for (const [routes, fields] of cases) {
-    assert.deepEqual((await start(gitHub({ routes }))).rows.filter((row) => !row.endsWith(': not ours')).sort(), fields.map((field) => `${field}: unreadable`), JSON.stringify(routes));
+  for (const [routes, fields, repo = 'groundwork'] of cases) {
+    assert.deepEqual((await start(gitHub({ routes }), { GITHUB_REPOSITORY: `wimdotgg/${repo}` })).rows.filter((row) => !row.endsWith(': not ours')).sort(), fields.map((field) => `${field}: unreadable`), JSON.stringify(routes));
   }
 });
 
