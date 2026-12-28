@@ -56,8 +56,10 @@ export async function requireOnRules(project) {
   const checks = await requireMainRules(project);
   const covering = (await readTagRulesets(project)).filter(coversReleaseTags);
   const holding = (type) => covering.filter(({ rules }) => listOf(rules).some((rule) => rule?.type === type));
-  // GitHub names the bypass of whoever asks, here the agent App.
-  const creation = holding('creation').filter((ruleset) => ruleset.current_user_can_bypass === 'never');
-  if (creation.length === 0) refuse(`no active ruleset keeps the agent App from creating ${RELEASE_TAGS[0]}`, IMPORT_FIRST);
+  const creating = holding('creation');
+  // GitHub names the bypass of whoever asks, here the agent App, and only when one ruleset is read by its id.
+  const creation = creating.filter((ruleset) => ruleset.current_user_can_bypass === 'never');
+  const bypassed = creating.length > 0 ? `run this as the agent App, take it off the bypass list of ruleset ${creating.map(({ id }) => id).join(', ')}, or ` : '';
+  if (creation.length === 0) refuse(`no active ruleset keeps the agent App from creating ${RELEASE_TAGS[0]}`, `${bypassed}${IMPORT_FIRST}`);
   return { checks, creation: creation.map(({ name }) => name), deletion: holding('deletion').map(({ name }) => name) };
 }
