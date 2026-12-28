@@ -24,9 +24,9 @@ const orphanRoutes = (number, claimedAt) => Object.fromEntries([
 ].map(([path, data]) => [`GET ${BASE}/${path}`, ok(data)]).concat([[`GET ${BASE}/issues/${number}/parent`, { status: 404, data: {} }]]));
 
 function everyGroup() {
-  const { issues, pulls, branches, details } = everyKind();
+  const { issues, pulls, branches, details, routes } = everyKind();
   return {
-    issues: [issue(10, { labels: [FLAG] }), issue(15), issue(20, { labels: [FLAG] }), ...issues], branches, routes: orphanRoutes(12, ago(9)),
+    issues: [issue(10, { labels: [FLAG] }), issue(15), issue(20, { labels: [FLAG] }), ...issues], branches, routes: { ...routes, ...orphanRoutes(12, ago(9)) },
     pulls: [...pulls, draft(110, 'issue/10', { body: RELEASED }), draft(115, 'issue/15', { body: RELEASED })],
     details: { ...details, i10: question([comment(20, '> quoted\n\nOption\u0007 B, please')], labelEvent('LabeledEvent', 30)),
       i20: question([comment(40)], labelEvent('LabeledEvent', 30)), i15: question([], labelEvent('LabeledEvent', 30), labelEvent('UnlabeledEvent', 6)) },
