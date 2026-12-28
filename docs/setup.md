@@ -243,13 +243,13 @@ The agent runs `node scripts/agent/token.mjs exec -- gh workflow run release-ple
    - Environment variable `KEEPER_APP_CLIENT_ID`: the `<release-app>` client ID.
 4. Last: https://github.com/<org>/groundwork/settings/variables/actions
    - New repository variable `GATE_MODE`. Value: `shadow`. It belongs neither in the environment nor in `settings.json`.
-   - Verify: with a PR open, Actions, `gate-sweep`, "Run workflow" on `main`. This first shadow run proves that the key arrives: without it the App token step fails and the run is red.
+   - Verify: with a PR open that has not changed for 30 minutes and has no result of Gate, Actions, `gate-sweep`, "Run workflow" on `main`. The key is proven when the job `post` of that PR is green: without the key its App token step fails. A green run that skipped every `post` proves nothing.
 
 To switch off: delete `GATE_MODE`, or open Actions, `gate-sweep`, "Disable workflow" (`gate` then still judges events).
 
 ## Part 2: each project
 
-Pass 1, the probe and pass 2 run through `request.mjs`; every `admin` run waits for your approval in the browser. The path is spec 14.2. To turn a repository you already have into a project in place, follow [adopt.md](adopt.md) for pass 1, then continue here at step 2.
+Pass 1, the probe and pass 2 run through `request.mjs`; every `admin` run waits for your approval in the browser. The path is spec 14.2. For a repository that already has work in it, see "Existing repositories" below; only the older conversion at the end of [adopt.md](adopt.md) continues here at step 2.
 
 1. Agent runs `node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs bootstrap --repo <name> --args '{"description":"..."}'`. On Windows, run this command in Git Bash. You open the run URL, read the plan, approve. Pass 1 creates the repo, creates the labels, pushes a single `chore: bootstrap from groundwork vX.Y.Z` commit (reusable workflows pinned to the tag's commit SHA), applies settings, team access, environments and security settings, applies rulesets last, sets `GROUNDWORK_READY`, opens the "Project setup" epic (unaccepted), runs a final labels pass and ends with `check`. GitHub's default labels are gone afterwards. It also creates the same `active` `protected-labels-events` policy under **Settings -> Actions -> Policies**: only `.github/workflows/protected-labels.yml`, only `issues` and `pull_request_target`, and no actor allowlist.
 2. Agent runs `node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs probe --repo <name>`. No approval. The push to `main` must be rejected (`"protected": true`, status 409 or 422).
@@ -279,6 +279,16 @@ A new project and an updated one hold Gate switched off. A Chore issue in the pr
 5. You: set `GATE_MODE` to `active`. The old checks still decide. Wait until the check `Gate` of one PR shows `passed`.
 6. Agent: a PR that takes `.github/groundwork/rulesets/main.json` from the control repository and adds `.github/groundwork/gate-cutover.json` with `{ "schemaVersion": 1, "issue": <number of the Chore> }`. You approve it, then `apply-settings --repo <name>` once more: `main` now requires Gate.
 7. Close the Chore as completed only after that run. From then on `kit-update.mjs <vX.Y.Z> --allow-deletions` may delete the kit files that a release drops.
+
+## Existing repositories
+
+A repository that already has work in it goes through Look, install and On: [adopt.md](adopt.md), contract in spec 14.5. Part 1 comes first. The numbered steps of Part 2 do not apply to it, kit updates do, and `apply-settings` must never run on it: it deletes every label and repository ruleset that the kit does not declare.
+
+What only you can do there, `<account>` being the organization or personal account that owns `<repo>`:
+
+1. Install both Apps on `<repo>`: https://github.com/apps/<app>/installations/new and https://github.com/apps/<release-app>/installations/new. The Apps of Part 1 are private to `<org>`, so this works only when `<account>` is `<org>`. For any other account, a personal one included, it is not settled yet whether the Apps become public or that account gets its own (#419). Until then only Look works there, not `install --write` and not On.
+2. Merge the install PR under the rules the repository has now.
+3. For On, not available yet (#609, #615): follow steps 2 to 4 of "Gate sweep: owner only" with `<account>/<repo>` in the place of `<org>/groundwork`. The environment `main` with its branch rule comes before the key, the key goes only there, and `GATE_MODE` comes last, here as `active`. Import the rulesets only after Gate has passed one PR there, and let the drill follow at once.
 
 ## Upstream updates
 
