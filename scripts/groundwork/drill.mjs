@@ -19,7 +19,6 @@ const [KINDS, RULE_REFUSAL, RERUN] = [['add', 'remove'], 'Repository rule violat
 const TAG_RECORD = `A repository rule refused to create the tag \`${TAG}\`.`;
 // The reasons for a close that say the work was not done, and the others that GitHub gives.
 const [DROPPED, KEPT] = [['not_planned', 'duplicate'], ['completed', 'reopened', null]];
-
 const lineOf = (text, index) => String(text ?? '').split(/\r?\n/, index + 1)[index] ?? null;
 const marker = (name) => `<!-- groundwork:drill ${name} -->`;
 export const isRuleRefusal = (status, data) => REFUSED.includes(status) && isText(data?.message) && data.message.startsWith(RULE_REFUSAL);
@@ -119,7 +118,8 @@ async function drillIssues({ client, base, agent, type, findIssues }) {
     const found = findIssues(kind);
     // Two runs at the same moment can both get here and make two; the next run names them.
     issues.push(found.length > 0 ? found : [(await client.request('POST', `${base}/issues`, { body: newIssue(kind, type.fields) })).data]);
-    requireItems(issues.at(-1), (item) => isIssue(item) && sameLogin(item.user?.login, agent) && lineOf(item.body, 0) === marker(kind), 'issues');
+    requireItems(issues.at(-1), (item) => isIssue(item) && sameLogin(item.user?.login, agent) && lineOf(item.body, 0) === marker(kind)
+      && issues.flat().filter(({ number }) => number === item.number).length === 1, 'issues');
   }
   const [[{ number: issue }], [second]] = issues;
   const problems = issues.map((found, index) => issueProblem(found, type, KINDS[index])).filter(Boolean);
