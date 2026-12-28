@@ -1,4 +1,4 @@
-// The lane `merge` of the sweep (spec 7.2, #404). `choose` judges and writes nothing; `act` holds the keeper token and judges nothing.
+// The lanes `merge` and `update` of the sweep (spec 7.2, #404). `choose` judges and writes nothing; `act` holds the keeper token and judges nothing.
 import { createHash } from 'node:crypto';
 import { appendFile as appendFileDefault } from 'node:fs/promises';
 import path from 'node:path';
@@ -18,14 +18,19 @@ import { TITLES, findOwnComment, inert, readPull, saveComment } from './post.mjs
 import { readOpenPulls, readPullEvidence } from './read-pr.mjs';
 import { pullKind } from './requirements.mjs';
 
-const LANES = ['merge'];
+const LANES = ['merge', 'update']; // act keeps this order: an update is chosen as if the merge had happened.
 const MARKER = 'gate-lanes';
 const STOP_WHY = 'The sweep does not try this commit again, because a session has to remove the cause first.';
 const EPIC_HEAD = 'epic/';
 const LANDING = 'it is a landing, which this lane does not merge yet (#590). With the approval of the owner a session runs';
 const WRAPPER = 'node scripts/agent/token.mjs exec --';
 const PAUSE_MS = 5000;
+const MAX_LOOKS = 12;
+// 405: the merge cannot be done, 409: the head differs. "Base branch was modified" is taken to come as 405, which #401 shows.
+const MOVED_STATUSES = [405, 409];
 const DIGEST = /^[0-9a-f]{64}$/;
+const APPROVAL_REFUSAL = 'WHAT: No current owner approval for '; // How approvals.mjs starts each of its refusals.
+const SYNC_HEAD = /^(epic|sync)\//; // This lane never updates these heads, so a merge by the keeper there is none of its updates.
 const CO_AUTHOR = 'co-authored-by: ';
 const OTHER_LANES = { dependabot: 'a dependency update waits for lane `dependency` (#405)', release: 'a release PR waits for lane `release` (#406)' };
 const COMMANDS = { choose, act };
@@ -91,19 +96,20 @@ async function gateProblem(context, live) {
   return isRequired ? null : '`main` requires `Gate` from another App than the keeper';
 }
 
-const updaterOf = ({ head }) => (head.ref.startsWith(EPIC_HEAD) ? `${quote(`sync/${head.ref.slice(EPIC_HEAD.length)}`)} (#590)` : 'lane `update`');
+async function isStopped(context, { number, head }) {
+  const comment = await findOwnComment(context, number, MARKER);
+  return comment?.body.includes(head.sha) ?? false;
+}
 
 /** The lane of a PR, or the first reason against any. */
 async function place(context, number) {
   const live = await readSettled(context, number);
   const passed = passedOver(context, live);
   if (passed) return { reason: passed };
-  const stopped = await findOwnComment(context, number, MARKER);
-  if (stopped?.body.includes(live.head.sha)) return { reason: 'the keeper stopped at this head, as its comment says' };
+  if (await isStopped(context, live)) return { reason: 'the keeper stopped at this head, as its comment says' };
   const reason = await gateProblem(context, live);
   if (reason) return { reason };
-  if (await readBehind(context, 'main', live.head.sha) > 0) return { reason: `it is behind \`main\` and waits for ${updaterOf(live)}` };
-  return { live, lane: 'merge' };
+  return { live, lane: await readBehind(context, 'main', live.head.sha) === 0 ? 'merge' : 'update' };
 }
 
 const LANE_PROBLEMS = {
@@ -112,6 +118,10 @@ const LANE_PROBLEMS = {
     if (armed === undefined) return 'GitHub did not say whether its auto-merge is armed';
     if (!['clean', 'unstable'].includes(state)) return `GitHub gives its merge state as ${quote(state)}`;
     return head.ref.startsWith(EPIC_HEAD) ? `${LANDING} \`${WRAPPER} gh pr merge ${number} --auto --squash --subject "<title> (#${number})" --body "<release notes or empty>"\`` : null;
+  },
+  update({ head, mergeable }) {
+    if (head.ref.startsWith(EPIC_HEAD)) return `it is a landing, and ${quote(`sync/${head.ref.slice(EPIC_HEAD.length)}`)} brings \`main\` in`;
+    return typeof mergeable === 'boolean' ? null : 'GitHub has not computed whether it conflicts';
   },
 };
 
@@ -131,15 +141,33 @@ async function prepare(context, found) {
   return { live, step: { lane, number: live.number, headSha: live.head.sha, digest: await digestOf(context, live) } };
 }
 
-async function decide(context, { live, lane }) {
-  const ready = await prepare(context, { live, lane });
+/** One PR at a time: the oldest keeper update that has not merged, unless it is stopped or its Gate refuses it for more than an approval. */
+async function findHolder(context, pulls) {
+  for (const listed of pulls) {
+    if (passedOver(context, listed) || SYNC_HEAD.test(listed.head.ref)) continue;
+    const pull = await readPull(context, listed.number); // The list can still show the head from before an update.
+    const { author, parents } = await readCommit(context, pull.head.sha);
+    if (!sameLogin(author, context.keeper) || parents.length !== 2 || await isStopped(context, pull)) continue;
+    const { title, summary } = (await readPosted(context, pull)) ?? {};
+    const refusals = title === TITLES.fail ? summary.split('\n').filter((line) => line.startsWith('WHAT: ')) : [];
+    if (refusals.every((line) => line.startsWith(APPROVAL_REFUSAL))) return { number: pull.number };
+  }
+  return {};
+}
+
+const heldBy = ({ number } = {}, own) => (number && number !== own ? { reason: `one PR at a time: the keeper updated #${number}, which has not merged` } : null);
+
+async function decide(context, { live, lane, holder }) {
+  if (!context.lanes.includes(lane)) return { reason: `lane \`${lane}\` is off` };
+  if (holder?.reason) return holder;
+  const ready = heldBy(holder, live.number) ?? await prepare(context, { live, lane });
   if (ready.reason) return ready;
   // After the digest, so that a change between the two makes act refuse.
   const { result, failures = [] } = await context.judge(context, { live, openPulls: context.openPulls }, context.rules);
   return result === 'pass' ? ready : { reason: `a fresh judgement gives ${quote(result)}: ${quote(failures[0]?.what)}` };
 }
 
-const describeChoice = ({ live, lane }) => `chosen for lane \`${lane}\` at ${live.head.sha}${live.mergeable_state === 'unstable' ? ', beside a check that does not decide and is not green' : ''}`;
+const describeChoice = ({ live, lane }) => `chosen for lane \`${lane}\`${live.mergeable === false ? ', only to comment on its conflict,' : ''} at ${live.head.sha}${live.mergeable_state === 'unstable' ? ', beside a check that does not decide and is not green' : ''}`;
 
 /** Offers a lane to its PRs, oldest first, until one takes it. */
 async function takeLane(context, offers) {
@@ -164,14 +192,17 @@ async function choose({ appendFile, ...input }) {
   }
   const openPulls = (await readOpenPulls(input.client, input.repo)).toSorted(byAge);
   const context = { ...input, gateApp, openPulls };
-  const offers = { merge: [] };
+  const offers = { merge: [], update: [] };
   for (const pull of openPulls) {
     const passed = passedOver(context, pull);
     const found = passed ? { reason: passed } : await orReason(() => place(context, pull.number));
     if (found.reason) context.say(`#${pull.number}: skipped, ${found.reason}`);
     else offers[found.lane].push(found);
   }
-  const steps = [await takeLane(context, offers.merge)].filter(Boolean);
+  const merge = await takeLane(context, offers.merge);
+  const others = openPulls.filter((pull) => pull.number !== merge?.number);
+  const holder = offers.update.length > 0 && context.lanes.includes('update') ? await orReason(() => findHolder(context, others)) : {};
+  const steps = [merge, await takeLane(context, offers.update.map((offer) => ({ ...offer, holder })))].filter(Boolean);
   if (steps.length > 0 && context.mode === 'active') await appendFile(context.env.GITHUB_OUTPUT, `steps=${JSON.stringify(steps)}\n`);
   if (context.mode === 'shadow') context.say('Nothing was written, because Gate is in mode `shadow`.');
   return 0;
@@ -182,15 +213,19 @@ const isStep = (step) => isDeepStrictEqual(Object.keys(step ?? {}).sort(), ['dig
 
 function readSteps(text) {
   const steps = JSON.parse(text);
-  if (!isList(steps, isStep) || steps.length !== 1) throw new Error('the steps are malformed');
-  return steps;
+  const isValid = isList(steps, isStep) && steps.length > 0 && new Set(steps.map((step) => step.lane)).size === steps.length;
+  if (!isValid) throw new Error('the steps are malformed');
+  return steps.toSorted((a, b) => LANES.indexOf(a.lane) - LANES.indexOf(b.lane));
 }
 
 async function lookAgain(context, step) {
+  if (!context.lanes.includes(step.lane)) return { reason: `lane \`${step.lane}\` is off` };
   const { reason, gateApp } = await readRules(context);
   if (reason) return { reason };
   const now = { ...context, gateApp };
-  const found = await place(now, step.number);
+  // The other group of the sweep may have updated a PR since the choice.
+  const open = step.lane === 'update' ? (await readOpenPulls(now.client, now.repo)).toSorted(byAge) : [];
+  const found = heldBy(await findHolder(now, open), step.number) ?? await place(now, step.number);
   const ready = found.reason ? found : await prepare(now, found);
   return ready.reason || isDeepStrictEqual(ready.step, step) ? ready : { reason: 'it is not what was judged any more' };
 }
@@ -214,36 +249,86 @@ async function merge(context, live) {
   return `merged as ${merged.merge_commit_sha}`;
 }
 
-async function stop(context, { number, headSha, cause }) {
+// GitHub only promises the update, so the head moves some time after the answer.
+async function readNewHead(context, { number, head }) {
+  for (let look = 0; look < MAX_LOOKS; look += 1) {
+    await context.wait(PAUSE_MS);
+    const live = await readPull(context, number);
+    if (live.head.sha !== head.sha) return live;
+  }
+  throw new Error('the head did not change within a minute');
+}
+
+async function update(context, { number, head }) {
+  await put(context, 'pulls/{number}/update-branch', { number, body: { expected_head_sha: head.sha } });
+  const updated = await readNewHead(context, { number, head });
+  const { parents: [first, second, ...others] } = await readCommit(context, updated.head.sha);
+  const isUpdate = updated.state === 'open' && first === head.sha && isSha(second) && others.length === 0;
+  if (!isUpdate || await readBehind(context, second, 'main') !== 0) throw new Error(`the new head ${updated.head.sha} is not a merge of main into the old one`);
+  return `updated to ${updated.head.sha}, which waits for its own Gate`;
+}
+
+const WRITES = { merge, update };
+
+async function stop(context, { number, headSha, cause, code }) {
   const failure = createFailure({ kind: 'lane-stop', what: `The sweep stopped at commit ${headSha}: ${cause}`, why: STOP_WHY,
     next: `Have a session repair it: \`say: continue #${number}\``, item: `${context.repoUrl}/pull/${number}` });
   const body = addMarker(renderFailure(failure), MARKER);
   try {
     const own = await findOwnComment(context, number, MARKER);
     await saveComment({ ...context, client: context.writer }, number, { own, body });
-    return { code: 1, line: `stopped, ${cause}` };
+    return { code, line: `stopped, ${cause}` };
   } catch (error) {
     return { code: 1, line: `stopped, ${cause}; the comment about it was not written: ${quote(error.message)}` };
   }
 }
 
+const isRefusal = ({ method, status }) => method === 'PUT' && status >= 400 && status < 500;
+
+// After anything but a refusal the write may have moved the head, and the stop has to hold for the head that is there now.
+async function stopAfter(context, { lane, live, error, unread }) {
+  const { number, head } = live;
+  const now = isRefusal(error) ? { head, unread } : await readPull(context, number).catch((problem) => ({ head, unread: problem }));
+  const doubt = now.unread ? `, and the PR could not be read again: ${quote(now.unread.message)}` : '';
+  const cause = `the ${lane} failed: ${quote(error.message)}`;
+  return stop(context, { number, headSha: now.head.sha, cause: `${cause}${doubt}`, code: 1 });
+}
+
+/** Why a refused write needs no stop: what it was judged for is gone, and the next run looks at the PR afresh. */
+async function overtaken(context, { lane, live, error }) {
+  if (lane === 'merge' && !MOVED_STATUSES.includes(error.status)) return { reason: null };
+  const now = await readPull(context, live.number);
+  const isSameHead = now.head.sha === live.head.sha;
+  if (lane === 'update') return { reason: isSameHead ? null : 'its head changed before the update' };
+  // An armed auto-merge of GitHub can win the race.
+  if (isSameHead && now.merged === true && now.base.ref === 'main') return { reason: 'GitHub merged it first' };
+  const isBehind = isSameHead && now.state === 'open' && await readBehind(context, 'main', now.head.sha) > 0;
+  return { reason: isBehind ? '`main` moved before the merge, so it waits for lane `update`' : null };
+}
+
 async function carryOut(context, step) {
   const { reason, live } = await orReason(() => lookAgain(context, step));
   if (reason) return { code: 0, line: `skipped, ${reason}` };
+  if (live.mergeable === false) return stop(context, { ...step, cause: 'it conflicts with `main`', code: 0 });
   try {
-    return { code: 0, line: await merge(context, live) };
+    return { code: 0, isDone: true, line: await WRITES[step.lane](context, live) };
   } catch (error) {
-    return stop(context, { ...step, cause: `the merge failed: ${quote(error.message)}` });
+    const failed = { lane: step.lane, live, error };
+    const found = isRefusal(error) ? await overtaken(context, failed).catch((unread) => ({ unread })) : {};
+    return found.reason ? { code: 0, line: `skipped, ${found.reason}` } : stopAfter(context, { ...failed, unread: found.unread });
   }
 }
 
 async function act(input) {
-  const [step] = readSteps(input.env.STEPS);
+  const steps = readSteps(input.env.STEPS);
   // An absent token would make the client fall back to GITHUB_TOKEN, so it is passed as empty and refused.
   const context = { ...input, writer: input.createClient({ env: input.env, token: input.env.KEEPER_TOKEN ?? '' }) };
-  const { code, line } = await carryOut(context, step);
-  context.say(`#${step.number}: ${line}`);
-  return code;
+  let last = { code: 0, isDone: true };
+  for (const step of steps) {
+    last = last.isDone ? await carryOut(context, step) : { ...last, line: 'skipped, the merge before it did not happen' };
+    context.say(`#${step.number}: ${last.line}`);
+  }
+  return last.code;
 }
 
 export async function run(name, { env, appendFile = appendFileDefault, createClient = createClientDefault, wait = waitDefault,
@@ -257,7 +342,7 @@ export async function run(name, { env, appendFile = appendFileDefault, createCli
     return 0;
   }
   const root = repoRoot(import.meta.url), config = await loadConfig({ root });
-  return COMMANDS[name]({ env, mode, rules, judge, root, config, appendFile, createClient, wait, client: createClient({ env }), repo: repoFromEnv(env),
+  return COMMANDS[name]({ env, mode, lanes, rules, judge, root, config, appendFile, createClient, wait, client: createClient({ env }), repo: repoFromEnv(env),
     repoUrl: `${env.GITHUB_SERVER_URL ?? 'https://github.com'}/${env.GITHUB_REPOSITORY}`, keeper: resolveActor('app:release', config), say: (line) => stdout(inert([line])) });
 }
 

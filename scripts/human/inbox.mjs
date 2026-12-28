@@ -36,6 +36,7 @@ const SWEEP = 'gate-sweep.yml';
 const SHADOW_GATE = 'Gate (shadow)';
 const NEXT_PREFIX = 'NEXT: ';
 const NO_RESULT = 'no result; wait for the next hourly gate-sweep run, which posts the cause and the repair step';
+const UNFINISHED = '; an older Gate check is unfinished and may block the PR; if the PR stays blocked, a new commit frees it';
 const MAX_LINE_LENGTH = 200;
 export const UNREACHABLE = 'github-unreachable';
 
@@ -102,7 +103,8 @@ function describeGate(result) {
   if (!result) return `Gate: ${NO_RESULT}`;
   const state = `${result.name === SHADOW_GATE ? SHADOW_GATE : 'Gate'}: ${plainLine(result.title ?? 'result without a title')}`;
   const next = result.summary.split(/\r?\n/).find((line) => line.startsWith(NEXT_PREFIX));
-  return result.title === TITLES.fail && next ? `${state}; ${plainLine(next.slice(NEXT_PREFIX.length))}` : state;
+  const step = result.title === TITLES.fail && next ? `; ${plainLine(next.slice(NEXT_PREFIX.length))}` : '';
+  return `${state}${step}${result.hasUnfinished && result.title !== TITLES.pending ? UNFINISHED : ''}`;
 }
 
 async function judgedPull(number, { overview, sweep }) {

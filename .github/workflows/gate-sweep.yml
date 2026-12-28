@@ -4,12 +4,18 @@ on:
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
+  # An approval, finished checks and a push to `main` all end in a run of Gate. Nothing of that run is read, however it ended:
+  # a filter here would not help, because a run that does nothing still takes the waiting place of one that would.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [gate]
+    types: [completed]
 
 permissions: {}
 
-# Two sweeps never overlap, and one that may be writing is never cut off.
+# A run started by Gate judges no head again, it only chooses and acts. Its own group keeps it from pushing out a waiting full sweep.
+# One that may be writing is never cut off.
 concurrency:
-  group: gate-sweep
+  group: gate-sweep-${{ github.event_name == 'workflow_run' && 'event' || 'full' }}
   cancel-in-progress: false
 
 jobs:
@@ -44,7 +50,7 @@ jobs:
   sweep:
     name: "PR ${{ join(matrix.head.pulls, ', ') }}"
     needs: plan
-    if: needs.plan.outputs.heads != ''
+    if: needs.plan.outputs.heads != '' && github.event_name != 'workflow_run'
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -106,6 +112,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: main
+    # Each of the two groups runs one sweep at a time, so at most one act waits here and none is pushed out.
+    concurrency:
+      group: gate-sweep-act
+      cancel-in-progress: false
     permissions:
       actions: read
       checks: read
@@ -128,7 +138,7 @@ jobs:
           private-key: ${{ secrets.KEEPER_APP_KEY }}
           permission-contents: write
           permission-pull-requests: write
-      - name: Merge
+      - name: Merge and update
         env:
           GITHUB_TOKEN: ${{ github.token }}
           KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}
