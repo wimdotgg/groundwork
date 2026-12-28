@@ -1,3 +1,5 @@
+> **#406 merged as 3ea34f34, history.** Do not apply the patches here.
+
 > 2026-12-28: `b1-tests` and `b2-change` are new. The lane now also starts when `gate` or `release-please` finishes, so it does not wait for its schedule.
 >
 > 2026-12-27: the patches are rebuilt on the repaired Gate of #396 (D-151). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.

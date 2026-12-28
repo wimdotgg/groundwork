@@ -1,5 +1,7 @@
 # #408: at the claim
 
+> **2026-12-28, D-174:** #409 and #620 merge first. The two patches are carried over to them: read `after-409.md` too. The conflicts with #405 that step 3 names are solved in them.
+
 Rebuilt by p408-1 on 2026-12-28. Earlier decisions and proofs: commit d50cb0d3 of `drafts/334`.
 
 ## Decided
@@ -17,7 +19,7 @@ Rebuilt by p408-1 on 2026-12-28. Earlier decisions and proofs: commit d50cb0d3 o
 
 ## Order
 
-1. #598, #601, #590, #405 and #406 are merged; #401 (2e2e7e17) and #404 (b8f2ead1) are. Merge `epic/334` in.
+1. #409 and #620 are merged; #401, #404, #598, #601, #590, #405 and #406 are already. Merge `epic/334` in.
 2. The texts of `issue-text.md` stand in the issues since 2026-12-28. `docs/setup.md`: "the proof PRs of #389" are the PRs of #389 and #613 (D-172). Run `plan-lint 334` once.
 3. Apply `408-tests.diff`, commit, keep the failing run (6 of 56 fail), then `408-change.diff`.
    ```sh
@@ -26,10 +28,10 @@ Rebuilt by p408-1 on 2026-12-28. Earlier decisions and proofs: commit d50cb0d3 o
    git apply --index 408-change.diff     # documents refuse: node tools/apply-edits.mjs . tools/edits-spec.txt, then edits-guides.txt
    git grep -n "GAP 408"                 # must be empty before ready
    ```
-   Expected to conflict with #405: the import lines at the top of `scripts/human/inbox.mjs` (take both, without `isStale`); the row `agent/review-queue.mjs` in spec 13 (take the new text and keep its `--session ID`: "`--session` leaves out the PRs whose footer names that session"); `AGENTS.md` changes another line.
+   Solved in the patches since the port; if they come up again with #405: the import lines at the top of `scripts/human/inbox.mjs` (take both, without `isStale`); the row `agent/review-queue.mjs` in spec 13 (take the new text and keep its `--session ID`: "`--session` leaves out the PRs whose footer names that session"); `AGENTS.md` changes another line.
 4. Compare `lane-drills.md` with the merged lanes, then do sections 0 to 9.
 5. Fill the marks from the runs and the merged PRs, never from a draft. Kimi reads the rebuilt difference.
-6. After the merge: `node scripts/agent/token.mjs exec -- gh issue close 342 --reason completed`; #409 unlocks.
+6. After the merge: `node scripts/agent/token.mjs exec -- gh issue close 342 --reason completed`; #419 unlocks.
 
 ## What can only be filled in later
 
@@ -46,7 +48,7 @@ Rebuilt by p408-1 on 2026-12-28. Earlier decisions and proofs: commit d50cb0d3 o
 | V1 to V3 | 408-3, 408-5, 408-7 to 408-9, 408-14 to 408-20, 408-22, 408-23, 408-25, 408-26 | results, links, numbers, the seven answers |
 | the drill | `<...>` in `sitting.md` | PR numbers, `<ENV_MAIN_ID>` (32310627952 on 2026-12-28), the lines of Gate |
 
-Not here, because #409 and #604 merge later: spec 14.5 (D-165) and `createMissingLabels` go to #419, `no-issue` to #397.
+Not here, for want of room (400 lines): spec 14.5 (D-165) and `createMissingLabels` go to #419, `no-issue` to #397.
 
 ## What #401 left in the drill
 

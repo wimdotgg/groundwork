@@ -1,8 +1,10 @@
+> 2026-12-28: `tests.diff` and `change.diff` apply unchanged after the carried-over #409; tests of its files 294 of 294. Trees on 3ea34f34: `../trees.md`; the table below is from the older base. Since D-174 #408 waits for this task.
+>
 > 2026-12-28: rebuilt on the sweep that starts from an event (D-167). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #620, at the claim
 
-**No claim is granted.** The issue is written; `issue.md` is its text of 2026-12-28, the live one wins. Place: right after #409, before #416, #609 and #419 (D-160, D-163, D-166). It sits under #346.
+**No claim is granted.** The issue is written; `issue.md` is its text of 2026-12-28, the live one wins. Place: right after #409, before #408, #609 and #419 (D-160, D-163, D-166). It sits under #346.
 
 ## Patches
 | Step | Tree |
@@ -11,10 +13,10 @@
 | `tests.diff` | `4c81f4506f4e` |
 | `change.diff` | `a869623a290c` |
 
-226 changed lines (195 added, 31 removed) in 16 files. Apply with `git apply --index`, tests first, never `git am`. #401 and #408 merge in between, so the trees at the claim differ: compare the diff.
+226 changed lines (195 added, 31 removed) in 16 files. Apply with `git apply --index`, tests first, never `git am`. #401 has merged and #408 comes after this task; other merges can still change the tree at the claim, so compare the diff.
 
 ## Later drafts, applied after it without a conflict
-#416, #604, #605, #609, #615 and #425, in the order of `../order.txt`; trees in `../trees.md`. `git apply --index`, no `-3`.
+#416 and #604 have merged. #605 and #425 may merge beside this task; #609 and #615 follow it. The trial order and trees are in `../order.txt` and `../trees.md`.
 
 - #416, #604, #605, #425: no file in common. Checked again on 2026-12-28 with the repaired drafts of p416-1.
 - #609 and #615 change `docs/adopt.md` from "On (not available yet)" on; this task adds one paragraph in "Install". Only line numbers move. Read together on 2026-12-28: the texts do not contradict each other.

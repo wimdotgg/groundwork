@@ -1,5 +1,5 @@
 diff --git a/AGENTS.md b/AGENTS.md
-index 525f73a..f8aa005 100644
+index d3e2325..affabf8 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
 @@ -95,7 +95,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny
@@ -12,7 +12,7 @@ index 525f73a..f8aa005 100644
  - A picked-up issue without an Epic ancestor is standalone, its parent link unchanged. Required headings wrap its original text, never replace it.
  - Every colliding path and existing PR gets its own additive decision: keep, merge or add-beside. Existing CI and project files stay. Never bulk-delete or rename labels, rulesets or workflows. Link an open PR that Look lists on its existing branch, to trusted issues only.
 diff --git a/docs/adopt.md b/docs/adopt.md
-index e3920bd..b509b98 100644
+index e3920bd..ac64cd9 100644
 --- a/docs/adopt.md
 +++ b/docs/adopt.md
 @@ -1,5 +1,94 @@
@@ -20,7 +20,7 @@ index e3920bd..b509b98 100644
  
 +Three steps: **Look** reads and reports, **install** adds groundwork's files in one pull request, **On** makes the rules binding. What exists stays as it is unless you decide otherwise for that item. The contract is spec 14.5. Placeholders follow [setup.md](setup.md), whose Part 1 comes first; `<account>/<repo>` is the repository to adopt, in an organization or on a personal account. If `<account>` is not the organization of Part 1, only Look works for now: how the Apps get there is settled in #419 ([setup.md](setup.md#existing-repositories), step 1).
 +
-+**On is not available yet** (#416, #604, #605, #609, #615). Until then the repository stays unadopted: the installed files are there, but no rule enforces them. The older in-place conversion, which replaces rulesets and labels, is described [at the end](#the-older-way-bootstrap-with-adopt); do not use it for a repository whose settings you want to keep.
++**On is not available yet**: its drill is missing (#605, #609, #615). Until then the repository stays unadopted: the installed files are there, but no rule enforces them. The older in-place conversion, which replaces rulesets and labels, is described [at the end](#the-older-way-bootstrap-with-adopt); do not use it for a repository whose settings you want to keep.
 +
 +## Look
 +
@@ -89,7 +89,7 @@ index e3920bd..b509b98 100644
 +
 +## On (not available yet)
 +
-+This is what #416 (checks and rules), #604 (`gw on`) and #605 with a second task (drill) will build, so that you can plan for it. Only the first row of the table below works already.
++`gw on` is built (#416, #604), the drill is not (#605, #609, #615). Do not import the rulesets before it is, because only the drill proves them. The rule in the first row of the table of open pull requests below works already.
 +
 +- **Owner:** the steps under "Existing repositories" in [setup.md](setup.md#existing-repositories): both Apps, the keeper key in an environment that only `main` can use, and `GATE_MODE`.
 +- **Agent:** once Gate has passed one pull request, runs `node scripts/gw.mjs on <account>/<repo>`. It writes the rulesets as files, named `groundwork-main` and so on, and lists the labels of ours that are missing; `--create-labels` adds them.
@@ -111,7 +111,7 @@ index e3920bd..b509b98 100644
  
  Supported on any OS Claude Code runs on (owner decision Q7 A); nothing here has run live yet, so treat each step as expected and verify it.
 diff --git a/docs/setup.md b/docs/setup.md
-index 24c6ad2..04a207d 100644
+index 24c6ad2..62792d1 100644
 --- a/docs/setup.md
 +++ b/docs/setup.md
 @@ -243,13 +243,13 @@ The agent runs `node scripts/agent/token.mjs exec -- gh workflow run release-ple
@@ -142,13 +142,13 @@ index 24c6ad2..04a207d 100644
 +
 +1. Install both Apps on `<repo>`: https://github.com/apps/<app>/installations/new and https://github.com/apps/<release-app>/installations/new. The Apps of Part 1 are private to `<org>`, so this works only when `<account>` is `<org>`. For any other account, a personal one included, it is not settled yet whether the Apps become public or that account gets its own (#419). Until then only Look works there, not `install --write` and not On.
 +2. Merge the install PR under the rules the repository has now.
-+3. For On, not available yet (#416, #604, #605, #609, #615): follow steps 2 to 4 of "Gate sweep: owner only" with `<account>/<repo>` in the place of `<org>/groundwork`. The environment `main` with its branch rule comes before the key, the key goes only there, and `GATE_MODE` comes last, here as `active`. Import the rulesets only after Gate has passed one PR there, and let the drill follow at once.
++3. For On, not available yet (#605, #609, #615): follow steps 2 to 4 of "Gate sweep: owner only" with `<account>/<repo>` in the place of `<org>/groundwork`. The environment `main` with its branch rule comes before the key, the key goes only there, and `GATE_MODE` comes last, here as `active`. Import the rulesets only after Gate has passed one PR there, and let the drill follow at once.
 +
  ## Upstream updates
  
  `kit-update` moves projects to your own control repo's release. Moving `<org>/groundwork` itself to a newer upstream groundwork is a merge of an upstream tag:
 diff --git a/docs/spec.md b/docs/spec.md
-index d0144bd..5e17175 100644
+index 3a662ee..b9e3b3a 100644
 --- a/docs/spec.md
 +++ b/docs/spec.md
 @@ -584,7 +584,7 @@ Gate is one check that judges a PR against this contract. It is built and was dr
@@ -175,7 +175,7 @@ index d0144bd..5e17175 100644
  
 +### 14.5 Additive adoption: Look, install, On
 +
-+The way to adopt a repository that already has work in it, on an organization or a personal account. For an account other than the one that owns the Apps, how the Apps get there (public, or Apps of its own) is open until #419; until then only Look works there. It adds beside what is there; nothing that exists changes without a decision on that item. The guide is `docs/adopt.md`. On is the only adopted state: after Look or a merged install PR the repository is still unadopted. Look, the install, the baseline, the pick-up and the branch rule for older PRs are built. **On is a contract and is not built**: #416 brings the checks and rules, #604 `gw on`, #605, #609 and #615 the drill.
++The way to adopt a repository that already has work in it, on an organization or a personal account. For an account other than the one that owns the Apps, how the Apps get there (public, or Apps of its own) is open until #419; until then only Look works there. It adds beside what is there; nothing that exists changes without a decision on that item. The guide is `docs/adopt.md`. On is the only adopted state: after Look or a merged install PR the repository is still unadopted. Look, the install, the baseline, the pick-up, the branch rule for older PRs and `gw on` are built. **On is not available yet**, because its drill is not built (#605, #609, #615).
 +
 +**Look** reads one repository and reports what stands in the way: `node scripts/agent/token.mjs exec -- node scripts/look.mjs OWNER/REPO [--type-label LABEL=Type]...`.
 +
@@ -219,7 +219,7 @@ index d0144bd..5e17175 100644
 +
 +**PRs from before the adoption.** A PR that GitHub created no later than `adoptedAt` keeps its branch name, when its author is trusted (6.7) and the branch is in this repository. Reopening it, another base or new commits change nothing about that. Every other rule holds: an open trusted issue linked, evidence, reviews, approvals. Without `adoption.json`, for a later PR, and for the PR of an outsider or an unknown bot, the branch has to be `issue/N`; the outsider's work is first adopted through a new issue, or the owner closes the PR.
 +
-+**On** (contract, not built: #416, #604, #605, #609, #615). It needs a public repository, both Apps installed, the owner's login kept from agents as in 2.1, a fresh Look whose only blockers are rulesets with the names of ours and whose unreadable fields the owner has checked, a real test command in `checks.required`, and releases through a checked PR.
++**On** (`gw on` is built, the drill is not: #605, #609, #615). It needs a public repository, both Apps installed, the owner's login kept from agents as in 2.1, a fresh Look whose only blockers are rulesets with the names of ours and whose unreadable fields the owner has checked, a real test command in `checks.required`, and releases through a checked PR.
 +
 +- Rules: they are the kit's own `.github/groundwork/rulesets/`; only `main` differs, without a bypass actor and without `code_scanning`. They allow changes to covered branches only through a PR with the keeper's Gate green on an up-to-date branch, only squash into `main`, no deletion or forced push, and `v*` tags only by the keeper. Gate also requires the project's own checks (`checks.required`), so no rule names them twice. So every merge traces to an issue, is checked, and has the independent review and owner approval that 7.2 asks for. The owner's way out is to disable the ruleset. No merge queue, paid feature, admin App or owner login is needed, on either account kind.
 +- Import: `node scripts/gw.mjs on OWNER/REPO [--name KIT=NAME]... [--create-labels]` checks all of this and writes one file per ruleset, named `groundwork-<name>` unless `--name` says otherwise; the owner imports them on GitHub. A name that is live already gets no file and is listed as "live, not compared": only the drill proves its rules. `--create-labels` adds the kit's labels that are missing and changes no existing one. Existing rulesets stay, and all matching rulesets apply together: with two for `v*` tags, the App that tags needs a bypass in both.

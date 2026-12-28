@@ -1,11 +1,12 @@
 # Notes for the claim of #609 (part A) and of its second half (part B)
 
 ## Changed on 2026-12-28 by the merged #604: do this at the claim
-Tried on `epic/334` 0abd0f29 with the drafts of #605, #406, #425, #409 and #620. With the points below, `drill-merges`, `drill`, `live-rules`, `on` and `gw` pass after #615: 48 of 48. No point adds a line, no full suite ran, and nobody has reviewed them.
+Tried on `epic/334` 3ea34f34 with the drafts of #605, #425, #409 and #620. With the points below, `drill-merges`, `drill`, `live-rules`, `on` and `gw` pass after #615: 48 of 48. No point adds a line, no full suite ran, and nobody has reviewed them.
 - **#609, one conflict:** `2-609-change.diff` conflicts with #604 in `scripts/gw.mjs` (`git apply --index -3`). Take the side of the patch in both blocks, but write `args[0]` where the first block says `command`: `runForTarget` of #604 has no such variable.
 - **#609: add `current_user_can_bypass: 'never'` to the constant `TAGS`** in `scripts/groundwork/drill-merges.test.mjs`. #604 refuses a tag ruleset without that field, so the drill stops before its first write. `1-609-tests.diff` creates the constant and #615 uses it.
 - **The rules of `main` in the test data** need `strict_required_status_checks_policy` and `allowed_merge_methods`. `RULES` has both already. The rule that `withChecks` in the same file adds lacks the first: add `strict_required_status_checks_policy: true`. That helper comes with the tests of #615.
-- **#615:** after the change of `TAGS` its `3-new-tests.diff` applies only with `git apply --index -3`, without a conflict; `4-new-change.diff` applies as it is.
+- **#615:** after the change of `TAGS` its `3-new-tests.diff` applies only with `git apply --index -3`, without a conflict; `4-new-change.diff` conflicts with #409 in `docs/adopt.md`, in the line under "On (not available yet)". Neither side is true after #615: #409 says that the drill is not built, the patch says that #416 and #604 "will build". Write what is built by then, in one line.
+- **#409 and #620** do not touch `scripts/gw.mjs`. #609 and #615 need not wait for #408 (D-174) and were not tried after it.
 
 ## Changed on 2026-12-28, second repair (D-170): read this first
 - **The forged commit of step 4 has `[skip actions]` too, and its Gate is a commit status** from a workflow `on: create`. No check of the project on `push` or `pull_request` and no signal starts beside it. Why, every state of the project's checks and what is open: `refused-merges.md`.
@@ -26,7 +27,7 @@ Tried on `epic/334` 0abd0f29 with the drafts of #605, #406, #425, #409 and #620.
 - Texts for rec-1: `texts/2026-12-28.md`.
 
 ## Order
-1. #399, #598, #409, #416, #604 and #605 are merged into `epic/334`. Then part A, then part B. #419 and #428 wait for part B: only there can the drill say "passed".
+1. #399, #598, #409, #416, #604, #605 and #620 are merged into `epic/334`. Then part A, then part B. #419 and #428 wait for part B: only there can the drill say "passed".
 2. Per part: `git apply --index` on the live epic, two commits, tests first; `base.md` has the order and the trees of this draft.
 3. Read again what changed since db512a5 (next section), have the difference read by Kimi, full suite.
 4. Widen Touches, `plan-lint` once.
@@ -35,7 +36,7 @@ Tried on `epic/334` 0abd0f29 with the drafts of #605, #406, #425, #409 and #620.
 - Part A: add `scripts/groundwork/drill.test.mjs` (its later steps are stand-ins now).
 - Part B (#615, text in `texts/new.md`): `scripts/groundwork/drill-merges.mjs`, `scripts/groundwork/drill-merges.test.mjs`, `docs/adopt.md`. Its first line under "On" names #605 and #609: add #615.
 - Texts for GitHub: `texts/609.md`, `new.md`, `431.md`, `corrections.md`. With them no Touches are missing.
-- `docs/setup.md` and `docs/spec.md` still say "On, not available yet" and name #416, #604, #605. After part B that is wrong: a dated note for #408 or #419, no Touch here.
+- `docs/setup.md` and `docs/spec.md` still say that On is not available yet; after part B that is wrong, so leave a dated note for #408 or #419, with no Touch here.
 
 ## Read again after the merges
 | Merged | Read | Why |

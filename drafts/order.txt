@@ -1,8 +1,4 @@
 605 issue-605/3-605.diff
-406-a1 issue-406/a1-tests.diff
-406-a2 issue-406/a2-change.diff
-406-b1 issue-406/b1-tests.diff
-406-b2 issue-406/b2-change.diff
 425-tests issue-425/425-tests.diff
 425-change issue-425/425-change.diff
 409-tests issue-409/409-tests.diff

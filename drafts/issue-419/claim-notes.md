@@ -1,5 +1,10 @@
 # Claim notes for #419
 
+> **2026-12-28, D-174: build `419.patch` again.** It no longer applies: after #409, #620 and #408 it conflicts in `docs/adopt.md`, `docs/overhaul/log.md`, `docs/setup.md` and `docs/spec.md`. This wins over the paragraph on its base.
+> - **Old texts that #409 has changed:** in `docs/adopt.md` the lines "On is not available yet" and "This is what #416 ..."; in `docs/setup.md` step 3 of "Existing repositories"; in spec 14.5 the first paragraph and the one on "On".
+> - **AC10 is new:** #342 is closed as completed, with its seven answers in the log. Before, #409 checked that. The runbook needs a step for it.
+> - **#408 merges after #409 and before this task,** and `tools/edits-for-419.txt` in `drafts/issue-408/` stays the source of the 19 edits.
+
 **Base of `419.patch`:** `epic/334` 2e2e7e17 with the whole row of `trees.md`, end tree `63cb2b8364e3`; with the patch `b97aea01144b`. On 2026-12-28 two context lines in `docs/adopt.md` followed the new words of #609 and #615 (D-170); no added or removed line changed. #408 is not in it. `git apply --index 419.patch`. Since D-171 the gate of stage 6D is in #434: the line of the patch for `docs/overhaul/log.md` that names #397 as the next user of the small project has to name #434; change it at the claim.
 
 ## Order at the claim

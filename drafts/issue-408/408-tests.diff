@@ -22,10 +22,10 @@ index 54e24c9..05e6ecc 100644
      [`GET ${BASE}/rules/branches/epic%2F9?per_page=100`]: RULES,
      ...Object.fromEntries(pulls.map(({ headRefName }) => [activityOf(headRefName), ok([{ timestamp: ago(80) }])])), ...routes,
 diff --git a/scripts/human/inbox.test.mjs b/scripts/human/inbox.test.mjs
-index a27db30..7cf049c 100644
+index b492a3b..8e7765a 100644
 --- a/scripts/human/inbox.test.mjs
 +++ b/scripts/human/inbox.test.mjs
-@@ -506,6 +506,7 @@ test('#398 AC5: an unlisted Epic is listed with its plan step, a listed one by i
+@@ -517,6 +517,7 @@ test('#398 AC5: an unlisted Epic is listed with its plan step, a listed one by i
        [`GET ${BASE}/issues?per_page=100&state=open`]: ok([epic(10), epic(11, ['accepted']), epic(70, ['accepted'])]),
        [`GET ${BASE}/issues/10/timeline?per_page=100`]: ok([]),
        [`GET ${BASE}/issues/11/timeline?per_page=100`]: ok([{ event: 'labeled', label: { name: 'accepted' }, actor: { login: OWNER }, created_at: LONG_AGO }]),
@@ -33,7 +33,7 @@ index a27db30..7cf049c 100644
        [`GET ${BASE}/pulls?head=wimdotgg:plan/70&per_page=100&state=all`]: ok(pulls),
        [`GET ${BASE}/pulls/90/reviews?per_page=100`]: ok([{ state: 'APPROVED', commit_id: shaOf(90), submitted_at: LONG_AGO, user: { login: OWNER } }]),
        // Pushed over a minute before the approval: any closer counts as arriving after it (approval-view).
-@@ -566,7 +567,7 @@ const contextOf = ({ client }) => ({ client, repoRef, config, root, now: world.N
+@@ -577,7 +578,7 @@ const contextOf = ({ client }) => ({ client, repoRef, config, root, now: world.N
  test('#559 AC1: the notices lead the sections, and a notice is never beside an empty inbox', async () => {
    const { sections, notices } = await collectReport(contextOf(gateWorld({ sweepRuns: [world.sweepRun(1, 'failure')] })));
    assert.match(formatOutput(sections, { json: false, notices }),
@@ -42,7 +42,7 @@ index a27db30..7cf049c 100644
    const onlyNotice = JSON.parse(formatOutput([], { json: true, notices }));
    assert.deepEqual([onlyNotice.empty, onlyNotice.notices, onlyNotice.sections], [false, notices, []]);
    assert.doesNotMatch(formatOutput([], { json: false, notices }), /inbox empty/);
-@@ -581,7 +582,7 @@ test('#559 AC3, AC4: the inbox and gw status show the same Gate state and next s
+@@ -592,7 +593,7 @@ test('#559 AC3, AC4: the inbox and gw status show the same Gate state and next s
      ...[['passed', 'passed'], ['refused', 'refused; later']].map(([title, state]) => [{ checks: [checkRun(1, 'x', { status: 'queued' }), checkRun(2, '', { output: { title, summary: 'NEXT: later' } })] }, `Gate: ${state}; an older Gate check is unfinished and may block the PR; if the PR stays blocked, a new commit frees it`]),
      [{ checks: [checkRun(1, '', { name: 'Gate (shadow)', output: refusal(hostile) })] }, `Gate (shadow): refused; run ${'x'.repeat(196)}`],
      [{ checks: [checkRun(1, 'waiting for project checks', { status: 'in_progress' })] }, 'Gate: waiting for project checks'],
@@ -51,7 +51,7 @@ index a27db30..7cf049c 100644
      [{ checksStatus: 403 }, 'Gate: unreadable'], [{ checksStatus: 404 }, 'Gate: unreadable'],
      [{ checks: [checkRun(1, 'passed')], sweepRuns: [world.sweepRun(1, 'skipped')] }],
      [{ sweepRuns: [] }],
-@@ -621,7 +622,7 @@ test('#559 AC2: without GitHub the command prints the outage notice and exits 1;
+@@ -632,7 +633,7 @@ test('#559 AC2: without GitHub the command prints the outage notice and exits 1;
    });
    const [[textCode, text], [jsonCode, json], [usageCode, usage]] = await Promise.all([runInbox(), runInbox('--json'), runInbox('--all')]);
    assert.deepEqual([textCode, jsonCode, usageCode, usage], [1, 1, 1, '']);

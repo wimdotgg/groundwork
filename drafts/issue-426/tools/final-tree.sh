@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: sh final-tree.sh DRAFTS_DIR   in a scratch clone (never a worktree with work in it) whose branch is at origin/epic/334 (0abd0f29 or later, #405 included).
+# Usage: sh final-tree.sh DRAFTS_DIR   in a scratch clone (never a worktree with work in it) whose branch is at origin/epic/334 (3ea34f34 or later, #406 included).
 # Builds the tree of the landing from the drafts: the row, #419 and #408. Stops at the first patch that does not apply.
 set -e
 D="$1"

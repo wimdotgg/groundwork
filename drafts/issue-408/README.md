@@ -1,6 +1,6 @@
 # #408: lane drills and closing texts of stage 5
 
-State 2026-12-28: rebuilt for the lanes that start from an event (D-161, D-167). No claim, nothing written to GitHub or the drill. **Start with `claim-notes.md`.** The claim comes after #406.
+State 2026-12-28: rebuilt for the lanes that start from an event (D-161, D-167). No claim, nothing written to GitHub or the drill. **Start with `claim-notes.md`.** The claim comes after #409 and #620 (D-174); the patches are carried over to them (`after-409.md`).
 
 | | Before | Now |
 |---|---|---|

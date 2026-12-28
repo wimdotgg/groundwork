@@ -29,7 +29,7 @@ index 0cfcf61..25845b1 100644
  ### Ask for information
  
 diff --git a/AGENTS.md b/AGENTS.md
-index 8b3f1b0..5fe5de1 100644
+index d965c85..d450770 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
 @@ -184,7 +184,7 @@ Comment the question and options on the issue, apply `needs-decision` to the iss
@@ -148,7 +148,7 @@ index 0984607..1bafded 100644
 +
 +**Tests:** [GAP 408-24]. **Known limits:** [GAP 408-21]. **Next task:** [#409](https://github.com/wimdotgg/groundwork/issues/409). [#389](https://github.com/wimdotgg/groundwork/issues/389) follows the steps in `docs/setup.md`, "Sweep lanes, one at a time". **Release:** none affected; no setting, ruleset or lane of `groundwork` was changed.
 diff --git a/docs/setup.md b/docs/setup.md
-index 24c6ad2..524571e 100644
+index 62792d1..870d75f 100644
 --- a/docs/setup.md
 +++ b/docs/setup.md
 @@ -121,7 +121,7 @@ No `--push` on `gh repo create`: the wizard pushes with its own hook-free Git af
@@ -213,9 +213,9 @@ index 24c6ad2..524571e 100644
 +
  ## Part 2: each project
  
- Pass 1, the probe and pass 2 run through `request.mjs`; every `admin` run waits for your approval in the browser. The path is spec 14.2. To turn a repository you already have into a project in place, follow [adopt.md](adopt.md) for pass 1, then continue here at step 2.
+ Pass 1, the probe and pass 2 run through `request.mjs`; every `admin` run waits for your approval in the browser. The path is spec 14.2. For a repository that already has work in it, see "Existing repositories" below; only the older conversion at the end of [adopt.md](adopt.md) continues here at step 2.
 diff --git a/docs/spec.md b/docs/spec.md
-index 61b86e6..81f1ac2 100644
+index 675df36..315ec09 100644
 --- a/docs/spec.md
 +++ b/docs/spec.md
 @@ -148,15 +148,19 @@ scripts/
@@ -358,7 +358,7 @@ index 61b86e6..81f1ac2 100644
  - `strict` is off because the merge queue tests each group on top of `main`.
  - `actor_id` is ignored for `OrganizationAdmin`; the file sends `1`, and read-back returns `null` (Phase 0). `check` compares `OrganizationAdmin` bypass actors by `actor_type` and `bypass_mode` only; every other bypass actor by `actor_type`, resolved `actor_id` and `bypass_mode`.
  - The org-admin bypass is pull-request-only (valid for branch rulesets only). It exists so you can merge your own protected-path PRs, which you cannot approve yourself. A bypass merge also skips the merge queue (V6). Agents cannot use it: they act as the App, which is not an organization admin, and the client-side rules in 2.1 stop accidental use of your login in their calls.
-@@ -1025,15 +1048,18 @@ Node 24+, ESM, no npm dependencies. They call GitHub through `gh api` (agent mac
+@@ -1031,15 +1054,18 @@ Node 24+, ESM, no npm dependencies. They call GitHub through `gh api` (agent mac
  |---|---|---|
  | `agent/token.mjs` | `exec -- <command>` or `credential <get\|store\|erase>` | Mints an installation token for `apps.agent` (2.2), runs the command with it as `GH_TOKEN` plus the bot commit identity and a git credential helper; `credential` is that helper. Every agent write goes through it. When no client ID or no private key source is configured, only `exec -- node scripts/agent/checkpoint.mjs --auto` exits 0 (a configured key that is unreadable or invalid still exits 1); it prints a setup hint that names `GROUNDWORK_AGENT_CLIENT_ID` and `GROUNDWORK_AGENT_KEY_FILE` and links the control repository's `docs/setup.md`, starts no child process and makes no GitHub call. An explicit checkpoint, a checkpoint without `--auto` and every other wrapped command still exit non-zero with one actionable credential error. With usable credentials nothing changes. |
  | `agent/next.mjs` | `--json` | Next eligible task or takeover candidate, or "nothing ready" with reasons per skipped candidate. Exit 0 whenever it answers, including "nothing ready"; 1 error |
@@ -369,8 +369,8 @@ index 61b86e6..81f1ac2 100644
  | `agent/release.mjs` | `N`, `--decision` or `--merged`, `--session <id>`, `--json` | Releases a claim. After a task merge it closes a child as completed and posts handover. After an Epic landing with no `issue/N` PR it finds `epic/N` to `main` and posts only the Epic handover; it never closes or patches the Epic. `release --decision` places a live `<!-- groundwork:released -->` marker above the footer break. A rerun changes nothing. For a task, a PR of this repository wins over one from a fork, and a fork PR alone is refused; an Epic with only a fork `issue/N` PR still takes the Epic landing path. Exit 0, 1 refusal, error or `--decision` on an unreadable footer, 3 `--decision` and the footer names another session |
  | `agent/resolve-thread.mjs` | PR number, thread node id or `--list`, `--session <id>` (or `GROUNDWORK_SESSION`), `--json` | Resolves one review thread (6.1) with the `resolveReviewThread` mutation, or with `--list` prints the PR's unresolved threads as `<thread id> <path>:<line> <summary>` and writes nothing. The summary is the first comment's first line, capped at 120 characters, when its author is trusted for kind `comment` (6.7); otherwise `untrusted <login>`, text withheld (`resume` shows it fenced). Refuses before any write unless the PR is open, its head is `issue/N` in this repository, `epic/E` in this repository targeting `main` with one `Epic: #E` line and no other `Epic: #<number>` line outside comments and fences, or `plan/E` or `sync/E` in this repository targeting `epic/E`, its footer names the calling session (the `resume` footer rule) and the thread belongs to it (first 100 threads). An already resolved thread exits 0 with no write. Exit 0, 3 the footer names another session (the message gives the next step), 1 refused or error |
  | `agent/plan-lint.mjs` | epic number, `--post` or `--close` (not both), `--json` | Planning lint (6.2) or, with `--close`, the 4.5 epic close check. Read-only except `--post`, which creates or updates the one report comment, found by the hidden marker `<!-- groundwork:plan-lint -->`, from `templates/plan-comment.md` (keys `epic`, `result`, `width`, `lanes`, `failures`). `--close` posts nothing; its acceptance template `templates/acceptance-comment.md` has keys `criteria` and `gaps` and marker `acceptance`. `--json`: plan mode `{ ok, reason?, epic, tasks, width, failures[], posted }` (`tasks` counts leaf tasks; `width` is `null` on a dependency cycle; `posted` is `created`, `updated`, `unchanged` or `null`); `--close` `{ ok, reason?, epic, tasks, failures[] }` with no `width` or `posted` (`tasks` counts every sub-issue). Exit 0 clean; 1 on a lint failure (`--json` carries `failures`) and on an error (`{ ok: false, reason }`, no `failures`), so callers tell them apart by the `failures` key. |
--| `agent/review-queue.mjs` | `--json` | Open ready PRs targeting the repository's default branch that need a review, and Dependabot PRs to that branch with green checks for the reviewer to enqueue. PRs into `epic/E` are absent; when one needs a review, the working session gives the reviewer its number. A PR is reviewed only when the agent account posted a review on its current head SHA whose first or last non-empty line is `Reviewer: <model>/<harness> · session <id>`; any push reopens it. `--json`: `{ ok, review[], dependabot[] }`. Exit 0 whenever it answers, 1 error. It does not exclude the caller's own session (the reviewer drops entries whose PR footer names its own); PRs without an agent footer (owner, release-please) are always listed. A PR whose footer names a session but cannot be read stays listed with the repair in `reason`, whoever reviewed it. A Dependabot entry is minor or patch only; entries touching `.github/` carry no owner-approval note. Only the agent account's reviews count, so a separate reviewer App (`apps.reviewer`) needs a `review-queue` change first. Dependabot entries use the same commit-trailer classification through the shared metadata path, with green checks; unknown evidence and already-armed PRs stay out. |
-+| `agent/review-queue.mjs` | `--json` | Open ready PRs to the repository's default branch, Dependabot included, whose second-agent review does not count under Gate's rule (`gate/review.mjs`, `gate/clean-update.mjs`), and reviewed Dependabot PRs for the reviewer to enqueue. Drafts, PRs into `epic/E` and release PRs (author release App with an `autorelease:` label) are absent. `reason` says why the present review does not count and what to do; a PR without a readable agent footer stays listed with the repair. Dependabot entries in `review[]` also carry `head` and `checks` (`green` or `not green`). `dependabot[]` holds only reviewed minor or patch PRs with trusted commits and green checks that are not armed; one that changes `.github/` has a `reason` naming the owner approval. `--json`: `{ ok, review[], dependabot[] }`. Exit 0 whenever it answers, 1 error. It does not exclude the caller's own session. Only the agent account's reviews count, so a separate reviewer App (`apps.reviewer`) needs a `review-queue` change first. |
+-| `agent/review-queue.mjs` | `--json`, `--session ID` | Open ready PRs targeting the repository's default branch that need a review, and Dependabot PRs to that branch with green checks for the reviewer to enqueue. PRs into `epic/E` are absent; when one needs a review, the working session gives the reviewer its number. A PR is reviewed only when the agent account posted a review on its current head SHA whose first or last non-empty line is `Reviewer: <model>/<harness> · session <id>`; any push reopens it. `--json`: `{ ok, review[], dependabot[] }`. Exit 0 whenever it answers, 1 error. `--session` leaves out the PRs whose footer names that session; PRs without an agent footer (owner, release-please) are always listed. A PR whose footer names a session but cannot be read stays listed with the repair in `reason`, whoever reviewed it. A Dependabot entry is minor or patch only; entries touching `.github/` carry no owner-approval note. Only the agent account's reviews count, so a separate reviewer App (`apps.reviewer`) needs a `review-queue` change first. Dependabot entries use the same commit-trailer classification through the shared metadata path, with green checks, and as in Gate the clean base updates that it recomputes are left out first; unknown evidence and already-armed PRs stay out. |
++| `agent/review-queue.mjs` | `--json`, `--session ID` | Open ready PRs to the repository's default branch, Dependabot included, whose second-agent review does not count under Gate's rule (`gate/review.mjs`, `gate/clean-update.mjs`), and reviewed Dependabot PRs for the reviewer to enqueue. Drafts, PRs into `epic/E` and release PRs (author release App with an `autorelease:` label) are absent. `reason` says why the present review does not count and what to do; a PR without a readable agent footer stays listed with the repair. Dependabot entries in `review[]` also carry `head` and `checks` (`green` or `not green`). `dependabot[]` holds only reviewed minor or patch PRs with trusted commits and green checks that are not armed; one that changes `.github/` has a `reason` naming the owner approval. `--json`: `{ ok, review[], dependabot[] }`. Exit 0 whenever it answers, 1 error. `--session` leaves out the PRs whose footer names that session. Only the agent account's reviews count, so a separate reviewer App (`apps.reviewer`) needs a `review-queue` change first. |
 +| `gw.mjs` | `status [--json]` | The report of 6.9. Reads only. Exit 0, or 1 with `github-unreachable` when a GitHub read failed. |
 +| `gw.mjs` | `pick-up --issue N [--type T] [--size S\|M] [--sections FILE] [--write --seen FINGERPRINT]` | Previews the pick-up of one issue of the adoption baseline; `--write` edits that issue (13.1, `lib/adoption.mjs`). |
 +| `gw.mjs` | `install OWNER/REPO --clone DIR --issue N [--label NAME]... [--write]` | The first run writes the decision file, a later one prints the preview with the exact title, text and labels of the PR. Reads only without `--write`, which makes the previewed plan one commit on `issue/N`, pushes it as the agent App to github.com and opens one PR. Runs from a groundwork checkout at a release tag; a project's own copy refuses it. It starts itself through `token.mjs exec` unless `GH_TOKEN` is set and `GITHUB_REPOSITORY` names the target, asks GitHub who the token is, and refuses one that is not the agent App's. An open PR on `issue/N` always ends the run with exit 1 and no write; it prints the URL, what differs or that the files were not compared, and the next step. Exit 0 with `--write` means that this run opened the PR with its labels. |
@@ -380,7 +380,7 @@ index 61b86e6..81f1ac2 100644
  | `admin/request.mjs` | `op` (`apply-settings`, `check`, `create-issue-types`, `bootstrap`, `bootstrap-pass2`, `probe`, `script`, `selftest`), `--repo`, `--ref` (`apply-settings`: defaults to the target `main` head; `script`: defaults to the `groundwork` `main` head), `--script` (`script` only, required, `admin-ops/<name>.mjs`), `--args` (refused by `bootstrap-pass2`, `probe` and `selftest`) | Dispatches `admin-run` on `main` of `groundwork` (org and control repo name from `config.json`) with inputs `op`, `target_repo`, `ref`, `script_path`, `args` (`script_path` empty unless `script`); prints the run URL to approve. `script` needs `--repo` and `--script`; `selftest` takes no `--repo`, `--ref` or `--script`. `request.mjs probe --repo <r>` dispatches nothing: it runs the push probe below locally as the agent App through `token.mjs exec`, no approval. |
  | `ci/*.mjs` | event payload path, env | CI validators (section 8); contracts in 13.1 |
  | `lib/*.mjs` | | Shared modules; contracts in 13.1 |
-@@ -1061,7 +1087,7 @@ Agent script contract (`next`, `claim`, `checkpoint`, `resume`, `release` and `r
+@@ -1067,7 +1093,7 @@ Agent script contract (`next`, `claim`, `checkpoint`, `resume`, `release` and `r
  - One task per worker (`tasksPerWorker`): `claim` refuses a session that already holds a draft PR with exit 1, not 3, because 3 means "try the next candidate" and no candidate can succeed. A rerun by the same session on the issue it already holds is exempt.
  - Authorship: a comment counts as ours only when it carries the marker and its author is the agent account (`sameLogin` with `config.accounts.agent`); a marker from anyone else is ignored by `claim`, `checkpoint`, `resume` and `release`.
  - `--json`: one JSON object on stdout, always with `ok`. On a non-zero exit it is `{ "ok": false, "reason": "<one line>" }`, plus the fields the row names. `next`, `claim`, `checkpoint`, `resume`, `release`, `resolve-thread`, `plan-lint` and `review-queue` also write the reason to stderr with `--json`. Without `--json`, stdout is for humans and has no format guarantee.
@@ -389,7 +389,7 @@ index 61b86e6..81f1ac2 100644
  - `claim` success: `{ "ok": true, "number": N, "mode": "claim"|"takeover", "branch": "issue/N", "pr": number }`; exit 3 adds `number`.
  - `checkpoint`: `--input <path>` (default `.artifacts/checkpoint.json`, git-ignored) holds `{ "fields": { "Done", "In progress", "Next", "Proven", "Unproven", "Rejected", "Gotchas", "Open" }, "journal": "<text>" }`, all eight fields non-empty. The script writes the header itself: next checkpoint number (`claim` writes the initial State as checkpoint 0), UTC `YYYY-MM-DD HH:MM`, the agent from the PR footer, the session. The header is filled from `state-section.md` and the journal from `checkpoint-comment.md` with `fillTemplate`. It refuses before any write when `unfilled` is not empty for the journal comment, when the rendered `## State` section (and only that section, so a journal saying `Map<string, number>` is fine) still has a `<...>` token, or when the State or journal exceeds `limits.stateLines` or `limits.journalLines`. It deletes the input file after the journal posts, so a hook runs `--auto` without repeating a journal. State is rewritten before the journal posts: a rerun after a failed journal post reads the new State number and bumps the checkpoint number again, and because the input file is kept, no text is lost. A failed push reports the first `! [rejected]`, `! [remote rejected]` or `! [remote failure]` line, else a `remote:` line with text, else `fatal:`, else the first stderr line. A non-auto run is allowed on a ready PR. `--auto` takes its session from `--session`, else `GROUNDWORK_SESSION`, else the hook stdin JSON `session_id`; with none it is a no-op (exit 0). `--auto` pushes `issue/N` without force (6.5: the branch is pushed even if red) only after the PR footer session check passes; on exit 3 it skips the push, so a revived worker cannot push onto a takeover winner's branch. Without an input file it posts no journal and rewrites no State. Off a draft `issue/N` PR it does nothing. Success: `{ "ok": true, "number": N, "pr": number, "checkpoint": number, "base": "<PR base branch>" }`; a no-op: `{ "ok": true, "skipped": "<reason>" }`.
  - `resume` success: `{ "ok": true, "number": N, "pr": number|null, "session": "<footer session>"|null, "truncated": boolean, "briefing": "<text>" }`; exit 3 carries `session`.
-@@ -1193,6 +1219,7 @@ Behaviour shared by all transports: `request` rejects a path that does not start
+@@ -1199,6 +1225,7 @@ Behaviour shared by all transports: `request` rejects a path that does not start
  /** @typedef {{ schemaVersion: 1, org: string, controlRepo: string,
   *   accounts: { owner: string, agent: string }, apps: Record<string, string>,
   *   trustedAuthors: TrustedAuthor[], labelActors: Record<string, ActorRef>,
@@ -397,7 +397,7 @@ index 61b86e6..81f1ac2 100644
   *   deploy: 'scripts'|'none', limits: Limits, sizeExcludeGlobs: string[], generatedGlobs: string[],
   *   testIntegrity: { testGlobs: string[], testDeclarationPatterns: string[], suppressionPatterns: string[], thresholdGlobs: string[] },
   *   legacyEpics: number[], checks: { required: string[] }, protected: string[], dependency: { majorApproval: 'on'|'off' } }} Config */
-@@ -1202,9 +1229,9 @@ Behaviour shared by all transports: `request` rejects a path that does not start
+@@ -1208,9 +1235,9 @@ Behaviour shared by all transports: `request` rejects a path that does not start
  | Export | Contract |
  |---|---|
  | `CONFIG_DIR` | `'.github/groundwork'` |
@@ -409,7 +409,7 @@ index 61b86e6..81f1ac2 100644
  | `repoRoot(scriptUrl) → string` | Repository root for a module at `scripts/<dir>/<file>.mjs` or `scripts/<file>.mjs` (`kit-update.mjs`): the parent of the nearest ancestor directory named `scripts`. Validators load config from their own checkout, so base-commit validators read base config (8.3). |
  | `class ConfigError extends Error` | Field `file`. |
  
-@@ -1255,7 +1282,9 @@ Behaviour shared by all transports: `request` rejects a path that does not start
+@@ -1261,7 +1288,9 @@ Behaviour shared by all transports: `request` rejects a path that does not start
   *   released: boolean, headRepo: string, createdAt: string, lastAgentCommentAt: string|null, labels: string[] }} PullFacts */
  /** @typedef {{ number: number, title: string, type: string|null, state: 'open'|'closed', stateReason: string|null,
   *   author: string, body: string, labels: string[], validLabels: string[], subIssueCount: number|null,
@@ -420,7 +420,7 @@ index 61b86e6..81f1ac2 100644
   *   blockedBy: Array<{ number: number, state: 'open'|'closed' }>,
   *   branch: { exists: boolean, sha: string|null }, claimCommentAt: string|null, claimCommitAt: string|null, pr: PullFacts|null }} IssueFacts
   *   claimCommentAt: server created_at of the newest issue comment by the agent account carrying marker `claim` (6.3)
-@@ -1273,14 +1302,16 @@ Behaviour shared by all transports: `request` rejects a path that does not start
+@@ -1279,14 +1308,16 @@ Behaviour shared by all transports: `request` rejects a path that does not start
  | `DEFAULT_BASE` | `main`. |
  | `findNearestEpic(client, repoRef, issue) → Promise<number\|null>` | Walks the raw REST issue's parents and stops at the first Epic. Uses the same missing-parent and same-repository checks as `loadIssueFacts`; a parent without a `type` field or a parent cycle throws `GitHubError`. |
  | `resolveBase(client, repoRef, epic) → Promise<{ name, sha }>` | Reads `epic/E`, falling back to `main` only on its 404; null reads `main`. Any other read failure throws `GitHubError` with the original fields, branch and recovery action; no base is chosen. |
@@ -439,7 +439,7 @@ index 61b86e6..81f1ac2 100644
  | `footerRefusal(body, number) → string \| null` | One-line diagnosis and repair for a refused footer; `null` when `parseFooter` accepts it. `claim`, `checkpoint`, `resume`, `release`, `resolve-thread` and `review-queue` use it. |
  | `isHotfixLane(facts, config) → boolean` | Bug, no parent, valid `priority:p0`. |
  | `leaseState(pr, { config, now, claimCommentAt, claimCommitAt }) → { expired: boolean, released: boolean, since: string \| null }` | Draft PRs only (ready PRs never expire, 6.4); `since` is `lastAgentCommentAt ?? createdAt`, expired after `limits.draftLeaseMinutes`. `pr: null` (ref without a PR): `since` is `claimCommentAt ?? claimCommitAt`, expired after `limits.claimWithoutPrMinutes`; both `null` (ref head is not a claim commit) → `{ expired: true, released: false, since: null }`. |
-@@ -1509,11 +1540,12 @@ Bootstrap adopts a `foreign` repository in place only when the owner opts in: `r
+@@ -1570,11 +1601,12 @@ It lists every issue that existed, open and closed, without PRs and the setup is
  | Issues per PR / PRs per issue | 1 / 1 for tasks; an Epic has a PR per plan version and one landing PR (7.1) | `PR metadata`, claim ref |
  | PR size | 400 changed lines, 20 files; a valid `sync/E` counts only its non-`main` delta without a `size-exception` escape, and a valid `epic/E` landing has no cap (7.1) | `pr-size` |
  | Tasks per worker | 1 | `claim` |
@@ -487,13 +487,13 @@ index e0c8c07..444fc33 100644
  ## Admin tiers
  
 diff --git a/scripts/human/inbox.mjs b/scripts/human/inbox.mjs
-index f3ea40d..f53ccbc 100644
+index d33b708..78af10a 100644
 --- a/scripts/human/inbox.mjs
 +++ b/scripts/human/inbox.mjs
 @@ -7,7 +7,7 @@ import { IssueTypeError, countedBody, deriveStatus, epicPlanOf, loadIssueFacts,
  import { requireGateFolder } from '../lib/gate-folder.mjs';
- import { parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
- import { isTrustedAuthor, normalizeLabel, sameLogin, untrustedBlock, validLabels } from '../lib/trust.mjs';
+ import { findClosingRefs, parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
+ import { isTrustedAuthor, normalizeLabel, resolveActor, sameLogin, untrustedBlock, validLabels } from '../lib/trust.mjs';
 -import { WRAPPER, isStale } from './dead-work.mjs';
 +import { WRAPPER } from './dead-work.mjs';
  import { hoursSince, readOverview } from './work-facts.mjs';

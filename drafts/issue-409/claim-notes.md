@@ -1,12 +1,14 @@
+> **2026-12-28, D-174: #409 goes before #408.** Claimed by `p409-1`, draft PR #631. The patches here are carried over to the merged #405, #406, #416 and #604: trees, sizes and tests are in `port.md`, which wins over the table and the numbers below.
+>
 > 2026-12-28: rebuilt on the sweep that starts from an event (D-167). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 >
 > `gate-sweep.yml` and `release-sweep.yml` start after `gate` now. `409-look-files-fix.diff` of s5-3 is folded in: three known lines, one expected list, one comment.
 
 # #409 at the claim
 
-**No claim is granted.** Wait for `CLAIM 409`. Common steps: `../issue-594/claim-notes-common.md`.
+Common steps: `../issue-594/claim-notes-common.md`.
 
-Order: #404, #598, #601, #590, #405, #406, #408, then #409. After it: #620, #416, #604, #605, #609, #615.
+Order: #404, #598, #601, #590, #416, #604, #405 and #406 have merged. After #409: #620, then #408; #609 and #615 after #605 and #620.
 
 ## Patches
 | Step | Tree |
@@ -15,7 +17,7 @@ Order: #404, #598, #601, #590, #405, #406, #408, then #409. After it: #620, #416
 | `409-tests.diff` | `5797342f321c` |
 | `409-change.diff` | `368765840892` |
 
-400 changed lines in 17 files: **no line is free.** If the live rebuild needs one, save it in `scripts/look-files.test.mjs` without losing a row: put "the code of another repository" on the line of "the code of another branch" (286 and 287), then "an action by tag" on the line of "another action" (279 and 280). That frees two. The trees hold only on exactly this base. #408 merges in between, so expect another tree and compare the diff.
+400 changed lines in 17 files: **no line is free.** If the live rebuild needs one, save it in `scripts/look-files.test.mjs` without losing a row: put "the code of another repository" on the line of "the code of another branch" (286 and 287), then "an action by tag" on the line of "another action" (279 and 280). That frees two. The trees hold only on exactly this base. Compare the diff, not the tree.
 
 **A10 of #401 has passed, so this case is history, with the trees of the old base.** If it had failed, #406 has only part A and `release-sweep.yml` does not exist. The same two patches apply; nothing to change. Base tree `c99fb7efbcdb` (#405, #406 with its fallback), final tree `facec212ea0c`. `look-files.test.mjs` is green there, 19 of 19.
 
@@ -41,11 +43,10 @@ In the issue: `docs/adopt.md`, `docs/setup.md`, `docs/spec.md`. Add, then run `p
 ## Read again
 | Merged | What | Why |
 |---|---|---|
-| #408 | `gate-sweep.yml`, `gate-sweep-pr.yml`, `gate.yml` | A new line in a job that names an environment makes Look call it a deploy, and since the sweep starts after `gate` that blocks On in every project. The test "#409: Gate's own jobs are no deploy" turns red. Extend `GATE_RUN` or `GATE_LINE` with the exact line, never with a pattern that takes any value of `steps:` or `run:` |
-| #408 | `docs/spec.md` 7.2, 8.5, 14.2 and `docs/setup.md` "Gate sweep: owner only" | `docs/setup.md` "Existing repositories" step 3 names steps 2 to 4 of that section |
+| any | `gate-sweep.yml`, `gate-sweep-pr.yml`, `gate.yml` | A new line in a job that names an environment makes Look call it a deploy, and since the sweep starts after `gate` that blocks On in every project. The test "#409: Gate's own jobs are no deploy" turns red. Extend `GATE_RUN` or `GATE_LINE` with the exact line, never with a pattern that takes any value of `steps:` or `run:` |
 | #399 | `docs/setup.md` "Gate in a project" | Both sections stay, that of #399 first |
 | #396, #401 | `rulesets/main.json` | Spec 14.5 says that On has no queue and asks for an up-to-date branch |
-| any | `docs/adopt.md` line 74 | It says "#605 with a second task" on purpose: #615 replaces that line and conflicts if #409 changes it |
+| any | `docs/adopt.md`, the line under "On (not available yet)" | It changed with the port, because #416 and #604 have merged. #615 replaces it and conflicts there: `../issue-609/claim-notes.md` |
 
 ## Look and the workflows
 - `choose` and `act` of `gate-sweep.yml` are now Gate's own. `plan` and `sweep` stay judged: neither names an environment. The line "deployment by workflow gate-sweep.yml" stays under `unreadable`, because `sweep` hands a secret on.
@@ -61,7 +62,7 @@ In the issue: `docs/adopt.md`, `docs/setup.md`, `docs/spec.md`. Add, then run `p
 No new refusal. Every refusal that the #409 test in `pr-metadata.test.mjs` gets from Gate goes through `assertVoice`. The findings of Look are report lines of another shape and do not go through it.
 
 ## Still to do at the claim
-AC1 (#342 closed as completed) and AC2 (facts of the target) are read again; `log-entry.md` has the blanks. PR text: `pr-draft.md`.
+AC1 (the re-read of stage 6A; the check of #342 is AC10 of #419 since D-174) and AC2 (facts of the target) are read again; `log-entry.md` has the blanks. PR text: `pr-draft.md`.
 
 ## Proven
 - In the new row: the touched tests, 749 of 749; the full suite at the end of the row, in `../trees.md`. Kimi: pass in round 3, no findings; rounds 1 and 2 found gaps in the import steps of #425, repaired; nothing found in #405 and #409. What follows is from before.

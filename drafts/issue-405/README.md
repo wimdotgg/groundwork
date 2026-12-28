@@ -1,3 +1,5 @@
+> **#405 merged as 0abd0f29, history.** Do not apply the patches here.
+
 > 2026-12-28: rebuilt on the sweep that starts from an event (D-167). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #405: the lane for dependency updates, and the draft of #613
