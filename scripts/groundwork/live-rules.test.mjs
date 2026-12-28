@@ -64,7 +64,7 @@ describe('live rules of On', () => {
     for (const route of [MAIN, LIST, DETAIL]) await assert.rejects(check({ answers: { [route]: denied } }), { name: 'GitHubError', status: 403 });
     const malformed = [[MAIN, {}], [LIST, {}], [LIST, [{ name: 'x', target: 'tag' }]], [LIST, [{ id: 1, target: 'tag' }]], [LIST, [null]],
       [DETAIL, null], [DETAIL, {}], [DETAIL, tagRuleset({ name: ' ' })], [DETAIL, tagRuleset({ id: 9 })], [DETAIL, tagRuleset({ target: 'branch' })]];
-    const broken = [null, {}, { type: 'required_status_checks' }, gateRule({ context: ' ' }), gateRule({ integration_id: 'x' })];
+    const broken = [null, {}, { type: 'required_status_checks' }, gateRule({ context: ' ' }), gateRule({ integration_id: 'x' }), gateRule({ integration_id: null })];
     for (const [route, data] of [...malformed, ...broken.map((rule) => [MAIN, [gateRule(), pullRule('squash'), rule]])]) await assert.rejects(check({ answers: { [route]: ok(data) } }), GitHubError);
   });
 });
