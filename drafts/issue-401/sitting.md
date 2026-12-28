@@ -15,7 +15,7 @@ Use the browser. Every pause is safe, also overnight. The agent writes when a vi
 
 ## Visit 1 (computer): the App and its key
 
-**Visit 1 is done, parts A to D (2026-12-27). Do not repeat any of it: go on with visit 2.** Its text stays here for "Undo" and "Taking everything back".
+**Visit 1 is done, parts A to D (2026-12-27). Do not repeat any of it: go on with visit 3.** Its text stays here for "Undo" and "Taking everything back".
 
 Four parts. Each stands alone: stop after any of them and go on another day. The order is free, only C needs B. The agent merges the setup only when all four are done.
 **Two repositories appear here.** `groundwork-drill` is for practice, `groundwork` is the real one. Every link opens the right one; look at the address before you type.
@@ -87,6 +87,8 @@ Write **"D done"**.
 Undo before the merge: **Submit review** → **Request changes**. Once the setup is merged, write **"back"** and follow "Taking everything back".
 
 ## Visit 2 (computer): the rules
+
+**Visit 2 is done (2026-12-27). Do not repeat any of it: go on with visit 3.** Its text stays here for "Undo" and "Taking everything back".
 
 Start when the agent writes "visit 2 ready". Your files are in `Downloads\groundwork-visit`.
 
