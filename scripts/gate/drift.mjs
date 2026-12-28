@@ -91,7 +91,7 @@ async function readState({ client, repo, root }) {
   const workflows = await reader.paginate(apiPath(`${REPO_PATH}/actions/workflows`, repo), { itemsKey: 'workflows' });
   // Only the kit version comes from this read: the other two signals would take a part that is not there for "no". Only a denied kit version throws a 403.
   const { kitInstalled } = await readSignals(client, repo, { repoKind: kind }).catch((error) => (error.status === 403 ? {} : Promise.reject(error)));
-  const main = live.rulesets.value?.find(({ name }) => name === 'main') ?? { rules: live.rulesets.readable ? [] : null };
+  const main = live.rulesets.value?.find(({ name, target }) => name === 'main' && ['branch', undefined].includes(target)) ?? { rules: live.rulesets.readable ? [] : null };
   const signals = { kitInstalled, codeScanningConfigured: CODE_SCANNING[live.security.value?.code_scanning_default_setup.state] ?? null, pass2Ran: hasRules(main) ? main.rules.some(({ type }) => type === 'code_scanning') : null };
   // An undeclared parameter already makes its rule differ, so its own row would be the second one for one setting.
   const rows = markUnreadable(comparedRows({ ...desired, rulesets }, live, { repoKind: kind, config, signals }), hidden, live).filter((row) => row.result !== 'extra' || row.desired === null);

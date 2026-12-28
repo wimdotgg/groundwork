@@ -73,8 +73,8 @@ test('#425 AC1, AC2, AC3: a setting drifts in one row, a second or differently c
     environments: { environments: [...LIVE.environments.environments, { name: 'staging' }] }, 'environments/main/secrets': { secrets: [{ name: 'APP_KEY' }, { name: 'THEIR_KEY' }] },
     'actions/workflows': { workflows: ['dynamic/pages', '.github/workflows/own.yml', '.github/workflows/plan-lint.yml'].map((file) => ({ path: file })) } };
   const { rows, text } = await start(gitHub({ routes, rulesets: [strict, MAIN, { ...MAIN, name: 'Tags' }, RULESETS[1], { ...MAIN, name: 'theirs' }] }));
-  assert.deepEqual(rows.sort(), ['environments main.secrets.THEIR_KEY: not ours', 'environments staging: not ours', 'labels bug: differ', 'labels theirs: not ours', 'rulesets Tags: differ', 'rulesets main.rules.pull_request: differ',
-    'rulesets main.rules.update: extra', 'rulesets main: differ', 'rulesets theirs: not ours', 'teamAccess devs: missing', 'teamAccess ops: not ours', 'variables GATE_MODE: not ours', 'variables THEIRS: not ours', 'workflows dynamic/pages: not ours']);
+  assert.deepEqual(rows.sort(), ['environments main.secrets.THEIR_KEY: not ours', 'environments staging: not ours', 'labels bug: differ', 'labels theirs: not ours', 'rulesets Tags: differ', 'rulesets main.rules.pull_request: differ', 'rulesets main.rules.update: extra', 'rulesets main: differ',
+    'rulesets theirs: not ours', 'teamAccess devs: missing', 'teamAccess ops: not ours', 'variables GATE_MODE: not ours', 'variables THEIRS: not ours', 'workflows dynamic/pages: not ours']);
   assert.ok(text.includes('\n| `rulesets` | `main` | `"one of each name; the owner decides which one stays"` |') && !text.includes('their-value'), text);
   const project = await start(gitHub({ routes: { ...routes, 'contents/.github/groundwork/kit-version.txt': { status: 403 } } }), { GITHUB_REPOSITORY: 'wimdotgg/app' });
   assert.deepEqual(project.rows.filter((row) => /^workflows|READY/.test(row)), ['variables READY: unreadable', 'workflows .github/workflows/own.yml: not ours', 'workflows dynamic/pages: not ours']);
@@ -83,6 +83,8 @@ test('#425 AC1, AC2, AC3: a setting drifts in one row, a second or differently c
 test('#425 AC3: an App ID that cannot be resolved leaves the bypass actors unreadable, a keeper value is due without GATE_MODE in the list, and any other failed read writes nothing', async () => {
   const { rows } = await start(gitHub({ appStatus: 404, routes: { 'actions/workflows': { status: 403 }, 'environments/main/variables': { variables: [] } } }));
   assert.deepEqual(rows, ['environments main.variables.APP_ID: missing', 'rulesets tags.bypass_actors: unreadable', 'workflows (anything not declared): unreadable', 'variables GATE_MODE: not ours']);
+  const twins = gitHub({ routes: { 'code-scanning/default-setup': { state: 'not-configured' } }, rulesets: [{ ...MAIN, target: 'tag', rules: [] }, { ...MAIN, rules: [{ type: 'code_scanning' }] }, RULESETS[1]] });
+  assert.ok((await start(twins)).all.includes('variables,DEPLOY,match'), 'a tag ruleset named main says nothing about code scanning');
   for (const broken of [{ appStatus: 500 }, { routes: { labels: { status: 500 } } }, { routes: { 'vulnerability-alerts': { status: 502 } } }]) {
     const world = gitHub(broken);
     await assert.rejects(start(world), /: 50\d/);
