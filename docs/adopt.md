@@ -2,7 +2,7 @@
 
 Three steps: **Look** reads and reports, **install** adds groundwork's files in one pull request, **On** makes the rules binding. What exists stays as it is unless you decide otherwise for that item. The contract is spec 14.5. Placeholders follow [setup.md](setup.md), whose Part 1 comes first; `<account>/<repo>` is the repository to adopt, in an organization or on a personal account. If `<account>` is not the organization of Part 1, only Look works for now: how the Apps get there is settled in #419 ([setup.md](setup.md#existing-repositories), step 1).
 
-**On is not available yet**: its drill is missing (#605, #609, #615). Until then the repository stays unadopted: the installed files are there, but no rule enforces them. The older in-place conversion, which replaces rulesets and labels, is described [at the end](#the-older-way-bootstrap-with-adopt); do not use it for a repository whose settings you want to keep.
+**On is not available yet**: its drill is missing (#609, #615). Until then the repository stays unadopted: the installed files are there, but no rule enforces them. The older in-place conversion, which replaces rulesets and labels, is described [at the end](#the-older-way-bootstrap-with-adopt); do not use it for a repository whose settings you want to keep.
 
 ## Look
 
@@ -71,7 +71,7 @@ The contact page still shows the old phone number.
 
 ## On (not available yet)
 
-`gw on` is built (#416, #604), the drill is not (#605, #609, #615). Do not import the rulesets before it is, because only the drill proves them. The rule in the first row of the table of open pull requests below works already.
+`gw on` is built (#416, #604), the drill is not (#609, #615). Do not import the rulesets before it is, because only the drill proves them. The rule in the first row of the table of open pull requests below works already.
 
 - **Owner:** the steps under "Existing repositories" in [setup.md](setup.md#existing-repositories): both Apps, the keeper key in an environment that only `main` can use, and `GATE_MODE`.
 - **Agent:** once Gate has passed one pull request, runs `node scripts/gw.mjs on <account>/<repo>`. It writes the rulesets as files, named `groundwork-main` and so on, and lists the labels of ours that are missing; `--create-labels` adds them.
