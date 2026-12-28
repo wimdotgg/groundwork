@@ -22,9 +22,8 @@ export function requireItems(items, isItem, what) {
 
 async function requireMainRules({ client, base, keeperId }) {
   const rules = requireItems(await client.paginate(`${base}/rules/branches/main`), isRule, 'rules of main');
-  const isKeepers = (check) => check?.context === GATE && check.integration_id === keeperId;
   const hasGate = rules.some((rule) => rule.type === 'required_status_checks' && rule.parameters?.strict_required_status_checks_policy === true
-    && listOf(rule.parameters.required_status_checks).some(isKeepers));
+    && listOf(rule.parameters.required_status_checks).some((check) => check?.context === GATE && check.integration_id === keeperId));
   if (!hasGate) refuse(`main does not require ${GATE} from the keeper's App ${keeperId} on an up to date branch`, IMPORT_FIRST);
   const isSquashOnly = rules.some((rule) => rule.type === 'pull_request' && listOf(rule.parameters?.allowed_merge_methods).join() === 'squash');
   if (!isSquashOnly) refuse('main does not require a pull request with squash as its only merge method', IMPORT_FIRST);
