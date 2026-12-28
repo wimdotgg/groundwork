@@ -108,7 +108,6 @@ ${LATER}not passed, missing: ${MISSING_LATER}\n`);
     const reads = ['rulesets/1', 'labels/size%3AS', 'issue-types', 'issues', 'git/ref/heads/main'];
     for (const read of reads) await refuses({ answers: { [`GET ${BASE}/${read}`]: [403, { message: 'no\u001b' }] } }, /wrote nothing.*403 no\\u001b"; check/);
     for (const read of ['rulesets/1', 'issue-types', 'issues']) await refuses({ answers: { [`GET ${BASE}/${read}`]: [200, [{}]] } }, /wrote nothing/);
-    await refuses({ answers: { [`GET ${BASE}/git/ref/heads/main`]: [200, {}] } }, /wrote nothing/);
     await refuses({ refs: {} }, /the project has no branch main/);
     await refuses({ types: [], config: { encoding: 'none', content: '' } }, /config\.json of the project cannot be read/);
   });
@@ -119,10 +118,11 @@ ${LATER}not passed, missing: ${MISSING_LATER}\n`);
     await made.run();
     const { issues: [add, remove], comments: [good] } = made;
     const broken = (item, wrong) => Object.entries(wrong).flatMap(([key, value]) => [{ ...item, [key]: undefined }, { ...item, [key]: value }]);
-    const badIssues = broken(add, { number: '5', user: {}, body: 5, state: 'done', state_reason: 'lost', type: 'Chore', labels: [...add.labels, {}] });
+    const badIssues = [...broken(add, { number: '5', user: {}, body: 5, state: 'done', state_reason: 'lost', type: 'Chore', labels: [...add.labels, {}] }), { ...add, pull_request: 0 }];
     const answers = (route, ...answer) => ({ answers: { [route.replace(' ', ` ${BASE}/`)]: answer } });
-    const rows = [
+    const rows = [[1, answers('GET git/ref/heads/main', 200, {})],
       ...badIssues.flatMap((issue) => [[1, { issues: [issue, remove] }], [1, { issues: [remove], ...answers('POST issues', 201, issue) }]]),
+      ...[configFile(['Chore']), configFile({ 0: 'Chore', x: 5 }), { ...configFile({ 0: 'Chore' }), encoding: 'x' }].map((config) => [1, { labels: ['size:S', '0'], config }]),
       [1, answers('POST issues', 201, add)], [1, answers('GET labels/size%3AS', 200, { name: ['size:S'] })],
       ...[null, ...broken(good, { user: {}, body: [good.body] })].map((comment) => [2, { comments: [good, comment] }]),
       ...[null, {}, RULE[1].message, { message: [RULE[1].message] }].map((data) => [2, answers(`POST git/refs refs/${TAG}`, 422, data)]),
