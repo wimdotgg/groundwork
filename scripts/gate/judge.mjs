@@ -65,8 +65,11 @@ async function readEpic(context, { facts, openPulls }) {
 
 async function gatherFacts(context, { live, openPulls }) {
   const { client, repo, root } = context;
-  const [codeowners, template] = await Promise.all(['CODEOWNERS', 'pull_request_template.md']
-    .map((name) => readFile(path.join(root, '.github', name), 'utf8')));
+  const [codeowners, { value: template }] = await Promise.all([
+    readFile(path.join(root, '.github', 'CODEOWNERS'), 'utf8'),
+    // Our copy, since a project may keep its own template at GitHub's path. Without it only the landing rule that needs it refuses.
+    attempt(() => readFile(path.join(root, '.github', 'groundwork', 'templates', 'pull-request.md'), 'utf8')),
+  ]);
   // Accepted limit: a head pushed away and forced back between two reads mixes two states. The push back starts a new judgement.
   const evidence = await readPullEvidence(client, repo, live);
   const collected = await collectLegacy(context, live);

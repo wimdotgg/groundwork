@@ -34,6 +34,8 @@ Common blockers: the repository is private, the default branch is not `main`, a 
 "typeLabels": { "type:bug": "Bug", "type:maintenance": "Chore" }
 ```
 
+A PR template you `keep` is what people get on GitHub's page. Agents' PRs use ours, `.github/groundwork/templates/pull-request.md`. To ask agents your own questions, add them to that file and list it in `.github/groundwork/kept-files.json`, so kit updates leave it alone.
+
 - **Agent:** runs the same command again for the preview, with `--label` for each label the project's own checks want, then once more with `--write`. That opens one pull request from `issue/<N>`.
 - **Owner:** reads the pull request: files with a decision, files added, workflows that start after the merge, what Look found and could not read. Merge it under the rules the repository has now; groundwork never merges it.
 - **Verify:** the project's rulesets, labels and settings are unchanged, and so is every issue but the setup issue, which the merge closes. Way back: revert this one pull request.
