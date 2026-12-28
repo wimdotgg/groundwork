@@ -53,8 +53,8 @@ low. `claim` and Gate read another file with the same text. Way back: revert the
 - Decision D-160 and finding F5 of the trial of stage 6C (`winzelle-projects`, 2026-12-27).
 - D-163, order: after #409, before #419, whose small project keeps a PR template of its own and tests exactly this. It has to be in the release of #427. Not chosen: a standalone Bug on `main` (only after #426, so after #419, and one approval more), a part of #419 (its sitting would run on code that has not merged) or of #605 (too few lines free). It sits under #346 only because #437 moved into #436 and freed a place there.
 - D-166: `claim` and Gate read `.github/groundwork/templates/pull-request.md` and never a project's own template. A test notices when that file and `.github/pull_request_template.md` differ, and a missing file gives a next step.
-- Depends on / unlocks: blocked by #409; unlocks #419 and #427.
-- Draft, reviewed: `tests.diff`, `change.diff` and `claim-notes.md` in `drafts/issue-<this number>/` on the branch `drafts/334`. 226 changed lines in 16 files. Compare with the drafts of #416 to #615 at the claim.
+- Depends on / unlocks: blocked by #409; unlocks #609, #419 and #427. #609 and #615 also change `docs/adopt.md`.
+- Draft, reviewed: `tests.diff`, `change.diff` and `claim-notes.md` in `drafts/issue-620/` on the branch `drafts/334`. 226 changed lines in 16 files. Compare with the drafts of #416 to #615 at the claim.
 - `.github/groundwork/templates/` has been on the kit list since v0.7.0, the first release with `kit-update`. So an older installed kit brings the new file in the same update, and the same merge, as the scripts that read it.
 - #428 to #431: the project's own questions go into `.github/groundwork/templates/pull-request.md` plus `kept-files.json`; GitHub's template of the project can stay as it is.
 

@@ -27,7 +27,7 @@ Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archiv
 | p408-1 | #408 | first draft with marked gaps; one repair in the runbook waits for a fourth review at the claim | `handover/p408-1.md` | #406 |
 | p409-1 | #409 | rebuilt on the rebuilt #405 and #406, reviewed, full suite passed; it knows the lines of `gate-sweep.yml` from all five tasks and `release-sweep.yml` (D-147) | `issue-409/README.md` | #408 |
 | p409-1 | #620, `claim` in a project with its own PR template | new, reviewed, full suite passed (D-163, D-166) | `issue-620/claim-notes.md` | #409 |
-| p416-1 | #416, #604, #605, #609, #615 | all written, reviewed and tested; rebuilt on the rebuilt #409. **#604 and #615 are being repaired** (D-160), and AC2 of #416 gets the rule on the prefix (D-165) | `issue-416/handover.md`; for #609 and #615 `issue-609/handover.md` | #416: #404, #598. Then one after the other; #609 also needs #409 |
+| p416-1 | #416, #604, #605, #609, #615 | all written, reviewed and tested; rebuilt on the rebuilt #409. **#604 and #615 are being repaired** (D-160), and AC2 of #416 gets the rule on the prefix (D-165) | `issue-416/handover.md`; for #609 and #615 `issue-609/handover.md` | #416: #404, #598. Then one after the other; #609 also needs #409 and #620 |
 | p419-1 | #419 | written and reviewed, with marked gaps; its small project also gets a ruleset and a PR template of its own (D-160) | `handover/p419-1.md` | #409, #620, #416, #615 |
 | p425-1 | #425 | rebuilt on the rebuilt #405, reviewed, full suite passed; its job `drift` must not run on `workflow_run` (D-167), not in the draft yet | `issue-425/README.md` | #401, #404; and #405, because it rests on it |
 | p426-1 | #426, #613, #389, #427 | papers ready: runbook, trial landing, notes for each claim, three pages for the owner | `handover/p426-1.md`, then `issue-426/order.md` | #426: #419, #425. Then #613, #389 (steps 8.17 and 8.18 of #401 are clean), #427, which also needs #620 |
@@ -38,7 +38,7 @@ Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archiv
 
 1. #401, claimed: visit 3 of the owner, then its merge.
 2. #404 after #401, then #598, #601 and #590, in that order.
-3. #405, #406, then #408 and #409. #620 after #409 and before #419 (D-163). #416 after #598, then #604 and #605; #609 after #605 and #409, then #615.
+3. #405, #406, then #408 and #409. #620 after #409 and before #609 and #419 (D-163). #416 after #598, then #604 and #605; #609 after #605, #409 and #620, then #615.
 4. #425 after #405.
 5. After #419 and #425: #426, #613, #389 and #427, one after the other, with a sync after #426 and after #613 (`issue-426/order.md`).
 6. Stage 6C: #428 to #431. Then stage 6D: #397, #434, #436, #438, #440 (D-147, D-163).
