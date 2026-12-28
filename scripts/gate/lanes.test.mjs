@@ -322,7 +322,7 @@ test('AC8: with one lane named the other writes nothing', async () => {
   }
 });
 
-test('AC3: one PR at a time: a keeper update that is still open holds back every other update', async () => {
+test('AC2: one PR at a time: a keeper update that is still open holds back every other update', async () => {
   const [parents, prUrl] = [[sha(1), MAIN], 'https://github.com/o/r/pull/4'];
   const { failures: [{ what }] } = evaluateApprovals({ needed: [{ kind: 'protected', item: 'AGENTS.md' }], prUrl, headSha: sha(4), reviews: [],
     owner: 'o', agent: 'a', pr: { author: 'a' }, baseChangedAt: null });
@@ -365,7 +365,7 @@ test('AC2: two updates are open only when a person takes the first out and back,
   assert.deepEqual(written(world), ['PUT pulls/3/update-branch', 'PUT pulls/4/update-branch']);
 });
 
-test('AC3: a keeper update that is stopped at its head holds back no other update, and an unread comment holds back all', async () => {
+test('AC2, AC5: a keeper update that is stopped at its head holds back no other update, and an unread comment holds back all', async () => {
   const parents = [sha(1), MAIN];
   const world = gitHub([pull(3, { ...BEHIND, parents, mergeable: false }), pull(4, BEHIND)]);
   await sweep(world);

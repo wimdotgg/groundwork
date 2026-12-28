@@ -26,7 +26,7 @@ const LANDING = 'it is a landing, which this lane does not merge yet (#590). Wit
 const WRAPPER = 'node scripts/agent/token.mjs exec --';
 const PAUSE_MS = 5000;
 const MAX_LOOKS = 12;
-// 405: the merge cannot be done, 409: the head differs. "Base branch was modified" is taken to come as 405, which #401 shows.
+// 405: the merge cannot be done, 409: the head differs. "Base branch was modified" is assumed to be one of them; #401 did not see it.
 const MOVED_STATUSES = [405, 409];
 const DIGEST = /^[0-9a-f]{64}$/;
 const APPROVAL_REFUSAL = 'WHAT: No current owner approval for '; // How approvals.mjs starts each of its refusals.
