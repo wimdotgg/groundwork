@@ -11,7 +11,7 @@ const [MAIN, TAG] = ['a'.repeat(40), 'tags/v0.0.0-groundwork-drill'];
 const RULE = [422, { message: 'Repository rule violations found\n\nCannot create ref due to creations being restricted.' }];
 const LATER_NAMES = ['3 epic branches', '4 forged Gate', '5 missing signal', '6 merges through Gate'];
 const LATER = LATER_NAMES.map((name) => `${name}: not proven: needs drill 2\n`).join('');
-const LATER_STEPS = LATER_NAMES.map((name) => ({ name, run: async () => ({ state: 'not proven', detail: 'needs drill 2' }) }));
+const LATER_STEPS = LATER_NAMES.map((name) => ({ name, run: () => ({ state: 'not proven', detail: 'needs drill 2' }) }));
 const MISSING_LATER = `${LATER_NAMES.join(', ')}\nGate may judge pull requests from before On already, but nobody takes them on before this command prints "passed"`;
 const MAIN_RULES = [{ type: 'pull_request', parameters: { allowed_merge_methods: ['squash'] } },
   { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'Gate', integration_id: KEEPER }] } }];
@@ -153,7 +153,7 @@ ${LATER}not passed, missing: ${MISSING_LATER}\n`);
     const dropped = { ...add, state: 'closed', state_reason: 'not_planned' };
     const cases = [
       [/: #5 does not have the type Chore: set it; then rerun$/, [{ ...add, type: null }, remove]],
-      [/: #6 is no longer a valid Chore \("Missing section ## Risk"\): restore its text;/, [add, { ...remove, body: remove.body.replace('## Risk', '') }]],
+      [/: #6 no longer has the text that the drill gave it: restore it from its edit history;/, [add, { ...remove, body: remove.body.replace('made this', 'edited this') }]],
       [/: #5 was closed as not planned: reopen it; #6 lacks the label size:S: add it; then rerun$/, [dropped, { ...remove, labels: [] }]],
       [/: #5, #7 have the same marker: the owner closes the extra ones as not planned;/, [add, remove, { ...add, number: 7 }]],
     ];
@@ -162,7 +162,7 @@ ${LATER}not passed, missing: ${MISSING_LATER}\n`);
       assert.match(stepOf((await run()).text, 1), new RegExp(`^1 issues: not proven${pattern.source}`));
       assert.equal(writes[0], TAG_WRITE);
     }
-    const settled = github({ issues: [dropped, remove, { ...add, number: 7 }, { ...dropped, number: 8, state_reason: 'duplicate' }] });
+    const settled = github({ issues: [dropped, { ...remove, body: remove.body.replaceAll('\n', '\r\n') }, { ...add, number: 7 }, { ...dropped, number: 8, state_reason: 'duplicate' }] });
     assert.match((await settled.run()).text, /^1 issues: proven: #7 adds .*, #6 removes it$/m);
     const denied = github({ answers: { [`POST ${BASE}/issues`]: [403, { message: 'no\u001b' }] } });
     assert.match((await denied.run()).text, /1 issues: not proven: .*403 no\\u001b"; rerun\n2 tag: not proven: needs step 1\n/);
