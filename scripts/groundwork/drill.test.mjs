@@ -107,9 +107,10 @@ ${LATER}not passed, missing: ${MISSING_LATER}\n`);
   test('a read that is denied or malformed refuses before any write', async () => {
     const reads = ['rulesets/1', 'labels/size%3AS', 'issue-types', 'issues', 'git/ref/heads/main'];
     for (const read of reads) await refuses({ answers: { [`GET ${BASE}/${read}`]: [403, { message: 'no\u001b' }] } }, /wrote nothing.*403 no\\u001b"; check/);
-    for (const read of ['rulesets/1', 'issue-types', 'issues']) await refuses({ answers: { [`GET ${BASE}/${read}`]: [200, [{}]] } }, /wrote nothing/);
+    for (const [read, data = [{}]] of [['rulesets/1'], ['issue-types'], ['issues'], ['git/ref/heads/main', {}]]) await refuses({ answers: { [`GET ${BASE}/${read}`]: [200, data] } }, /wrote nothing/);
     await refuses({ refs: {} }, /the project has no branch main/);
-    await refuses({ types: [], config: { encoding: 'none', content: '' } }, /config\.json of the project cannot be read/);
+    for (const config of [{ encoding: 'none', content: '' }, configFile(['Chore']), configFile({ 0: 'Chore', x: 5 }), { ...configFile({ 0: 'Chore' }), encoding: 'x' }])
+      await refuses({ types: [], labels: ['size:S', '0'], config }, /config\.json of the project cannot be read/);
   });
 
   test('#605 an answer that lacks a part, has a wrong type or uses an unknown word never becomes a proof', async () => {
@@ -120,9 +121,8 @@ ${LATER}not passed, missing: ${MISSING_LATER}\n`);
     const broken = (item, wrong) => Object.entries(wrong).flatMap(([key, value]) => [{ ...item, [key]: undefined }, { ...item, [key]: value }]);
     const badIssues = [...broken(add, { number: '5', user: {}, body: 5, state: 'done', state_reason: 'lost', type: 'Chore', labels: [...add.labels, {}] }), { ...add, pull_request: 0 }];
     const answers = (route, ...answer) => ({ answers: { [route.replace(' ', ` ${BASE}/`)]: answer } });
-    const rows = [[1, answers('GET git/ref/heads/main', 200, {})],
+    const rows = [[1, { issues: [remove], ...answers('POST issues', 201, { ...add, user: { login: 'someone' } }) }],
       ...badIssues.flatMap((issue) => [[1, { issues: [issue, remove] }], [1, { issues: [remove], ...answers('POST issues', 201, issue) }]]),
-      ...[configFile(['Chore']), configFile({ 0: 'Chore', x: 5 }), { ...configFile({ 0: 'Chore' }), encoding: 'x' }].map((config) => [1, { labels: ['size:S', '0'], config }]),
       [1, answers('POST issues', 201, add)], [1, answers('GET labels/size%3AS', 200, { name: ['size:S'] })],
       ...[null, ...broken(good, { user: {}, body: [good.body] })].map((comment) => [2, { comments: [good, comment] }]),
       ...[null, {}, RULE[1].message, { message: [RULE[1].message] }].map((data) => [2, answers(`POST git/refs refs/${TAG}`, 422, data)]),
