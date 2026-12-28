@@ -5,6 +5,7 @@ import path from 'node:path';
 import { setTimeout as waitDefault } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { landingSquashMessage } from '../ci/pr-metadata.mjs';
 import { loadConfig, repoRoot } from '../lib/config.mjs';
 import { apiPath, createClient as createClientDefault, repoFromEnv } from '../lib/github.mjs';
 import { addMarker } from '../lib/markdown.mjs';
@@ -17,15 +18,13 @@ import { parseMode, renderCrash } from './main.mjs';
 import { TITLES, findOwnComment, inert, readPull, saveComment } from './post.mjs';
 import { readOpenPulls, readPullEvidence } from './read-pr.mjs';
 import { pullKind } from './requirements.mjs';
-import { describePlan, planSync } from './sync-lane.mjs';
+import { describePlan, planSync, writeSync } from './sync-lane.mjs';
 
 const LANES = ['merge', 'update', 'sync']; // act keeps this order: an update is chosen as if the merge had happened.
 const MARKER = 'gate-lanes';
 const STOP_WHY = 'The sweep does not try this commit again, because a session has to remove the cause first.';
 export const EPIC_HEAD = 'epic/';
 export const CONFLICT = 'it conflicts with `main`';
-const LANDING = 'it is a landing, which this lane does not merge yet (#590). With the approval of the owner a session runs';
-const WRAPPER = 'node scripts/agent/token.mjs exec --';
 const PAUSE_MS = 5000;
 const MAX_LOOKS = 12;
 // 405: the merge cannot be done, 409: the head differs. "Base branch was modified" is assumed to be one of them; #401 did not see it.
@@ -38,7 +37,7 @@ const OTHER_LANES = { dependabot: 'a dependency update waits for lane `dependenc
 const COMMANDS = { choose, act };
 
 export const pathOf = ({ repo }, template, values) => apiPath(`/repos/{owner}/{repo}/${template}`, { ...values, ...repo });
-const get = async (context, template, values) => (await context.client.request('GET', pathOf(context, template, values))).data;
+export const get = async (context, template, values) => (await context.client.request('GET', pathOf(context, template, values))).data;
 const put = (context, template, { number, body }) => context.writer.request('PUT', pathOf(context, template, { number }), { body });
 /** A read that fails is a reason to do nothing, like any other. */
 const orReason = (read) => read().catch((error) => ({ reason: `a read failed: ${quote(error.message)}` }));
@@ -70,7 +69,7 @@ function passedOver({ config, repo }, { state, created_at: createdAt, base, head
   const own = `${repo.owner}/${repo.repo}`;
   if (state !== 'open') return 'it is not open';
   if (!isTime(createdAt)) return 'its creation time cannot be read';
-  if (base?.ref !== 'main') return 'its base is not `main`, so its session merges it and hands over';
+  if (base?.ref !== 'main') return 'its base is not `main`, so its session merges it, or lane `sync` does';
   if (draft !== false) return 'it is a draft';
   if (!sameLogin(head.repo?.full_name, own)) return 'its branch is in another repository';
   const kind = pullKind({ author: user?.login, headRef: head.ref, headRepo: own, baseRef: base.ref, repo: own }, config);
@@ -118,11 +117,10 @@ async function place(context, number) {
 
 const conflictUnread = ({ mergeable }) => (typeof mergeable === 'boolean' ? null : 'GitHub has not computed whether it conflicts');
 const LANE_PROBLEMS = {
-  merge({ number, head, auto_merge: armed, mergeable_state: state }) {
+  merge({ auto_merge: armed, mergeable_state: state }) {
     // GitHub does not start an auto-merge that was armed while a rule blocked, so an armed PR is taken like any other.
     if (armed === undefined) return 'GitHub did not say whether its auto-merge is armed';
-    if (!['clean', 'unstable'].includes(state)) return `GitHub gives its merge state as ${quote(state)}`;
-    return head.ref.startsWith(EPIC_HEAD) ? `${LANDING} \`${WRAPPER} gh pr merge ${number} --auto --squash --subject "<title> (#${number})" --body "<release notes or empty>"\`` : null;
+    return ['clean', 'unstable'].includes(state) ? null : `GitHub gives its merge state as ${quote(state)}`;
   },
   update: conflictUnread,
   sync: conflictUnread,
@@ -136,6 +134,11 @@ async function digestOf(context, live) {
   return createHash('sha256').update(JSON.stringify(facts)).digest('hex');
 }
 
+// `main` belongs to the judged step: when it moves before the write, by the merge of this run too, the next run plans afresh.
+async function syncFacts(context, { step = null, cause = null, syncSha, mainSha, pull }) {
+  return { step, cause, syncSha, mainSha, digest: pull && await digestOf(context, pull) };
+}
+
 /** Everything a step needs besides a fresh judgement. act repeats it before its write. */
 async function prepare(context, found) {
   const { live, lane } = found;
@@ -144,7 +147,7 @@ async function prepare(context, found) {
   const plan = lane === 'sync' ? await planSync(context, live) : null;
   if (plan?.reason) return { reason: plan.reason };
   const step = { lane, number: live.number, headSha: live.head.sha, digest: await digestOf(context, live) };
-  return { live, plan, step };
+  return { live, plan, step: plan ? { ...step, sync: await syncFacts(context, plan) } : step };
 }
 
 /** One PR at a time: the oldest keeper update that has not merged, unless it is stopped or its Gate refuses it for more than an approval. */
@@ -220,14 +223,15 @@ async function choose({ appendFile, ...input }) {
   const others = openPulls.filter((pull) => pull.number !== merge?.number);
   const holder = offers.update.length > 0 && context.lanes.includes('update') ? await orReason(() => findHolder(context, others)) : {};
   const update = await takeLane(context, offers.update.map((offer) => ({ ...offer, holder })));
-  await takeLane(context, offers.sync); // It only names a step until #590 writes, so nothing of it is handed over.
-  const steps = [merge, update].filter(Boolean);
+  const steps = [merge, update, await takeLane(context, offers.sync)].filter(Boolean);
   if (steps.length > 0 && context.mode === 'active') await appendFile(context.env.GITHUB_OUTPUT, `steps=${JSON.stringify(steps)}\n`);
   if (context.mode === 'shadow') context.say('Nothing was written, because Gate is in mode `shadow`.');
   return 0;
 }
 
-const isStep = (step) => isDeepStrictEqual(Object.keys(step ?? {}).sort(), ['digest', 'headSha', 'lane', 'number']) && Object.hasOwn(WRITES, step.lane)
+// What `sync` holds is only compared with a fresh reading, so its shape needs no check of its own.
+const keysOf = (lane) => ['digest', 'headSha', 'lane', 'number', ...(lane === 'sync' ? ['sync'] : [])];
+const isStep = (step) => isDeepStrictEqual(Object.keys(step ?? {}).sort(), keysOf(step?.lane)) && Object.hasOwn(WRITES, step.lane)
   && Number.isSafeInteger(step.number) && step.number > 0 && isSha(step.headSha) && DIGEST.test(step.digest);
 
 function readSteps(text) {
@@ -250,16 +254,18 @@ async function lookAgain(context, step) {
 }
 
 // GitHub adds the Co-authored-by lines itself.
-function isMessage(message, subject) {
-  const [first, ...rest] = message.split('\n');
-  return first === subject && rest.every((line) => line === '' || line.toLowerCase().startsWith(CO_AUTHOR));
+function isMessage(message, expected) {
+  const [lines, wanted] = [message, expected].map((text) => text.split('\n'));
+  return wanted.every((line, index) => lines[index] === line)
+    && lines.slice(wanted.length).every((line) => line === '' || line.toLowerCase().startsWith(CO_AUTHOR));
 }
 
 async function merge(context, live) {
-  const { number, head, title } = live;
-  const subject = `${title} (#${number})`;
+  const { number, head } = live;
+  const { subject, body } = landingSquashMessage(live);
+  const notes = head.ref.startsWith(EPIC_HEAD) ? body : '';
   // GitHub takes no base with this request, so one that changed since the last read can only be noticed below, not prevented.
-  await put(context, 'pulls/{number}/merge', { number, body: { sha: head.sha, merge_method: 'squash', commit_title: subject, commit_message: '' } });
+  await put(context, 'pulls/{number}/merge', { number, body: { sha: head.sha, merge_method: 'squash', commit_title: subject, commit_message: notes } });
   const merged = await readPull(context, number);
   if (merged.merged !== true || merged.head.sha !== head.sha) throw new Error('GitHub does not show the PR as merged at this head');
   if (merged.base.ref !== 'main') {
@@ -267,7 +273,8 @@ async function merge(context, live) {
     throw Object.assign(new Error(stopCause), { stopCause });
   }
   const { parents, message } = await readCommit(context, merged.merge_commit_sha);
-  if (parents.length !== 1 || !isMessage(message, subject)) throw new Error(`merge commit ${merged.merge_commit_sha} has another parent or message than asked for`);
+  const isExpected = parents.length === 1 && isMessage(message, [subject, notes].filter(Boolean).join('\n\n'));
+  if (!isExpected) throw new Error(`merge commit ${merged.merge_commit_sha} has another parent or message than asked for`);
   if (await readBehind(context, merged.merge_commit_sha, 'main') !== 0) throw new Error(`merge commit ${merged.merge_commit_sha} is not on main`);
   return `merged as ${merged.merge_commit_sha}`;
 }
@@ -291,11 +298,11 @@ async function update(context, { number, head }) {
   return `updated to ${updated.head.sha}, which waits for its own Gate`;
 }
 
-const WRITES = { merge, update };
+const WRITES = { merge, update, sync: writeSync };
 
-async function stop(context, { number, headSha, cause, code }) {
+async function stop(context, { number, epic, headSha, cause, code }) {
   const failure = createFailure({ kind: 'lane-stop', what: `The sweep stopped at commit ${headSha}: ${cause}`, why: STOP_WHY,
-    next: `Have a session repair it: \`say: continue #${number}\``, item: `${context.repoUrl}/pull/${number}` });
+    next: `Have a session repair it: \`say: continue #${epic ?? number}\``, item: `${context.repoUrl}/pull/${number}` });
   const body = addMarker(renderFailure(failure), MARKER);
   try {
     const own = await findOwnComment(context, number, MARKER);
@@ -309,36 +316,40 @@ async function stop(context, { number, headSha, cause, code }) {
 const isRefusal = ({ method, status }) => method === 'PUT' && status >= 400 && status < 500;
 
 // After anything but a refusal the write may have moved the head, and the stop has to hold for the head that is there now.
-async function stopAfter(context, { lane, live, error, unread }) {
+async function stopAfter(context, { lane, live, epic, error, unread }) {
   const { number, head } = live;
   const now = isRefusal(error) ? { head, unread } : await readPull(context, number).catch((problem) => ({ head, unread: problem }));
   const doubt = now.unread ? `, and the PR could not be read again: ${quote(now.unread.message)}` : '';
   const cause = error.stopCause ?? `the ${lane} failed: ${quote(error.message)}`;
-  return stop(context, { number, headSha: now.head.sha, cause: `${cause}${doubt}`, code: 1 });
+  return stop(context, { number, epic, headSha: now.head.sha, cause: `${cause}${doubt}`, code: error.isConflict ? 0 : 1 });
 }
 
 /** Why a refused write needs no stop: what it was judged for is gone, and the next run looks at the PR afresh. */
 async function overtaken(context, { lane, live, error }) {
-  if (lane === 'merge' && !MOVED_STATUSES.includes(error.status)) return { reason: null };
+  if (lane === 'sync' || (lane === 'merge' && !MOVED_STATUSES.includes(error.status))) return { reason: null };
   const now = await readPull(context, live.number);
   const isSameHead = now.head.sha === live.head.sha;
   if (lane === 'update') return { reason: isSameHead ? null : 'its head changed before the update' };
   // An armed auto-merge of GitHub can win the race.
   if (isSameHead && now.merged === true && now.base.ref === 'main') return { reason: 'GitHub merged it first' };
   const isBehind = isSameHead && now.state === 'open' && await readBehind(context, 'main', now.head.sha) > 0;
-  return { reason: isBehind ? '`main` moved before the merge, so it waits for lane `update`' : null };
+  return { reason: isBehind ? `\`main\` moved before the merge, so it waits for lane \`${laneBehind(now)}\`` : null };
 }
 
+// Only a merge has to happen for the steps after it; a skipped update left nothing behind.
+const skip = ({ lane }, reason) => ({ code: 0, isDone: lane !== 'merge', line: `skipped, ${reason}` });
+
 async function carryOut(context, step) {
-  const { reason, live } = await orReason(() => lookAgain(context, step));
-  if (reason) return { code: 0, line: `skipped, ${reason}` };
-  if (live.mergeable === false) return stop(context, { ...step, cause: CONFLICT, code: 0 });
+  const { reason, live, plan } = await orReason(() => lookAgain(context, step));
+  if (reason) return skip(step, reason);
+  const { epic, cause } = plan ?? { cause: live.mergeable === false ? CONFLICT : null };
+  if (cause) return stop(context, { ...step, epic, cause, code: 0 });
   try {
-    return { code: 0, isDone: true, line: await WRITES[step.lane](context, live) };
+    return { code: 0, isDone: true, line: await WRITES[step.lane](context, live, plan) };
   } catch (error) {
-    const failed = { lane: step.lane, live, error };
+    const failed = { lane: step.lane, live, epic, error };
     const found = isRefusal(error) ? await overtaken(context, failed).catch((unread) => ({ unread })) : {};
-    return found.reason ? { code: 0, line: `skipped, ${found.reason}` } : stopAfter(context, { ...failed, unread: found.unread });
+    return found.reason ? skip(step, found.reason) : stopAfter(context, { ...failed, unread: found.unread });
   }
 }
 
@@ -348,7 +359,7 @@ async function act(input) {
   const context = { ...input, writer: input.createClient({ env: input.env, token: input.env.KEEPER_TOKEN ?? '' }) };
   let last = { code: 0, isDone: true };
   for (const step of steps) {
-    last = last.isDone ? await carryOut(context, step) : { ...last, line: 'skipped, the merge before it did not happen' };
+    last = last.isDone ? { ...await carryOut(context, step), lane: step.lane } : { ...last, line: `skipped, the ${last.lane} before it did not happen` };
     context.say(`#${step.number}: ${last.line}`);
   }
   return last.code;
