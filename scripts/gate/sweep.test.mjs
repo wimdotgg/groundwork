@@ -298,13 +298,14 @@ function below(text, header) {
 }
 const entries = (text, header) => below(text, header).split('\n').map((line) => line.trim());
 
-test('the sweep starts hourly or by hand, on the default branch with a mode set, and shares the group of a judged event', () => {
-  assert.deepEqual(entries(SWEEP, 'on:'), ['schedule:', "- cron: '17 * * * *'", 'workflow_dispatch:']);
+test('the sweep starts hourly, by hand or after a run of Gate, on the default branch with a mode set, and shares the group of a judged event', () => {
+  const triggers = entries(SWEEP, 'on:').filter((line) => !line.startsWith('#')).map((line) => line.split(' #')[0]);
+  assert.deepEqual(triggers, ['schedule:', "- cron: '17 * * * *'", 'workflow_dispatch:', 'workflow_run:', 'workflows: [gate]', 'types: [completed]']);
   const [plan, sweep] = ['  plan:', '  sweep:'].map((header) => below(SWEEP, header));
   assert.match(plan, /^ {4}if: vars\.GATE_MODE != '' && \(github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch\)$/m);
   assert.deepEqual(entries(plan, '    permissions:'), ['contents: read', 'pull-requests: read']);
   assert.ok(plan.includes(below(GATE, '  judge:').match(/ {4}steps:\n[^]*?(?= {6}- id: judge)/)[0]), 'plan checks out and sets up as gate.yml does');
-  assert.match(sweep, /^ {4}if: needs\.plan\.outputs\.heads != ''$/m);
+  assert.match(sweep, /^ {4}if: needs\.plan\.outputs\.heads != '' && github\.event_name != 'workflow_run'$/m);
   const judged = GATE.match(/^ {2}group: (.*)$/m)[1].replace(/\$\{\{ github\S+ \}\}/, 'SHA').replace(/\$\{\{ contains\(.*&& '(\w+)' \|\|.*\}\}/, '$1');
   assert.deepEqual(entries(sweep, '    concurrency:'), [`group: ${judged.replace('SHA', '${{ matrix.head.sha }}')}`, 'cancel-in-progress: false']);
   assert.deepEqual(entries(sweep, '    permissions:'), [...new Set(['  judge:', '  post:'].flatMap((job) => entries(below(CALLED, job), '    permissions:')))]);

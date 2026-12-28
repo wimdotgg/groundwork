@@ -160,19 +160,22 @@ test('#395 AC3-AC4: each branch class requires only the check that Gate posts fo
     const posted = checkNames({ mode: 'active', pull: { baseRef } }).map((context) => ({ context, integration_id: keeper }));
     assert.deepEqual([posted.length, parametersOf(name, 'required_status_checks').required_status_checks], [1, posted]);
   }
-  assert.deepEqual(policy, { strict_required_status_checks_policy: false, do_not_enforce_on_create: false });
+  assert.deepEqual(policy, { strict_required_status_checks_policy: true, do_not_enforce_on_create: false });
   assert.deepEqual(rulesOf('main').map((rule) => rule.type),
-    ['deletion', 'non_fast_forward', 'required_linear_history', 'pull_request', 'required_status_checks', 'merge_queue', 'code_scanning']);
+    ['deletion', 'non_fast_forward', 'required_linear_history', 'pull_request', 'required_status_checks', 'code_scanning']);
   const review = { required_approving_review_count: 0, dismiss_stale_reviews_on_push: true, require_last_push_approval: false,
     required_review_thread_resolution: true, require_extra_approval_for_unattributed_changes: true };
   assert.deepEqual(parametersOf('main', 'pull_request'), { ...review, require_code_owner_review: true, allowed_merge_methods: ['squash'] });
   assert.deepEqual(parametersOf('epic-branches', 'pull_request'), { ...review, require_code_owner_review: false, allowed_merge_methods: ['squash', 'merge'] });
 });
 
-test('#404: the sweep that replaces the merge queue writes only from act, with the keeper token, and one run at a time', async () => {
+test('#404: the sweep that replaces the merge queue writes only from act, with the keeper token, one act at a time, and uses nothing of a run that started it', async () => {
   const text = readFileSync(path.join(REAL_ROOT, '.github', 'workflows', 'gate-sweep.yml'), 'utf8').replaceAll('\r\n', '\n');
   const [head, , , choose, act] = text.split(/\n {2}(?=(?:plan|sweep|choose|act):\n)/);
-  assert.match(head, /\npermissions: \{\}\n[^]*\nconcurrency:\n {2}group: gate-sweep\n {2}cancel-in-progress: false\n/);
+  assert.match(head, /\npermissions: \{\}\n[^]*\nconcurrency:\n {2}group: gate-sweep-\$\{\{ github\.event_name == 'workflow_run' && 'event' \|\| 'full' \}\}\n {2}cancel-in-progress: false\n/);
+  assert.ok(act.includes('\n    concurrency:\n      group: gate-sweep-act\n      cancel-in-progress: false\n'));
+  assert.doesNotMatch(text, /event\.workflow_run|head_ref|head_branch|\.title\b|\.body\b/);
+  assert.equal(text.match(/ref: \$\{\{ github\.event\.repository\.default_branch \}\}/g).length, text.match(/uses: actions\/checkout@/g).length);
   const reads = /\n {4}permissions:\n {6}actions: read\n {6}checks: read\n {6}contents: read\n {6}issues: read\n {6}pull-requests: read\n {4}\w/;
   for (const [job, condition, timeout] of [[choose, "always() && needs.plan.outputs.mode != ''", 20], [act, "needs.plan.outputs.mode == 'active' && needs.choose.outputs.steps != '' && !cancelled()", 10]]) {
     for (const line of [`if: ${condition}`, `timeout-minutes: ${timeout}`, 'environment: main']) assert.ok(job.includes(`\n    ${line}\n`), line);
@@ -189,7 +192,7 @@ test('#404: the sweep that replaces the merge queue writes only from act, with t
   const client = createFixtureClient({ [`GET ${R}/rules/branches/main?per_page=100`]: ok(rulesets.find(({ name }) => name === 'main').rules), [`GET ${R}/pulls?per_page=100&state=open`]: ok([]) });
   const env = { GITHUB_REPOSITORY: `${OWNER}/${REPO}`, GATE_MODE: 'active', GATE_SWEEP_LANES: 'merge' };
   await runLanes('choose', { env, createClient: () => client, stdout: (line) => lines.push(line) });
-  assert.match(lines.join(''), /^No lane works in this run: `main` has a merge queue\.$/m);
+  assert.deepEqual(lines, []);
 });
 
 function yamlBlock(text, name) {

@@ -578,6 +578,7 @@ test('#559 AC3, AC4: the inbox and gw status show the same Gate state and next s
   const cases = [
     [{ checks: [checkRun(1, 'refused'), checkRun(2, 'passed')] }, 'Gate: passed'],
     [{ checks: [checkRun(1, '', { output: refusal('fix the title') })] }, 'Gate: refused; fix the title'],
+    ...[['passed', 'passed'], ['refused', 'refused; later']].map(([title, state]) => [{ checks: [checkRun(1, 'x', { status: 'queued' }), checkRun(2, '', { output: { title, summary: 'NEXT: later' } })] }, `Gate: ${state}; an older Gate check is unfinished and may block the PR; if the PR stays blocked, a new commit frees it`]),
     [{ checks: [checkRun(1, '', { name: 'Gate (shadow)', output: refusal(hostile) })] }, `Gate (shadow): refused; run ${'x'.repeat(196)}`],
     [{ checks: [checkRun(1, 'waiting for project checks', { status: 'in_progress' })] }, 'Gate: waiting for project checks'],
     [{ checks: [checkRun(1, 'passed', { app: { slug: 'other' } })] }, 'Gate: no result; wait for the next hourly gate-sweep run, which posts the cause and the repair step'],
