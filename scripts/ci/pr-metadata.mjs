@@ -614,7 +614,10 @@ function issueErrors(issue, facts, config, policy) {
   if (issue.type && !ISSUE_TYPES.includes(issue.type)) errors.push(`${ref} has unsupported type ${inlineCode(issue.type)}`);
   if (hasLabel(issue.labels, NEEDS_FORMAT_LABEL)) errors.push(`${ref} is marked needs-format`);
   errors.push(...bodyErrors(issue));
-  if (!isTrustedAuthor({ login: issue.author, kind: 'issue' }, config)) errors.push(`${ref} was authored by ${inlineCode(issue.author)}, not a trusted account`);
+  // The sweep opens the issue of a dependency update as the release App, which is trusted for no other issue.
+  const isUpdateIssue = isDependabotAuthor(facts.pr.author, config) && dependabotCommitsAreTrusted(facts.commitAuthors, config)
+    && sameLogin(issue.author, resolveActor(RELEASE_ACTOR, config));
+  if (!isUpdateIssue && !isTrustedAuthor({ login: issue.author, kind: 'issue' }, config)) errors.push(`${ref} was authored by ${inlineCode(issue.author)}, not a trusted account`);
   errors.push(...policy.issueAcceptanceErrors(issue, facts, config));
   const openBlockers = issue.blockedBy.filter((blocker) => blocker.state === 'open');
   if (openBlockers.length > 0) errors.push(`${ref} is blocked by open ${openBlockers.map((blocker) => `#${blocker.number}`).join(', ')}`);

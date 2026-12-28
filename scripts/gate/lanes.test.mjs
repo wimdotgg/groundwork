@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../lib/config.mjs';
 import { createClient } from '../lib/github.mjs';
+import { validateTaskBody } from '../lib/issue-model.mjs';
 import { evaluateApprovals } from './approvals.mjs';
 import { assertVoice } from './assert-voice.mjs';
 import fixtures from '../ci/fixtures/gate.json' with { type: 'json' };
@@ -15,7 +16,7 @@ const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: OWN, GITHUB_TOKEN: 'rea
   GATE_SWEEP_LANES: 'update, merge' };
 const sha = (number) => String(number).padStart(40, '0');
 const [MAIN, MERGED, UPDATED] = [sha(900), sha(800), sha(700)];
-const CLOSED = /^keeper (PUT pulls\/\d+\/(merge|update-branch)|POST issues\/\d+\/comments|PATCH issues\/comments\/\d+)$/;
+const CLOSED = /^keeper (PUT pulls\/\d+\/(merge|update-branch)|POST issues|PATCH pulls\/\d+|POST issues\/\d+\/comments|PATCH issues\/comments\/\d+)$/;
 const [CURRENT, BEHIND] = [{ behind: 0 }, { behind: 2, mergeable_state: 'behind' }];
 const rule = (change, checks = [{ context: 'Gate', integration_id: APP }]) => ({ type: 'required_status_checks',
   parameters: { strict_required_status_checks_policy: true, required_status_checks: checks, ...change } });
@@ -23,21 +24,27 @@ const pull = (number, { ref = `issue/${number}`, from = OWN, ...change } = {}) =
   user: { login: config.accounts.agent }, base: { ref: 'main', sha: MAIN }, head: { sha: sha(number), ref, repo: { full_name: from, owner: { login: 'wimdotgg' } } },
   created_at: `2026-01-02T00:00:0${number}Z`, changed_files: 1, auto_merge: null, mergeable: true, mergeable_state: 'clean', gate: 'passed', parents: [sha(1)], ...CURRENT, ...change });
 const commit = (parents, message = 'x') => ({ author: KEEPER, parents: parents.map((parent) => ({ sha: parent })), commit: { message } });
+const BOT = { login: 'dependabot[bot]' };
+const trailer = (type) => `---\nupdated-dependencies:\n- dependency-name: foo\n  update-type: version-update:semver-${type}\n...`;
+const ownCommit = ({ head }, message = trailer('minor'), verified = true) => ({ sha: head.sha, author: BOT, commit: { message, verification: { verified } } });
 const status = (code) => () => Response.json({ message: 'no' }, { status: code });
 const gives = (data) => () => Response.json(data);
 const lost = () => { throw new Error('socket closed'); };
 
 /** GitHub over HTTP, below the real client. A write changes it, `after` spoils what the write left, and a route replaces one answer. */
-function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
+function gitHub(pulls, { routes = {}, after = () => {}, issues = [] } = {}) {
   const [calls, comments, commits] = [[], [], Object.fromEntries(pulls.map((each) => [each.head.sha, commit(each.parents)]))];
   const at = (id) => pulls.find((each) => [String(each.number), each.head.sha].includes(id));
   const checks = ({ gate, summary = 'text', statuses = ['completed'] }) => (gate ? statuses.map((each, id) => ({ id, status: each, name: 'Gate', app: { id: APP, slug: config.apps.release }, output: { title: gate, summary } })) : []);
   const reads = [[/^rules/, () => [rule()]], [/^pulls\?.*state=open/, () => pulls.filter(({ state }) => state === 'open')], [/^pulls\/(\d+)$/, at],
     [/^pulls\/\d+\/files/, () => [{ filename: 'docs/a.md', status: 'modified', additions: 1, deletions: 0 }]],
     [/^compare\/main\.\.\.(.+)/, (id) => ({ behind_by: at(id).behind })], [/^commits\/(\w+)\/check-runs/, (id) => ({ check_runs: checks(at(id)) })],
+    [/^issues\?creator=/, () => issues], [/^issues\/(\d+)$/, (id) => issues.find(({ number }) => String(number) === id)],
+    [/^pulls\/(\d+)\/commits/, (id) => at(id).commits ?? [ownCommit(at(id))]], [/^activity/, () => pulls.map((each) => ({ activity_type: 'push', actor: each.pusher ?? BOT, after: each.head.sha, timestamp: each.created_at }))],
     [/^compare/, () => ({ behind_by: 0 })], [/^commits\/(\w+)$/, (id) => commits[id] ?? commit([sha(1)])], [/^issues\/(\d+)\/comments/, (id) => comments.filter(({ number }) => number === id)], [/^actions\/runs/, () => ({ workflow_runs: [] })], [/./, () => []],
   ];
-  const writes = [[/^pulls\/(\d+)\/merge/, (id, body) => {
+  const writes = [[/^issues$/, (_id, body) => issues[issues.push({ number: 50 + issues.length, state: 'open', user: KEEPER, ...body, type: { name: body.type } }) - 1]], [/^pulls\/(\d+)$/, (id, body) => Object.assign(at(id), body)],
+  [/^pulls\/(\d+)\/merge/, (id, body) => {
     Object.assign(at(id), { state: 'closed', merged: true, merge_commit_sha: MERGED });
     commits[MERGED] = commit([MAIN], [body.commit_title, body.commit_message, 'Co-authored-by: A <a@b.c>'].filter(Boolean).join('\n\n'));
   }], [/^pulls\/(\d+)\/update-branch/, (id) => {
@@ -51,10 +58,10 @@ function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
     if (routes[key]) return routes[key]();
     const [pattern, answer] = (method === 'GET' ? reads : writes).find(([each]) => each.test(name));
     const data = answer(pattern.exec(name)[1], body);
-    if (method === 'PUT') after({ pull: pulls[0], commits, world });
-    return Response.json(method === 'GET' ? data : {});
+    if (method !== 'GET') after({ key, pull: pulls[0], commits, world });
+    return Response.json(method === 'GET' || name === 'issues' ? data : {});
   };
-  const world = { calls, comments, pulls, routes, fetchImpl, wait: () => {}, writes: () => calls.filter(({ key }) => !key.startsWith('GET ')) };
+  const world = { calls, comments, pulls, issues, routes, fetchImpl, wait: () => {}, writes: () => calls.filter(({ key }) => !key.startsWith('GET ')) };
   return world;
 }
 
@@ -72,7 +79,7 @@ const actOn = (world, steps, extra) => start('act', world, { STEPS: steps, KEEPE
 async function sweep(world, { between = () => {}, ...extra } = {}) {
   const chosen = await start('choose', world, extra);
   between(world);
-  const acted = chosen.steps ? await actOn(world, chosen.steps) : { code: 0, log: '' };
+  const acted = chosen.steps ? await actOn(world, chosen.steps, extra.GATE_SWEEP_LANES && { GATE_SWEEP_LANES: extra.GATE_SWEEP_LANES }) : { code: 0, log: '' };
   return { ...chosen, code: acted.code, log: chosen.log + acted.log };
 }
 const written = (world) => world.writes().map(({ key }) => key);
@@ -106,7 +113,7 @@ test('a merge state that GitHub has not worked out yet is read once more', async
 test('a PR that a lane may not take is never chosen and gets its reason', async () => {
   const rows = [
     [{ base: { ref: 'epic/9' } }, /base is not `main`/], [{ draft: true }, /draft/], [{ from: 'stranger/groundwork' }, /another repository/],
-    [{ user: { login: 'dependabot[bot]' } }, /#405/], [{ user: KEEPER, ref: 'release-please--branches--main' }, /#406/],
+    [{ user: BOT }, /lane `dependency` is off/], [{ user: KEEPER, ref: 'release-please--branches--main' }, /#406/],
     [{ user: KEEPER }, /no lane/], [{ user: { login: 'stranger' } }, /no lane/],
     [{ gate: null }, /`Gate` is missing/], [{ gate: 'refused' }, /`Gate` is `refused`/], [{ gate: 'waiting for project checks' }, /waiting/],
     [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'has_hooks' }, /`has_hooks`/],
@@ -133,7 +140,7 @@ const UNFIT = [
   [[rule({}, [{ context: 'Gate', integration_id: 1 }])], /another App/],
 ];
 test('a lane that is not named, an unset mode and rules that do not fit choose no PR', async () => {
-  for (const [extra, isOn] of [[{ GATE_SWEEP_LANES: undefined }, false], [{ GATE_SWEEP_LANES: '' }, false], [{ GATE_SWEEP_LANES: 'Merge,synch, dependency' }, false],
+  for (const [extra, isOn] of [[{ GATE_SWEEP_LANES: undefined }, false], [{ GATE_SWEEP_LANES: '' }, false], [{ GATE_SWEEP_LANES: 'Merge,synch, dependencies' }, false],
     [{ GATE_SWEEP_LANES: 'update, merge' }, true], [{ GATE_MODE: undefined }, false], [{ GATE_MODE: '' }, false]]) {
     const world = gitHub([pull(3)]);
     const { code, log } = await start('choose', world, extra);
@@ -422,4 +429,99 @@ test('AC5: a conflict gives one comment that is edited in place for a new head, 
   world.pulls[0].head = { ...world.pulls[0].head, sha: MAIN };
   await sweep(world);
   assert.deepEqual([written(world), world.comments.length, world.comments[0].body.includes(MAIN)], [['POST issues/3/comments', 'PATCH issues/comments/5'], 1, true]);
+});
+
+const LANE = { GATE_SWEEP_LANES: 'dependency' };
+const update = (number, change) => pull(number, { ref: `dependabot/npm/${number}`, title: 'build: bump foo from 1.0.0 to 1.1.0', body: 'Bumps foo.', user: BOT, ...change });
+const chore = (number, change) => ({ number, state: 'open', user: KEEPER, type: { name: 'Chore' }, body: `PR #${number - 47}.\n\n<!-- groundwork:dependency-pr-${number - 47} -->\n`, ...change });
+const LINKED = { body: 'Closes #50\n\nBumps foo.' };
+const [CREATE, LINK] = ['POST issues', 'PATCH pulls/3'];
+
+test('#405 AC1, AC5: an update without an issue gets one and its link, before its Gate passes and once only', async () => {
+  const world = gitHub([update(3, { gate: 'refused', summary: 'WHAT: x' }), update(4, { gate: null })]);
+  const chosen = await start('choose', world, LANE);
+  assert.deepEqual(written(world), []);
+  // Two runs that chose the same step: the second finds the PR changed.
+  assert.deepEqual([(await actOn(world, chosen.steps, LANE)).code, (await actOn(world, chosen.steps, LANE)).code, written(world)], [0, 0, [CREATE, LINK]]);
+  assert.deepEqual(world.writes()[1].body, { body: 'Closes #50\n\nBumps foo.' });
+  for (let runs = 0; runs < 2; runs += 1) await sweep(world, LANE);
+  assert.deepEqual(written(world), [CREATE, LINK, CREATE, 'PATCH pulls/4']);
+});
+
+test('#405 AC1: the issue is a valid standalone Chore, names PR, class and path, and holds no text of the PR', async () => {
+  for (const [message, type] of [[trailer('minor'), 'minor'], [trailer('major'), 'major'], ['Closes #7', 'major']]) {
+    const world = gitHub([update(3, { title: 'build: bump SECRET', body: 'SECRET', commits: [ownCommit(pull(3), message)] })]);
+    await sweep(world, LANE);
+    const [{ body: { title, body, type: kind, labels } }] = world.writes();
+    assert.deepEqual([title, kind, labels, validateTaskBody({ type: 'Chore', body, ancestors: [] }).errors], ['build(deps): take the update of PR #3', 'Chore', ['size:S'], []]);
+    assert.ok(body.includes(`opened: \`${type}\``) && !/SECRET|#7/.test(body), body);
+    assert.match(body, /second agent reviews[^]*owner approves[^]*major update/);
+  }
+});
+
+test('#405 AC5: a lost or refused write ends red without a comment, and the next run goes on without a second issue', async () => {
+  for (const [key, spoil] of [[CREATE, true], [CREATE, false], [LINK, true], [LINK, false]]) {
+    const world = gitHub([update(3)], spoil ? { after: ({ key: done }) => { if (done === key && !world.isLost) { world.isLost = true; lost(); } } } : { routes: { [key]: status(403) } });
+    const { code, log } = await sweep(world, LANE);
+    assert.equal(code, 1);
+    assert.match(lineOf(log, 3).at(-1), /not linked to its issue/);
+    delete world.routes[key];
+    await sweep(world, LANE);
+    assert.deepEqual([world.comments, world.issues.length, world.pulls[0].body], [[], 1, LINKED.body]);
+  }
+});
+
+test('#405: the link stands above text that would hide it, within the length GitHub takes', async () => {
+  for (const body of [null, '<!-- open', '```\ncode', 'x'.repeat(65535)]) {
+    const world = gitHub([update(3, { body })]);
+    assert.equal((await sweep(world, LANE)).code, 0);
+    assert.equal(world.pulls[0].body, `Closes #50\n\n${body ?? ''}`.slice(0, 65535));
+  }
+});
+
+test('#405 AC1: strangers, forged commits and wrong or closed issues get no write and their reason', async () => {
+  const other = { login: 'renovate[bot]' };
+  for (const [change, reason, issues = []] of [
+    [{ user: other }, /no lane takes its kind or author/], [{ from: 'stranger/groundwork' }, /another repository/], [{ base: { ref: 'epic/9' } }, /base is not/],
+    [{ commits: [ownCommit(pull(3), trailer('minor'), false)] }, /not every commit is proven/], [{ pusher: other }, /not every commit is proven/],
+    // An issue from before the foreign commit links nothing either.
+    [{ commits: [ownCommit(pull(3), trailer('minor'), false)] }, /not every commit is proven/, [chore(50)]], [{ pusher: other }, /not every commit is proven/, [chore(50)]],
+    [{}, /issue #50 is closed/, [chore(50, { state: 'closed' })]], [LINKED, /issue #50 is closed/, [chore(50, { state: 'closed' })]],
+    [LINKED, /no Chore issue of a trusted author/, [chore(50, { user: other })]], [LINKED, /no Chore issue/, [chore(50, { type: null })]], [LINKED, /no Chore issue/, [chore(50, { pull_request: {} })]], [LINKED, /that names PR #3/, [chore(50, { body: 'PR #31' })]],
+    [{ body: 'Closes #50, closes #51' }, /exactly one issue/], [{ body: 'Closes other/groundwork#50' }, /exactly one issue/], [LINKED, /a read failed/]]) {
+    const world = gitHub([update(3, change)], { issues });
+    const { code, log } = await sweep(world, LANE);
+    assert.deepEqual([code, written(world)], [0, []], String(reason));
+    assert.match(lineOf(log, 3)[0], reason);
+  }
+  // A stranger's issue with the marker is not taken for the keeper's.
+  const world = gitHub([update(3)], { issues: [chore(50, { user: other })] });
+  await sweep(world, LANE);
+  assert.deepEqual(written(world), [CREATE, LINK]);
+});
+
+test('#405 AC3: a linked update is merged or updated by the keeper, and whatever is missing is named', async () => {
+  const issues = [chore(50)];
+  for (const [change, expected, reason, extra, routes] of [[CURRENT, ['PUT pulls/3/merge'], /merged as/], [BEHIND, ['PUT pulls/3/update-branch'], /updated to/],
+    [{ gate: 'refused', summary: 'WHAT: No review counts\nWHY: x\nWHAT: Check `scripts` failed' }, [], /`refused`, `WHAT: No review counts`, `WHAT: Check 'scripts' failed`/],
+    [{ gate: null }, [], /`Gate` is missing/], [{ auto_merge: {} }, ['PUT pulls/3/merge'], /merged as/], [{}, ['PUT pulls/3/merge'], /merged as/, {}, { 'GET pulls/3/files': gives([{ filename: '.github/workflows/ci.yml', status: 'modified', additions: 1, deletions: 0 }]) }],
+    [{}, [], /fresh judgement.*No review/, { judge: () => ({ result: 'fail', failures: [{ what: 'No review' }] }) }],
+    [{ ...BEHIND, mergeable: false }, ['POST issues/3/comments'], /stopped, it conflicts with `main`/]]) {
+    const world = gitHub([update(3, { ...LINKED, ...change })], { issues, routes });
+    const { log } = await sweep(world, { ...LANE, ...extra });
+    assert.deepEqual(written(world), expected);
+    assert.match(lineOf(log, 3).at(-1), reason);
+    for (const { body } of world.comments) assert.ok(body.includes('\nWHY: Dependabot rebuilds a branch that only it wrote to, and a commit by a session would end that.\n'
+      + 'NEXT: Wait for Dependabot to rebuild the branch. If anyone else wrote to it, ask the owner to comment `@dependabot recreate`.\nITEM: '), body);
+  }
+});
+
+test('#405 AC7: only `dependency` acts on an update, and it takes no other PR', async () => {
+  const pulls = () => [update(3), update(4, { body: 'Closes #51' }), update(5, { ...BEHIND, body: 'Closes #52' }), pull(6), pull(7, BEHIND)];
+  for (const [GATE_SWEEP_LANES, expected] of [[undefined, []], ['', []], ['dependencies', []], ['merge, update', ['PUT pulls/6/merge', 'PUT pulls/7/update-branch']],
+    ['dependency', ['PUT pulls/4/merge', 'PUT pulls/5/update-branch', CREATE, LINK]]]) {
+    const world = gitHub(pulls(), { issues: [chore(51), chore(52)] });
+    await sweep(world, { GATE_SWEEP_LANES });
+    assert.deepEqual(written(world), expected);
+  }
 });

@@ -166,6 +166,25 @@ test('#570 AC7: a commit that names Dependabot without its signature or push giv
   }
 });
 
+test('#405: a clean update of the base keeps the enqueue line, any other commit of the agent does not, and only then updates are computed', async () => {
+  const [own] = commitsRoute(9)[`GET ${REPO}/pulls/9/commits?per_page=100`].data;
+  const commits = [{ ...own, sha: OLD_HEAD }, { sha: shaOf(9), author: { login: 'agent-bot[bot]' }, commit: { message: 'Merge main' } }];
+  const routes = { ...countedRoute(9), ...filesRoute(9), ...checksRoute(9, [passing]), [`GET ${REPO}/pulls/9/commits?per_page=100`]: found(commits),
+    [`GET ${REPO}/activity?ref=refs/heads/dependabot/9&per_page=100`]: found([{ actor: { login: 'dependabot[bot]' }, after: OLD_HEAD, timestamp: TEN }]) };
+  for (const [updates, listed] of [[{ from: [OLD_HEAD] }, [9]], [NO_UPDATES, []], [{ from: null }, []]]) {
+    assert.deepEqual((await run([dependabotPull(9, 'bump x')], routes, [], async () => updates)).dependabot.map((entry) => entry.number), listed);
+  }
+  await run([dependabotPull(9, 'bump x')], { ...routes, ...commitsRoute(9) }, [], () => assert.fail('computed'));
+});
+
+test('#405 AC4: a named session is not offered its own PRs', async () => {
+  const client = createFixtureClient({ [`GET ${REPO}/pulls?per_page=100&state=open`]: found([agentPull(7, 's1'), agentPull(8, 's2')]), ...reviewsRoute(7, []), ...reviewsRoute(8, []) });
+  for (const [session, listed] of [['s1', [8]], ['s3', [7, 8]], [undefined, [7, 8]]]) {
+    assert.deepEqual((await reviewQueue(client, REPO_REF, { config, session })).review.map((entry) => entry.number), listed);
+  }
+  assert.deepEqual(parseCliArguments(['--session', 's1']), { json: false, session: 's1' });
+});
+
 test('AC3: a Dependabot PR already queued for auto-merge is not listed', async () => {
   const pull = dependabotPull(9, 'build(deps): bump x from 1.0.0 to 1.0.1', { auto_merge: { merge_method: 'squash' } });
   assert.deepEqual(await run([pull], countedRoute(9)), { review: [], dependabot: [] });

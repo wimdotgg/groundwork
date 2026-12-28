@@ -5,8 +5,8 @@ import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.m
 import { loadConfig, repoRoot } from '../lib/config.mjs';
 import { IssueTypeError, countedBody, deriveStatus, epicPlanOf, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
 import { requireGateFolder } from '../lib/gate-folder.mjs';
-import { parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
-import { isTrustedAuthor, normalizeLabel, sameLogin, untrustedBlock, validLabels } from '../lib/trust.mjs';
+import { findClosingRefs, parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
+import { isTrustedAuthor, normalizeLabel, resolveActor, sameLogin, untrustedBlock, validLabels } from '../lib/trust.mjs';
 import { WRAPPER, isStale } from './dead-work.mjs';
 import { hoursSince, readOverview } from './work-facts.mjs';
 import '../agent/token.mjs'; // exits on an unsupported Node before the script runs
@@ -309,11 +309,23 @@ async function hasLinkedTask(report, { client, repoRef, config }) {
     && isLinkedTask(event.source.issue, { number: report.number, repoRef, config }));
 }
 
-async function untrustedReports({ openIssues, client, repoRef, config }) {
+// The sweep opened it for a dependency update. Once no open PR closes it any more, somebody has to look at it.
+// Like the sweep, it takes only a single reference to an issue of this repository for a link.
+async function isUpdateIssue({ number, user }, { openPulls, repoRef, config }) {
+  if (!sameLogin(user?.login, resolveActor('app:release', config))) return false;
+  return (await openPulls()).some((pull) => {
+    const [ref, ...others] = findClosingRefs(pull.body ?? '');
+    const isHere = ref?.owner === null || sameRepository(`${ref?.owner}/${ref?.repo}`, repoRef);
+    return sameLogin(pull.user?.login, 'dependabot[bot]') && ref?.number === number && others.length === 0 && isHere;
+  });
+}
+
+async function untrustedReports({ openIssues, openPulls, client, repoRef, config }) {
   const reports = (await openIssues()).filter((issue) => !isTrustedAuthor({ login: issue.user?.login ?? '', kind: 'issue' }, config)
     && !sameLogin(issue.user?.login, ALERT_AUTHOR));
   const items = [];
   for (const report of reports) {
+    if (await isUpdateIssue(report, { openPulls, repoRef, config })) continue;
     if (await hasLinkedTask(report, { client, repoRef, config })) continue;
     items.push({ ...itemFor(report, { kind: 'issue', config }), detail: `opened ${String(report.created_at).slice(0, 10)}` });
   }

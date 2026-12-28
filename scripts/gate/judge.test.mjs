@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../lib/config.mjs';
 import { createFixtureClient } from '../lib/github.mjs';
 import { assertVoice } from './assert-voice.mjs';
+import { issueFor } from './dependency-lane.mjs';
 import { judgePull } from './judge.mjs';
 import { readVerdict, textHash } from './post.mjs';
 
@@ -360,6 +361,28 @@ test('#570 AC1 to AC3: a commit not proven to be Dependabot\'s makes its PR an o
   const ordinary = async (body) => kinds(await judged({ ...botRoutes([commitBy(AGENT)], [AGENT], { body }), [FILES]: ok([file()]) }));
   assert.deepEqual(await ordinary(BODY), ['approval-major-update']);
   assert.deepEqual(await ordinary(BODY.replace('session s-1', 'session s-2')), ['approval-major-update', 'review-wrong-session']);
+});
+
+test('#405 AC2, AC3: every class needs a review of this head and green checks, and a major one the owner too while the setting is on', async () => {
+  const typed = (...types) => ({ ...commitBy(BOT), commit: { message: `---\nupdated-dependencies:\n${types.map((type) => `- dependency-name: foo\n  update-type: version-update:semver-${type}`).join('\n')}\n...`, verification: { verified: true } } });
+  const world = (commit, issueAuthor = RELEASER, pusher = BOT) => ({ ...botRoutes([commit], [pusher], { title: 'build: bump the group', body: 'Closes #5' }),
+    [one('issues/5')]: ok(issue(5, { ...issueFor(7, 'major', config), type: { name: 'Chore' }, labels: [{ name: 'size:S' }], user: { login: issueAuthor } })) });
+  const [approved, old] = [review('wianvdm', 'APPROVED', ''), { ...reviewed, commit_id: OTHER }];
+  const unreadable = { ...typed('minor'), commit: { ...typed('minor').commit, message: 'x' } };
+  for (const [commit, isMajor] of [[typed('minor'), false], [typed('patch'), false], [typed('patch', 'minor'), false], [typed('minor', 'major'), true], [unreadable, true]]) {
+    for (const majorApproval of ['on', 'off']) {
+      const found = async (routes) => kinds(await judged({ ...world(commit), ...routes }, { rules: { dependency: { majorApproval } } }));
+      const major = isMajor && majorApproval === 'on' ? ['approval-major-update'] : [];
+      assert.deepEqual([await found({}), await found({ [REVIEWS]: ok([reviewed, approved]) })], [major, []]);
+      assert.deepEqual([await found({ [REVIEWS]: ok([approved]) }), await found({ [REVIEWS]: ok([old, approved]) })], [['review-missing'], ['review-stale']]);
+      assert.deepEqual(await found({ [REVIEWS]: ok([reviewed, approved]), [JOBS]: jobs('completed', 'failure') }), ['check-failed']);
+    }
+  }
+  const workflow = (reviews) => judged({ ...world(typed('minor')), [FILES]: ok([file({ filename: '.github/workflows/ci.yml' })]), [REVIEWS]: ok(reviews) }, { rules: { dependency: { majorApproval: 'off' } } });
+  assert.deepEqual([kinds(await workflow([reviewed])), kinds(await workflow([reviewed, approved]))], [['approval-protected'], []]);
+  // The issue of the keeper counts for Dependabot's own work only.
+  const author = async (...input) => kinds(await judged(world(...input))).includes('issue-author');
+  assert.deepEqual([await author(typed('major')), await author(typed('major'), 'stranger'), await author(typed('major'), RELEASER, AGENT), await author(commitBy(AGENT), RELEASER, AGENT)], [false, true, true, true]);
 });
 
 test('#570 AC4: a PR of the release App counts only as a release PR into main', async () => {

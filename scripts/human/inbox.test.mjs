@@ -395,6 +395,17 @@ test('leaves out trusted authors, alert issues and pull requests', async () => {
   assert.deepEqual(reportTitles(sections), [reportTitle(113)]);
 });
 
+test('#405: the issue of a dependency update is no report while an open Dependabot PR closes it', async () => {
+  const [bot, keeper] = [{ login: 'dependabot[bot]' }, { login: `${config.apps.release}[bot]` }];
+  for (const [change, count] of [[{}, 0], [{ body: 'Closes wimdotgg/Groundwork#114' }, 0], [{ body: 'Closes #115' }, 1], [{ body: 'Closes other/repo#114' }, 1],
+    [{ body: 'Closes #114, closes #115' }, 1], [{ user: { login: STRANGER } }, 1]]) {
+    const pulls = [pull(9, { user: bot, body: 'Closes #114', draft: true, ...change })];
+    const client = reportsClient([report(114, { user: keeper })], {}, {});
+    const sections = await collectInbox({ client: { ...client, paginate: (path, ...rest) => (path.endsWith('/pulls') ? pulls : client.paginate(path, ...rest)) }, repoRef, config, root });
+    assert.equal(reportTitles(sections).length, count);
+  }
+});
+
 test('a trusted task with a Reported in line under Context links the report, open or closed', async () => {
   const sections = await collect(reportsClient([report(120), report(121), report(122)], {
     120: [mention({ number: 900, body: taskBody('## Context', 'Reported in #120') })],
