@@ -28,6 +28,7 @@ export const KIT_PATHS = [
   '.github/workflows/gate-signal.yml',
   '.github/workflows/gate-sweep.yml',
   '.github/workflows/gate-sweep-pr.yml',
+  '.github/workflows/release-sweep.yml',
   'scripts/agent/',
   'scripts/human/',
   'scripts/admin/',
