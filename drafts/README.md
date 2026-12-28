@@ -18,12 +18,12 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | rebuilt on 2026-12-28 with the start by a finished run of Gate; reviewed and tested |
 | `issue-405` | dependency updates | rebuilt on the new sweep drafts, reviewed; the part for #613 rests on the older one |
 | `issue-406` | release lane, first-push scan | rebuilt with its start by a finished run, reviewed |
-| `issue-408` | lane drills, closes stage 5 | being changed now; what lies here is older |
+| `issue-408` | lane drills, closes stage 5 | rebuilt on 2026-12-28 for three visits, reviewed and tested |
 | `issue-409` | contract of Look, install and On | rebuilt with the row, reviewed |
 | `issue-620` | `claim` in a project with its own PR template | in the row after #409, reviewed |
 | `issue-416`, `issue-604`, `issue-605` | rules and command of On, first drill | repaired (D-160, D-165) and rebuilt with the row, reviewed |
 | `issue-609` | second and third part of the drill of On: #609 and #615 | repaired (D-160) and rebuilt with the row, reviewed |
-| `issue-419` | evidence of On, closes stage 6A | being changed now; what lies here is older, with marked gaps |
+| `issue-419` | evidence of On, closes stage 6A | rebuilt on 2026-12-28 for two visits, rehearsed and reviewed, with marked gaps |
 | `issue-425` | settings drift report | rebuilt with the row, reviewed |
 | `issue-426` | landing, switch and release: #426, #613, #389, #427 | papers ready |
 | `stage-6c` | conversion of `winzelle-projects`: #428 to #431 | papers ready; the owner answers when the stage is next (D-164) |

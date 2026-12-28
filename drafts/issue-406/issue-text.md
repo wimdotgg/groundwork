@@ -2,7 +2,7 @@
 
 2026-12-28, from `p406-1`. Each pair is exact.
 
-> On GitHub since 2026-12-28: the texts below stand in the live issues, which win. The notes for #408 of all sources were joined into one text there. The places in `lane-drills.md` are not changed yet: `p408-1` takes them in with its own papers.
+> On GitHub since 2026-12-28: the texts below stand in the live issues, which win. The notes for #408 of all sources were joined into one text there. The places in `lane-drills.md` are worked into the new runbook of #408 since 2026-12-28.
 
 ## #406, body
 

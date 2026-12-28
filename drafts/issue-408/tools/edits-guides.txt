@@ -27,9 +27,9 @@ To switch off: delete `GATE_MODE`, or open Actions, `gate-sweep`, "Disable workf
 
 A lane lets the keeper finish approved work without a session. The environment variable `GATE_SWEEP_LANES` names the lanes; unset, empty or unknown values turn nothing on. The order here, for #389:
 
-1. One clean sweep in `shadow`, then `GATE_MODE` = `active`, exports, `check`, the apply and its read-back, as in "On `groundwork`" above.
+1. One clean full sweep in `shadow`, started by hand, then `GATE_MODE` = `active`, exports, `check`, the apply and its read-back, as in "On `groundwork`" above. You approve two runs in the environment `admin`: `check`, which changes nothing, then `apply-settings`.
 2. The proof PRs of #389 have merged on Gate alone. **[GAP 408-4: the live `main` ruleset the lanes need. Source: `rulesets/main.json` as #598 merged it, and A8.]**
-3. You open https://github.com/<org>/groundwork/settings/environments, `main`, and add the environment variable `GATE_SWEEP_LANES` with the first lane. The agent starts `gate-sweep` once and reads the log: every open PR has one line, and only the named lane wrote.
+3. You open https://github.com/<org>/groundwork/settings/environments, `main`, and add the environment variable `GATE_SWEEP_LANES` with the first lane. The next finished `gate`, for example after an approval, starts `gate-sweep`; when none comes, the agent starts it: `node scripts/agent/token.mjs exec -- gh workflow run gate-sweep.yml --ref main`. It reads the log: every open PR has one line, and only the named lane wrote.
 4. After that clean run you add the next lane, separated by a comma. **[GAP 408-5: the lanes that passed their drill, in order, with the run of each. Source: the log entry of stage 5.]** The lane `release` stays out until #427 has merged.
 
 - To stop one lane: take its name out of the variable; the next run no longer uses it. To stop all: delete the variable.
@@ -70,4 +70,41 @@ it stays proposed. The owner approves its plan, never you.
 (the task waits until the owner accepts its epic)
 ====
 (the task waits until its Epic has a plan the owner approved)
+@@end
+@@ docs/setup.md [D-154 key agent]
+- Then: "Generate a private key" (the browser downloads a `.pem`);
+====
+- Then: **Credentials**, **Key pairs**, **New key** (the browser downloads a `.pem`);
+@@end
+@@ docs/setup.md [D-154 key admin]
+- Then: generate a private key and keep the `.pem` for `admin-secrets`; note
+====
+- Then: **Credentials**, **Key pairs**, **New key**; keep the `.pem` for `admin-secrets`; note
+@@end
+@@ docs/setup.md [D-154 key release]
+- Then: generate a private key and keep the `.pem` for `admin-secrets` and "Gate sweep: owner only";
+====
+- Then: **Credentials**, **Key pairs**, **New key**; keep the `.pem` for `admin-secrets` and "Gate sweep: owner only";
+@@end
+@@ docs/setup.md [D-154 key sweep]
+<release-app>, Private keys, "Generate a private key"; the old key stays valid.
+====
+<release-app>, **Credentials**, **Key pairs**, **New key**; the old key stays valid.
+@@end
+@@ docs/setup.md [D-161 sweep hour]
+`gate-sweep` judges every open PR to `main` and `epic/*` each hour (spec 7.2)
+====
+`gate-sweep` judges every open PR to `main` and `epic/*` by schedule or by hand (spec 7.2)
+@@end
+@@ README.md [408 sweep example]
+  sweep-down: gate-sweep.yml: the newest scheduled run is 9h old: https://github.com/OWNER/REPO/actions/runs/1
+    next (agent): inspect .github/workflows/gate-sweep.yml: node scripts/agent/token.mjs exec -- gh run list --workflow gate-sweep.yml --event schedule
+====
+  sweep-down: gate-sweep.yml: the newest full sweep is 30h old: https://github.com/OWNER/REPO/actions/runs/1
+    next (agent): Inspect .github/workflows/gate-sweep.yml and its newest run, then start a full sweep: `node scripts/agent/token.mjs exec -- gh workflow run gate-sweep.yml --ref main`.
+@@end
+@@ AGENTS.md [D-161 sweep-down]
+`sweep-down` when `gate-sweep.yml` is on `main` and its newest scheduled run is missing, failed or `staleHours` old or older, naming that workflow.
+====
+`sweep-down` when `gate-sweep.yml` is on `main` and its newest full sweep is missing, failed or 24 hours old or older, naming that workflow; a full sweep is one by schedule or by hand, a sweep started by a finished `gate` does not count.
 @@end

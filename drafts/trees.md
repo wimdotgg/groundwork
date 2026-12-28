@@ -39,4 +39,13 @@ None has a conflict. Every order of the whole row ends in `4a2384111400`.
 | then #409, #620, … #615, #425 | facec212ea0c, ab4d9774808c, 211f28bef4d4, 097188b5efc5 | `look-files.test.mjs` after #409: 19 of 19 |
 
 ## Beside the row
-`issue-408/408.patch` rests on an older base; its claim rebuilds it. #613 (`issue-405/7a`, `7b`) starts after the landing; `issue-405/changes-for-613.md` says how to port it.
+Both were applied from these files on 2026-12-28, without `--3way`, with these trees.
+
+| Task | Lines, files | Base | Patches | Tree after the tests | Tree after the change | Tests |
+|---|---|---|---|---|---|---|
+| #408 | 319, 12 | bb712135 with #404, #598, #601, #590 and the four patches of #406, tree b9d0de9c5e7d; #405 is not in it | `issue-408/`: `408-tests`, `408-change` | 5f811845c1e6 | 6d79ecdfe2bb | full suite 3,333 of 3,333 |
+| #419 | 200, 5 | the end of the row, tree 4a2384111400 | `issue-419/419.patch` | | db68e9b3fa54 | the files that read these documents: 898 of 898 and 1,816 of 1,816; full suite at the claim |
+
+Expected at the claim of #408: a small conflict with #405 in the imports of `scripts/human/inbox.mjs` and in one row of `docs/spec.md`. #408 merges before #419 and changes `docs/spec.md` too, so #419 can meet conflicts there; `issue-408/tools/edits-for-419.txt` has the 19 edits of D-168 as old and new texts.
+
+#613 (`issue-405/7a`, `7b`) starts after the landing; `issue-405/changes-for-613.md` says how to port it.

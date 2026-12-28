@@ -1,5 +1,7 @@
 # AC3 of #419: which repository proves the install
 
+> History. The decision stands (D-142). Counts of visits and clicks here are of 2026-12-26; `README.md` has the ones of today.
+
 Checked on 2026-12-26 on `epic/334` db512a5. Script: `scratch/proof.mjs`; it answers every GitHub request from local git trees and sends nothing. Outputs: `scratch/out-live` (epic as it is) and `scratch/out-later` (epic with the drafts of #409, #416, #604 and #605, the queue-free `main.json` of #598 and the `release-sweep.yml` of #406).
 
 ## What was proven

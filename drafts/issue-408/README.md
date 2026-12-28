@@ -1,18 +1,39 @@
 # #408: lane drills and closing texts of stage 5
 
-State 2026-12-26T21:13Z: first draft, no claim; nothing has run in the practice repository. **Start with `claim-notes.md`.** The claim comes after #406.
+State 2026-12-28: rebuilt for the lanes that start from an event (D-161, D-167). No claim, nothing written to GitHub or the drill. **Start with `claim-notes.md`.** The claim comes after #406.
 
-- Kimi read it three times. `408.patch` has no open finding after round 1. The last verdict on the runbook was a fail on one point (`lane-drills.md`, F7 and the row `approved-landing`); it is repaired and not read again. The fourth reading comes at the claim. **Until it has passed, the owner gets no page of this sitting.**
-- `408.patch`: 222 changed lines in 6 files on `epic/334` db512a5, about 300 in 9 when the gaps are filled.
+| | Before | Now |
+|---|---|---|
+| Visits of the owner | 8 | **3** |
+| Clicks, about | 95 to 115 | **53**; 73 if an import is needed after all |
+| Merge or setting done by an agent that was the owner's | | none |
+
+The clicks are read from the pages, not walked.
+
+| Where the clicks went | Saved | Why the proof stands |
+|---|---|---|
+| Import of two rulesets, bypass lists | 6 to 26 | The live rules equal the files of #598 in every readable field (read 2026-12-28); the bypass lists were seen on the import forms in #401, and `updated_at` has not moved |
+| Approval of a plan | 5 | Epic 109 of the drill has an approved plan; the code of `gw status` reads it as approved (2026-12-28) |
+| Five visits that each named one lane | about 20 | A named lane without a ready PR writes nothing. S3's review decides which lane has one, so still one lane at a time |
+| Second approval of the landing | 5 | The conflict is taken back on `main` and a clean sync follows, which keeps the approval |
+| Switching `gate-sweep` off and on | 8 | `sweep-down` is shown on the drill's real runs with the clock ahead; tried on 2026-12-28 |
+| A second comment, `GATE_MODE` removed, an Epic closed | about 9 | One comment answers the question and confirms the numbers; the other two are not needed for a proof |
+
+Four clicks are new: a comment of the owner on one line, for the PR that is armed while a rule blocks it. The older plan had a gap there.
+
+**The patches:** 319 changed lines in 12 files, on the end of the row as far as it is final: `epic/334` bb712135, the eight patches of #404 to #590 (tree `212919270039`), the four of #406 (tree `b9d0de9c5e7d`). #405 is not in this base; at the claim solve the conflicts that `claim-notes.md` names against the merged #405. `408-tests.diff` gives tree `5f811845c1e6`, `408-change.diff` `6d79ecdfe2bb`. Apply with `git apply --index`, never `git am`.
 
 | File | For |
 |---|---|
-| `claim-notes.md` | decisions, order at the claim, what waits for which task |
+| `claim-notes.md` | order at the claim, what can only be filled in later, open points |
+| `408-tests.diff`, `408-change.diff` | the failing tests, then the change; they replace `408.patch` |
 | `lane-drills.md` | the runbook of the agents; goes as comments on #408 at the claim |
-| `sitting.md` | the owner's page: 8 visits, about 95 to 115 clicks |
-| `spec-text-sweep.md` | drafts of the spec text for the PRs of #594, #404, #598, #601 and #590 |
-| `spec-differences.md` | nine corrections to it, after the five drafts were rebuilt; also a note on #408 |
-| `live-steps-389.md` | the order of the live steps for #389. Corrected on 2026-12-26 (D-146): the `check` run needs an approval of the owner too. `408.patch` does not say it yet. The issue "Settings drift" of #425 stands in steps 4 and 8 |
-| `tools/` | the same patch as old and new texts, for a moved base |
+| `sitting.md` | the owner's page: 3 visits |
+| `issue-text.md` | exact old and new texts for #408, notes for #389, #397, #406, #419 and #427 |
+| `spec-text-sweep.md`, `spec-differences.md` | the spec text of the five sweep tasks and its corrections; `issue-598/spec-text.md` wins for how a sweep starts |
+| `live-steps-389.md` | the order of the live steps for #389 |
+| `tools/apply-edits.mjs`, `edits-spec.txt`, `edits-guides.txt`, `log-entry.md` | the documents of the patch as old and new texts, for a moved base |
+| `tools/edits-for-419.txt` | 19 spec edits moved to #419 for room; they are part of `../issue-419/419.patch` |
+| `tools/check-issue-text.mjs`, `tools/sweep-down-proof.mjs` | checks the texts for rec-1; shows `sweep-down` on real runs |
 
-Left out: copies of issues and PRs, test logs, the review briefs and rounds.
+Left out: copies of issues and PRs, test logs, clones, the review briefs.

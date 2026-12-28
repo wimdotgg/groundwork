@@ -1,139 +1,143 @@
-# Try groundwork on a new project of your own
+# Try groundwork on a small new project of your own
 
-One new, empty test repository on your personal account. Nothing here touches `winzelle-projects`, and nothing is deployed. Only visit 1 also touches the two Apps: they become public, which `winzelle-projects` needs later anyway.
+One new, nearly empty test repository on your personal account, `gw-fresh-419`. None of your real projects is touched, and nothing is deployed. Outside that repository only the two Apps change: they become public (1.1).
 
 | Visit | Where | Your time | Clicks | Then the agent works |
 |---|---|---|---|---|
-| 1 Prepare | **Computer**, because a file moves | 15 minutes | about 40 | about an hour |
-| 2 Merge the install | Phone | 2 minutes | 3 | about an hour |
-| 3 Import the rules and try the way back | **Computer**, because files move | 15 minutes | about 39 | about three hours, without you |
-| 4 Clean up | Any time after #397 | 3 minutes | 9 | nothing |
+| 1 Prepare | **Computer**, because a file moves | 10 minutes | 24 | about an hour |
+| 2 Merge, key, rules | **Computer**, because files move | 10 minutes, a wait of about 30, then 10 more | 60 | about three hours, without you |
+| Clean up, not needed for the proof | Together with any later visit after #397 | 3 minutes | 9 | nothing |
 
-Use the browser, not the GitHub app. The agent says when a visit can start and fills in every `<...>`. Its times are estimates. GitHub may ask for your password or a code in between; those clicks are not counted.
+Use the browser, not the GitHub app. Every pause is safe, also overnight and also inside visit 2. The agent says when a visit can start and fills in every `<...>`. GitHub may ask for your password or a code in between; those clicks are not counted.
 
-**Never paste the key into a chat, a comment or a file. It goes into one field on GitHub only.**
+**Stop and tell the agent** when a page shows something other than "You see", or when you cannot find a button.
+
+**One question first: may the two Apps become public?**
+- **Yes (recommended):** anybody can then install them on repositories of their own, but gets no key and no access to yours, and you do step 1.1.
+- **No:** both stay private, you skip 1.1, and you make two Apps of your own for this account, with about 50 clicks more and their own keys to look after ("Two Apps of your own", at the end).
 
 ## Visit 1: prepare
 
-**1.1 Make the two Apps public.**
+Before you start, the agent has put `project-main.json` into **Downloads**, folder **gw-fresh-419**.
+
+**1.1 Make the two Apps public.** (6 clicks)
 [Agent App, Advanced](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-agent/advanced) → Danger zone → **Make public** → confirm. The same for the [release App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release/advanced).
 You see: the button now says **Make private**.
-What it means: others can install the Apps on their own repositories. They get no key and no access to yours. While an App is installed on another account, GitHub does not let you make it private again; uninstall it there first.
+Undo: the same button. It works only while no other account has the App installed, so uninstall it there first.
 
-**1.2 Create the repository.**
+**1.2 Create the repository.** (3 clicks)
 [New repository](https://github.com/new?owner=wianvdm&name=gw-fresh-419&visibility=public) → switch **Add README** on → **Create repository**. No template, no license.
 You see: `wianvdm/gw-fresh-419`, Public, with one file.
-**Tell the agent "created".** It answers with the two links for 1.8. Go on meanwhile.
+**Tell the agent "created".** It answers with the two links for 1.6. Go on meanwhile.
+Undo: delete the repository, as under "Clean up".
 
-**1.3 Switch the dependency graph on.**
-[Advanced Security](https://github.com/wianvdm/gw-fresh-419/settings/security_analysis) → Dependency graph → **Enable**. If it already says Disable, leave it.
+**1.3 Switch the dependency graph on.** (2 clicks)
+[Advanced Security](https://github.com/wianvdm/gw-fresh-419/settings/security_analysis) → Dependency graph → **Enable**.
+You see: the button says **Disable**. If it says so from the start, leave it.
 
-**1.4 Set how pull requests merge.**
+**1.4 Set how pull requests merge.** (4 clicks)
 [Settings](https://github.com/wianvdm/gw-fresh-419/settings) → Pull Requests: under **Allow squash merging** choose **Pull request title** as the default message, and tick **Allow auto-merge**.
 You see: after a reload both are still there.
 
-**1.5 Get a key.**
-[Open the release App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release) → **Credentials** → **Key pairs** → **New key**. A file downloads; open it with Notepad. The older keys keep working. Note the first characters of the new key's fingerprint: visit 4 deletes this one. Leave this page open, it also shows the Client ID.
+**1.5 Give the project a rule of its own.** (5 clicks)
+[Rules](https://github.com/wianvdm/gw-fresh-419/settings/rules) → **New ruleset** → **Import a ruleset** → double-click `project-main.json` → **Create**.
+You see before **Create**: name **project-main**, bypass list empty, one required check, **test**.
+You see after it: one ruleset, **Active**.
+Why: a real project has rules already. This shows that groundwork leaves them alone.
+**Starts by itself:** nothing merges into `main` any more unless the check `test` is green. The agent brings that check with its first pull request.
+Undo: open the ruleset → **Delete ruleset**.
 
-**1.6 Make a protected place for the key, and put it there.**
-[New environment](https://github.com/wianvdm/gw-fresh-419/settings/environments/new) → name **main** → **Configure environment**. On the page that opens:
-- Deployment branches and tags: **Selected branches and tags** → **Add deployment branch or tag rule** → `main` → **Add rule**. No reviewers. Do this first.
-- **Add environment secret** → `KEEPER_APP_KEY` → the whole text of the file → **Add secret**.
-- **Add environment variable** → `KEEPER_APP_CLIENT_ID` → the Client ID → **Add variable**.
-
-You see: one rule, `main`, one secret and one variable. Now close Notepad, delete the file and empty the bin.
-
-**1.7 Switch the check on.**
-[New repository variable](https://github.com/wianvdm/gw-fresh-419/settings/variables/actions/new) → `GATE_MODE` → `active` → **Add variable**. The address must say **gw-fresh-419**.
-Nothing happens yet: the repository has no workflow that reads it.
-
-**1.8 Install both Apps, on this repository only.**
-The agent's link for the [agent App](<LINK A>) → check that it says **Only select repositories** and `gw-fresh-419`, and nothing else → **Install**. The same with the link for the [release App](<LINK R>).
-The page offers all repositories: choose **Only select repositories** and `gw-fresh-419` yourself.
-You see: [your installations](https://github.com/settings/installations) list both, each with one repository.
+**1.6 Install both Apps, on this repository only.** (4 clicks)
+The agent's link for the [agent App](<LINK A>) → **Install**. The same with the link for the [release App](<LINK R>).
+You see before **Install**: your personal account, **Only select repositories**, and `gw-fresh-419` as the only one. If the page offers all repositories, choose **Only select repositories** and `gw-fresh-419` yourself.
+You see after it, for each App: the same one repository. This is also the check of the release App that Look asks you for.
 GitHub does not offer your personal account: stop here and tell the agent. The way round it is at the end of this page.
+Undo: [your installations](https://github.com/settings/installations) → the App → **Uninstall**.
 
-Tell the agent: "visit 1 done".
-Undo: 4.1 and 4.2, then uninstall both Apps under your installations. After that **Make private** is possible again.
+**Tell the agent: "visit 1 done".** It fills the repository with a small project and opens the install of groundwork.
 
-## Visit 2: merge the install
+## Visit 2: merge, key, rules
 
-[Open the pull request](https://github.com/wianvdm/gw-fresh-419/pull/<N1>) → **Squash and merge** → **Confirm**.
-Before that, read two things: "Files with a decision" (no file of the project may be replaced), and the agent's comment about its second commit, which names the project's own test so that nothing merges without it.
-You see: Merged. **Starts by itself:** from now on the new checks run on every pull request here, and Gate judges them, also once an hour, because of 1.7. They block nothing until visit 3.
+Start when the agent sends the link for 2.1.
+
+**2.1 Merge the install.** (3 clicks)
+[Open the pull request](https://github.com/wianvdm/gw-fresh-419/pull/<N1>) → **Merge pull request** → confirm. If the button says **Squash and merge**, that is as good.
+Read two things first: "Files with a decision" (no file of the project is replaced), and the agent's comment about its second commit, which fits the project's own checks to groundwork's files.
+You see: **test** is green, then Merged. Other checks may be red or still running; they decide nothing here.
+**Starts by itself:** groundwork's checks run on every new pull request here. They block nothing yet.
 Undo: **Revert** on the same page, and merge that pull request.
 
-## Visit 3: import the rules and try the way back
+**2.2 Make a protected place, then put a new key there.** (18 clicks)
+**The key goes into one field on GitHub. Never paste it into a chat, a comment or another file.**
+First the place: [New environment](https://github.com/wianvdm/gw-fresh-419/settings/environments/new) → name `main` → **Configure environment**. On the page that opens: Deployment branches and tags → **Selected branches and tags** → **Add deployment branch or tag rule** → `main` → **Add rule**. No reviewers. Leave the page open.
+Then the key: [the release App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release) → **Credentials** → **Key pairs** → **New key**. A file downloads; open it with Notepad and copy everything. The older keys keep working. Note the first characters of the new key's fingerprint for the clean-up.
+Back on the page of the environment:
+- **Add environment secret** → name `KEEPER_APP_KEY` → paste → **Add secret**.
+- **Add environment variable** → name `KEEPER_APP_CLIENT_ID` → value `Iv23liaJleQs0W1ikljd` (not secret) → **Add variable**.
 
-Begin only when the agent says "ready". It has put five files into **Downloads**, folder **gw-fresh-419**.
+You see: one branch rule `main`, one secret, one variable, with exactly these names. Now close Notepad and delete the file with Shift+Delete.
+Undo: on the App's page delete the newest key; the copy here is then dead.
 
-**3.1 Look at what the agent cannot see.**
-[Secrets](https://github.com/wianvdm/gw-fresh-419/settings/secrets/actions): no repository secret; one environment secret, `KEEPER_APP_KEY`.
-[The agent's list](<LINK>): its answers to the other open points. Tell the agent "checked", or what is wrong.
+**2.3 Switch the check on.** (4 clicks)
+[New repository variable](https://github.com/wianvdm/gw-fresh-419/settings/variables/actions/new) → name `GATE_MODE` → value `active` → **Add variable**. The address must say **gw-fresh-419**.
+Then open the tab **Secrets** beside it. You see: no repository secret, and `KEEPER_APP_KEY` as the only environment secret. This is the second check that Look asks you for; tell the agent what you see.
+**Starts by itself:** Gate now judges every pull request here. It still blocks nothing.
+Undo: delete the variable.
 
-**3.2 Import five files.** GitHub takes one set of rules per file.
-[Rules](https://github.com/wianvdm/gw-fresh-419/settings/rules) → **New ruleset** → **Import a ruleset** → double-click the file → **Create**. Then the same link again, for the next file: `main.json`, `epic-branches.json`, `issue-branches.json`, `release-tag-creation.json`, `release-tag-immutability.json`.
-Before each **Create**, look at the bypass list: only `release-tag-creation` has an entry, **wimdotgg-release**. The other four are empty.
-You see at the end: five rulesets, all **Active**, each name beginning with `groundwork-`.
-"Name must be unique": a ruleset of that name is there already, from an earlier try. Open it, add `-old` to its name → **Save changes**, and import the file again. Delete the one with `-old` when the agent has read the new one.
-**Starts by itself:** the rules hold as soon as each file is imported. Nothing merges by itself.
-GitHub shows any other error: stop and send the agent its text.
+**Tell the agent: "key done".** It sends one small pull request through Gate and writes the files for 2.4. That takes about half an hour. Wait, or come back whenever you like.
 
-**3.3 Try the way back.** [Rules](https://github.com/wianvdm/gw-fresh-419/settings/rules) → **groundwork-main** → Enforcement status **Disabled** → **Save changes**. Tell the agent "off" and wait about a minute for "read". Then the same field → **Active** → **Save changes**.
-You see: Active again. Now you know the switch, in case the test fails.
+**2.4 Import five files**, when the agent writes "ready". (25 clicks)
+With "ready" it sends three answers, in the same message, to what groundwork could not judge by itself: what `ci.yml` calls, that `scripts/gate/` is the folder that was installed, and that `gate-sweep.yml` and `release-please.yml` neither deploy nor release on their own. Read them and answer **"checked"**, or what is wrong.
+The files are in **Downloads**, folder **gw-fresh-419**.
+[Rules](https://github.com/wianvdm/gw-fresh-419/settings/rules) → **New ruleset** → **Import a ruleset** → double-click the file → **Create**. Then the same link again for the next file, in this order:
 
-**3.4 Approve a plan.**
+| File | You see before **Create** |
+|---|---|
+| `epic-branches.json` | **groundwork-epic-branches**, bypass list empty, required check **Gate (epic)** |
+| `issue-branches.json` | **groundwork-issue-branches**, bypass list empty, no required check |
+| `release-tag-creation.json` | **groundwork-release-tag-creation**, bypass list: only **wimdotgg-release** |
+| `release-tag-immutability.json` | **groundwork-release-tag-immutability**, bypass list empty |
+| `main.json`, the last one | **groundwork-main**, bypass list empty, required check **Gate** |
+
+The agent cannot read the bypass lists. If one differs, do not press **Create**: stop and tell the agent.
+You see at the end: six rulesets, all **Active**: these five and **project-main**.
+**Starts by itself:** each rule holds as soon as its file is imported. Nothing merges by itself.
+"Name must be unique": a ruleset of that name is there from an earlier try. Open it, add `-old` to its name → **Save changes**, and import the file again. Delete the `-old` one when the agent has read the new one. Any other error: stop and send the agent its text.
+Undo: as in 2.5, for each of the five.
+
+**2.5 Try the way back.** (6 clicks) You are still on the page of **groundwork-main** (if not, open it from the list): Enforcement status → **Disabled** → **Save changes**. Tell the agent "off" and wait about a minute for "read". Then the same field → **Active** → **Save changes**.
+You see: Active again, and **project-main** Active all the time.
+
+**2.6 Approve a plan.** (4 clicks)
 [Open its changes](https://github.com/wianvdm/gw-fresh-419/pull/<N2>/files) → **Submit review** (top right) → **Approve** → **Submit review**.
-You see: "approved these changes". The agent merges it later. **Starts by itself:** nothing.
+You see: one new file, `docs/plans/<E>.md`, and then "approved these changes". The agent merges it.
+**Starts by itself:** nothing.
+Undo before the merge: the same button → **Request changes**.
 
-Tell the agent: "visit 3 done". It starts the test at once and writes "passed" when it is through.
+**Tell the agent: "visit 2 done".** It starts the test at once and writes "passed" when it is through.
 
-**If it writes "not passed":** on the Rules page set the rulesets it names to **Disabled**, as in 3.3. The agent repairs the cause and tells you when to set them to **Active** again.
+**If it writes "not passed":** on the [Rules](https://github.com/wianvdm/gw-fresh-419/settings/rules) page set the rulesets that it names to **Disabled**, as in 2.5. It never names **project-main**: that one stays on. The agent repairs the cause and tells you when to set them to **Active** again.
 
 The repository then stays as it is: #397 uses it once more.
 
-## Visit 4: clean up, after #397
+## Clean up, after #397
 
-**4.1** [Settings](https://github.com/wianvdm/gw-fresh-419/settings) → Danger Zone → **Delete this repository** → follow the two questions → type the name → **Delete**. The address must say **gw-fresh-419**.
-**4.2** [Release App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release) → **Credentials** → **Key pairs** → **Delete** the key from 1.5, by its fingerprint. The others stay: `groundwork` works with them.
-Both Apps stay public.
+Any time, best together with another visit. (9 clicks)
+**The repository:** [Settings](https://github.com/wianvdm/gw-fresh-419/settings) → Danger Zone → **Delete this repository** → follow the two questions → type the name → **Delete**. The address must say **gw-fresh-419**.
+**The key:** [release App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release) → **Credentials** → **Key pairs** → **Delete** the key from 2.2, by its fingerprint. The others stay: `groundwork` works with them.
 
-If you think anybody saw the key: do 4.2 at once, whatever visit you are in, and tell the agent.
+If you think anybody saw the key, delete it at once, whatever visit you are in, and tell the agent.
 
-## Only if 1.8 does not work: two Apps of your own
+## Two Apps of your own
 
-At the computer, about 30 minutes and 90 clicks more. Leave the Apps of 1.1 public or make them private again, as you like.
+Only if you answered "No" to the question at the top, or if 1.6 does not offer your account. At the computer, about 25 minutes and 50 clicks more; do 1.2 to 1.5 first. The steps F1 to F4 take the place of 1.6.
 
 **F1. Agent App.** [New App](https://github.com/settings/apps/new) → name `wianvdm-gw-agent` → homepage `https://github.com/wianvdm` → Webhook: **Active** off → Repository permissions: Contents, Pull requests, Issues, Workflows and Actions **Read and write**, Commit statuses **Read-only** → "Only on this account" → **Create GitHub App**.
 **F2. Keeper App.** The same with the name `wianvdm-gw-keeper`, these permissions: Contents, Pull requests, Issues and Checks **Read and write**, Actions **Read-only**, and "**Any account**" at the end. The agent has to look up its number, and GitHub hides a private App from it.
 You see: both under [your Apps](https://github.com/settings/apps). GitHub gave one another address than its name: tell the agent.
 **F3. Install both:** on each App's page **Install App** → your account → **Only select repositories** → `gw-fresh-419` → **Install**.
 **F4. Key of the agent App.** On its page: **Credentials** → **Key pairs** → **New key**. Then, in a PowerShell window of your own, not in an agent session, the three lines of ["agent-key-store" in setup.md](https://github.com/wimdotgg/groundwork/blob/main/docs/setup.md#agent-key-store--wizard) with `wianvdm-gw-agent`, its App ID and its Client ID. Delete the downloaded file.
-**F5. Key of the keeper App.** In 1.6 you stored the key of `wimdotgg-release`; it has to go. On the page of `wianvdm-gw-keeper`: **Credentials** → **Key pairs** → **New key**. In [the environment `main`](https://github.com/wianvdm/gw-fresh-419/settings/environments) replace the value of `KEEPER_APP_KEY` with this file, and the value of `KEEPER_APP_CLIENT_ID` with its Client ID. Delete the file. Then delete the key from 1.5, as in 4.2.
-Tell the agent: "own Apps ready", and the App ID of `wianvdm-gw-keeper` (not secret). In visit 3 the bypass entry then says **wianvdm-gw-keeper**.
+Tell the agent: "own Apps ready", and the App ID of `wianvdm-gw-keeper` (not secret).
 
+In 2.2 take the key from the page of `wianvdm-gw-keeper`, and its Client ID as the value of the variable. In 2.4 the bypass entry says **wianvdm-gw-keeper**.
 Clean-up later: delete both Apps on their **Advanced** pages, and the two files `wianvdm-gw-agent.*` in `%APPDATA%\groundwork`.
-
-## Clicks
-
-Fields that you only type or paste into count as one click each when you have to click them first.
-
-| Step | Before | Now | Why less |
-|---|---|---|---|
-| Two Apps public | 6 | 6 | |
-| Repository | 3 | 3 | |
-| Dependency graph | 2 | 2 | |
-| Merge settings | 6 | 4 | Two ticks that neither a rule nor the test needs |
-| Key, environment, secret, variable | 23 | 18 | One pass on one page |
-| `GATE_MODE` | 3 | 3 | |
-| Two installations | 12 | 4 | GitHub's own link with account and repository filled in |
-| **Visit 1** | **55** | **40** | |
-| **Visit 2** | **3** | **3** | |
-| Approve the test's name | 4 | 0 | Part of the install pull request, so one visit less |
-| Look at closed pages | 5 | 2 | The agent can read branch protection and the list of environments |
-| Five imports | 26 | 25 | Bypass list read before Create |
-| Way back | 9 | 8 | No visit of its own |
-| Plan | 4 | 4 | |
-| **Visit 3** | **48** | **39** | Was three visits |
-| **Clean-up** | **8** | **9** | Counted again |
-| **Together** | **114** | **91** | 4 visits, were 6 |

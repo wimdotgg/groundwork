@@ -1,56 +1,62 @@
 # Claim notes for #419
 
-## Files here
-| File | For |
-|---|---|
-| `ac3-options.md` | The decision on AC3, with proof and proposed issue text |
-| `sitting.md` | The owner's pages: 4 visits, about 91 clicks (were 6 and 114), and the fallback with own Apps |
-| `issue-text.md` | The new text for the issue, to paste |
-| `runbook.md` | The agent's steps around the visits |
-| `419.patch` | `docs/adopt.md`, `setup.md`, `spec.md`, `overhaul/log.md`; every open fact is `[[GAP 419-n: ...]]` |
-| `0-base-409-docs.diff` | The documents of #409 with its one conflict against #614 solved (both sides kept) |
-| `scratch/proof.mjs`, `scratch/out-*` | Script and outputs behind `ac3-options.md`; `kit`, `drafts-kit`, `work` are clones |
-
-**Base:** `419.patch` changes sentences that #409 brings, so it applies on `epic/334` db512a5 plus `0-base-409-docs.diff`. After #409 has merged it is meant to apply alone.
+**Base of `419.patch`:** `epic/334` bb712135 with the whole row of `trees.md` (drafts/334 47a46cb4), end tree `4a2384111400`. #401 and #408 are not in it. `git apply --index 419.patch`.
 
 ## Order at the claim
-1. All of #409, #416, #604, #605, #609, #399, #598, #408 merged. Read #409 as merged: if its sentences differ, `git apply --index --3way 419.patch` conflicts there; the merged text wins.
-2. Check that the issue has the text of `issue-text.md`.
-3. Compare every sentence on `gw on` and `gw drill` with merged code and its real output (GAP 419-2).
-4. Runbook steps 0 to 9 with the visits. AC8. Fill the gaps, only from saved evidence or live GitHub.
-5. `git grep -n 'GAP 419' docs` prints nothing before ready.
-6. Two commits are not needed: no code. Full suite in two groups, `plan-lint` once in the background.
+1. All of #409, #620, #416, #604, #605, #609, #615, #399, #598 and #408 merged. Where merged sentences differ, the merged text wins.
+2. Check that the issue has the texts of `issue-text.md`.
+3. Run `node tools/rehearse.mjs X OUTPUT_FOLDER` on the merged code; every row says `ok`. Compare each sentence of `docs/adopt.md` on `gw on` and `gw drill` with its outputs `5-on.txt` and `6-drill*.txt`.
+4. The patch holds the 19 edits of the spec that come from #408 (D-168), and the rule on names of D-165. #408 merges first and touches the same file: where a line conflicts, `drafts/issue-408/tools/edits-for-419.txt` has the 19 edits as old and new texts.
+5. The question of D-127 and visit 1, then the runbook, steps 0 to 8. AC8. Fill the gaps, only from saved evidence or live GitHub.
+6. `git grep -n 'GAP 419' docs` prints nothing before ready.
+7. No code, so no failing test first. Full suite in two groups, `plan-lint` once in the background.
 
 ## Touches
-- As in the issue: the four documents.
-- To widen, one line each:
-  - `scripts/groundwork/stubs/setup/epic.md`: "The owner applies `accepted` to this epic" is as outdated as step 3 of `docs/setup.md`; now it is "approves this epic's `plan/E` PR". Its test: `setup-epic.test.mjs`.
-  - `AGENTS.md`, "Adoption": #409 leaves "On is not available yet: say so". Protected path, still no approval into `epic/334`. If #609 has not changed it, it belongs here.
-  - `docs/adopt.md` sections 8 and 9 of the older way also say "accept the Project setup epic"; same file, left as they are because #346 removes that way. Say so in the PR.
-- `scripts/look*.mjs`: none.
-- Section 7.1 of the spec still says that `accepted` approves an Epic. Its new text is in #408, which leaves only "project setup step 3" to this task.
+As in the issue: `docs/adopt.md`, `docs/setup.md`, `docs/spec.md`, `docs/overhaul/log.md`, `AGENTS.md`. The last one is a protected path; into `epic/334` it needs no approval.
+- The guide names `.github/groundwork/templates/epic.md` nowhere yet, and `scripts/groundwork/stubs/setup/epic.md`, which #436 deletes, neither (D-147).
+- Section 7.1 of the spec still says that `accepted` approves an Epic. Its new text is in #408.
+- #408 names the `look-*` files in section 3; add here what is still missing.
 - #343 has the type Feature, not Epic, so this session closes it, as with #339.
 
-## Proofs per criterion
-| AC | Proof |
-|---|---|
-| 1 | Log, "Early Look": already filled from the merged `look.md` |
-| 2 | Test names, runbook 3 and 4 |
-| 3 | Runbook 0.4 and 1 to 7, visits 1 to 3 |
-| 4 | Runbook 0.3, 0.5, 1.1, 6.1, 9.1; visit 1.1 |
-| 5 | `419.patch`; follow each documented command against the record |
-| 6 | Log |
-| 7 | `release 419 --merged`, then close #343 |
-| 8 | Runbook 9.2 |
-| 9 | Runbook 5.2 and 7.6 |
+## Every criterion: its proof, and the step that gives it
+V = visit in `sitting.md`, R = step in `runbook.md`.
+
+| AC | Proof | Step |
+|---|---|---|
+| 1 | Log, "Early Look": filled from the merged `docs/overhaul/conversion/look.md` | none, in the patch |
+| 2 | Test names in the log, "Evidence from the tests", and live: a decision of each kind, refusal after a moved head, old issues and `old-work` unchanged; children closed, read back | in the patch; R3.2 to R3.4, R4.1, R8 |
+| 3, repository and Look | A public repository with only a README, two equal reports without a blocker, `project-main` listed as the project's own | V1.2, R1.5, R2 |
+| 3, owner checks of unreadable fields | The owner's words on the release App's installation and on the secrets; after the install also on the six points about workflows, with the agent's three answers before them; one comment holds all eight | V1.6, V2.3, V2.4, R4.7 |
+| 3, install | One pull request with `keep`, `merge` and `add-beside`; the project's checks red, then green after the second commit | R3.4, R3.5, V2.1 |
+| 3, import | Six rulesets read back, five from the files | V2.4, R5.3 |
+| 3, drill | Its last output, "passed": forbidden merge and tag, missing signal, forged Gate, squash texts, clean-up; GitHub's "2 of 2" | R6.2 to R6.5 |
+| 3, no admin | Two installations, environments, no run of `admin-run` | V1.6, R4.6, R6.5 |
+| 3, test and release path | `checks.required` names `test`; `Check` runs and is not required; `pr-metadata.yml` with its jobs `PR metadata` and `pr-size` is absent; `release-please.yml` skipped | R3.5, R4.1, R6.7 |
+| 3, the drill repository | Two equal reports, each blocker explained | R0.4 |
+| 3, D-160 | The way back of `gw on` names five `groundwork-` rulesets; with `groundwork-main` off, `project-main` still holds | R4.9, V2.5, R5.4 |
+| 4 | Look refuses before the installation and works after it; the job off `main` is refused; `winzelle-projects` equal before and after, read only | R0.3, V1.1, R1.2, R4.4, R0.5, R8.1 |
+| 5 | `419.patch`; every documented command followed against the record | R8.3 |
+| 6 | Log: children, counts, outputs, way back of the rules and of the files, seven answers | V2.5, R5.4, R7, R8 |
+| 7 | `release 419 --merged`, then close #343; the repository stays for #397 | after the merge |
+| 8 | List of the open tasks of #344, `plan-lint` exit 0 | R8.2 |
+| 9 | `next` before the approval names the missing step, after it offers the task, `claim` accepts it; its pull request is complete although the project keeps its own template | R5.2, V2.6, R6.6 |
+
+A failed step of the drill, which names the project's rulesets as staying on, is shown by the rehearsal only: live it would need a broken rule on purpose.
+
+## Marked gaps
+41 before, 38 now. Closed: 419-2 (sentences on `gw on` and `gw drill` compared with their real output), 419-13, 14 and 15 (test names), 419-17 (`gw on` without `adoption.json`), and the first half of 419-10, 419-12 and 419-16. New for D-160: 419-42 and 419-43. The rest needs the sitting, a merge or the day of the claim.
 
 ## Not proven, only the sitting can show it
-- Whether the install page offers the personal account after **Make public**; what the button and its question look like. The place is from GitHub's documentation ("Modifying a GitHub App registration").
+- The question of D-127: whether the install page offers the personal account after **Make public**, and what that button asks.
 - Whether the link with account and repository filled in works for our Apps; without it visit 1 has 8 clicks more.
-- Whether GitHub accepts the five import files on a personal account.
-- `/issue-types` on a personal account: a refusal there stops the drill before any write.
-- That Gate's workflows work in an installed project; #399 is not merged.
-- Every click count and the agent's times: estimates.
+- Whether GitHub accepts the six import files on a personal account, and whether **Create** stays on the page of the new ruleset (2.5 counts on it, else one click more).
+- `/issue-types` on a personal account: the rehearsal answers with an empty list. A refusal there stops the drill before any write.
+- **What GitHub answers in step 4 of the drill while the project's own check is already running.** The drill counts only "N of N ... are expected" and an answer that names Gate. The forged pull request starts `test` within seconds; if GitHub then says something like "1 expected and 1 pending", the step stays "not proven" and a rerun tries again. Rehearsed with an invented wording: nothing worse happens. If it never wins the race, #615 needs a repair, because every project with checks of its own meets it.
+- That Gate's workflows work in an installed project, with the key in the environment `main`.
+- Every click count and time: read from the steps.
 
 ## Size
-See the end of the handover. Room is needed for the filled gaps: the log lines get longer, not more, except the row for five tasks (4 more) and the copied log entries. If those do not fit under 400, link them in the PR.
+200 changed lines of 400, the edits of D-168 included. The filled gaps need about 40 (rows in the tables of the log, longer lines). Then about 160 stay free. If the log entries of the tasks do not fit, link them in the PR.
+
+## Review
+Kimi k3.1-pro, three rounds: fail (6 findings, repaired), fail (one repaired, two declined with evidence, which round 3 accepts), pass. Its one minor finding of round 3, when `kit-update` gives `notices[]`, was repaired afterwards in its own words and not read again.

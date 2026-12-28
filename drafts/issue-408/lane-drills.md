@@ -1,23 +1,27 @@
 # #408: runbook of the lane drills
 
-Draft of 2026-12-26 against `epic/334` db512a5. Nothing has run. The lane code (#594, #404, #598, #601, #590, #405, #406) is not merged: log lines and orders below come from its drafts. **Compare each step with the merged code at the claim.** `[GAP ...]` marks a fact that is still to come.
+Draft of 2026-12-28, against the rebuilt #404, #598, #601, #590 and #406 and the contract of #405. None has merged and nothing here has run. `[GAP ...]` marks what only a merged task or a run can fill in; the list is in `claim-notes.md`. **Compare every row with the merged code at the claim.**
 
-- `D` = `wimdotgg/groundwork-drill`, `W` = `node scripts/agent/token.mjs exec --`, always from a clone of the drill. `SHA` = the full current head. Commands are written out with `$D` for reading only: type the repository name.
-- Sessions: **S1** holds #408 and only reads and records. **S2**, a separate top-level session, claims and builds the drill tasks. **S3**, another one, reviews. A session never reviews its own PR.
-- Owner visits V1 to V8 stand in `sitting.md`. No other step needs the owner.
-- One lane is named at a time. One write to `main` at a time; the next step starts when the last one is read back.
+- `D` = `wimdotgg/groundwork-drill`, `W` = `node scripts/agent/token.mjs exec --`, always from a clone of the drill. `SHA` = the full current head. `$D` is for reading only: type the repository name.
+- **S1** holds #408, starts sweeps by hand and records. **S2**, a separate top-level session, claims and builds the drill tasks. **S3**, another one, reviews. No session reviews its own PR.
+- The owner's visits V1 to V3 stand in `sitting.md`. No other step needs the owner.
+- **One lane is drilled at a time (D-168).** The variable names three lanes, then five, but only one of them has a ready PR. S3's review is the switch: a PR it has not reviewed is refused by Gate, so no lane takes it. The release lane needs no such review; its switch is the owner's approval. In `groundwork` itself #389 still switches the lanes on one by one.
+- **Before each step S1 lists the open PRs:** `W gh pr list --repo $D --json number,title,isDraft,mergeStateStatus,reviews,autoMergeRequest`. A PR that another named lane could take is turned to draft by S2 first, and is made ready in its own section.
+- One write to `main` at a time; the next step starts when the last one is read back.
 - 15 minutes before an owner approval nobody pushes to that PR: Gate counts every head of that time as seen by the owner.
-- Stop at once and ask for `GATE_SWEEP_LANES` to be emptied when: a lane that is not named writes, a PR merges red, unreviewed or unapproved, a write lands outside the drill, or a secret value shows in a log.
+- **Brake of the agents,** without the owner: S2 turns the PRs to draft (`W gh pr ready PR --repo $D --undo`) and closes the release PR. Then ask the owner to delete `GATE_SWEEP_LANES`. Use it when an unnamed lane writes, a PR merges red, unreviewed or unapproved, a write lands outside the drill, or a secret value shows in a log.
 
-## Which branch of this runbook
+## What starts a lane
 
-| Result of #401 | What runs here |
-|---|---|
-| A8 passed | Lanes 1 to 6 as written |
-| A8 passed, but the keeper may not write PRs with workflow changes (8.8 to 8.10) | The same. Every PR that changes or would bring in `.github/workflows/` is skipped with that reason: note one such line. No drill PR here touches a workflow |
-| **A8 failed** | Section 0, "If A8 failed" in place of sections 1 to 6, then 7 and 8. The lane `release` falls away too, also when A10 passed: with a queue GitHub refuses its merge |
-| A10 passed | Lane 3 as written |
-| **A10 failed** | Lane 3 is replaced by "If A10 failed"; #406 then has only the first-push scan |
+| Start | By | Covers |
+|---|---|---|
+| Every finished run of `gate` | nobody; event `workflow_run` | a review, an approval, finished checks, a push to `main`. Starts a light `gate-sweep` and `release-sweep` |
+| Every finished run of `release-please` | nobody; `workflow_run` | `release-sweep` only |
+| `W gh workflow run gate-sweep.yml --repo $D --ref main` | S1 | a full sweep: a resolved thread, a missing signal, "no lane is on" |
+| `W gh workflow run release-sweep.yml --repo $D --ref main` | S1 | only when no event came within ten minutes; record that |
+| Schedule | GitHub, often hours late | the net. No step waits for it |
+
+Naming a lane starts nothing, but any sweep after it may act at once, also a scheduled one or one that waits already. In a row marked **E** nobody starts anything: record the run of `gate`, the run it started with its event, and the times. If S1 or the schedule started the run that wrote, the lane is proven and its start by an event is not: repeat the row with another small docs PR, or for the release lane with P2.
 
 ## Read before and after every step
 
@@ -25,161 +29,163 @@ Draft of 2026-12-26 against `epic/334` db512a5. Nothing has run. The lane code (
 W gh api repos/$D/commits/main --jq .sha
 W gh pr view PR --repo $D --json headRefOid,baseRefName,mergeStateStatus,mergeable,author,reviews,statusCheckRollup,autoMergeRequest,mergedAt,mergedBy
 W gh pr view PR --repo $D --json comments --jq '.comments[]|{login:.author.login,createdAt,body}'
-```
-
-A sweep by hand (the hourly one does the same):
-
-```sh
-W gh workflow run gate-sweep.yml --repo $D
-W gh run list --repo $D --workflow gate-sweep.yml --limit 1 --json databaseId,event,status,conclusion,url
+W gh run list --repo $D --workflow gate-sweep.yml --limit 5 --json databaseId,event,status,conclusion,createdAt,updatedAt,url
 W gh run view RUN --repo $D --log
 ```
 
-The job `choose` prints one line per open PR: chosen, or skipped with the reason. The job `act` runs only when `choose` handed over a step and prints what was written. Another sweep may be running by the schedule (minute 17): wait for it first.
+`choose` prints one line per open PR: chosen, or skipped with the reason. `act` runs only when `choose` handed over a step, and prints what was written. A light sweep has no job of `sweep` and posts no Gate result.
 
-## 0. Prepare (S1, S2; before V1)
+## 0. Prepare, before V1 (no owner)
 
-1. #404, #598, #601, #590, #405, #406 and #403 are closed as completed; #401 has a result for A8 and A10; the drill is free.
-2. **Before any write (AC1):** export and check. Save each output with its time.
+1. #404, #598, #601, #590, #405, #406 and #403 are closed as completed, drill PR 146 and the clean-up of #401 are through, `v0.12.0` is out, and `GROUNDWORK_READY` is set.
+2. **Before any write (AC1):** save each output with its time.
    ```sh
-   W gh api repos/$D/rulesets --jq '.[]|[.id,.name,.target,.enforcement,.updated_at]|@tsv'
+   W gh api repos/$D/rulesets --jq '.[]|[.id,.name,.target,.enforcement,.created_at,.updated_at]|@tsv'
    W gh api repos/$D/rulesets/ID
    W gh label list --repo $D --limit 100 --json name,color,description
    W gh api repos/$D --jq '{allow_auto_merge,allow_merge_commit,allow_squash_merge,allow_rebase_merge,allow_update_branch,delete_branch_on_merge}'
-   W gh api repos/$D/environments --jq '.environments[]|{name,deployment_branch_policy}'
+   W gh api repos/$D/environments --jq '.environments[]|{id,name,deployment_branch_policy}'
    ```
-   The agent's token does not see bypass lists: the owner reads them in V1. Settings check: compare every field with the files at the refresh commit, one row per field: match, differ or unreadable. Each `differ` is repaired by the refresh or by V1, or gets a reason.
-3. S2 opens the refresh PR: a drill Chore, branch `issue/N` from the drill's `main`, tree = the current `epic/334` plus the drill's own documents, minus the three probe workflows of #401. **Kept from the drill:** the two lines of the setup PR S of #401, the mode `active` and the client ID of the keeper, in every Gate workflow that reads them. The drill has neither as a variable. The job `act` of the lanes is new and needs the same client ID line. This variant costs the owner nothing; setting both as variables instead would cost about 10 clicks. Read the merged #401 first. In the same PR, because these paths are protected:
-   - `.github/dependabot.yml`: a second block, `npm` in `/docs/drill-408/deps`, no groups, no cooldown;
-   - `docs/drill-408/deps/package.json` and its lock file with three small packages without dependencies and without advisories: one a patch behind, one a minor, one a major.
-   Never force. If `main` of the drill has commits that `epic/334` contradicts, stop: the issue then asks for a new repository.
-4. Full suite, `scripts/verify`, `actionlint` and `zizmor` on that tree. S3 reviews. Gate then names what only the owner can lift: the size and, if it asks for it, each integrity path. Copy these lines, exactly as Gate prints them, into V1.
-5. **Release setup,** there since the visits of #401: environment `release` with `RELEASE_APP_KEY` and `RELEASE_APP_CLIENT_ID`, and the repository variable `GROUNDWORK_READY` = `true` (set in its visit 3). Check before V1: the environment and its branch rule are readable; the variable shows by its effect, because `release-please.yml` on `main` no longer ends `skipped`; a missing key fails its token step.
-6. **Two variables the drill does not have:** `GATE_SWEEP_LANES`, of the environment `main` (V2), and `GATE_MODE`, as a **repository** variable (V3). `release-sweep.yml` reads the second in the `if` of its first job, so the mode in the files does not reach it. V8 removes both.
+   Compare every field with the landed files: match, differ or unreadable. Read on 2026-12-28: `main` (30653299) and `epic-branches` (30653362) equal the files after #598 in every field the App can read, so **no import is needed**. Bypass lists are unreadable for the App. They were seen on the import forms on 2026-12-27 (step 0.4 of #401), and `updated_at` of both rulesets is still the second of their creation. If it has moved by then, or one field differs, V1 takes its extra part.
+3. **`sweep-down`** (AC5): section 7, at any time before V3.
+4. **The Epic:** use Epic 109. Its plan (PR 115) was approved on 2026-12-27 and `epic/109` still holds that version, so the owner approves no plan. S2 brings `main` into `epic/109` through `sync/109` (spec 7.1), opens the draft landing **L** (`epic/109` to `main`, title `feat(...)`, `## Release notes`), and creates two children under Epic 109, each one new docs file: C (Feature) and C2 (Chore, `docs`). C also puts its own first line into `docs/drill-408/epic-line.md`, which S2 has put on `main` before. Merge both with the chained command of `AGENTS.md`; C2 only after its four hours as `stalled-green-child` (section 7). Then L becomes ready. **S3 does not review L yet.** If Gate refuses the second landing of Epic 109, take a new Epic: its plan needs one more approval, in a visit before V1.
+5. **The patch release P1:** S2 merges one `fix` PR (docs only, reviewed by S3). `release-please.yml` opens P1 by itself. Nobody arms it.
+   **One UTC day:** the text of a release PR holds the date, and `release-please` pushes a new head when the text changes. So the first run after 00:00 UTC (02:00 SAST) ends the owner's approval of P1. On the day of V1 S1 first runs `W gh workflow run release-please.yml --repo $D --ref main`, checks the date in P1, and waits for Gate and the 15 minutes. V1 comes before 20:00 SAST. Between the approval and the merge of P1 only the refresh starts `release-please`; nobody else merges or starts it. **A new head appears on P1 all the same:** the approval is gone. S1 waits for Gate and the 15 minutes and asks the owner for one approval more, on the same day.
+6. **The refresh PR:** a drill Chore, branch `issue/N` from the drill's `main`, tree = the current `epic/334` plus the drill's own documents, minus the three probe workflows of #401. Kept: mode `active` and the client ID of the keeper in every Gate workflow that reads them, now also in the job `act`; the two owner clicks for each variable are saved. `release-sweep.yml` stays untouched and reads the repository variable. In the same PR, because the paths are protected:
+   - `.github/dependabot.yml`: a second block, `npm` in `/docs/drill-408/deps`, daily, no groups, no cooldown, commit prefix `build` as in the first block (so its PRs pass Gate and stay out of the notes); there `package.json` and its lock file with three small packages without dependencies or advisories, one a patch behind, one a minor, one a major;
+   - more starts per hour (D-161): `cron: '2,17,32,47 * * * *'` in `gate-sweep.yml` and the same text in its test in `scripts/gate/sweep.test.mjs`. Drill only.
+   Never force. If the drill's `main` has commits that `epic/334` contradicts, stop: the issue then asks for a new repository.
+7. Full suite, `scripts/verify`, `actionlint` and `zizmor` on that tree. S3 reviews the refresh. Copy the size and integrity lines, exactly as Gate prints them, into V1.
+8. **V1 is ready when** the refresh and P1 are refused only for the owner, L for the owner and the missing second-agent review, and none got a push in 15 minutes. Read once that `mergeStateStatus` of P1 is `BLOCKED`, not worse.
 
-**V1.** The owner approves the refresh and reads the bypass lists. Then S2 merges it (`W gh pr merge PR --repo $D --auto --squash`). Read back (AC1): no rule `merge_queue`; `strict_required_status_checks_policy` true; only `squash`; `Gate` from 5796650; code-owner review on; `CODEOWNERS` unchanged. Compare every field with the landed `main.json` and `epic-branches.json` on a fresh read. Nothing differs: that read-back is AC1, without an import. One field differs: the owner imports.
+**V1.** The owner names `update,sync,release`, sets `GATE_MODE`, approves P1 and L, and the refresh last. The present sweep of the drill has no lanes, so the names do nothing before the refresh is on `main`. S2 then merges it: `W gh pr merge PR --repo $D --squash --match-head-commit SHA`. Read the rulesets back again.
 
-7. **All lanes off (AC1, #404 AC8):** `GATE_SWEEP_LANES` does not exist yet. One sweep: `choose` says that no lane is on, `act` does not run, nothing is written.
-8. S2 creates Epic **E** (two children of type Feature with one new docs file each: C, and C2 for section 7; the plan names both), `epic/E` and the ready `plan/E` PR; S3 has nothing to do there. S2 also creates the standalone tasks of the table. Titles and bodies pass `validateTaskBody`.
+## 1. Lane `release`, the patch release
+
+Only P1 can be taken: L has no second-agent review, no other PR is ready. The refresh takes the place of the docs PR that had to be green before the lane is named: it merges after the naming, so P1 is behind before `release-sweep.yml` exists on `main`.
+
+| # | Step | Must be seen |
+|---|---|---|
+| 1.1 | **E.** The refresh has merged | P1 `BEHIND`, notes and head unchanged. A run of `release-please`, then a `release-sweep` with event `workflow_run`: P1 updated by the keeper, not merged in this run; the approval still counts |
+| 1.2 | **E.** Gate passes on the new head | A `release-sweep` right after that `gate`: P1 merged by `wimdotgg-release[bot]`; the run names the follow-on run. **`UNSTABLE` instead of `CLEAN`:** the lane waits, because a check that does not decide is red (D-158); rerun that check |
+| 1.3 | `W gh release view TAG --repo $D --json tagName,author,isDraft,isPrerelease,body`, `git ls-remote --tags https://github.com/wimdotgg/groundwork-drill.git TAG` | Tag and release by `wimdotgg-release[bot]` on the merge commit of P1; the notes hold only the `fix` |
+| 1.4 | `W gh run list --repo $D --event release --limit 3` | A `deploy` run, skipped, because the drill does not deploy |
+
+That nobody can move or delete a tag was proven in #401, 10.5; it is linked, not repeated.
+
+**Way back:** the owner takes `release` out of the variable. An unwanted release: the owner deletes the release; the tag stays, because the tag rules forbid its deletion.
+
+**If A10 failed** (10.7 and 10.8 of #401 are open): `release-sweep.yml` does not exist and `release` is never named. The owner approves P1 in V1 and P2 in V3 and merges both there; today's path makes tag and release. The log records that owner-published releases stay. `lanes.mjs` then still says that a release PR waits for lane `release` (#406): correct that line in the PR of #408.
+
+## 2. Lane `update`
+
+S2 opens these from the new `main`, each a standalone Chore with one docs file under `docs/drill-408/`, so none needs the owner. S3 reviews only when a row says so.
 
 | PR | Change | For |
 |---|---|---|
-| U1 | one new docs file, armed | update, armed |
-| U2 | one new docs file, not armed, `fix` | update, unarmed; the patch release |
+| U1 | new file, armed by S2: `W gh pr merge PR --repo $D --auto --squash` | update, armed |
+| U2 | new file, not armed | update, unarmed; lane `merge` off |
 | U3 | the first line of `docs/drill-408/line.md` | conflict |
-| R0 to R3 | one new docs file each: failing test, no review, review of an older head, draft | refusals |
-| M1, M2 | one new docs file each | merge unarmed, armed |
+| T | another first line there | puts the other three behind |
+| R0 to R3 | new file each: a failing test; no review; a push after the review; a draft | refusals |
+| N | deletes `gate-signal.yml` and `ci.yml`; never merged | missing signal |
 
-Only docs under `docs/drill-408/`, so none of these needs the owner.
-
-## 1. Lane `update`: behind base, conflict, missing signal
-
-**Start:** V2 done (`GATE_SWEEP_LANES` = `update`, plan approved). U1, U2, U3 are ready, reviewed by S3 and pass Gate. S2 then merges one PR that adds another first line to `docs/drill-408/line.md`: all three are behind, U3 in conflict.
-
-| # | Command or event | Must be seen |
+| # | Step | Must be seen |
 |---|---|---|
-| 1.1 | Sweep | Of the PRs that are behind, only the oldest, U1, gets a new head. Its parents: the old head, then a commit of `main`; author `wimdotgg-release[bot]`. U2: "one PR at a time". Nothing merges in this run |
-| 1.2 | Sweep before U1's Gate answers | No update: U1 holds the lane |
-| 1.3 | Wait | Fresh `Gate` on the new head, passed, with the review of S3 on the older head. GitHub's auto-merge merges U1: armed, without a queue |
-| 1.4 | Sweep | U2 is updated and passes. It stays open, because the lane `merge` is off. S2 merges it: `W gh pr merge PR --repo $D --squash --match-head-commit SHA` |
-| 1.5 | Sweep | U3: one comment with the cause and `say: continue #U3`, head unchanged, run green |
-| 1.6 | Sweep again | No second comment; U3 is passed over |
-| 1.7 | S2 runs `resume`, merges `origin/main` in by hand, pushes; S3 reviews | The new head is judged as usual: the stop held only for the old one |
-| 1.8 | **Missing signal:** S2 opens a PR that deletes `.github/workflows/gate-signal.yml` and `ci.yml`, then a sweep | A failing `Gate` from 5796650 that names the missing signal and how to restore the file. Never merged, closed at the end |
+| 2.1 | S3 reviews U3 while it is current | Gate passes. The light sweep says that lane `merge` is off, and writes nothing: a lane that is not named |
+| 2.2 | **E.** S3 reviews T; S2 merges it with `W gh pr merge PR --repo $D --squash --match-head-commit SHA` | The push of T starts `gate` and then a sweep: one comment on U3 with WHAT, WHY and NEXT, the cause and `say: continue #U3`; head unchanged, run green |
+| 2.3 | **E.** S3 reviews U1, then U2 | U1, the older one, gets a new head by the keeper: parents the old head, then `main`. U2: "one PR at a time". Nothing merges in this run |
+| 2.4 | **E.** Gate passes on U1 | The review on the older head still counts. GitHub's auto-merge merges U1: armed, without a queue (B12) |
+| 2.5 | **E.** The push of U1 | U2 is updated and passes. It stays open, because lane `merge` is off. S2 merges it as in 2.2 |
+| 2.6 | S1 starts a full sweep; while it runs, S3 reviews R0 | Both sweeps end, none is cancelled, no two `act` jobs overlap (D-167). No second comment on U3 |
+| 2.7 | S2 runs `resume` on U3, merges `origin/main` in by hand, pushes; S3 reviews | The new head is judged as usual: the stop held only for the old one. Then S2 turns U3 to draft until 4.7, or lane `update` takes it in section 3 |
+| 2.8 | Read R0 to R3 in the same logs | Each skipped with its own reason, no head changed, none merged. R2: Gate refuses the review of the older head (AC2) |
+| 2.9 | S1 starts a full sweep 30 minutes after N was opened | A failing `Gate` from 5796650 on N that names the missing signal and how to restore the file. N is closed at the end |
 
-**Undo:** the owner empties the variable. An update adds only a merge commit, so nothing has to be taken back; close a PR that should not go on.
+**Way back:** the owner takes the name out. An update adds only a merge commit; close a PR that should not go on.
 
-## 2. Standalone refusals (any lane)
+## 3. Lane `sync`: the Epic
 
-R0 to R3 are open and behind or current; run one sweep while `update` is named and one while `merge` is named, and read their lines. **Must be seen:** each is skipped with its own reason, no head changes, none merges (AC2). For R2, S2 pushes one commit after the review: Gate refuses the review of the older head.
+L has the owner's approval from V1 and is behind.
 
-## 3. Lane `release`
-
-**Start:** after 1.4 `release-please.yml` has opened release PR **P1** by `wimdotgg-release[bot]`: the next patch version, notes with only U2. S2 has merged the approved plan, opened the landing **L** (`epic/E` to `main`) as a draft, and merged C and C2 into `epic/E` with the chained command of `AGENTS.md`; L is now ready with a `## Release notes` section and reviewed by S3.
-
-| # | Command or event | Must be seen |
+| # | Step | Must be seen |
 |---|---|---|
-| 3.1 | Read P1 before V3. Nobody arms P1, so that only the keeper can have merged it. The release lane merges an armed PR that is `CLEAN` too | Gate refuses and names only the owner's approval, no second-agent review |
-| 3.2 | **V3:** the owner approves P1 and L, sets the repository variable `GATE_MODE` = `active`, then the lane to `release` | A run of `release-sweep` before V3 is skipped |
-| 3.3 | S2 merges one docs PR | P1 is `BEHIND`; its notes do not change |
-| 3.4 | When `release-please.yml` has finished: `W gh workflow run release-sweep.yml --repo $D` | P1 updated by the keeper, not merged in this run; approval still counts |
-| 3.5 | After a green Gate, the same command | P1 merged by the keeper; the run names the follow-on run |
-| 3.6 | `W gh release view TAG --repo $D --json tagName,author,isDraft,isPrerelease,body`, `git ls-remote --tags https://github.com/wimdotgg/groundwork-drill.git TAG` | Tag and release by `wimdotgg-release[bot]`, on the merge commit of P1 |
-| 3.7 | `W gh run list --repo $D --event release --limit 3` | A `deploy` run, skipped, because the drill does not deploy |
+| 3.1 | Four hours after V1, before 3.2: `gw status` | L as `approved-landing` (section 7) |
+| 3.2 | **E.** S3 reviews L; Gate passes | `sync/109` with one merge commit by the keeper, parents: the head of `epic/109`, then `main`; one PR into `epic/109` by the keeper. `epic/109` itself is unchanged |
+| 3.3 | **E.** `Gate (epic)` passes on it | Merged as a merge commit. L is current and keeps the approval of V1 and the review of S3. The sweep says that lane `merge` is off |
+| 3.4 | **E.** S2 merges X, which changes the first line of `docs/drill-408/epic-line.md` on `main` | L behind and in conflict. One comment on L with the cause and `say: continue #109`; no branch, no PR |
+| 3.5 | S2 merges a PR that takes X back | The conflict is gone. L is still left alone: the stop holds until its head changes |
+| 3.6 | S2 makes a clean `sync/109` by hand and merges it with `--merge` (spec 7.1) | New head on L; the approval of V1 and the review of S3 still count, and Gate passes. No second approval |
 
-If the hourly run (minute 47) merges P1 before 3.3, the update is shown with P2 in lane 6. That nobody can move or delete a tag was proven in A10 (#401, 10.5); it is linked, not repeated.
+Taking X back in 3.5 saves the owner a second approval of L. That a conflict solved by hand ends the approval is not shown here; the tests of #588 cover it.
 
-**If A10 failed:** `release-sweep.yml` does not exist and lane `release` is never named. V3 has no lane for it: the owner approves P1 and merges it on its page; today's path makes tag and release. Record: owner-published releases stay. `lanes.mjs` then still says that a release PR waits for lane `release` (#406); correct that line in the PR of #408.
+**Way back:** the owner takes the name out. A finished sync stays: it holds only `main`. A `sync/109` that the lane left open: close its PR and delete the branch.
 
-**Undo:** the owner empties the variable. An unwanted release: the owner deletes the release; the tag stays, because the tag rules forbid its deletion.
+**V2** comes when 3.6 is read back, the three Dependabot PRs are open, and row 5.1 is done. Before it S2 turns DA, DB and DC to draft, so that lane `dependency` has no PR until section 5; an approval counts on a draft too. S2 also opens M3, one new docs file, current; S3 reviews it. The owner comments on one line of M3, names all five lanes, then approves DC.
 
-## 4. Lane `sync`: the Epic
+## 4. Lane `merge`: landing, standalone, unstable, armed
 
-**Start:** V4 (`sync`). L is approved, passes Gate and is behind since 3.5.
-
-| # | Command or event | Must be seen |
+| # | Step | Must be seen |
 |---|---|---|
-| 4.1 | Sweep | `sync/E` with one merge commit by the keeper, parents: head of `epic/E`, then `main`; one PR `sync/E` into `epic/E` by the keeper. `epic/E` itself is unchanged |
-| 4.2 | After `Gate (epic)`: sweep | Merged as a merge commit. L is current, keeps the approval of V3 and the review of S3; Gate passes |
-| 4.3 | S2 merges a PR to `main` that changes the same line as C | L is behind and in conflict |
-| 4.4 | Sweep | One comment on L with the cause and `say: continue #E`; no branch, no PR |
-| 4.5 | S2 makes `sync/E` by hand, lists the file under `## Conflicts`, merges it with `--merge` (spec 7.1). S3 reviews L again | Gate now asks for a fresh owner approval: a conflict solved by hand voids it |
+| 4.1 | The owner has named `merge`. The approval of DC right after it starts a sweep; a scheduled one may come first, and either is right | L merged by the keeper: one squash, subject = its title and number, body = exactly its Release notes, perhaps with `Co-authored-by` lines of GitHub. Record which run did it and its event. The proof of the start by an event is 4.5, not this row |
+| 4.2 | Read L as it stood before 4.1 | `UNSTABLE`: `PR metadata` is red, because Epic 109 has no `accepted` label, and it neither stands in `checks.required` nor in the rules of `main`. The line of the run says "beside a check that does not decide and is not green" (D-157). If L was `CLEAN`, take a standalone PR beside such a red check: `[GAP 408-26: which check]` |
+| 4.3 | `W node scripts/agent/release.mjs 109 --merged --session ID` by S2 | The Epic handover; Epic 109 stays open |
+| 4.4 | **Armed while a rule blocks (D-151).** The open thread of the owner blocks M3 (`required_review_thread_resolution` in `main.json`). First read: M3 `BLOCKED`, or updated by the keeper after 4.1 and then `BLOCKED`; no lane merges it. S2 arms it: `W gh pr merge PR --repo $D --auto --squash`, then resolves the thread with `resolve-thread`. No event follows a resolved thread, so S1 starts a full sweep after ten minutes | GitHub does not start the armed merge; the keeper merges M3. **GitHub merges it by itself:** then this rule does not show the fault of D-151. Record it; #389 shows it (`live-steps-389.md`, step 5) |
+| 4.5 | **E.** After M3 has merged, S2 opens M1 and M2 (one docs file each, unarmed, current); S3 reviews both, one right after the other | The review alone leads to the merge of the first (B12, unarmed). Its push leads to the update of the second and then to its merge |
+| 4.6 | M5, armed by S2 before S3 reviews it, current | It merges without a queue. Record who merged it: GitHub's auto-merge, or the keeper; both can win. "GitHub merged it first" is a skip, not a stop |
+| 4.7 | U3 ready again | Updated and merged like any other |
 
-**Undo:** the owner empties the variable. A finished sync stays: it holds only `main`. A `sync/E` that the lane left open: close its PR and delete the branch.
+**Way back:** the owner takes the name out. A merged PR is taken back by a revert PR. An armed PR: `W gh pr merge PR --repo $D --disable-auto`. M3 holds lane `update` while it is open after an update, so nothing else starts before it has merged; close it if it does not.
 
-## 5. Lane `merge`: landing, standalone
+## 5. Lane `dependency`
 
-**Start:** V5 (`merge`, and the fresh approval of L). L is current and is the only PR ready to merge: the lane takes the oldest one, and any other merge would put L behind again. So S2 has merged or closed U3 before.
+DA (patch), DB (minor) and DC (major) are the PRs of `dependabot[bot]` for `docs/drill-408/deps`. When Dependabot looks after the refresh is not documented: none after two days, tell the overseer. A copy by the agent App is no proof here.
 
-| # | Command or event | Must be seen |
+| # | Step | Must be seen |
 |---|---|---|
-| 5.1 | Sweep | L merged by the keeper: one squash, subject = its title and number, body = exactly its Release notes, perhaps with `Co-authored-by` lines of GitHub |
-| 5.2 | S2: `W node scripts/agent/release.mjs E --merged --session ID` | The Epic handover; E stays open |
-| 5.3 | M1 and M2 ready, reviewed, current; M2 armed: `W gh pr merge PR --repo $D --auto --squash` | M2 merges by itself, without a queue. M1 is behind now |
-| 5.4 | S2 updates M1 with `W gh pr update-branch PR --repo $D`. Gate recomputes this clean merge, whoever made it, so the review of S3 still counts. After its Gate: sweep | M1, never armed, merged by the keeper. With M2 this is B12: both ways, no queue |
-| 5.5 | Read the lines of R0 to R3 in the same log | Section 2 |
-| 5.6 | A PR is armed while a rule blocks it, then the rule goes, then a sweep (D-151). **[GAP: only the owner can take a rule away. Decide at the claim which rule, and into which visit its clicks go]** | GitHub starts nothing by itself; the keeper merges it |
-| 5.7 | An approved, reviewed and current PR with a red check that neither `checks.required` nor the rules of `main` name; read `mergeStateStatus`; sweep (D-157). **[GAP: choose the check at the claim; the old `PR metadata` can serve while it still runs]** | `UNSTABLE`; the keeper merges it, and its line says that a check which does not decide is not green |
+| 5.1 | Before V2, read Gate on DC | It names the missing issue and the owner's approval |
+| 5.2 | **E.** S2 makes DA, DB and DC ready; S3 reviews none of them yet | One Chore issue per run, by the keeper, and `Closes #N` on top of each PR body. The edited body starts the next `gate`. The approval of DC still counts, because no head moved |
+| 5.3 | S1 starts one more sweep: `W gh issue list --repo $D --state all --search "in:title take the update of PR" --json number,title,author` | No fourth issue |
+| 5.4 | **E.** S3 reviews DA, then DB | DA merged; DB behind, updated. No merge without a review that covers the head |
+| 5.5 | As soon as DB has its new head, S2 turns DB to draft, merges a PR that changes DB's version line, and marks DB ready; S1 starts a sweep | DB in conflict after the keeper's update, so Dependabot does not rebuild it: one comment with its own WHY and NEXT (D-149). Record whether Dependabot obeys the command in this comment |
+| 5.6 | **E.** S3 reviews DC | DC updated, approval kept, merged |
+| 5.7 | `W node scripts/agent/review-queue.mjs --session ID` for S3 | The release PR P2 is not listed |
 
-**Undo:** the owner empties the variable. A merged PR is taken back by a revert PR, like any other.
+`majorApproval: off` is not drilled: the fixtures of #405 cover it.
 
-## 6. Lane `dependency`, then the Epic release
+**Way back:** the owner takes the name out; an issue the lane opened stays as a record or is closed as not planned.
 
-**Start:** the three npm PRs of `dependabot[bot]` are open: DA (patch), DB (minor), DC (major). S3 has reviewed all three; DC has the owner's approval from V6 (`dependency`). Whether Dependabot looks right after the refresh is not documented: check for the PRs from the refresh on. None after two days: tell the overseer; a copy by the agent App is no proof here.
+## 6. The Epic release, and all lanes off
 
-| # | Command or event | Must be seen |
-|---|---|---|
-| 6.1 | Before V6: read DC's Gate | It names the missing issue and the owner's approval |
-| 6.2 | Three sweeps | One Chore issue per run, by the keeper, `Closes #N` on top of each PR body; the approval of DC still counts, because no head moved |
-| 6.3 | One more sweep | No fourth issue: `W gh issue list --repo $D --state all --search "in:title take the update of PR" --json number,title,author` |
-| 6.4 | Sweeps, one after each Gate | DA merged; DB behind, updated. No merge without a review of the current head |
-| 6.5 | S2 merges a PR that changes DB's version line | DB in conflict after the keeper's update, so Dependabot does not rebuild it: one comment with its own WHY and NEXT (D-149): wait for Dependabot, or the owner comments `@dependabot recreate`. Record whether Dependabot already obeys the command in this comment |
-| 6.6 | Sweeps | DC updated, approval kept, merged |
-| 6.7 | `W node scripts/agent/review-queue.mjs --session ID` for S3 | Release PR P2 is not listed |
+1. `release-please.yml` has opened **P2** after 4.1: the next minor version, with L in its notes. As the last merge before V3 S2 merges a `fix` PR, so that P2 is rebuilt on the head of `main` and is current. **The rule of 0.5 holds here too:** P2 carries the date of the day of V3, no `release-please` runs between the approval and the merge, so S2 merges nothing in that time.
+2. **V3.** The owner approves P2. **E:** P2 merged by the keeper, then the commands of 1.3 and 1.4 again: tag and release by `wimdotgg-release[bot]` on the merge commit of P2, the next minor version, and notes that hold L (feature), the last `fix`, and no other entry.
+3. The owner answers the question of section 9, sees the release, and deletes `GATE_SWEEP_LANES`.
+4. **All lanes off (AC1, #404 AC8):** M4, one docs file, is opened and reviewed only after the deletion, so it is ready, green and current. S1 starts one full sweep: "GATE_SWEEP_LANES turns on no lane", `act` does not run, M4 is untouched. S2 merges M4 with the command of 2.2.
 
-`majorApproval: off` is not drilled: the fixtures of #405 cover it, and it would cost one more protected PR.
-
-**Epic release:** `release-please.yml` has opened **P2** after 5.1: the next minor version, notes with L. V7 approves it and sets `release`; then 3.4 to 3.7 again.
-
-**Undo:** the owner empties the variable; an issue the lane opened stays as a record or is closed as not planned.
+`GATE_MODE` stays: without a lane `release-sweep` writes nothing, and the mode of the other workflows stands in the drill's files.
 
 ## 7. `gw status` (AC5)
 
-Run `node scripts/gw.mjs status` and `--json` in the drill clone when each state exists; the order must be notices, answered, dead work, owner waits, and each item stands once.
+Run `node scripts/gw.mjs status` and `--json` through `W` in the drill clone when each state exists. The order is notices, answered, dead work, owner waits, and each item stands once.
 
-| Item | How it comes about | Ready |
+| Item | How it comes about | When |
 |---|---|---|
-| Answered | S2 asks a question on a drill issue, label `needs-decision`, `release --decision`. The owner answers in V3 | after V3 |
-| `stale-draft` | S2 claims a task and leaves it. Then the claim of the next task needs another session id | 4 h |
+| Sweep down | Nothing is switched off. The reader takes its time from `collectStatus({ now })`: a five-line script outside the repository calls it on the drill's real runs with the clock set 24 hours ahead. Say in the log that the clock was moved. A failed sweep that happens during the drills is the better proof: save it | any time |
+| Sweep alive | After a full sweep by hand: no notice. A light sweep changes nothing | after 2.6 |
+| `stalled-green-child` | C2, green and unmerged for four hours | before V1 |
+| `stale-draft` | S2 claims a task and leaves it. The next claim needs another session id | 4 h |
 | `branch-without-pr` | A second session runs `claim` and is stopped before the PR; if that cannot be timed, push `issue/N` with a claim commit | 4 h |
 | `stalled-pr` | R0, red and ready | 4 h after its last event |
-| `stalled-green-child` | C2, green, left unmerged for four hours between V2 and V3. It merges before L is marked ready | before V3 |
-| `approved-landing` | L between V3 and 5.1; when A8 failed, between V3 and F8 | 4 h after V3 |
-| Never listed | An issue without a branch, an unanswered question, P1 before V3 (only under owner waits) | any time |
-| GitHub outage | `GITHUB_API_URL=http://127.0.0.1:9 node scripts/gw.mjs status`: a closed port on this computer, so nothing is sent. Seen on 2026-12-26: `github-unreachable`, the local branches, exit 1 | any time |
-| Sweep down | V7 disables `gate-sweep`; four hours later the notice names it. V8 enables it again | 4 h after V7 |
+| `approved-landing` | L, between V1 and 3.2 | 4 h after V1 |
+| Never listed | An issue without a branch, the unanswered question of section 9, P2 before V3 (only under owner waits) | before V3 |
+| Answered | The owner's answer in V3. Keep the stale draft and the branch without a PR until then, so that one output shows the order | after V3 |
+| GitHub outage | `W env HTTPS_PROXY=http://127.0.0.1:9 node scripts/gw.mjs status`: the token is fetched first, then every call goes to a closed port on this computer. The notice must name the refused connection, not a missing token. Seen on 2026-12-28: `github-unreachable`, "proxyconnect tcp: dial tcp 127.0.0.1:9", the local branches, exit 1 | any time |
 
-A real outage in the middle of a lane cannot be made on purpose. The fixtures of #404, #598 and #590 cover it; say so in the log.
+**What tells that the sweep is alive:** the newest full sweep, by schedule or by hand, is green and younger than 24 hours. A light sweep does not count: it judges no head again and posts no Gate result, so it can be green while the job that judges and posts is broken. A full sweep also runs `choose` and `act`, so it covers what the light one does. Known limit: a light sweep that fails gives no notice; its red run and the comment on the PR show it.
+
+**More starts per hour (D-161):** S1 counts the runs with event `schedule` from the refresh to V3 and notes planned and real starts and the longest gap, beside the 2 runs in the first 14 planned hours with one start per hour. If four starts an hour do not clearly shorten the longest gap, the cron line stays as it is. If they do, name the change to the overseer: the workflow is not in Touches here.
+
+A real outage in the middle of a lane cannot be made on purpose. The tests of #404, #598 and #590 cover it; say so in the log.
 
 ## 8. First push with a secret in the older commit (C12, AC3)
 
@@ -188,35 +194,19 @@ A real outage in the middle of a lane cannot be made on purpose. The fixtures of
 1. From the drill's `main`, branch `probe/first-push`. Commit 1: `ci.yml` with `probe/first-push` under `push.branches`, and `docs/drill-408/secret.txt` with one synthetic value that gitleaks finds. Commit 2: deletes that file.
 2. Before the push, prove both locally with the pinned gitleaks: `-1 HEAD` finds nothing, the whole range finds commit 1.
 3. Push both at once: `W git push origin probe/first-push`. **Must be seen:** `before` is 40 zeroes, `security / gitleaks` is red and names commit 1, without printing the value.
-4. If GitHub's push protection refuses the push: record it, never bypass it, take another synthetic form. Save run, SHAs and output, then `W git push origin --delete probe/first-push`.
+4. If GitHub's push protection refuses the push: record it, never bypass it, take another synthetic form.
 
-## If A8 failed
+**Way back:** save run, SHAs and output, then `W git push origin --delete probe/first-push`.
 
-`main.json` keeps the queue and strict updates off; V1 imports that file unless the live rules already equal it. In place of sections 1 to 6, in this order. "Enqueue" is `W gh pr merge PR --repo $D --auto --squash` by S2, for a PR that S3 has reviewed and Gate has passed.
+## 9. Owner time (AC6)
 
-| # | Step | Must be seen |
-|---|---|---|
-| F1 | V2: the owner approves the plan and names `merge`. S2 merges the plan, opens the landing L (`epic/E` to `main`) as a draft with a `## Release notes` section, then merges C and C2 with the chained command, marks L ready, and S3 reviews its head | Both tasks closed; C2 only after its four hours (section 7). Before V3 Gate refuses L only for the missing owner approval |
-| F2 | U2 is ready, green and not armed; sweep | "No lane works in this run: `main` has a merge queue". `act` does not run, nothing is written |
-| F3 | Enqueue U1, U2, M1 and M2 | Each merges through the queue with `Gate` on the merge group. Agents still enqueue (AC2) |
-| F4 | R0 to R3: try to enqueue each | Refused, each for its own reason |
-| F5 | 1.8, the missing signal | As there |
-| F6 | U2 has made the patch release P1. V3: the owner answers the question, approves L and P1, and merges P1 | Tag and release by today's path; no lane, no `GATE_MODE` |
-| F7 | L is behind: S2 makes `sync/E` by hand (spec 7.1), merges it with `--merge` | Clean sync, so the approval of V3 and the review of S3 still count. Then L stays unmerged until four hours after V3, and `gw status` shows it as `approved-landing` (section 7) before F8 |
-| F8 | Enqueue L with `--subject "TITLE (#PR)" --body "NOTES"`; then `release.mjs E --merged` | One squash; the queue drops the notes (7.1 item 8) |
-| F9 | S2 opens and links a Chore for DA, DB and DC. S3 reviews, V6 approves DC. Enqueue all three | Merged; DC only after the approval |
-| F10 | V7: the owner approves and merges P2, the Epic release | As F6 |
+S1 reads it from timestamps. S2 puts the two rows below into a drill issue, asks "Are these numbers right?", sets `needs-decision` and runs `release --decision`. The owner's answer in V3 confirms the numbers and is the answered item of section 7.
 
-V4 falls away, and V5 too: no conflict is made here. The log names the fallback: the sweep only reports, agents enqueue.
+- **Clicks:** approvals, merges, labels and comments by the owner's account in the timeline.
+- **Waiting:** from the moment only the owner was missing (last check or review) to their act, and from there to the merge.
+- **Before:** `[GAP 408-22: one protected-path PR on main and drill Epic 43, both from before the sweep; PR #320 is a release PR and does not count]`. **After:** M1, and Epic 109 with L.
+- If neither clicks nor waiting falls, Stage 6A waits for an owner decision.
 
 ## Clean up
 
-After V8: close U3, R0 to R3, the missing-signal PR, and DB when it is still open, with their issues; delete `probe/first-push` and leftover `sync/E`. The owner has removed both variables, `GATE_SWEEP_LANES` and `GATE_MODE`; the mode in the files stays `active`, and `GROUNDWORK_READY` stays. One ruleset per name. Keep the drill and its key until #389 has finished: it is the place to repeat a step.
-
-## Owner time (AC6)
-
-S1 reads it from timestamps, the owner confirms it in V8. For one ordinary PR and one Epic, before and after:
-- **Clicks:** approvals, merges, labels and comments by the owner's account in the timeline.
-- **Waiting:** from the moment only the owner was missing (last check or review) to their act, and from there to the merge.
-- **Before:** [GAP: which PR and which Epic of the time before the sweep; proposal: PR #320 is a release PR and does not count, so take one protected-path PR on `main` and drill Epic #43]. **After:** M1 and E.
-- Falls neither clicks nor waiting, Stage 6A waits for an owner decision (D408 in `drafts/shared/owner-steps.md`).
+After V3: close N, R0 to R3, DB when it is still open, and the stale tasks with their issues; delete `probe/first-push` and a leftover `sync/109`. Epics 109 and 110 stay open: only the owner closes an Epic, and nothing waits for it. `GATE_MODE` and `GROUNDWORK_READY` stay. Keep the drill and its keys until #389 has finished: it is the place to repeat a step.

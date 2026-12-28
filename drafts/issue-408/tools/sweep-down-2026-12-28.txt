@@ -1,0 +1,5 @@
+clock: 2026-12-29T10:37:31.767Z, 24 hours ahead
+Notices
+  sweep-down: gate-sweep.yml: the newest full sweep is 31h old: https://github.com/wimdotgg/groundwork-drill/actions/runs/52212567868
+    next (agent): Inspect .github/workflows/gate-sweep.yml and its newest run, then start a full sweep: `node scripts/agent/token.mjs exec -- gh workflow run gate-sweep.yml --ref main`.
+Dead work (3)
