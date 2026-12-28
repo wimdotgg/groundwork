@@ -11,7 +11,7 @@ const [DETAIL, HOSTILE] = [`GET ${BASE}/rulesets/1`, 'shop "tags"\u001b[2J'];
 const gateRule = (check = {}, strict = true) => ({ type: 'required_status_checks', parameters: { strict_required_status_checks_policy: strict,
   required_status_checks: [{ context: 'Gate', integration_id: KEEPER, ...check }] } });
 const pullRule = (...methods) => ({ type: 'pull_request', parameters: { allowed_merge_methods: methods } });
-const tagRuleset = (change = {}) => ({ id: 1, name: HOSTILE, target: 'tag', enforcement: 'active',
+const tagRuleset = (change = {}) => ({ id: 1, name: HOSTILE, target: 'tag', enforcement: 'active', current_user_can_bypass: 'never',
   conditions: { ref_name: { include: ['refs/tags/v*'], exclude: [] } }, rules: [{ type: 'creation' }], ...change });
 const refNames = (include, exclude) => ({ conditions: { ref_name: { include, exclude } } });
 const ok = (data) => ({ status: 200, data });
@@ -29,11 +29,10 @@ describe('live rules of On', () => {
     const rulesets = [tagRuleset(),
       tagRuleset({ id: 2, name: 'fixed', rules: [{ type: 'deletion' }, { type: 'update' }] }),
       { id: 3, name: 'main', target: 'branch' },
-      tagRuleset({ id: 4, name: 'all tags', current_user_can_bypass: 'never', rules: [{ type: 'creation' }, { type: 'deletion' }], ...refNames(['~ALL'], []) }),
+      tagRuleset({ id: 4, name: 'all tags', rules: [{ type: 'creation' }, { type: 'deletion' }], ...refNames(['~ALL'], []) }),
       tagRuleset({ id: 5, name: 'off', enforcement: 'disabled' })];
     assert.deepEqual(await check({ rulesets }), { checks: 1, creation: [HOSTILE, 'all tags'], deletion: ['fixed', 'all tags'] });
-    const others = [null, { type: 'deletion' }, gateRule({ context: 'Check' })];
-    assert.deepEqual(await check({ main: [...others, gateRule(), pullRule('squash')] }), { checks: 2, creation: [HOSTILE], deletion: [] });
+    assert.deepEqual(await check({ main: [{ type: 'deletion' }, gateRule({ context: 'Check' }), gateRule(), pullRule('squash')] }), { checks: 2, creation: [HOSTILE], deletion: [] });
     const own = (...apps) => ({ type: 'required_status_checks', parameters: { required_status_checks: apps.map((app) => ({ context: 'ci', integration_id: app })) } });
     for (const [checks, more] of [[1, [gateRule({}, false)]], [3, [own(1, 2)]], [4, [own(1, undefined), own(2, 1)]]])
       assert.equal((await check({ main: [gateRule(), ...more, pullRule('squash')] })).checks, checks);
@@ -41,20 +40,19 @@ describe('live rules of On', () => {
 
   test('a main that lets something else than a squashed pull request with the Gate of the keeper through refuses', async () => {
     const noChecks = { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true } };
-    const noParameters = { type: 'required_status_checks' };
-    const loose = [gateRule({ integration_id: 15368 }), gateRule({ context: 'Check' }), gateRule({}, false), noChecks, noParameters, null];
+    const loose = [gateRule({ integration_id: 15368 }), gateRule({ context: 'Check' }), gateRule({}, false), noChecks, { type: 'required_status_checks' }];
     for (const rule of loose) {
       await assert.rejects(check({ main: [rule, pullRule('squash')] }),
         /^Error: main does not require Gate from the keeper's App 77 on an up to date branch; import/);
     }
-    for (const rule of [pullRule('squash', 'merge'), pullRule('merge'), pullRule(), { type: 'pull_request' }, null]) {
+    for (const rule of [pullRule('squash', 'merge'), pullRule('merge'), pullRule(), { type: 'pull_request' }]) {
       await assert.rejects(check({ main: [gateRule(), rule] }), /^Error: main does not require a pull request with squash as its only merge method; import/);
     }
   });
 
   test('a tag rule that does not keep the agent App from every v* tag refuses, without a word of the project', async () => {
     const loose = [{ enforcement: 'evaluate' }, { enforcement: 'disabled' }, { target: 'branch' },
-      { current_user_can_bypass: 'always' }, { current_user_can_bypass: 'exempt' },
+      { current_user_can_bypass: 'always' }, { current_user_can_bypass: 'exempt' }, { current_user_can_bypass: undefined },
       { rules: [{ type: 'update' }] }, { rules: [null] }, { rules: null }, { conditions: null },
       refNames(['refs/tags/x*'], []), refNames(null, []), refNames(['refs/tags/v*'], ['refs/tags/v0*']), refNames(['refs/tags/v*'], undefined)];
     const message = 'no active ruleset keeps the agent App from creating refs/tags/v*; import the rulesets of `gw on` first, then rerun';
@@ -68,6 +66,7 @@ describe('live rules of On', () => {
     for (const route of [MAIN, LIST, DETAIL]) await assert.rejects(check({ answers: { [route]: denied } }), { name: 'GitHubError', status: 403 });
     const malformed = [[MAIN, {}], [LIST, {}], [LIST, [{ name: 'x', target: 'tag' }]], [LIST, [{ id: 1, target: 'tag' }]], [LIST, [null]],
       [DETAIL, null], [DETAIL, {}], [DETAIL, tagRuleset({ name: ' ' })], [DETAIL, tagRuleset({ id: 9 })], [DETAIL, tagRuleset({ target: 'branch' })]];
-    for (const [route, data] of malformed) await assert.rejects(check({ answers: { [route]: ok(data) } }), GitHubError);
+    const broken = [null, {}, { type: 'required_status_checks' }, gateRule({ context: ' ' }), gateRule({ integration_id: 'x' })];
+    for (const [route, data] of [...malformed, ...broken.map((rule) => [MAIN, [gateRule(), pullRule('squash'), rule]])]) await assert.rejects(check({ answers: { [route]: ok(data) } }), GitHubError);
   });
 });

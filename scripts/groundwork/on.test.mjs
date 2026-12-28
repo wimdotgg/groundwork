@@ -208,7 +208,7 @@ test('#416 AC2 the way back holds only the names of this run with the prefix, an
 });
 
 test('#604 AC5 with nothing left to import the run says whether the live rules hold, and a reason why not does not make it fail', async () => {
-  const live = KIT_RULESETS.map((ruleset, index) => ({ ...ruleset, id: index + 1, name: `groundwork-${ruleset.name}` }));
+  const live = KIT_RULESETS.map((ruleset, index) => ({ ...ruleset, id: index + 1, name: `groundwork-${ruleset.name}`, current_user_can_bypass: 'never' }));
   const details = Object.fromEntries(live.map((ruleset) => [`/rulesets/${ruleset.id}`, ruleset]));
   const cases = [
     [/\n {2}they hold for the agent App\n/, MAIN.rules], [/\n {2}not proven: "main does not require Gate .*"\n/, []],
