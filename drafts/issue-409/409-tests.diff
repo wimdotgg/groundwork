@@ -103,7 +103,7 @@ index 231c9c8..eec0660 100644
 +  assert.deepEqual([BEFORE, '1960-01-01T00:00:00Z', null].map((time) => isFromBeforeAdoption(UNADOPTED, time)), [false, false, false]);
 +});
 diff --git a/scripts/look-files.test.mjs b/scripts/look-files.test.mjs
-index 8b6d688..49803b9 100644
+index 8b6d688..9a6c1f8 100644
 --- a/scripts/look-files.test.mjs
 +++ b/scripts/look-files.test.mjs
 @@ -1,5 +1,5 @@
@@ -125,7 +125,7 @@ index 8b6d688..49803b9 100644
 +  const kit = Object.fromEntries(paths.map((path) => [path, text(path)]));
 +  const gateCode = (path) => `code that workflow "${path}" runs`;
 +  const usual = await inspect({ ...kit, [INSTALLED]: '{}' });
-+  assert.deepEqual([lines(usual), fields(usual)], [[plain(paths[1]), plain(GATE)], [gateCode(GATE)]]);
++  assert.deepEqual([lines(usual), fields(usual)], [[plain(paths[1]), plain(paths[3]), plain(paths[2]), plain(GATE)], [gateCode(paths[3]), gateCode(paths[2]), gateCode(GATE), `deployment by workflow "${paths[2]}"`]]);
 +  // Look never reads scripts/gate/, which a project may have filled with its own code.
 +  assert.deepEqual([usual.unreadable[0].reason, usual.unreadable[0].next], ['it runs scripts/gate/, and Look reads no scripts',
 +    'check once that scripts/gate/ is the folder that groundwork installed; Look keeps this line']);
@@ -161,7 +161,7 @@ index 8b6d688..49803b9 100644
 +  const start = performance.now();
 +  await judged(swap(RUN, `${RUN}\n        x: ${'${{ '.repeat(40_000)}`));
 +  assert.ok(performance.now() - start < 5000, 'an open expression is read in time');
-+  // gate-sweep.yml starts on no push, so the starter's unnamed dispatch is what reaches its choose and act jobs.
++  // gate-sweep.yml starts on a push only through ci and gate, so the starter's unnamed dispatch is what reaches its choose and act jobs.
 +  const SWEEP = paths[2], sweep = kit[SWEEP], ACT = 'run: node scripts/gate/lanes.mjs act', LANE = '.github/workflows/release-sweep.yml', DRIFT = swap('issues: read\n      pull-requests: read\n    steps:', 'issues: write\n    steps:', swap('permission-contents: write', 'permission-contents: read', swap('permission-pull-requests: write', 'permission-actions: read', swap('permission-issues: write', 'permission-issues: read', swap('lanes.mjs act', 'sweep.mjs drift', sweep)))));
 +  const swept = async (changed) => lines(await inspect({ [SWEEP]: changed, [OTHER]: starter, [INSTALLED]: '{}' }));
 +  for (const [name, changed] of [

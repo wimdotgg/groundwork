@@ -13,18 +13,18 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `HANDOFF.md` | a file: the state of 2026-12-28 and the next steps | current |
 | `handover/` | one file per line of work | current |
 | `shared/` | rules, decisions, open points, owner steps | current, except the files its README calls history |
-| `trees.md`, `row-differences.md`, `0-repair-gate-3.diff` | files, not folders | the row of all drafts from #404 on: order and trees, what changed on 2026-12-27, and the repair of Gate, merged with #396 |
+| `trees.md`, `order.txt`, `row-differences.md`, `issue-texts.md`, `0-repair-gate-3.diff` | files, not folders | the row of all drafts from #404 on: order and trees, what the rebuilds of 2026-12-27 and 2026-12-28 changed, the issue texts that went with it, and the repair of Gate, merged with #396 |
 | `issue-401` | keeper probes | claimed, PR #616; visits 1 and 2 done, raw results in `evidence/`, visit 3 is left |
-| `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | #404 is new on the merged #594, the others are built again on it; reviewed and tested |
-| `issue-405` | dependency updates | rebuilt on the sweep drafts, reviewed; the part for #613 rests on the older one |
-| `issue-406` | release lane, first-push scan | rebuilt on the sweep drafts, reviewed |
-| `issue-408` | lane drills, closes stage 5 | first draft; one repair not read yet |
-| `issue-409` | contract of Look, install and On | rebuilt on #405 and #406, reviewed |
-| `issue-620` | `claim` in a project with its own PR template | new, reviewed; after #409, before #419 |
-| `issue-416`, `issue-604`, `issue-605` | rules and command of On, first drill | rebuilt with the row, reviewed; #604 needs a repair before its claim (D-160) |
-| `issue-609` | second and third part of the drill of On: #609 and #615 | reviewed; #615 needs a repair before its claim (D-160) |
-| `issue-419` | evidence of On, closes stage 6A | reviewed, with marked gaps |
-| `issue-425` | settings drift report | rebuilt on #405, reviewed |
+| `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | rebuilt on 2026-12-28 with the start by a finished run of Gate; reviewed and tested |
+| `issue-405` | dependency updates | rebuilt on the new sweep drafts, reviewed; the part for #613 rests on the older one |
+| `issue-406` | release lane, first-push scan | rebuilt with its start by a finished run, reviewed |
+| `issue-408` | lane drills, closes stage 5 | being changed now; what lies here is older |
+| `issue-409` | contract of Look, install and On | rebuilt with the row, reviewed |
+| `issue-620` | `claim` in a project with its own PR template | in the row after #409, reviewed |
+| `issue-416`, `issue-604`, `issue-605` | rules and command of On, first drill | repaired (D-160, D-165) and rebuilt with the row, reviewed |
+| `issue-609` | second and third part of the drill of On: #609 and #615 | repaired (D-160) and rebuilt with the row, reviewed |
+| `issue-419` | evidence of On, closes stage 6A | being changed now; what lies here is older, with marked gaps |
+| `issue-425` | settings drift report | rebuilt with the row, reviewed |
 | `issue-426` | landing, switch and release: #426, #613, #389, #427 | papers ready |
 | `stage-6c` | conversion of `winzelle-projects`: #428 to #431 | papers ready; the owner answers when the stage is next (D-164) |
 | `stage-6d` | clean-up: #397, #434, #436, #438, #440 | rehearsed, with the former #437 in #436; scripts are drafts, texts only listed |

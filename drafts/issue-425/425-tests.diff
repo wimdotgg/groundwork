@@ -37,7 +37,7 @@ index 22bcb60..749e85e 100644
 +});
 diff --git a/scripts/gate/drift.test.mjs b/scripts/gate/drift.test.mjs
 new file mode 100644
-index 0000000..70e2428
+index 0000000..40e5d80
 --- /dev/null
 +++ b/scripts/gate/drift.test.mjs
 @@ -0,0 +1,131 @@
@@ -162,7 +162,7 @@ index 0000000..70e2428
 +
 +test('#425 AC4: the guide names page, file and undo, exports before it imports, offers no admin command and speaks with the voice of Gate', async () => {
 +  const { text } = await start(gitHub({ routes: { teams: [] }, rulesets: [{ ...MAIN, enforcement: 'disabled' }] }));
-+  const order = ['already shows the check `Gate` as passed', 'Export ruleset', 'Download raw file', 'Import a ruleset', 'If there are two', 'Undo', '"{{app-id:release}}"` with `77`', '| Section |'].map((part) => text.indexOf(part));
++  const order = ['already shows the check `Gate` as passed', 'Export ruleset', 'Download raw file', 'such as `-old`', 'Import a ruleset', 'delete the one you renamed', 'Undo', '"{{app-id:release}}"` with `77`', '| Section |'].map((part) => text.indexOf(part));
 +  assert.deepEqual([order.includes(-1), order], [false, order.toSorted((a, b) => a - b)]);
 +  const links = ['blob/main/.github/groundwork/rulesets/main.json', 'blob/main/.github/groundwork/rulesets/tags.json', 'settings/rules', 'settings/access'];
 +  assert.deepEqual(links.filter((link) => !text.includes(`](https://github.com/wimdotgg/groundwork/${link})`)), []);
@@ -173,10 +173,10 @@ index 0000000..70e2428
 +  assert.deepEqual([/^2 .* 1 /.test(summary.what), summary.next.startsWith('Ask the owner to ')], [true, true]);
 +});
 diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
-index d3f28c8..85d3a98 100644
+index 37cf3dd..bb7ee38 100644
 --- a/scripts/gate/sweep.test.mjs
 +++ b/scripts/gate/sweep.test.mjs
-@@ -329,5 +329,5 @@ test('judge and post are those of gate.yml apart from the listed replacements, a
+@@ -330,5 +330,5 @@ test('judge and post are those of gate.yml apart from the listed replacements, a
    for (const header of Object.keys(replacements)) assert.equal(below(CALLED, header), replaced(header));
    assert.deepEqual(CALLED.split('\njobs:\n')[1].match(/^ {2}\w+:$/gm), Object.keys(replacements));
    const scripts = [...`${SWEEP}${CALLED}`.matchAll(/\brun: *(.*)$/gm)].map((match) => match[1]).join();
@@ -184,17 +184,17 @@ index d3f28c8..85d3a98 100644
 +  assert.equal(scripts, ['sweep.mjs plan', 'sweep.mjs drift', 'lanes.mjs choose', 'lanes.mjs act', 'sweep.mjs judge', 'sweep.mjs post'].map((command) => `node scripts/gate/${command}`).join());
  });
 diff --git a/scripts/groundwork/check.test.mjs b/scripts/groundwork/check.test.mjs
-index 8f13879..59efab6 100644
+index fa8446e..8c8cac6 100644
 --- a/scripts/groundwork/check.test.mjs
 +++ b/scripts/groundwork/check.test.mjs
-@@ -194,6 +194,15 @@ test('#404: the sweep that replaces the merge queue writes only from act, with t
+@@ -195,6 +195,15 @@ test('#404: the sweep that replaces the merge queue writes only from act, with t
    assert.deepEqual(lines, []);
  });
  
 +test('#425 AC1: the drift job mints a keeper token that only reads, and only its built-in token may write issues', () => {
 +  const text = readFileSync(path.join(REAL_ROOT, '.github', 'workflows', 'gate-sweep.yml'), 'utf8').replaceAll('\r\n', '\n');
 +  const drift = text.split('\n  drift:\n')[1].split(/\n {2}(?=\S)/)[0];
-+  assert.match(drift, /\n {4}if: needs\.plan\.outputs\.mode != ''\n[^]*\n {4}environment: main\n {4}permissions:\n {6}contents: read\n {6}issues: write\n {4}\w/);
++  assert.match(drift, /\n {4}if: needs\.plan\.outputs\.mode != '' && github\.event_name != 'workflow_run'\n[^]*\n {4}environment: main\n {4}permissions:\n {6}contents: read\n {6}issues: write\n {4}\w/);
 +  assert.match(drift, /GITHUB_TOKEN: \$\{\{ github\.token \}\}\n +KEEPER_TOKEN: \$\{\{ steps\.keeper\.outputs\.token \}\}\n.*\n +run: node scripts\/gate\/sweep\.mjs drift\n/);
 +  assert.deepEqual([drift.match(/persist-credentials: false/g).length, drift.match(/uses: (?!\S+@[0-9a-f]{40} # v)/), ...drift.match(/(?:ref|permission-\w+): .*/g)],
 +    [1, null, 'ref: ${{ github.event.repository.default_branch }}', 'permission-actions: read', 'permission-contents: read', 'permission-issues: read']);

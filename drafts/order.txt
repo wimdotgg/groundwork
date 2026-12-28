@@ -14,6 +14,8 @@
 406-b2 issue-406/b2-change.diff
 409-tests issue-409/409-tests.diff
 409-change issue-409/409-change.diff
+620-tests issue-620/tests.diff
+620-change issue-620/change.diff
 416 issue-416/1-416.diff
 604 issue-604/2-604.diff
 605 issue-605/3-605.diff

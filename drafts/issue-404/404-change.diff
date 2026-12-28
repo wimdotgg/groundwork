@@ -61,10 +61,10 @@ index cfa4bc8..ebadb02 100644
 +          GATE_SWEEP_LANES: ${{ vars.GATE_SWEEP_LANES }}
 +        run: node scripts/gate/lanes.mjs act
 diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
-index 5f820d8..49f162f 100644
+index 5f820d8..e033a0e 100644
 --- a/scripts/gate/lanes.mjs
 +++ b/scripts/gate/lanes.mjs
-@@ -1,30 +1,39 @@
+@@ -1,30 +1,38 @@
 -// The choice of the sweep (spec 7.2): which PR to `main` could be merged now, and why no other. It only reads.
 +// The lane `merge` of the sweep (spec 7.2, #404). `choose` judges and writes nothing; `act` holds the keeper token and judges nothing.
 +import { createHash } from 'node:crypto';
@@ -97,7 +97,7 @@ index 5f820d8..49f162f 100644
  const EPIC_HEAD = 'epic/';
  const LANDING = 'it is a landing, which this lane does not merge yet (#590). With the approval of the owner a session runs';
  const WRAPPER = 'node scripts/agent/token.mjs exec --';
- const WORKFLOWS = '.github/workflows/';
+-const WORKFLOWS = '.github/workflows/';
  const PAUSE_MS = 5000;
 +const DIGEST = /^[0-9a-f]{64}$/;
 +const CO_AUTHOR = 'co-authored-by: ';
@@ -111,7 +111,7 @@ index 5f820d8..49f162f 100644
  /** A read that fails is a reason to do nothing, like any other. */
  const orReason = (read) => read().catch((error) => ({ reason: `a read failed: ${quote(error.message)}` }));
  
-@@ -34,6 +43,12 @@ async function readBehind(context, base, head) {
+@@ -34,6 +42,12 @@ async function readBehind(context, base, head) {
    return behind;
  }
  
@@ -124,7 +124,7 @@ index 5f820d8..49f162f 100644
  async function readRules(context) {
    const rules = await context.client.paginate(pathOf(context, 'rules/branches/main'));
    if (!isList(rules, (rule) => isText(rule?.type))) throw new Error('the rules of main are malformed');
-@@ -84,6 +99,8 @@ async function place(context, number) {
+@@ -84,6 +98,8 @@ async function place(context, number) {
    const live = await readSettled(context, number);
    const passed = passedOver(context, live);
    if (passed) return { reason: passed };
@@ -133,7 +133,7 @@ index 5f820d8..49f162f 100644
    const reason = await gateProblem(context, live);
    if (reason) return { reason };
    if (await readBehind(context, 'main', live.head.sha) > 0) return { reason: `it is behind \`main\` and waits for ${updaterOf(live)}` };
-@@ -94,7 +111,7 @@ const LANE_PROBLEMS = {
+@@ -94,45 +110,36 @@ const LANE_PROBLEMS = {
    merge({ number, head, auto_merge: armed, mergeable_state: state }) {
      // GitHub does not start an auto-merge that was armed while a rule blocked, so an armed PR is taken like any other.
      if (armed === undefined) return 'GitHub did not say whether its auto-merge is armed';
@@ -142,23 +142,37 @@ index 5f820d8..49f162f 100644
      return head.ref.startsWith(EPIC_HEAD) ? `${LANDING} \`${WRAPPER} gh pr merge ${number} --auto --squash --subject "<title> (#${number})" --body "<release notes or empty>"\`` : null;
    },
  };
-@@ -117,22 +134,31 @@ async function workflowProblem(context, found) {
-   }
- }
  
--/** Everything a step needs besides a fresh judgement. */
+-const isWorkflow = ({ filename, previous_filename: previous }) => [filename, previous].some((name) => name?.startsWith(WORKFLOWS));
+-
+-async function touchesWorkflows(context, { live }) {
+-  const own = await context.client.paginate(pathOf(context, 'pulls/{number}/files', { number: live.number }));
+-  if (!isList(own, (file) => isText(file?.filename))) throw new Error('GitHub returned a malformed file');
+-  const isWhole = own.length >= live.changed_files;
+-  return !isWhole || own.some(isWorkflow);
+-}
+-
+-async function workflowProblem(context, found) {
+-  const problem = `it touches \`${WORKFLOWS}\` or its files are not all known, which waits for #401`;
+-  try {
+-    return await touchesWorkflows(context, found) ? problem : null;
+-  } catch (error) {
+-    return `${problem}: ${quote(error.message)}`;
+-  }
 +async function digestOf(context, live) {
 +  const evidence = await readPullEvidence(context.client, context.repo, live);
 +  if (evidence.unread.length > 0) throw new Error(`${evidence.unread[0].fact}: ${evidence.unread[0].message}`);
 +  const { state, head, base, title, body, draft, auto_merge: armed } = live;
 +  const facts = [state, head.sha, head.ref, base.ref, title, body, draft, armed !== null, evidence, await readPosted(context, live)];
 +  return createHash('sha256').update(JSON.stringify(facts)).digest('hex');
-+}
-+
+ }
+ 
+-/** Everything a step needs besides a fresh judgement. */
 +/** Everything a step needs besides a fresh judgement. act repeats it before its write. */
  async function prepare(context, found) {
    const { live, lane } = found;
-   const reason = LANE_PROBLEMS[lane](live) ?? await workflowProblem(context, found);
+-  const reason = LANE_PROBLEMS[lane](live) ?? await workflowProblem(context, found);
++  const reason = LANE_PROBLEMS[lane](live);
    if (reason) return { reason };
 -  return { step: { lane, number: live.number } };
 +  return { live, step: { lane, number: live.number, headSha: live.head.sha, digest: await digestOf(context, live) } };
@@ -177,7 +191,7 @@ index 5f820d8..49f162f 100644
  
  /** Offers a lane to its PRs, oldest first, until one takes it. */
  async function takeLane(context, offers) {
-@@ -142,13 +168,14 @@ async function takeLane(context, offers) {
+@@ -142,13 +149,14 @@ async function takeLane(context, offers) {
      taken ??= next.step;
      context.say(`#${offer.live.number}: ${next.reason ? `skipped, ${next.reason}` : describeChoice(offer)}`);
    }
@@ -193,7 +207,7 @@ index 5f820d8..49f162f 100644
    const { reason, gateApp } = await readRules(input);
    if (reason) {
      input.say(`No lane works in this run: ${reason}.`);
-@@ -163,24 +190,98 @@ async function choose(input) {
+@@ -163,24 +171,94 @@ async function choose(input) {
      if (found.reason) context.say(`#${pull.number}: skipped, ${found.reason}`);
      else offers[found.lane].push(found);
    }
@@ -237,10 +251,6 @@ index 5f820d8..49f162f 100644
 +  await put(context, 'pulls/{number}/merge', { number, body: { sha: head.sha, merge_method: 'squash', commit_title: subject, commit_message: '' } });
 +  const merged = await readPull(context, number);
 +  if (merged.merged !== true || merged.head.sha !== head.sha) throw new Error('GitHub does not show the PR as merged at this head');
-+  if (merged.base.ref !== 'main') {
-+    const stopCause = `the PR was merged into ${quote(merged.base.ref)}, not into \`main\``;
-+    throw Object.assign(new Error(stopCause), { stopCause });
-+  }
 +  const { parents, message } = await readCommit(context, merged.merge_commit_sha);
 +  if (parents.length !== 1 || !isMessage(message, subject)) throw new Error(`merge commit ${merged.merge_commit_sha} has another parent or message than asked for`);
 +  if (await readBehind(context, merged.merge_commit_sha, 'main') !== 0) throw new Error(`merge commit ${merged.merge_commit_sha} is not on main`);
@@ -266,7 +276,7 @@ index 5f820d8..49f162f 100644
 +  try {
 +    return { code: 0, line: await merge(context, live) };
 +  } catch (error) {
-+    return stop(context, { ...step, cause: error.stopCause ?? `the merge failed: ${quote(error.message)}` });
++    return stop(context, { ...step, cause: `the merge failed: ${quote(error.message)}` });
 +  }
 +}
 +

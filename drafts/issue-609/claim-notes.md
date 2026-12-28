@@ -1,5 +1,14 @@
 # Notes for the claim of #609 (part A) and of its second half (part B)
 
+## Changed on 2026-12-28 (D-160, D-165): read this first
+- **The mark of On is the prefix `groundwork-`.** `gw on` refuses a new ruleset without it. The way back of `gw on` and of the drill names a ruleset only if it has the prefix and is among the names of this run. Therefore `gw drill` takes the same `--name KIT=NAME` as `gw on`. Any other ruleset is named only as one that stays on.
+- **"N of N required status checks are expected"** counts when N is the number of different checks (name and App) in the live rules of `main`. `requireOnRules` (#604) gives that number once per run, before the first write; `isForWantOfGate` (in #609) compares; #615 uses it.
+- **Moved to stay under 400 lines:** the way back of `gw on` with AC2 is in #416. The later steps, the export list and the last lines of `runDrill` went from #609 to #605. #605 alone still says "not passed" with four steps missing.
+- **No room anywhere now:** #416 400, #604 400, #605 399, #609 400, #615 400 of 400.
+- **Known limits:** a project's own ruleset with exactly the name `groundwork-<kit>` counts as On's, until `--name` says otherwise; `gw on` prints that hint. Classic branch protection is not in the live rules: with it the numbers differ, and the step stays "not proven". The count is not yet seen against live GitHub with own checks beside Gate: #419 and #428 show it.
+- **For #408:** `docs/spec.md` 14.5, "named `groundwork-<name>` unless `--name` says otherwise", lacks that a new name has to begin with `groundwork-`, and that `gw drill` takes the same `--name`.
+- Texts for rec-1: `texts/2026-12-28.md`.
+
 ## Order
 1. #399, #598, #409, #416, #604 and #605 are merged into `epic/334`. Then part A, then part B. #419 and #428 wait for part B: only there can the drill say "passed".
 2. Per part: `git apply --index` on the live epic, two commits, tests first; `base.md` has the order and the trees of this draft.
@@ -26,10 +35,10 @@
 
 > The owner leaves `GATE_SWEEP_LANES` unset until then, because a lane may merge or update the pull requests of the drill before their proof is made. After `passed` they switch the lanes on, one at a time.
 
-It is not in the patch yet.
+It is in `4-new-change.diff` since 2026-12-28, with a test.
 
 ## What the live drill has to show (#419, then #428)
-1. The REST answer to a refused merge: status, and the words `Required status check "Gate" is expected`. When a project requires a second check, GitHub may answer with a number ("2 of 2 required status checks are expected") and no name. Then steps 4 and 5 can never be proven there, and AC1 has to change.
+1. The REST answer to a refused merge: status, and the words `Required status check "Gate" is expected`. When a project requires a second check, GitHub may answer with a number ("2 of 2 required status checks are expected") and no name. That counts since 2026-12-28 when the number is the number of all required checks.
 2. The same answer while a `Gate` of another App is green on that commit.
 3. The drill workflow may post a check run with its own token (`checks: write`) where the default token is read-only, and the agent App may create a branch with a workflow file.
 4. The merge attempt comes before the keeper answers on the new PR. If the keeper is faster, step 4 starts over at every run.
@@ -45,7 +54,7 @@ It is not in the patch yet.
 Decided on 2026-12-27 and built: a pass of the keeper counts, also beside an older unfinished check. It is no failure of Gate. FAILED stays for a merged PR whose newest result is unfinished, refused or missing. That a missing or forged `Gate` is refused is proven in steps 4 and 5 by the merges that the drill tries itself.
 
 ## Known limits and decisions
-- Room: #609 has no line left, #615 has 2. A rebuild that needs more has to cut first: in #609 the rows with denied reads of step 6 can move to #615 only if those move something out as well.
+- Room: see the top. A rebuild that needs more has to cut first: in #609 the rows with denied reads of step 6 can move to #615 only if those move something out as well.
 - A refused deletion of `plan/N` is no failure: creating the branches is the proof, and the owner gets the branch by name with its rulesets.
 - A forged merge whose answer was lost shows as FAILED while its workflow is on `main`. Once somebody has removed the file, the next run starts a new forge and judges the rules again (finding R5 of Kimi, declined).
 - A merge of the add PR on a head that the drill tried is FAILED only while Gate has not passed that head; after a pass it can be legitimate, and the step stays "not proven".

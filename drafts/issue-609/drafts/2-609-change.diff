@@ -1,19 +1,23 @@
 diff --git a/docs/adopt.md b/docs/adopt.md
-index b509b98..b8de408 100644
+index 6701111..b347a4b 100644
 --- a/docs/adopt.md
 +++ b/docs/adopt.md
-@@ -78,7 +78,7 @@ This is what #416 (checks and rules), #604 (`gw on`) and #605 with a second task
+@@ -78,9 +78,9 @@ This is what #416 (checks and rules), #604 (`gw on`) and #605 with a second task
+ - **Owner:** the steps under "Existing repositories" in [setup.md](setup.md#existing-repositories): both Apps, the keeper key in an environment that only `main` can use, and `GATE_MODE`.
+ - **Agent:** once Gate has passed one pull request, runs `node scripts/gw.mjs on <account>/<repo>`. It writes the rulesets as files, named `groundwork-main` and so on, and lists the labels of ours that are missing; `--create-labels` adds them.
  - **Owner:** imports the files under Settings, Rules, Rulesets. Your own rulesets stay.
- - **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
- - **Owner:** if the drill fails, Settings, Rules, Rulesets: set each groundwork ruleset to **Disabled**. The repository is not On; repair, then run Look again.
+-- **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
+-- **Owner:** if the drill fails, Settings, Rules, Rulesets: set each groundwork ruleset to **Disabled**. The repository is not On; repair, then run Look again.
 -- **Agent:** only after the drill has passed, handles each pull request that is older than the adoption (`adoptedAt` in `adoption.json`), one at a time:
++- **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`, with each `--name` that `gw on` got. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
++- **Owner:** if the drill fails, Settings, Rules, Rulesets: set each ruleset that its way back names to **Disabled**, and no other. The repository is not On; repair, then run Look again.
 +- **Agent:** only after the drill has printed `passed`, handles each pull request that is older than the adoption (`adoptedAt` in `adoption.json`), one at a time. Gate may judge them earlier, but nobody takes them on before that:
  
  | Open pull request | What happens |
  |---|---|
 diff --git a/scripts/groundwork/drill-merges.mjs b/scripts/groundwork/drill-merges.mjs
 new file mode 100644
-index 0000000..a486d16
+index 0000000..1d62eef
 --- /dev/null
 +++ b/scripts/groundwork/drill-merges.mjs
 @@ -0,0 +1,159 @@
@@ -26,7 +30,8 @@ index 0000000..a486d16
 +import { GitHubError, apiPath } from '../lib/github.mjs';
 +import { sameLogin } from '../lib/trust.mjs';
 +import { quote } from '../look-report.mjs';
-+import { CREATED, DRILL_FILE, NOT_FOUND, REFUSED, addRecord, createRef, failed, isNumbered, isRuleRefusal, notProven, proven, readRecord, readSha, runDrill } from './drill.mjs';
++import { CREATED, DRILL_FILE, NOT_FOUND, REFUSED, addRecord, createRef, deletionLocks, failed, isNumbered, isRuleRefusal, notProven, proven, readRecord, readSha,
++  runDrill } from './drill.mjs';
 +import { refusalText as installRefusalText } from './install-preview.mjs';
 +import { requireItems } from './live-rules.mjs';
 +
@@ -102,8 +107,7 @@ index 0000000..a486d16
 +
 +/** A branch for the owner to delete, with the live rulesets that stand in the way. */
 +async function toDelete(facts, branch) {
-+  const locks = (await rulesetsOn(facts, branch, 'deletion')).map(said).join(', ');
-+  return `${branch}${locks && `, for which ${locks} has to be Disabled for that moment`}`;
++  return `${branch}${deletionLocks(facts.chosen, await rulesetsOn(facts, branch, 'deletion'), said)}`;
 +}
 +
 +async function drillEpicBranches(facts) {
@@ -177,73 +181,33 @@ index 0000000..a486d16
 +/** The whole drill. It says passed only when each of its six steps is proven. */
 +export const drill = (request, deps) => runDrill(request, deps, STEPS);
 diff --git a/scripts/groundwork/drill.mjs b/scripts/groundwork/drill.mjs
-index 80b73c3..6e6816f 100644
+index abf806e..3534f31 100644
 --- a/scripts/groundwork/drill.mjs
 +++ b/scripts/groundwork/drill.mjs
-@@ -18,7 +18,6 @@ const NOT_FOUND = 404;
+@@ -19,6 +19,9 @@ const NOT_FOUND = 404;
  const CREATED = 201;
  const REFUSED = [403, 409, 422];
  const RULE_REFUSAL = 'Repository rule violations found';
--const LATER_STEPS = ['3 epic branches', '4 forged Gate', '5 missing signal', '6 merges through Gate'];
++// The answer to a merge may come without the line that starts every other refusal by a rule.
++const NAMES_GATE = /required status check "Gate" is/i;
++const ALL_EXPECTED = /^(\d+) of \1 required status checks are expected\.?\r?$/im;
  const RERUN = 'then rerun';
  // The reasons for a close that say the work was not done.
  const DROPPED = ['not_planned', 'duplicate'];
-@@ -121,8 +120,8 @@ async function drillIssues({ client, base, type, findIssues }) {
-   }
-   const [{ number: issue }, second] = requireItems(issues.map(([oldest]) => oldest), isNumbered, 'issues');
-   const problems = issues.map((found) => issueProblem(found, type)).filter(Boolean);
--  if (problems.length > 0) return { ...notProven(`${problems.join('; ')}; ${RERUN}`), issue };
--  return { ...proven(`#${issue} adds ${DRILL_FILE}, #${second.number} removes it`), issue };
-+  if (problems.length > 0) return { ...notProven(`${problems.join('; ')}; ${RERUN}`), issue, removal: second.number };
-+  return { ...proven(`#${issue} adds ${DRILL_FILE}, #${second.number} removes it`), issue, removal: second.number };
- }
+@@ -34,6 +37,11 @@ const proven = (detail) => ({ state: 'proven', detail });
+ const notProven = (detail) => ({ state: 'not proven', detail });
+ const failed = (detail, rulesets) => ({ state: 'FAILED', detail, rulesets });
  
- const commentsOf = ({ base, issue }) => `${base}/issues/${issue}/comments`;
-@@ -131,7 +130,7 @@ const addRecord = (facts, step, text) => facts.client.request('POST', commentsOf
- /** What only the run that did it could see: the line under the marker in the agent App's own comment, or null. */
- async function readRecord(facts, step) {
-   const comments = await facts.client.paginate(commentsOf(facts));
--  const own = comments.find((comment) => sameLogin(comment?.user?.login, facts.agent) && lineOf(comment.body, 0) === marker(step));
-+  const own = comments.findLast((comment) => sameLogin(comment?.user?.login, facts.agent) && lineOf(comment.body, 0) === marker(step));
-   return own ? lineOf(own.body, 1) : null;
- }
- 
-@@ -168,21 +167,25 @@ function stepLines(target, { name, state, detail, rulesets }) {
-     + `repairs what this step names, then runs Look again (scripts/look.mjs ${target})`];
- }
- 
-+// For the steps of drill-merges.mjs.
-+export { CREATED, DRILL_FILE, NOT_FOUND, REFUSED, addRecord, createRef, failed, isNumbered, isRuleRefusal, notProven, proven, readRecord, readSha };
++/** With several checks missing GitHub gives their number and no name; when all are missing, Gate is one of them. */
++export function isForWantOfGate(message, checks) {
++  return NAMES_GATE.test(message) || Number(ALL_EXPECTED.exec(message)?.[1]) === checks;
++}
 +
- /** @returns {Promise<{ text: string, isDone: boolean }>} throws before the first write when the preflight refuses */
--export async function runDrill({ target }, { client, root }) {
-+export async function runDrill({ target }, { client, root }, laterSteps) {
-   requireTarget(target);
-   const config = await loadConfig({ root });
--  const context = { client, root, target, base: `/repos/${target}`, agent: `${config.apps.agent}[bot]` };
-+  const context = { client, root, config, target, base: `/repos/${target}`, agent: `${config.apps.agent}[bot]` };
-   const facts = await preflight(context, config).catch((error) => {
-     if (!(error instanceof GitHubError)) throw error;
-     return refuse(`the drill wrote nothing, because it could not read what it needs: ${quote(error.message)}`, 'check the access of the agent App, then rerun');
-   });
-   const issues = await attempt(() => drillIssues(facts));
--  const onIssue = (step) => (issues.issue ? attempt(() => step({ ...facts, issue: issues.issue })) : notProven('needs step 1'));
--  const steps = [{ name: '1 issues', ...issues }, { name: '2 tag', ...await onIssue(drillTag) },
--    ...LATER_STEPS.map((name) => ({ name, ...notProven('needs drill 2') }))];
-+  const onIssue = (step) => (issues.issue ? attempt(() => step({ ...facts, issue: issues.issue, removal: issues.removal })) : notProven('needs step 1'));
-+  const steps = [{ name: '1 issues', ...issues }, { name: '2 tag', ...await onIssue(drillTag) }];
-+  for (const { name, run } of laterSteps) steps.push({ name, ...await onIssue(run) });
-   const open = steps.filter(({ state }) => state !== 'proven').map(({ name }) => name);
--  const text = [`gw drill ${target}`, ...steps.flatMap((step) => stepLines(target, step)), `not passed, missing: ${open.join(', ')}`, ''].join('\n');
--  // Steps 3 to 6 are not built, so no run can be the last one.
--  return { text, isDone: false };
-+  const isDone = open.length === 0;
-+  const verdict = isDone ? ['passed: pull requests from before On may now be taken on, one at a time'] : [`not passed, missing: ${open.join(', ')}`,
-+    'Gate may judge pull requests from before On already, but nobody takes them on before this command prints "passed"'];
-+  return { text: [`gw drill ${target}`, ...steps.flatMap((step) => stepLines(target, step)), ...verdict, ''].join('\n'), isDone };
- }
+ async function readTypeLabels({ client, base }) {
+   const { data } = await client.request('GET', `${base}/contents/${CONFIG_DIR}/config.json`);
+   try {
 diff --git a/scripts/gw.mjs b/scripts/gw.mjs
-index b46a000..88a2d85 100644
+index b46a000..2caa05f 100644
 --- a/scripts/gw.mjs
 +++ b/scripts/gw.mjs
 @@ -17,10 +17,11 @@ import './agent/token.mjs';
@@ -251,11 +215,11 @@ index b46a000..88a2d85 100644
  const PICK_UP_USAGE = 'usage: gw.mjs pick-up --issue N [--type T] [--size S|M] [--sections FILE] [--write --seen FINGERPRINT]';
  const USAGE = 'usage: gw.mjs start (--issue N [--type T] | --type T --size S|M --title TITLE --body-file PATH) | status [--json] | pick-up --issue N'
 -  + ' | install OWNER/REPO --clone DIR --issue N [--label NAME]... [--write] | on OWNER/REPO [--name KIT=NAME]... [--create-labels]';
-+  + ' | install OWNER/REPO --clone DIR --issue N [--label NAME]... [--write] | on OWNER/REPO [--name KIT=NAME]... [--create-labels] | drill OWNER/REPO';
++  + ' | install OWNER/REPO --clone DIR --issue N [--label NAME]... [--write] | on OWNER/REPO [--name KIT=NAME]... [--create-labels] | drill OWNER/REPO [--name KIT=NAME]...';
  const STATUS_USAGE = 'usage: gw.mjs status [--json]';
  const INSTALL_USAGE = 'usage: gw.mjs install OWNER/REPO --clone DIR --issue N [--label NAME]... [--write]';
  const ON_USAGE = 'usage: gw.mjs on OWNER/REPO [--name KIT=NAME]... [--create-labels]';
-+const DRILL_USAGE = 'usage: gw.mjs drill OWNER/REPO';
++const DRILL_USAGE = 'usage: gw.mjs drill OWNER/REPO [--name KIT=NAME]...';
  const GITHUB_API = /^(https:\/\/api\.github\.com\/*)?$/;
  const NOT_INSTALLED = /^token: \S+: no installation of this App /;
  const PRIVATE_APPS = "\nToday's Apps are private to the organization that owns them, so they can only be installed on that account."
@@ -278,7 +242,7 @@ index b46a000..88a2d85 100644
    } catch (error) {
      return refuse(context, redact(refusalText(error), context.env));
    }
-@@ -348,20 +351,31 @@ function onRequest(argv) {
+@@ -348,20 +351,33 @@ function onRequest(argv) {
    }
  }
  
@@ -311,15 +275,17 @@ index b46a000..88a2d85 100644
 +  return runFromCheckout({ command: 'on', file: 'on.mjs', start: 'planOn', usage: ON_USAGE, request, flags }, context);
 +}
 +
-+function drill([command, target, ...rest], context) {
-+  const request = target && !target.startsWith('-') && rest.length === 0 ? { target } : null;
-+  return runFromCheckout({ command, file: 'drill-merges.mjs', start: 'drill', usage: DRILL_USAGE, request }, context);
++function drill(argv, context) {
++  // The drill has to resolve the names that `on` got; it creates no labels.
++  const request = onRequest(argv);
++  const flags = (request?.names ?? []).map((name) => `--name=${name}`);
++  return runFromCheckout({ command: 'drill', file: 'drill-merges.mjs', start: 'drill', usage: DRILL_USAGE, request: request?.createLabels ? null : request, flags }, context);
 +}
 +
  export async function main(options) {
    const { argv, env = process.env, root = repoRoot(import.meta.url) } = options;
    const context = { ...options, env, root, runWrapped: options.runWrapped ?? ((args, extraEnv) => runProcess(args, { env: { ...env, ...extraEnv }, root })),
-@@ -371,6 +385,7 @@ export async function main(options) {
+@@ -371,6 +387,7 @@ export async function main(options) {
    if (argv[0] === 'pick-up') return pickUpMain(argv, context);
    if (argv[0] === 'install') return install(argv, context);
    if (argv[0] === 'on') return turnOn(argv, context);

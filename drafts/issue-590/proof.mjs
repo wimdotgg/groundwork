@@ -209,7 +209,7 @@ class World {
 
   checks(sha, wanted) {
     return this.pulls.filter(({ gate }) => gate?.headSha === sha && (!wanted || gate.name === wanted)).map(({ number, gate }) => (
-      { id: number, name: gate.name, app: { id: APP, slug: config.apps.release }, output: { title: gate.title, summary: null } }));
+      { id: number, status: 'completed', name: gate.name, app: { id: APP, slug: config.apps.release }, output: { title: gate.title, summary: null } }));
   }
 
   routes() {

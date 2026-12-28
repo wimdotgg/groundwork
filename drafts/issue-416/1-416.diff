@@ -26,10 +26,10 @@ index 61fb889..e6ae38e 100644
      const result = await readGateResult({ client, repo: repoRef, config }, { headSha: head.sha, baseRef: base.ref, modes: [ACTIVE] });
 diff --git a/scripts/groundwork/on.mjs b/scripts/groundwork/on.mjs
 new file mode 100644
-index 0000000..0d9edb8
+index 0000000..2f5651e
 --- /dev/null
 +++ b/scripts/groundwork/on.mjs
-@@ -0,0 +1,174 @@
+@@ -0,0 +1,186 @@
 +// The step from an installed project to an enforced one: every check first, then the ruleset files that the owner imports.
 +import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 +import path from 'node:path';
@@ -46,6 +46,7 @@ index 0000000..0d9edb8
 +const PROJECT_CONFIG = `${CONFIG_DIR}/config.json`;
 +const KEEPER_KEY = 'release';
 +const MAIN = 'main';
++const ON_PREFIX = 'groundwork-';
 +const NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,99}$/;
 +// Only the names of live rulesets make such a blocker, and the import has names of its own.
 +const BLOCKER = /^ {2}\[blocks: yes\] (?!WHAT ruleset )/;
@@ -58,19 +59,26 @@ index 0000000..0d9edb8
 +export const refusalText = (error) => installRefusalText(error).replace(/^install refused/, 'on refused');
 +
 +const isSameName = (a, b) => a.toLowerCase() === b.toLowerCase();
++const hasOnPrefix = (name) => name.toLowerCase().startsWith(ON_PREFIX);
 +
 +/** The name in the project per kit ruleset. */
-+function chooseNames(kits, pairs) {
++export function chooseNames(kits, pairs) {
 +  const given = pairs.map((pair) => /^(?<kit>[^=]*)=(?<name>.*)$/s.exec(pair)?.groups ?? { kit: pair, name: '' });
 +  const unknown = given.find(({ kit }, index) => !kits.includes(kit) || given.findIndex((other) => other.kit === kit) !== index);
 +  if (unknown) refuse(`--name got ${quote(unknown.kit)}, which is no kit ruleset or came before`, `use KIT=NAME with each of ${kits.join(', ')} at most once`);
 +  const wrong = given.find(({ name }) => !NAME.test(name));
 +  if (wrong) refuse(`--name cannot use ${quote(wrong.name)}`, 'use 1 to 100 letters, digits, spaces, dots, underscores and hyphens, a letter or digit first');
-+  const names = new Map(kits.map((kit) => [kit, given.find((pair) => pair.kit === kit)?.name ?? `groundwork-${kit}`]));
++  const names = new Map(kits.map((kit) => [kit, given.find((pair) => pair.kit === kit)?.name ?? `${ON_PREFIX}${kit}`]));
 +  const all = [...names.values()];
 +  const twice = all.find((name, index) => all.findIndex((other) => isSameName(other, name)) !== index);
 +  if (twice) refuse(`two rulesets would have the name ${quote(twice)}`, 'pass another --name');
 +  return names;
++}
++
++/** Only a name of this run with the prefix of On may be disabled: any other is not known to be On's, so its ruleset stays on. */
++export function splitByOn(names, chosen) {
++  const isOn = (name) => hasOnPrefix(name) && [...chosen.values()].some((other) => isSameName(other, name));
++  return { mayDisable: names.filter(isOn), stayOn: names.filter((name) => !isOn(name)) };
 +}
 +
 +function openProject(client, target) {
@@ -186,18 +194,22 @@ index 0000000..0d9edb8
 +  const live = await project.list('rulesets', { includes_parents: true });
 +  const kitOf = (entry) => kits.find((kit) => isSameName(chosen.get(kit), entry.name));
 +  const taken = new Set(live.map(kitOf));
++  const unmarked = kits.find((kit) => !taken.has(kit) && !hasOnPrefix(chosen.get(kit)));
++  if (unmarked) refuse(`no live ruleset has the name ${quote(chosen.get(unmarked))}, and a new one needs a name that begins with ${ON_PREFIX}`,
++    `pass a name with the prefix, for example --name ${unmarked}=${ON_PREFIX}${unmarked}-2`);
++  const wayBack = splitByOn([...chosen.values()], chosen);
 +  const present = new Set((await project.list('labels')).map((label) => normalizeLabel(label.name)));
 +  const missing = desired.labels.filter((label) => !present.has(normalizeLabel(label.name)));
 +
-+  const files = rulesets.filter((ruleset) => !taken.has(ruleset.name))
-+    .map((ruleset) => ({ kit: ruleset.name, ruleset: { ...ruleset, name: chosen.get(ruleset.name) } }));
++  const files = rulesets.filter((ruleset) => !taken.has(ruleset.name)).map((ruleset) => ({ kit: ruleset.name, ruleset: { ...ruleset, name: chosen.get(ruleset.name) } }));
 +  const written = writeRulesets(path.join(root, '.artifacts/on', owner, name), { kits, files });
 +  return { text: [
 +    ...section('ruleset files', written),
-+    files.length > 0 ? `to import them, the owner opens ${page}, New ruleset, Import a ruleset, one file at a time; then the drill of docs/adopt.md`
-+      : 'nothing to import; next is the drill of docs/adopt.md',
++    files.length > 0 ? `to import them, the owner opens ${page}, New ruleset, Import a ruleset, one file at a time; then the drill of docs/adopt.md, with the same --name`
++      : 'nothing to import; next is the drill of docs/adopt.md, with the same --name',
 +    `way back: set these names to Disabled at ${page}, repair, then run Look again`,
-+    ...section('names', [...chosen.values()].map(quote)),
++    ...section('names', wayBack.mayDisable.map(quote)),
++    ...(wayBack.stayOn.length > 0 ? [`left out of the names, because these are the project's own and stay on: ${wayBack.stayOn.map(quote).join(', ')}`] : []),
 +    ...section('live rulesets, untouched', live.map((entry) => liveRow(entry, kitOf(entry)))),
 +    ...section('merge settings to change by hand', mergeRows(repo, desired.settings.repository)),
 +    ...section('labels the project lacks', missing.map((label) => quote(label.name))),
@@ -206,10 +218,10 @@ index 0000000..0d9edb8
 +}
 diff --git a/scripts/groundwork/on.test.mjs b/scripts/groundwork/on.test.mjs
 new file mode 100644
-index 0000000..5fd660a
+index 0000000..73c8911
 --- /dev/null
 +++ b/scripts/groundwork/on.test.mjs
-@@ -0,0 +1,203 @@
+@@ -0,0 +1,208 @@
 +import assert from 'node:assert/strict';
 +import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 +import os from 'node:os';
@@ -273,33 +285,16 @@ index 0000000..5fd660a
 +});
 +const filesOf = ({ folder }) => readdirSync(folder).sort();
 +const readRuleset = ({ folder }, kit) => JSON.parse(readFileSync(path.join(folder, `${kit}.json`), 'utf8'));
++const wayBack = (text) => text.slice(text.indexOf('\nnames:\n') + 1, text.indexOf('\nlive rulesets, untouched:'));
 +
 +// Written out, so that a change of the kit's own file shows up here as a changed rule for projects.
 +const MAIN = {
-+  name: 'groundwork-main',
-+  target: 'branch',
-+  enforcement: 'active',
-+  conditions: { ref_name: { include: ['~DEFAULT_BRANCH'], exclude: [] } },
-+  bypass_actors: [],
-+  rules: [
-+    { type: 'deletion' },
-+    { type: 'non_fast_forward' },
-+    { type: 'required_linear_history' },
-+    { type: 'pull_request', parameters: {
-+      required_approving_review_count: 0,
-+      require_code_owner_review: true,
-+      dismiss_stale_reviews_on_push: true,
-+      require_last_push_approval: false,
-+      required_review_thread_resolution: true,
-+      require_extra_approval_for_unattributed_changes: true,
-+      allowed_merge_methods: ['squash'],
-+    } },
-+    { type: 'required_status_checks', parameters: {
-+      strict_required_status_checks_policy: true,
-+      do_not_enforce_on_create: false,
-+      required_status_checks: [{ context: 'Gate', integration_id: KEEPER_ID }],
-+    } },
-+  ],
++  name: 'groundwork-main', target: 'branch', enforcement: 'active', conditions: { ref_name: { include: ['~DEFAULT_BRANCH'], exclude: [] } }, bypass_actors: [],
++  rules: [{ type: 'deletion' }, { type: 'non_fast_forward' }, { type: 'required_linear_history' },
++    { type: 'pull_request', parameters: { required_approving_review_count: 0, require_code_owner_review: true, dismiss_stale_reviews_on_push: true,
++      require_last_push_approval: false, required_review_thread_resolution: true, require_extra_approval_for_unattributed_changes: true, allowed_merge_methods: ['squash'] } },
++    { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true, do_not_enforce_on_create: false,
++      required_status_checks: [{ context: 'Gate', integration_id: KEEPER_ID }] } }],
 +};
 +
 +test('#416 AC1 five files for the import, for a personal account and an organization, with the App ids as numbers and nothing sent', async () => {
@@ -380,8 +375,8 @@ index 0000000..5fd660a
 +
 +test('#416 AC2 --name replaces a name, and a pair that is unknown, repeated, malformed or gives two equal names refuses', async () => {
 +  const shop = shopWith();
-+  await run(shop, { names: ['main=Our main.v1'] });
-+  assert.deepEqual([readRuleset(shop, 'main').name, readRuleset(shop, 'issue-branches').name], ['Our main.v1', 'groundwork-issue-branches']);
++  await run(shop, { names: ['main=groundwork-Our main.v1'] });
++  assert.deepEqual([readRuleset(shop, 'main').name, readRuleset(shop, 'issue-branches').name], ['groundwork-Our main.v1', 'groundwork-issue-branches']);
 +  const cases = [[/"x", which is no kit ruleset/, 'x=a'], [/"main", which .* came before/, 'main=a', 'main=b'],
 +    [/two rulesets .* "a"/, 'main=a', 'issue-branches=A'],
 +    ...['', '-a', '../a', 'a\u001b', 'a=b', 'a\n', 'a'.repeat(101)].map((name) => [/--name cannot use/, `main=${name}`]), [/--name cannot use ""/, 'main']];
@@ -405,6 +400,28 @@ index 0000000..5fd660a
 +  assert.equal(existsSync(imported.folder), false);
 +  // Look lists them too, so every such request has to ask for the parents.
 +  assert.ok(shop.calls.filter((url) => url.includes('/rulesets')).every((url) => url.includes('/rulesets?includes_parents=true')));
++});
++
++test('#416 AC2 the way back holds only the names of this run with the prefix, and a new name without it refuses', async () => {
++  const options = { names: ['release-tag-creation=release-tag-creation'] };
++  const others = KITS.filter((kit) => kit !== 'release-tag-creation').map((kit) => `  "groundwork-${kit}"\n`).join('');
++  for (const live of ['release-tag-creation', 'Release-Tag-Creation']) {
++    const text = await run(shopWith({ '/rulesets': [rule(live, 'tag'), rule('groundwork-old')] }), options);
++    assert.equal(wayBack(text), `names:\n${others}left out of the names, because these are the project's own and stay on: "release-tag-creation"`);
++  }
++  const shop = shopWith({ '/labels': [] });
++  await refuses(run(shop, options), /no live ruleset has the name "release-tag-creation", and a new one needs a name that begins with groundwork-/);
++  await refuses(run(shop, options), /; pass a name with the prefix, for example --name release-tag-creation=groundwork-release-tag-creation-2$/);
++  assert.deepEqual([existsSync(shop.folder), shop.posts], [false, []]);
++  for (const names of [[], ['main=groundwork-main-2']]) {
++    const live = [];
++    const imported = shopWith({ '/rulesets': live });
++    const first = wayBack(await run(imported, { names }));
++    live.push(...filesOf(imported).map((file) => rule(readRuleset(imported, path.parse(file).name).name)));
++    const second = await run(imported, { names });
++    assert.match(second, /\nnothing to import; next is the drill of docs\/adopt\.md, with the same --name\n/);
++    assert.deepEqual([wayBack(second), first.match(/^ {2}"groundwork-/gm).length], [first, KITS.length]);
++  }
 +});
 +
 +test('#416 AC6 the labels that the project lacks are listed without regard to case, and none is created', async () => {

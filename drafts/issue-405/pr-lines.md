@@ -9,7 +9,7 @@ Known limits:
 - A body edit by Dependabot between the last read and the link is overwritten; Gate then takes a mismatch as major.
 - A repository without issue types may get an untyped issue, which the lane then refuses. Not proven live.
 - After the keeper updated a branch, Dependabot does not rebuild it by itself; the owner comments `@dependabot recreate`.
-- Unproven until #401: whether the keeper may update or merge a PR with workflow files. Every GitHub Actions update waits for that.
+- A PR that changes workflow files is updated and merged like any other (#401, steps 8.8 to 8.10). Not shown with a real Dependabot PR: #408 drills it.
 - When a person or an agent edits the link away after the keeper updated the branch, the lane does not link again; somebody adds `Closes #N` by hand.
 - The keeper's comment on a conflict names `@dependabot recreate` in backticks. Whether Dependabot takes that mention by an App as a command is not proven; the drill in #408 shows it.
 - A conflict that shows up only when GitHub refuses the update still ends in the general stop text, with `say: continue #N`.

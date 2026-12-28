@@ -1,16 +1,16 @@
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
-index 4fe415b..de2e0a3 100644
+index e5b3fd9..0acd704 100644
 --- a/scripts/gate/lanes.test.mjs
 +++ b/scripts/gate/lanes.test.mjs
-@@ -118,7 +118,6 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
+@@ -112,7 +112,6 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
      [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'has_hooks' }, /`has_hooks`/],
      [{ mergeable: null, mergeable_state: 'unknown' }, /`unknown`/], [{ mergeable: false, mergeable_state: 'dirty' }, /`dirty`/],
      [{ ...BEHIND, mergeable: null }, /not computed/], [{ ...BEHIND, ref: 'epic/9' }, /lane `sync` is off/],
 -    [{ ref: 'epic/9' }, /it is a landing.* \(#590\)\. With the approval of the owner a session runs `node \S+ exec -- gh pr merge 3 --auto --squash --subject /],
-     [{ changed_files: 2 }, /#401/], [{ changed_files: undefined }, /#401/], [{}, /#401/, { 'GET pulls/3/files': files(WORKFLOW) }],
-     [{}, /#401/, { 'GET pulls/3/files': gives([{ filename: 'a', previous_filename: WORKFLOW }]) }], [{}, /#401.*socket/, { 'GET pulls/3/files': lost }],
-     [BEHIND, /#401/, { [BROUGHT]: gives({ files: [{ filename: WORKFLOW }] }) }], [BEHIND, /#401/, { [BROUGHT]: gives({ files: Array(300).fill({ filename: 'a' }) }) }],
-@@ -187,6 +186,20 @@ test('AC5: beside a merge state of `unstable` a red, missing or unfinished proje
+   ];
+   for (const [change, reason] of rows) {
+     const world = gitHub([pull(3, change)]);
+@@ -179,6 +178,20 @@ test('AC5: beside a merge state of `unstable` a red, missing or unfinished proje
    }
  });
  
@@ -31,7 +31,7 @@ index 4fe415b..de2e0a3 100644
  test('AC8: act writes nothing once the mode, the lane or the rules do not fit any more', async () => {
    const { steps } = await start('choose', gitHub([pull(3)]));
    for (const extra of [{ GATE_MODE: undefined }, { GATE_MODE: 'shadow' }, { GATE_SWEEP_LANES: '' }, { GATE_SWEEP_LANES: 'update' }]) {
-@@ -311,7 +324,7 @@ test('AC5: a stopped PR is left alone at its head, and judged and merged as usua
+@@ -301,7 +314,7 @@ test('AC5: a stopped PR is left alone at its head, and judged and merged as usua
  test('malformed steps and a missing keeper token end act before any request', async () => {
    const { steps } = await start('choose', gitHub([pull(3)]));
    const [step] = JSON.parse(steps);
@@ -40,7 +40,7 @@ index 4fe415b..de2e0a3 100644
      [{ ...step, digest: undefined }], [{ ...step, force: true }]].map((value) => JSON.stringify(value)).concat('', 'x', undefined)) {
      const world = gitHub([pull(3)]);
      await assert.rejects(actOn(world, bad), /malformed|JSON/);
-@@ -351,7 +364,7 @@ test('AC3: one PR at a time: a keeper update that is still open holds back every
+@@ -341,7 +354,7 @@ test('AC3: one PR at a time: a keeper update that is still open holds back every
      [blocked, []], [blocked, ['PUT pulls/3/update-branch'], byPerson], [{ parents, draft: true }, ['PUT pulls/3/update-branch']], [{ parents, base: { ref: 'epic/9' } }, ['PUT pulls/3/update-branch']],
      [{ parents, from: 'stranger/groundwork' }, ['PUT pulls/3/update-branch']], [{ parents, user: { login: 'stranger' } }, ['PUT pulls/3/update-branch']],
      [{ parents, user: { login: 'dependabot[bot]' } }, ['PUT pulls/3/update-branch']],
@@ -50,7 +50,7 @@ index 4fe415b..de2e0a3 100644
      [{ gate: null }, ['PUT pulls/3/update-branch']], [{ parents }, ['PUT pulls/4/merge', 'PUT pulls/3/update-branch']], [{ parents, ...BEHIND }, ['PUT pulls/4/update-branch']]]) {
      const world = gitHub([pull(3, BEHIND), pull(4, change)], { routes });
 diff --git a/scripts/gate/sync-lane.test.mjs b/scripts/gate/sync-lane.test.mjs
-index 002c578..3f0f743 100644
+index 59c6dda..2af565c 100644
 --- a/scripts/gate/sync-lane.test.mjs
 +++ b/scripts/gate/sync-lane.test.mjs
 @@ -1,8 +1,15 @@
@@ -76,24 +76,24 @@ index 002c578..3f0f743 100644
 +const [FRESH, MERGED, UPDATED] = [31, 41, 51].map(sha);
 +const [CREATE, MAKE, OPEN, MERGE, CLOSE, DELETE, COMMENT] = ['POST git/refs', 'POST merges', 'POST pulls', 'PUT pulls/7/merge', 'PATCH pulls/7',
 +  'DELETE git/refs/heads/sync/9', 'POST issues/3/comments'];
- const WORKFLOW = '.github/workflows/ci.yml';
  const commit = (parents, author = KEEPER) => ({ author, parents: parents.map((parent) => ({ sha: parent })), commit: { message: 'x' } });
  const pull = (number, [ref, head, base], change) => ({ number, state: 'open', title: `chore: ${number}`, body: null, draft: false, user: AGENT, base: { ref: base },
-@@ -22,18 +32,41 @@ const status = (code) => () => Response.json({ message: 'no' }, { status: code }
+   head: { sha: head, ref, repo: { full_name: OWN, owner: { login: 'wimdotgg' } } }, created_at: `2026-01-02T00:00:0${number}Z`, changed_files: 1,
+@@ -21,18 +31,41 @@ const status = (code) => () => Response.json({ message: 'no' }, { status: code }
  const gives = (data) => () => Response.json(data);
  const lost = () => { throw new Error('socket closed'); };
  
 -/** GitHub over HTTP, below the real client, with real parents. `answer` replaces an answer. */
--function gitHub({ sync = null, made = commit([EPIC, MAIN]), pulls = [], first = landing(), files = ['docs/b.md'], answer = () => {} } = {}) {
+-function gitHub({ sync = null, made = commit([EPIC, MAIN]), pulls = [], first = landing(), answer = () => {} } = {}) {
 +/** GitHub over HTTP, below the real client, with real parents. `answer` replaces an answer and `after` spoils what a write left. */
-+function gitHub({ sync = null, made = commit([EPIC, MAIN]), pulls = [], first = landing(), files = ['docs/b.md'], answer = () => {}, after = () => {} } = {}) {
++function gitHub({ sync = null, made = commit([EPIC, MAIN]), pulls = [], first = landing(), answer = () => {}, after = () => {} } = {}) {
    const refs = { main: MAIN, 'epic/9': first.head.sha, ...(sync && { 'sync/9': sync }) };
    const commits = { [ROOT]: commit([]), [MAIN_BEFORE]: commit([ROOT]), [MAIN]: commit([MAIN_BEFORE]), [EPIC_BEFORE]: commit([ROOT]), [EPIC]: commit([EPIC_BEFORE]), [SYNC]: made };
 -  const world = { refs, commits, pulls: [first, ...pulls], comments: [], calls: [], answer };
 +  const world = { refs, commits, pulls: [first, ...pulls], comments: [], calls: [], answer, after };
    const at = (id) => world.pulls.find((each) => [String(each.number), each.head.sha].includes(id));
    const reaches = (from, to) => from === to || commits[from].parents.some((parent) => reaches(parent.sha, to));
-   const compare = (base, head) => ({ behind_by: reaches(refs[head] ?? head, refs[base] ?? base) ? 0 : 1, files: files.map((filename) => ({ filename })) });
+   const compare = (base, head) => ({ behind_by: reaches(refs[head] ?? head, refs[base] ?? base) ? 0 : 1 });
    const checks = ({ gate, base, statuses = ['completed'] }) => (gate ? statuses.map((each, id) => ({ id, status: each, name: base.ref === 'main' ? 'Gate' : 'Gate (epic)', app: { id: APP, slug: config.apps.release }, output: { title: gate } })) : []);
    const rule = { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'Gate', integration_id: APP }] } };
    const tips = (branches) => Object.entries(branches).map(([name, tip]) => ({ ref: `refs/heads/${name}`, object: { sha: tip } }));
@@ -124,8 +124,8 @@ index 002c578..3f0f743 100644
 +  const routes = [...writeRoutes,
      [/^GET rules/, () => [rule]], [/^GET pulls\?(?:head=wimdotgg:(\S+?)&)?.*state=open/, (ref) => world.pulls.filter((each) => each.state === 'open' && (!ref || each.head.ref === ref))],
      [/^GET pulls\/(\d+)$/, at],
-     [/^GET pulls\/(\d+)\/files/, (id) => [{ filename: id === '3' ? WORKFLOW : 'docs/a.md', status: 'modified', additions: 1, deletions: 0, patch: '@@ -1 +1,2 @@\n a\n+b' }]],
-@@ -49,26 +82,42 @@ function gitHub({ sync = null, made = commit([EPIC, MAIN]), pulls = [], first =
+     [/^GET pulls\/(\d+)\/files/, () => [{ filename: 'docs/a.md', status: 'modified', additions: 1, deletions: 0, patch: '@@ -1 +1,2 @@\n a\n+b' }]],
+@@ -48,26 +81,42 @@ function gitHub({ sync = null, made = commit([EPIC, MAIN]), pulls = [], first =
      const replaced = world.answer(key, world);
      if (replaced) return replaced();
      const [pattern, read] = routes.find(([each]) => each.test(key));
@@ -172,7 +172,7 @@ index 002c578..3f0f743 100644
  const lineOf = (log, number) => log.split('\n').filter((line) => line.startsWith(`#${number}: `)).join('\n');
  const names = (step, head = EPIC) => `lane \`sync\` names step \`${step}\` at ${head}`;
  
-@@ -173,3 +222,163 @@ test('#601 AC7: a read that fails, or has a missing part, never ends in a step',
+@@ -172,3 +221,163 @@ test('#601 AC7: a read that fails, or has a missing part, never ends in a step',
      assert.doesNotMatch(log, /names/, `${index} ${key}`);
    })));
  });

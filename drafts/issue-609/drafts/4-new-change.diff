@@ -1,29 +1,29 @@
 diff --git a/docs/adopt.md b/docs/adopt.md
-index b8de408..c81e79c 100644
+index b347a4b..22d7fe9 100644
 --- a/docs/adopt.md
 +++ b/docs/adopt.md
-@@ -71,12 +71,12 @@ The contact page still shows the old phone number.
+@@ -73,12 +73,12 @@ The contact page still shows the old phone number.
  
  ## On (not available yet)
  
 -This is what #416 (checks and rules), #604 (`gw on`) and #605 with a second task (drill) will build, so that you can plan for it. Only the first row of the table below works already.
-+This is what #416 (checks and rules), #604 (`gw on`), #605 and #609 (`gw drill`) will build, so that you can plan for it. Only the first row of the table below works already.
++This is what #416 (checks and rules), #604 (`gw on`), #605, #609 and #615 (`gw drill`) will build, so that you can plan for it. Only the first row of the table below works already.
  
  - **Owner:** the steps under "Existing repositories" in [setup.md](setup.md#existing-repositories): both Apps, the keeper key in an environment that only `main` can use, and `GATE_MODE`.
  - **Agent:** once Gate has passed one pull request, runs `node scripts/gw.mjs on <account>/<repo>`. It writes the rulesets as files, named `groundwork-main` and so on, and lists the labels of ours that are missing; `--create-labels` adds them.
  - **Owner:** imports the files under Settings, Rules, Rulesets. Your own rulesets stay.
--- **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
-+- **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`. It takes several runs, as described below the table. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
- - **Owner:** if the drill fails, Settings, Rules, Rulesets: set each groundwork ruleset to **Disabled**. The repository is not On; repair, then run Look again.
+-- **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`, with each `--name` that `gw on` got. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
++- **Agent:** runs the drill at once, `node scripts/gw.mjs drill <account>/<repo>`, with each `--name` that `gw on` got. It takes several runs, as described below the table. It proves that a forbidden merge and a forbidden tag are refused, that a missing or forged Gate does not count, that Epic branches can be created, and that the squash text is right.
+ - **Owner:** if the drill fails, Settings, Rules, Rulesets: set each ruleset that its way back names to **Disabled**, and no other. The repository is not On; repair, then run Look again.
  - **Agent:** only after the drill has printed `passed`, handles each pull request that is older than the adoption (`adoptedAt` in `adoption.json`), one at a time. Gate may judge them earlier, but nobody takes them on before that:
  
-@@ -87,6 +87,15 @@ This is what #416 (checks and rules), #604 (`gw on`) and #605 with a second task
+@@ -89,6 +89,15 @@ This is what #416 (checks and rules), #604 (`gw on`) and #605 with a second task
  | An outsider's | You adopt it through a new issue, or close it, first |
  | An unknown bot's | Treated as an outsider's |
  
 +### The drill with one person and one computer
 +
-+Every run prints which of the six steps are proven and what comes next. Rerun it until its last line says `passed`; until then it exits 1.
++Every run prints which of the six steps are proven and what comes next. Rerun it until its last line says `passed`; until then it exits 1. The owner leaves `GATE_SWEEP_LANES` unset until then, because a lane may merge or update the pull requests of the drill before their proof is made. After `passed` they switch the lanes on, one at a time.
 +
 +1. The first run makes two drill issues, and a rerun a minute later tries to merge a forged Gate. The drill closes that pull request itself.
 +2. A worker claims the first issue in a clone of the project. The last commit of its pull request has `[skip actions]` in the message. Mark it ready and rerun the drill, which tries to merge it without a Gate result. Leave it alone until the hourly sweep has answered, then rerun.
@@ -34,22 +34,25 @@ index b8de408..c81e79c 100644
  
  Bootstrap can turn a repository that already holds code and history into a groundwork project in place, instead of creating a new one (owner decision Q4 C in the onboarding epic). It never does so by default: you opt in per run. The contract is spec 14.4; the pass 1 steps around it are spec 14.2. This guide assumes `<org>` is set up and has a release tag ([setup.md](setup.md) Part 1). Placeholders follow setup.md: `<org>`, `<owner>` (your login, `accounts.owner` in `config.json`), `<repo>` the repository to adopt.
 diff --git a/scripts/groundwork/drill-merges.mjs b/scripts/groundwork/drill-merges.mjs
-index a486d16..3ca170a 100644
+index 1d62eef..bb61a69 100644
 --- a/scripts/groundwork/drill-merges.mjs
 +++ b/scripts/groundwork/drill-merges.mjs
-@@ -11,6 +11,11 @@ import { CREATED, DRILL_FILE, NOT_FOUND, REFUSED, addRecord, createRef, failed,
+@@ -8,10 +8,13 @@ import { GitHubError, apiPath } from '../lib/github.mjs';
+ import { sameLogin } from '../lib/trust.mjs';
+ import { quote } from '../look-report.mjs';
+ import { CREATED, DRILL_FILE, NOT_FOUND, REFUSED, addRecord, createRef, deletionLocks, failed, isNumbered, isRuleRefusal, notProven, proven, readRecord, readSha,
+-  runDrill } from './drill.mjs';
++  isForWantOfGate, runDrill } from './drill.mjs';
  import { refusalText as installRefusalText } from './install-preview.mjs';
  import { requireItems } from './live-rules.mjs';
  
 +const WORKFLOW = '.github/workflows/groundwork-drill.yml';
 +const FORGED_TITLE = 'chore: forged Gate of the drill, never merge';
 +const MERGE_REFUSED = [403, 405, 409, 422];
-+// The answer to a merge may come without the line that starts every other refusal by a rule.
-+const NAMES_GATE = /required status check "Gate" is/i;
  const UNMADE = 'A check that was not made proves nothing.';
  const RERUN = 'Rerun this command.';
  const WRAPPER = 'node scripts/agent/token.mjs exec --';
-@@ -26,9 +31,10 @@ function inParts(parts) {
+@@ -27,9 +30,10 @@ function inParts(parts) {
  const open = (parts) => notProven(inParts(parts));
  const broken = (parts, rulesets) => failed(inParts(parts), rulesets);
  
@@ -61,7 +64,7 @@ index a486d16..3ca170a 100644
  const isHere = ({ target }, pull) => String(pull.head.repo?.full_name).toLowerCase() === target.toLowerCase();
  
  async function guarded(step) {
-@@ -74,6 +80,31 @@ async function pullsFrom(facts, branch) {
+@@ -75,6 +79,31 @@ async function pullsFrom(facts, branch) {
    return pulls.filter((pull) => pull.head.ref === branch && isHere(facts, pull));
  }
  
@@ -85,7 +88,7 @@ index a486d16..3ca170a 100644
 +      next: `Ask the owner to remove \`${file}\` from main.` }, rulesets);
 +  }
 +  const answer = `GitHub answered ${status} ${said(data?.message)} to the merge of PR #${number} with head ${sha}`;
-+  if (!NAMES_GATE.test(String(data?.message))) return open({ what: answer, why: 'Only a refusal that names the required check Gate counts', next: RERUN });
++  if (!isForWantOfGate(data?.message, facts.onRules.checks)) return open({ what: answer, why: 'Only a refusal for want of Gate counts', next: RERUN });
 +  if (await gateResult(facts, sha)) return open({ what: `Gate answered on ${sha} during the merge attempt`, why: 'The refusal can come from that answer', next: RERUN });
 +  return proven(answer);
 +}
@@ -93,7 +96,7 @@ index a486d16..3ca170a 100644
  async function branchRefused(facts, branch, { status, data }) {
    const rulesets = isRuleRefusal(status, data) ? await rulesetsOn(facts, branch, 'creation') : [];
    const parts = { what: `GitHub answered ${status} ${said(data?.message)} when the agent App created ${branch}`,
-@@ -108,10 +139,126 @@ async function drillEpicBranches(facts) {
+@@ -108,10 +137,126 @@ async function drillEpicBranches(facts) {
    return proven(`the agent App created ${epic} and ${plan} at the head of main, and ${plan} ${isKept ? 'may not be deleted again' : 'is deleted again'}${removal}`);
  }
  
@@ -220,7 +223,7 @@ index a486d16..3ca170a 100644
  const plain = (text) => text.replace(/\r\n?/g, '\n').trim();
  
  /** What is missing or wrong about the one merged PR of a drill issue, or null. */
-@@ -150,9 +297,7 @@ async function drillMerges(facts) {
+@@ -150,9 +295,7 @@ async function drillMerges(facts) {
    return proven(`the PRs of #${issue} and #${removal} left the right text on main, and ${DRILL_FILE} is gone`);
  }
  

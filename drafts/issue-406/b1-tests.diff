@@ -1,5 +1,5 @@
 diff --git a/scripts/groundwork/bootstrap-tree.test.mjs b/scripts/groundwork/bootstrap-tree.test.mjs
-index 48bf09c..24b41ef 100644
+index 48bf09c..5d068f4 100644
 --- a/scripts/groundwork/bootstrap-tree.test.mjs
 +++ b/scripts/groundwork/bootstrap-tree.test.mjs
 @@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
@@ -10,7 +10,7 @@ index 48bf09c..24b41ef 100644
  import { SettingsError } from '../lib/settings.mjs';
  import { KIT_EXCLUDED_PATHS, isKitPath } from '../kit-update.mjs';
  import {
-@@ -503,3 +504,123 @@ test('#406: the security workflow stays in the control repository', () => {
+@@ -503,3 +504,121 @@ test('#406: the security workflow stays in the control repository', () => {
    assert.ok(CONTROL_PATHS.includes(SECURITY_PATH));
    assert.equal(find(build(), SECURITY_PATH), undefined);
  });
@@ -60,8 +60,7 @@ index 48bf09c..24b41ef 100644
 +  const directory = temporaryDirectory(context);
 +  for (const [name, text] of Object.entries(files)) writeFileSync(`${directory}/${name}`, `${text}\n`);
 +  writeFileSync(`${directory}/step.sh`, FAKES + stepScript(SWEEP_PATH, stepName));
-+  const outputs = { GITHUB_OUTPUT: 'output', GITHUB_STEP_SUMMARY: 'summary' };
-+  const stepEnv = { ...process.env, ...outputs, ...env };
++  const stepEnv = { ...process.env, GITHUB_OUTPUT: 'output', GITHUB_STEP_SUMMARY: 'summary', ...env };
 +  const { status, stdout } = spawnSync(BASH, ['-e', 'step.sh'], { cwd: directory, encoding: 'utf8', env: stepEnv });
 +  return { passed: status === 0, stdout, read: (name) => readFileSync(`${directory}/${name}`, 'utf8') };
 +}
@@ -86,17 +85,16 @@ index 48bf09c..24b41ef 100644
 +test('#406: release-sweep.yml keeps its triggers, conditions, environments and rights', () => {
 +  const text = workflowText(SWEEP_PATH);
 +  const [top, lane, release] = text.split(/^ {2}(?:lane|release):\n/m).map((part) => part.replace(/^ *#.*\n/gm, ''));
-+  assert.equal(top, "name: release-sweep\n\non:\n  schedule:\n    - cron: '47 * * * *'\n  workflow_dispatch:\n\npermissions: {}\n\njobs:\n");
++  assert.equal(top, "name: release-sweep\n\non:\n  schedule:\n    - cron: '47 * * * *'\n  workflow_dispatch:\n  workflow_run: # zizmor: ignore[dangerous-triggers] only a start: runs the default branch, checks nothing out and reads nothing of that run\n    workflows: [gate, release-please]\n    types: [completed]\n\npermissions: {}\n\njobs:\n");
++  for (const name of ['gate', 'release-please']) assert.ok(workflowText(`.github/workflows/${name}.yml`).startsWith(`name: ${name}\n`), name);
 +  const condition = "vars.GROUNDWORK_READY == 'true' &&\n      vars.GATE_MODE == 'active' &&\n      (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch)";
 +  assert.ok(lane.startsWith(`    if: >-\n      ${condition}\n    environment: main\n    permissions: {}\n`), lane);
 +  assert.match(lane, /^ {6}release: \$\{\{ steps\.lanes\.outputs\.release \}\}$/m);
-+  const rights = 'actions: read\n      checks: read\n      contents: read';
-+  const group = 'group: release-sweep\n      cancel-in-progress: false';
-+  assert.ok(release.startsWith(`    needs: lane\n    if: needs.lane.outputs.release == 'true'\n    environment: release\n    concurrency:\n      ${group}\n    permissions:\n      ${rights}\n    runs-on:`), release);
++  assert.ok(release.startsWith(`    needs: lane\n    if: needs.lane.outputs.release == 'true'\n    environment: release\n    concurrency:\n      group: release-sweep\n      cancel-in-progress: false\n    permissions:\n      actions: read\n      checks: read\n      contents: read\n    runs-on:`), release);
 +  assert.deepEqual(text.match(/permission-.*/g), ['permission-contents: write', 'permission-pull-requests: write']);
 +  const pin = /uses: actions\/create-github-app-token@.*/;
 +  assert.equal(pin.exec(text)[0], pin.exec(workflowText('.github/workflows/release-please.yml'))[0]);
-+  assert.doesNotMatch(text, /wimdotgg|wianvdm|groundwork/);
++  assert.doesNotMatch(text, /wimdotgg|wianvdm|groundwork|actions\/checkout|event\.workflow_run/);
 +  for (const name of ['Read the lanes', 'Run the release lane']) assert.ok(!stepScript(SWEEP_PATH, name).includes('${{'), name);
 +});
 +

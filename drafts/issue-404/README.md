@@ -1,11 +1,11 @@
-> 2026-12-27: the patches are rebuilt on the repaired Gate of #396 (D-151). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
+> 2026-12-28: built again for D-161 and D-167 (no workflow skip, the sweep starts after every `gate`). Issue texts: `../shared/late-sweep-issue-texts.md`. For later tasks: `../shared/late-sweep-for-later-tasks.md`.
 
 # #404: the sweep merges approved green PRs
 
-State 2026-12-27, 21:30 SAST: `unstable` merges too (D-157), reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #401. #594 has merged; the order of the rest is #404, #598, #601, #590.
+State 2026-12-28: built again for D-161 and D-167, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #401. #594 has merged; the order of the rest is #404, #598, #601, #590.
 
-- **Applies on** `epic/334` bb712135, where #594 and #400 have merged: tree `803c98ba1ac9`. After `404-tests.diff` the tree is `ec122a8c847a`, after `404-change.diff` `72e6ac2a611b`. Use `git apply --index`, never `git am`.
-- 400 changed lines in 6 files, none is free. Touched tests 77 of 77. Kimi read what changed: pass, no findings. The claim runs the full suite.
+- **Applies on** `epic/334` bb712135 with the tasks before it: tree `803c98ba1ac9`. After `404-tests.diff` the tree is `909c75d79100`, after `404-change.diff` `ba94e79ea20f`. Use `git apply --index`, never `git am`.
+- 400 changed lines in 6 files, none is free. Touched 785 of 785. Kimi read what changed: first round one fault (R1, two overlapping sweeps could update two PRs) and one wrong sentence, both repaired; second round pass, no findings. The claim runs the full suite.
 - These patches replace the ones for the older base 7764cde, which are in commit e7a51ad of this branch.
 
 | File | For |

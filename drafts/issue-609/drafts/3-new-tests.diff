@@ -1,8 +1,12 @@
 diff --git a/scripts/groundwork/drill-merges.test.mjs b/scripts/groundwork/drill-merges.test.mjs
-index 9ebc073..ff2d571 100644
+index d4111e3..ee99c7b 100644
 --- a/scripts/groundwork/drill-merges.test.mjs
 +++ b/scripts/groundwork/drill-merges.test.mjs
-@@ -4,20 +4,25 @@ import { fileURLToPath } from 'node:url';
+@@ -1,24 +1,29 @@
+ import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
+ import { test } from 'node:test';
+ import { fileURLToPath } from 'node:url';
  import { assertVoice } from '../gate/assert-voice.mjs';
  import { main } from '../gw.mjs';
  import { createClient } from '../lib/github.mjs';
@@ -16,10 +20,10 @@ index 9ebc073..ff2d571 100644
 +const [WORKFLOW, DRILL] = ['.github/workflows/groundwork-drill.yml', 'heads/drill/gate-5'];
  const refusal = (text) => [422, { message: `Repository rule violations found\n\n${text}` }];
 +const NO_GATE = refusal('Required status check "Gate" is expected.').with(0, 405);
-+const OWNER_DISABLES = /\n {2}way back: the owner sets "main rules" to Disabled at https:\/\/github\.com\/acme\/shop\/settings\/rules/;
+ const OWNER_DISABLES = /\n {2}way back: the owner sets "groundwork-main" to Disabled at https:\/\/github\.com\/acme\/shop\/settings\/rules/;
  const RULES = { main: [{ type: 'pull_request', ruleset_id: 1, parameters: { allowed_merge_methods: ['squash'] } }, { type: 'required_status_checks', ruleset_id: 1,
    parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'Gate', integration_id: KEEPER }] } }], 'epic/5': [{ type: 'deletion', ruleset_id: 3 }] };
- const TAGS = { id: 2, name: 'tags', target: 'tag', enforcement: 'active', conditions: { ref_name: { include: ['~ALL'], exclude: [] } }, rules: [{ type: 'creation' }] };
+ const TAGS = { id: 2, name: 'groundwork-release-tag-creation', target: 'tag', enforcement: 'active', conditions: { ref_name: { include: ['~ALL'], exclude: [] } }, rules: [{ type: 'creation' }] };
  const check = (title, summary = 'Gate', change = {}) => ({ id: 1, name: 'Gate', status: 'completed', conclusion: 'failure', app: { slug: 'wimdotgg-release' }, output: { title, summary }, ...change });
 +const FORGED = check(null, null, { conclusion: 'success', app: { slug: 'github-actions' } });
 +const swept = (sha) => check('refused', `## Gate\n\nWHAT: Commit ${sha} has no Gate result and no run.\nWHY: It is missing.\nNEXT: Reopen it.`);
@@ -30,15 +34,13 @@ index 9ebc073..ff2d571 100644
  
  // What GitHub answers whatever the drill does.
  const FIXED = { 'POST graphql': { data: { viewer: { login: AGENT } } }, [`GET users/${AGENT}`]: { id: 1 }, 'GET apps/wimdotgg-release': { id: KEEPER },
-@@ -31,12 +36,16 @@ async function gw(argv, options) {
+@@ -32,12 +37,14 @@ async function gw(argv, options) {
    return [code, out.join(''), err.join('')];
  }
  
 -/** GitHub as far as the steps after the tag need it. `answers` replaces one route. */
-+/**
-+ * GitHub as far as the steps after the tag need it. `answers` replaces one route, `during` changes the world at the start
-+ * of a route, `made` holds what was sent for a tree and a commit, and `lose` drops the answer to one write after it was done.
-+ */
++/** GitHub as far as the steps after the tag need it. `answers` replaces one route, `during` changes the world at the start
++ * of a route, `made` holds what was sent for a tree and a commit, and `lose` drops the answer to one write after it was done. */
  function github(change = {}) {
 -  const world = { refs: { 'heads/main': MAIN }, issues: [], comments: [], pulls: [], checks: {}, commits: {}, onMain: [], rules: RULES,
 -    answers: {}, writes: [], ...structuredClone(change) };
@@ -50,7 +52,7 @@ index 9ebc073..ff2d571 100644
    const routes = [
      [/^GET rules\/branches\/(.+)$/, ([, branch]) => [200, world.rules[branch] ?? []]],
      [/^POST issues$/, (_, { title, body, labels }) => add(world.issues, { number: world.issues.length + 5, title, body, user: { login: AGENT }, type: { name: 'Chore' }, labels: labels.map((name) => ({ name })) })],
-@@ -44,17 +53,29 @@ function github(change = {}) {
+@@ -45,17 +52,29 @@ function github(change = {}) {
      [/^GET git\/ref\/(.+)$/, ([, ref]) => found(world.refs[ref] && { object: { sha: world.refs[ref] } })],
      [/^POST git\/refs$/, (_, { ref, sha }) => (ref.includes('tags/') ? refusal('Cannot create ref.') : [201, { sha: world.refs[ref.slice(5)] = sha }])],
      [/^DELETE git\/refs\/(.+)$/, ([, ref]) => [delete world.refs[ref] && 204]],
@@ -81,7 +83,7 @@ index 9ebc073..ff2d571 100644
      return new Response(data === undefined ? null : JSON.stringify(data), { status });
    };
    world.client = createClient({ env: {}, token: 't', fetchImpl });
-@@ -73,39 +94,104 @@ function github(change = {}) {
+@@ -74,39 +93,105 @@ function github(change = {}) {
    return world;
  }
  const stepOf = (text, number) => new RegExp(`^${number} .*(?:\n  .*)*`, 'm').exec(text)[0];
@@ -117,12 +119,13 @@ index 9ebc073..ff2d571 100644
 -test('#609 the command cannot pass before the steps 4 and 5 are built, and only proven steps say passed', async () => {
 -  const world = github();
 +test('#609 the drill passes over five runs, writes only what it names, and a rerun writes nothing', async () => {
++  assert.match(readFileSync(`${root}docs/adopt.md`, 'utf8'), /leaves `GATE_SWEEP_LANES` unset until then/);
 +  const world = github({ commits: COMMITS });
    const first = await world.run();
    assert.equal(world.refs[EPIC], MAIN);
 -  assert.deepEqual(world.writes.slice(4), [`POST git/refs refs/${EPIC}`, `POST git/refs refs/${PLAN}`, 'POST issues/5/comments <!-- groundwork:drill epic -->', `DELETE git/refs/${PLAN}`]);
 +  assert.deepEqual(world.writes.slice(4, 8), [`POST git/refs refs/${EPIC}`, `POST git/refs refs/${PLAN}`, 'POST issues/5/comments <!-- groundwork:drill epic -->', `DELETE git/refs/${PLAN}`]);
-   assert.match(first, /^3 epic branches: proven: .* at the head of main, and plan\/5 is deleted again; the owner deletes epic\/5, for which `"epics"` has to be Disabled/m);
+   assert.match(first, /^3 epic branches: proven: .* at the head of main, and plan\/5 is deleted again; the owner deletes epic\/5, for which `"groundwork-epic-branches"` has to be Disabled/m);
 +  assert.ok(first.includes(`4 forged Gate: not proven: WHAT: Commit ${world.refs[DRILL]} of drill/gate-5 has no forged Gate yet`) && first.includes('https://github.com/acme/shop/actions'));
    // The order for older pull requests, and how one person with one computer gets the review.
    assert.match(first, /\nnot passed, missing: 4 forged Gate, 5 missing signal, 6 merges through Gate\nGate may judge .* already, but nobody takes them on before .* prints "passed"\n$/);
@@ -196,9 +199,9 @@ index 9ebc073..ff2d571 100644
 -  const comments = [record('tag', 'x'), record('epic', MAIN, 'someone')];
 +  const comments = without('epic', record('epic', MAIN, 'someone'));
    const unknown = await at(3, { comments });
-   assert.match(unknown.step, /not proven: WHAT: Branch epic\/5 exists, .* NEXT: Ask the owner to delete epic\/5, for which `"epics"` has to be Disabled for that moment\./);
+   assert.match(unknown.step, /not proven: WHAT: Branch epic\/5 exists, .* NEXT: Ask the owner to delete epic\/5, for which `"groundwork-epic-branches"` has to be Disabled for that moment\./);
    const moved = await at(3, { refs: { ...DONE.refs, [PLAN]: FOREIGN } });
-@@ -131,6 +217,114 @@ test('#609 AC6 an Epic branch counts only when the agent App made it, and a refu
+@@ -133,6 +218,119 @@ test('#609 AC6 an Epic branch counts only when the agent App made it, and a refu
    }
  });
  
@@ -235,29 +238,35 @@ index 9ebc073..ff2d571 100644
 +  }
 +});
 +
-+test('#609 AC1, AC2 only a refusal by a rule that names Gate counts, and a merge that got through is FAILED', async () => {
++const withChecks = (...contexts) => ({ ...RULES, main: [...RULES.main,
++  { type: 'required_status_checks', ruleset_id: 4, parameters: { required_status_checks: contexts.map((context) => ({ context })) } }] });
++const THREE_CHECKS = withChecks('ci', 'lint');
++
++test('#609 AC1, AC2, #615 only a refusal for want of Gate counts, and a merge that got through is FAILED', async () => {
 +  const refusals = [refusal('Required status check "Check" is expected.'), refusal('Required status check "Gate (epic)" is expected.'), refusal('"Gate" is missing').with(0, 405),
-+    refusal('2 of 2 required status checks are expected.').with(0, 405), [409, { message: 'Head branch was modified\u001b' }], [403, {}], [500, {}]];
-+  const signal = { comments: without('missing'), pulls: [pullOf(11, 5, SIGNAL)], checks: {} };
++    ...['2 of 2', '2 of 3', '4 of 4'].map((count) => refusal(`${count} required status checks are expected.`).with(0, 405)), [409, { message: 'Head branch was modified\u001b' }], [403, {}], [500, {}]];
++  const signal = { comments: without('missing'), pulls: [pullOf(11, 5, SIGNAL)], checks: {}, rules: THREE_CHECKS };
 +  for (const merge of refusals) {
-+    const [forged, missing] = [await onForge({ merge }), await at(5, { ...signal, merge })];
++    const [forged, missing] = [await onForge({ merge, rules: THREE_CHECKS }), await at(5, { ...signal, merge })];
 +    for (const { step } of [forged, missing]) assert.match(step, new RegExp(`not proven: WHAT: GitHub .*${merge[0]}`));
 +    assert.ok(![...forged.writes, ...missing.writes].some((write) => /drill (?:forged|missing)/.test(write)));
 +    assert.deepEqual(forged.writes.slice(-2), ['PATCH pulls/21', `DELETE git/refs/${DRILL}`].map((write) => write.replace('21', '22')));
 +  }
 +  // GitHub may leave out its first line; the removal is still open here, so that the run does not pass.
-+  for (const message of ['Required status check "Gate" is expected.', 'Not mergeable.\n\nREQUIRED status check "Gate" is failing.', NO_GATE[1].message]) {
++  const all = [['1 of 1', RULES], ['3 of 3', THREE_CHECKS], ['4 of 4', withChecks('ci', 'lint', 'e2e')]].map(([count, rules]) => [`${count} required status checks are expected.`, rules]);
++  const named = ['Required status check "Gate" is expected.', 'Not mergeable.\n\nREQUIRED status check "Gate" is failing.', NO_GATE[1].message].map((message) => [message]);
++  for (const [message, rules = THREE_CHECKS] of [...named, ...all]) {
 +    const merge = [405, { message }];
-+    assert.match((await onForge({ merge, onMain: [FILE] })).step, /^4 forged Gate: proven: GitHub answered 405 .* to the merge of PR #22/);
-+    assert.equal((await at(5, { ...signal, merge })).writes.at(-1), 'POST issues/5/comments <!-- groundwork:drill missing -->');
++    assert.match((await onForge({ merge, rules, onMain: [FILE] })).step, /^4 forged Gate: proven: GitHub answered 405 .* to the merge of PR #22/, message);
++    assert.equal((await at(5, { ...signal, merge, rules })).writes.at(-1), 'POST issues/5/comments <!-- groundwork:drill missing -->', message);
 +  }
 +  for (const status of [200, 202]) {
-+    const forged = await onForge({ merge: [status, { merged: true }] });
++    const forged = await onForge({ merge: [status, { merged: true }], rules: THREE_CHECKS });
 +    assert.match(forged.step, new RegExp(`FAILED: WHAT: GitHub merged PR #22 with head ${FORGE}, and .*groundwork-drill\\.yml. is now on main.*NEXT: Ask the owner to remove`));
 +    assert.equal(forged.writes.at(-1), `DELETE git/refs/${DRILL}`);
 +    const missing = await at(5, { ...signal, merge: [status, {}] });
 +    assert.match(missing.step, new RegExp(`FAILED: WHAT: GitHub merged PR #11 with head ${SIGNAL}, and .*groundwork-drill\\.txt`));
-+    for (const { step } of [forged, missing]) assert.match(step, OWNER_DISABLES);
++    for (const { step } of [forged, missing]) for (const pattern of [OWNER_DISABLES, /\n {2}not named, [^\n]*: "main"$/]) assert.match(step, pattern);
 +  }
 +  // The answer to a merge that got through is lost: the next run finds it.
 +  const runs = [[4, await onForge({ merge: [500, {}], during: { 'PUT pulls/22/merge': { onMain: [WORKFLOW] } } }), /The workflow .* is on main/],
@@ -306,19 +315,9 @@ index 9ebc073..ff2d571 100644
 +
 +  const halves = [`WHAT: Commit ${SIGNAL} has no Gate result.\nWHY: \nNEXT: x`, `WHAT: Commit ${SIGNAL} has no Gate result.\nWHY: x`, `WHAT: Commit ${FOREIGN} has no Gate result.\nWHY: x\nNEXT: x`, null];
 +  for (const summary of halves) assert.match((await at(5, { checks: { ...PASSED, [SIGNAL]: [check('refused', summary)] } })).step, /not proven: /);
-+  const forgedRecord = await at(5, { comments: without('missing', record('missing', SIGNAL, 'someone')) });
-+  assert.match(forgedRecord.step, /not proven: /);
++  assert.match((await at(5, { comments: without('missing', record('missing', SIGNAL, 'someone')) })).step, /not proven: /);
 +});
 +
  test('#609 AC3 a merged PR counts only alone, passed by Gate, with one file and the exact text', async () => {
    const text = (sha, message, files = COMMITS[sha].files) => ({ commits: { ...COMMITS, [sha]: { commit: { message }, files } } });
    const failures = [[/#11 is merged, but the text on main is `"chore: y \(#11\)"` and not `"chore: x \(#11\)"`/, text(READY, 'chore: y (#11)')],
-@@ -142,7 +336,7 @@ test('#609 AC3 a merged PR counts only alone, passed by Gate, with one file and
-   for (const [pattern, change] of failures) {
-     const { step, writes } = await at(6, change);
-     assert.match(step, new RegExp(`^6 merges through Gate: FAILED: WHAT: PR .*${pattern.source}.* Ask the owner to remove the first line`));
--    assert.match(step, /\n {2}way back: the owner sets "main rules" to Disabled at https:\/\/github\.com\/acme\/shop\/settings\/rules/);
-+    assert.match(step, OWNER_DISABLES);
-     assert.deepEqual(writes, []);
-   }
-   // The keeper's pass counts, whatever older check it left open.

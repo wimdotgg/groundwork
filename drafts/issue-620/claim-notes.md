@@ -1,21 +1,23 @@
+> 2026-12-28: rebuilt on the sweep that starts from an event (D-167). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
+
 # #620, at the claim
 
-**No claim is granted.** The issue is written; `issue.md` is its text of 2026-12-28, the live one wins. Place: right after #409, before #416 and #419 (D-160, D-163, D-166). It sits under #346.
+**No claim is granted.** The issue is written; `issue.md` is its text of 2026-12-28, the live one wins. Place: right after #409, before #416, #609 and #419 (D-160, D-163, D-166). It sits under #346.
 
 ## Patches
 | Step | Tree |
 |---|---|
-| Base: `epic/334` bb712135 and the row of `trees.md` up to #409 | `be71bc0589f4` |
-| `tests.diff` | `6bb8990c999f` |
-| `change.diff` | `1ef94f84afea` |
+| Base: `epic/334` bb712135 and the row of `trees.md` up to #409 | `4fe550d5bd38` |
+| `tests.diff` | `95400df101b7` |
+| `change.diff` | `2908f76f30a5` |
 
 226 changed lines (195 added, 31 removed) in 16 files. Apply with `git apply --index`, tests first, never `git am`. #401 and #408 merge in between, so the trees at the claim differ: compare the diff.
 
 ## Later drafts, applied after it without a conflict
-#416 `1383ba385f0d`, #604 `174639aaf8ca`, #605 `5919ce42ca37`, #609 `18b74d2710dd` and `dae8c97e1fd8`, #615 `4f460fc2d879` and `bad54313ad32`, #425 `cdfc365b66cf` and `b0543eb30a5b`: the patches of `trees.md` in that order, `git apply --index`, no `-3`.
+#416, #604, #605, #609, #615 and #425, in the order of `../order.txt`; trees in `../trees.md`. `git apply --index`, no `-3`.
 
-- #416, #604, #605, #425: no file in common. p416-1 is moving a part of #604 to #416 (2026-12-28); neither old draft touches a file of this task. Compare again at their claims.
-- #609 and #615 change `docs/adopt.md` from "On (not available yet)" on; this task adds one paragraph in "Install". Only line numbers move.
+- #416, #604, #605, #425: no file in common. Checked again on 2026-12-28 with the repaired drafts of p416-1.
+- #609 and #615 change `docs/adopt.md` from "On (not available yet)" on; this task adds one paragraph in "Install". Only line numbers move. Read together on 2026-12-28: the texts do not contradict each other.
 - #419 changes `docs/adopt.md` at the top and in the "On" part, and `docs/spec.md`. Its patch rests on an older base with marked gaps; its session rebuilds it anyway.
 - #408 (not in the row) also changes `docs/spec.md`. Whoever merges second looks at 7 and 13.
 

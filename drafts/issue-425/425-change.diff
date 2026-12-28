@@ -1,15 +1,15 @@
 diff --git a/.github/workflows/gate-sweep.yml b/.github/workflows/gate-sweep.yml
-index 223a3cc..2590e5e 100644
+index 94e4a2f..f7a6751 100644
 --- a/.github/workflows/gate-sweep.yml
 +++ b/.github/workflows/gate-sweep.yml
-@@ -39,6 +39,39 @@ jobs:
+@@ -45,6 +45,39 @@ jobs:
            GATE_MODE: ${{ vars.GATE_MODE }}
          run: node scripts/gate/sweep.mjs plan
  
 +  # Compares the settings files with the live repository. The key only reads; the one issue is written with the built-in token.
 +  drift:
 +    needs: plan
-+    if: needs.plan.outputs.mode != ''
++    if: needs.plan.outputs.mode != '' && github.event_name != 'workflow_run'
 +    runs-on: ubuntu-latest
 +    timeout-minutes: 10
 +    environment: main
@@ -42,7 +42,7 @@ index 223a3cc..2590e5e 100644
    # A called workflow, because judge and post are separate jobs that need one concurrency group per head: the group
    # of gate.yml, so that the sweep and an event never judge one head side by side.
    sweep:
-@@ -99,7 +132,7 @@ jobs:
+@@ -105,7 +138,7 @@ jobs:
            GATE_SWEEP_LANES: ${{ vars.GATE_SWEEP_LANES }}
          run: node scripts/gate/lanes.mjs choose
  
@@ -135,7 +135,7 @@ index c904b68..5580499 100644
  
 diff --git a/scripts/gate/drift.mjs b/scripts/gate/drift.mjs
 new file mode 100644
-index 0000000..45d1fc4
+index 0000000..de15d38
 --- /dev/null
 +++ b/scripts/gate/drift.mjs
 @@ -0,0 +1,159 @@
@@ -168,14 +168,14 @@ index 0000000..45d1fc4
 +  variables: ['Settings → Secrets and variables → Actions', 'settings/variables/actions'], environments: ['Settings → Environments', 'settings/environments'],
 +  labels: ['Issues → Labels', 'labels'], rulesets: ['Settings → Rules → Rulesets', 'settings/rules'], workflows: ['Actions', 'actions'],
 +};
-+// Worded for every outcome of importing a name that exists already: that is still untested (#396).
++// GitHub refuses to import a ruleset whose name exists (#396), so the live one gives up its name first and stays active.
 +const IMPORT_STEPS = [
 +  '1. A file that requires `Gate` or `Gate (epic)`: import it only when a PR in this repository already shows the check `Gate` as passed. Before that nothing could merge, so leave that ruleset as it is.',
 +  '2. Open Settings → Rules → Rulesets, open the ruleset, then **⋯** → **Export ruleset**. Keep that file: it is the way back. A missing ruleset has nothing to export.',
 +  '3. Open the file of the ruleset below and choose **Download raw file**. Where a text is named, replace it in the downloaded file.',
-+  '4. **New ruleset** → **Import a ruleset** → that file → **Create**.',
-+  '5. You should now see one ruleset of that name, Active. If there are two, delete the older one, which you exported in step 2. If GitHub refuses the name, open the ruleset and set the values from the table instead.',
-+  '6. Undo: delete the imported ruleset and import the exported file.',
++  '4. Open the live ruleset, if there is one, add an ending to its name that no ruleset has yet, such as `-old`, and press **Save changes**: GitHub takes no file whose name exists. It stays active. Then **New ruleset** → **Import a ruleset** → that file → **Create**.',
++  '5. Compare the new ruleset with the table. When every value fits, delete the one you renamed in step 4, if there was one. Until then both apply, so no branch is without rules.',
++  '6. Undo: if step 4 renamed nothing, delete the new ruleset. If the renamed one is still there, delete the new one and take the ending off again. If it is gone, repeat steps 4 and 5 with the exported file, and compare with that file instead of the table.',
 +];
 +
 +const blankRow = (section, key, result) => ({ section, key, desired: null, live: null, result });

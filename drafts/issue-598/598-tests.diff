@@ -1,5 +1,5 @@
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
-index fc0884a..1b59a9e 100644
+index fe6f1f5..28f54c5 100644
 --- a/scripts/gate/lanes.test.mjs
 +++ b/scripts/gate/lanes.test.mjs
 @@ -3,6 +3,7 @@ import { test } from 'node:test';
@@ -31,7 +31,7 @@ index fc0884a..1b59a9e 100644
  const commit = (parents, message = 'x') => ({ author: KEEPER, parents: parents.map((parent) => ({ sha: parent })), commit: { message } });
  const status = (code) => () => Response.json({ message: 'no' }, { status: code });
  const gives = (data) => () => Response.json(data);
-@@ -28,20 +29,25 @@ const lost = () => { throw new Error('socket closed'); };
+@@ -28,18 +29,21 @@ const lost = () => { throw new Error('socket closed'); };
  
  /** GitHub over HTTP, below the real client. A write changes it, `after` spoils what the write left, and a route replaces one answer. */
  function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
@@ -42,25 +42,21 @@ index fc0884a..1b59a9e 100644
    const reads = [[/^rules/, () => [rule()]], [/^pulls\?.*state=open/, () => pulls.filter(({ state }) => state === 'open')], [/^pulls\/(\d+)$/, at],
      [/^pulls\/\d+\/files/, () => [{ filename: 'docs/a.md', status: 'modified', additions: 1, deletions: 0 }]],
      [/^compare\/main\.\.\.(.+)/, (id) => ({ behind_by: at(id).behind })], [/^commits\/(\w+)\/check-runs/, (id) => ({ check_runs: checks(at(id)) })],
--    [/^compare/, () => ({ behind_by: 0 })], [/^commits\/(\w+)$/, (id) => commits[id]],
-+    [/^compare/, () => ({ behind_by: 0, files: [{ filename: 'docs/b.md' }] })], [/^commits\/(\w+)$/, (id) => commits[id] ?? commit([sha(1)])],
-     [/^issues\/(\d+)\/comments/, (id) => comments.filter(({ number }) => number === id)], [/^actions\/runs/, () => ({ workflow_runs: [] })], [/./, () => []],
+-    [/^compare/, () => ({ behind_by: 0 })], [/^commits\/(\w+)$/, (id) => commits[id]], [/^issues\/(\d+)\/comments/, (id) => comments.filter(({ number }) => number === id)], [/^actions\/runs/, () => ({ workflow_runs: [] })], [/./, () => []],
++    [/^compare/, () => ({ behind_by: 0 })], [/^commits\/(\w+)$/, (id) => commits[id] ?? commit([sha(1)])], [/^issues\/(\d+)\/comments/, (id) => comments.filter(({ number }) => number === id)], [/^actions\/runs/, () => ({ workflow_runs: [] })], [/./, () => []],
    ];
    const writes = [[/^pulls\/(\d+)\/merge/, (id, body) => {
      Object.assign(at(id), { state: 'closed', merged: true, merge_commit_sha: MERGED });
      commits[MERGED] = commit([MAIN], [body.commit_title, body.commit_message, 'Co-authored-by: A <a@b.c>'].filter(Boolean).join('\n\n'));
-   }],
--  [/^issues\/(\d+)\/comments/, (number, body) => comments.push({ id: 5, number, user: KEEPER, ...body })]];
-+  [/^pulls\/(\d+)\/update-branch/, (id) => {
+-  }], [/^issues\/(\d+)\/comments/, (number, body) => comments.push({ id: 5, number, user: KEEPER, ...body })]];
++  }], [/^pulls\/(\d+)\/update-branch/, (id) => {
 +    commits[UPDATED] = commit([at(id).head.sha, MAIN]);
 +    Object.assign(at(id), { ...CURRENT, gate: null, head: { ...at(id).head, sha: UPDATED } });
-+  }],
-+  [/^issues\/(\d+)\/comments/, (number, body) => comments.push({ id: 5, number, user: KEEPER, ...body })],
-+  [/^issues\/comments/, (_id, body) => Object.assign(comments[0], body)]];
++  }], [/^issues\/(\d+)\/comments/, (number, body) => comments.push({ id: 5, number, user: KEEPER, ...body })], [/^issues\/comments/, (_id, body) => Object.assign(comments[0], body)]];
    const fetchImpl = async (url, { method, headers, body: text }) => {
      const name = decodeURIComponent(url.split(`/repos/${OWN}/`)[1]).replace(/([?&])per_page=100&?/, '$1').replace(/[?&]$/, '');
      const [key, body] = [`${method} ${name}`, text && JSON.parse(text)];
-@@ -49,16 +55,17 @@ function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
+@@ -47,16 +51,17 @@ function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
      if (routes[key]) return routes[key]();
      const [pattern, answer] = (method === 'GET' ? reads : writes).find(([each]) => each.test(name));
      const data = answer(pattern.exec(name)[1], body);
@@ -81,7 +77,7 @@ index fc0884a..1b59a9e 100644
      createClient: (options) => createClient({ ...options, fetchImpl: world.fetchImpl }), evaluators: { judgePull: async (_context, { live }) => judge(live) } });
    for (const { token, key } of world.writes()) assert.match(`${token} ${key}`, CLOSED);
    for (const { body } of world.comments) assertVoice({ kind: 'lane-stop', body, ...STOP.exec(body)?.groups });
-@@ -89,6 +96,9 @@ test('two PRs of the same second go by number, and one whose creation time canno
+@@ -87,6 +92,9 @@ test('two PRs of the same second go by number, and one whose creation time canno
    const { log } = await start('choose', gitHub([pull(5, same), pull(3, { created_at: 'soon' }), pull(4, same)]));
    assert.deepEqual([3, 4, 5].map((number) => lineOf(log, number)), [['#3: skipped, its creation time cannot be read'], [`#4: chosen for lane \`merge\` at ${sha(4)}`],
      ['#5: skipped, lane `merge` goes to #4 in this run']]);
@@ -91,38 +87,27 @@ index fc0884a..1b59a9e 100644
  });
  
  test('a merge state that GitHub has not worked out yet is read once more', async () => {
-@@ -98,7 +108,7 @@ test('a merge state that GitHub has not worked out yet is read once more', async
- });
- 
- const files = (...names) => gives(names.map((filename) => ({ filename, status: 'modified', additions: 1, deletions: 0 })));
--const WORKFLOW = '.github/workflows/ci.yml';
-+const [WORKFLOW, BROUGHT] = ['.github/workflows/ci.yml', `GET compare/${sha(3)}...main`];
- test('a PR that a lane may not take is never chosen and gets its reason', async () => {
-   const rows = [
-     [{ base: { ref: 'epic/9' } }, /base is not `main`/], [{ draft: true }, /draft/], [{ from: 'stranger/groundwork' }, /another repository/],
-@@ -107,10 +117,11 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
+@@ -103,7 +111,7 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
      [{ gate: null }, /`Gate` is missing/], [{ gate: 'refused' }, /`Gate` is `refused`/], [{ gate: 'waiting for project checks' }, /waiting/],
      [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'has_hooks' }, /`has_hooks`/],
      [{ mergeable: null, mergeable_state: 'unknown' }, /`unknown`/], [{ mergeable: false, mergeable_state: 'dirty' }, /`dirty`/],
 -    [BEHIND, /waits for lane `update`/], [{ ...BEHIND, ref: 'epic/9' }, /waits for `sync\/9` \(#590\)/],
 +    [{ ...BEHIND, mergeable: null }, /not computed/], [{ ...BEHIND, ref: 'epic/9' }, /landing, and `sync\/9`/],
      [{ ref: 'epic/9' }, /it is a landing.* \(#590\)\. With the approval of the owner a session runs `node \S+ exec -- gh pr merge 3 --auto --squash --subject /],
-     [{ changed_files: 2 }, /#401/], [{ changed_files: undefined }, /#401/], [{}, /#401/, { 'GET pulls/3/files': files(WORKFLOW) }],
-     [{}, /#401/, { 'GET pulls/3/files': gives([{ filename: 'a', previous_filename: WORKFLOW }]) }], [{}, /#401.*socket/, { 'GET pulls/3/files': lost }],
-+    [BEHIND, /#401/, { [BROUGHT]: gives({ files: [{ filename: WORKFLOW }] }) }], [BEHIND, /#401/, { [BROUGHT]: gives({ files: Array(300).fill({ filename: 'a' }) }) }],
    ];
-   for (const [change, reason, routes] of rows) {
-     const world = gitHub([pull(3, change)], { routes });
-@@ -119,7 +130,7 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
+   for (const [change, reason] of rows) {
+@@ -112,8 +120,9 @@ test('a PR that a lane may not take is never chosen and gets its reason', async
+     assert.deepEqual([log.includes('chosen'), lineOf(log, 3).length], [false, 1], log);
      assert.match(lineOf(log, 3)[0], reason);
    }
++  for (const gate of [null, 'refused', 'waiting for project checks']) assert.equal((await start('choose', gitHub([pull(3, { gate })]))).code, 0);
    const refusal = { result: 'fail', failures: [{ what: 'No current owner approval\n::error::x' }] };
 -  for (const change of [CURRENT]) {
 +  for (const change of [CURRENT, BEHIND]) {
      const { log } = await start('choose', gitHub([pull(3, change)]), { judge: () => refusal });
      assert.match(log, /^#3: skipped, a fresh judgement gives `fail`: `No current owner approval ::error::x`$/m);
    }
-@@ -147,7 +158,7 @@ test('a lane that is not named, an unset mode and rules that do not fit choose n
+@@ -141,7 +150,7 @@ test('a lane that is not named, an unset mode and rules that do not fit choose n
  
  const everyRead = (keys, check) => Promise.all([status(500), status(404), gives({}), lost].flatMap((answer) => [...keys].map((key) => check(key, answer))));
  test('a read that fails, is missing or says nothing never ends in a choice', async () => {
@@ -131,7 +116,7 @@ index fc0884a..1b59a9e 100644
      const good = gitHub([pull(3, change)]);
      assert.match((await start('choose', good)).log, /chosen/);
      assert.ok(good.calls.length >= 7);
-@@ -190,48 +201,58 @@ test('AC8: act writes nothing once the mode, the lane or the rules do not fit an
+@@ -184,53 +193,93 @@ test('AC8: act writes nothing once the mode, the lane or the rules do not fit an
    }
  });
  
@@ -152,31 +137,21 @@ index fc0884a..1b59a9e 100644
    }
  });
  
- test('a read of act that fails, is missing or says nothing ends without a write', async () => {
+-test('a read of act that fails, is missing or says nothing ends without a write', async () => {
 -  const good = gitHub([pull(3)]);
--  const { steps } = await start('choose', good);
--  good.calls.length = 0;
--  await actOn(good, steps);
--  const before = new Set(good.calls.slice(0, good.calls.findIndex(({ key }) => key.startsWith('PUT'))).map(({ key }) => key));
--  assert.ok(before.size >= 10);
--  await everyRead(before, async (key, answer) => {
++for (const [write, change] of [['a merge', CURRENT], ['an update', BEHIND]]) test(`a read of act before ${write} that fails, is missing or says nothing ends without a write`, async () => {
++  const good = gitHub([pull(3, change)]);
+   const { steps } = await start('choose', good);
+   good.calls.length = 0;
+   await actOn(good, steps);
+   const before = new Set(good.calls.slice(0, good.calls.findIndex(({ key }) => key.startsWith('PUT'))).map(({ key }) => key));
+   assert.ok(before.size >= 10);
+   await everyRead(before, async (key, answer) => {
 -    const world = gitHub([pull(3)], { routes: { [key]: answer } });
--    const { code, log } = await actOn(world, steps);
--    assert.deepEqual([code, written(world), lineOf(log, 3).length], [0, [], 1], `act, ${key}`);
--  });
-+  for (const change of [CURRENT, BEHIND]) {
-+    const good = gitHub([pull(3, change)]);
-+    const { steps } = await start('choose', good);
-+    good.calls.length = 0;
-+    await actOn(good, steps);
-+    const before = new Set(good.calls.slice(0, good.calls.findIndex(({ key }) => key.startsWith('PUT'))).map(({ key }) => key));
-+    assert.ok(before.size >= 10);
-+    await everyRead(before, async (key, answer) => {
-+      const world = gitHub([pull(3, change)], { routes: { [key]: answer } });
-+      const { code, log } = await actOn(world, steps);
-+      assert.deepEqual([code, written(world), lineOf(log, 3).length], [0, [], 1], `act, ${key}`);
-+    });
-+  }
++    const world = gitHub([pull(3, change)], { routes: { [key]: answer } });
+     const { code, log } = await actOn(world, steps);
+     assert.deepEqual([code, written(world), lineOf(log, 3).length], [0, [], 1], `act, ${key}`);
+   });
  });
  
  test('AC1, AC5: a write that is refused, lost or read back wrong ends red with one comment, and the next run writes nothing', async () => {
@@ -188,8 +163,7 @@ index fc0884a..1b59a9e 100644
 +  const answers = [status(405), status(409), status(502), lost];
    const rows = [
 -    ...[status(405), status(409), status(502), lost].map((answer) => ({ routes: { [merge]: answer } })), { after: lost }, onPull({ merged: false, state: 'open' }),
--    message((old) => `${old}\n\nCloses #1`), message((old) => `x${old}`), message((old) => old.replace('\n\n', ' ')),
--    spoil(MERGED, () => commit([MAIN, sha(3)], 'chore: 3 (#3)')),
+-    message((old) => `${old}\n\nCloses #1`), message((old) => `x${old}`), message((old) => old.replace('\n\n', ' ')), spoil(MERGED, () => commit([MAIN, sha(3)], 'chore: 3 (#3)')),
 -    { routes: { [`GET commits/${MERGED}`]: lost } }, { routes: { [`GET compare/${MERGED}...main`]: gives({ behind_by: 1 }) } },
 +    ...answers.map((answer) => [CURRENT, merge, { routes: { [merge]: answer } }]), [CURRENT, merge, { after: lost }],
 +    [CURRENT, merge, onPull({ merged: false, state: 'open' })], [CURRENT, merge, message((old) => `${old}\n\nCloses #1`)],
@@ -217,15 +191,9 @@ index fc0884a..1b59a9e 100644
      assert.equal(world.writes().length, 2);
    }
    const silent = gitHub([pull(3)], { routes: { [merge]: lost, 'POST issues/3/comments': status(403) } });
-@@ -246,11 +267,34 @@ test('a PR that GitHub merged into another base is named with both bases, and no
-   assert.ok(world.comments[0].body.startsWith(`WHAT: The sweep stopped at commit ${sha(3)}: the PR was merged into \`epic/9\`, not into \`main\`.\n`), world.comments[0].body);
+   assert.deepEqual([(await sweep(silent)).code, written(silent)], [1, [merge, 'POST issues/3/comments']]);
  });
  
--test('a refused merge is a stop at the judged head, whatever its PR has become', async () => {
--  for (const change of [{ ...BEHIND, state: 'closed' }, { ...BEHIND, head: { ...pull(3).head, sha: sha(33) } }, BEHIND]) {
--    const world = gitHub([pull(3)], { routes: { 'PUT pulls/3/merge': () => { Object.assign(world.pulls[0], change); return status(409)(); } } });
--    assert.deepEqual([(await sweep(world)).code, written(world)], [1, ['PUT pulls/3/merge', 'POST issues/3/comments']]);
--    for (const part of [`at commit ${sha(3)}: `, '409 no']) assert.ok(world.comments[0].body.includes(part), world.comments[0].body);
 +test('a refused write is a skip when its PR has moved on, and a stop when it has not or cannot be read', async () => {
 +  const [merge, update, comment] = ['PUT pulls/3/merge', 'PUT pulls/3/update-branch', 'POST issues/3/comments'];
 +  const becomes = (change) => ({ pulls: [first] }) => Object.assign(first, change);
@@ -254,16 +222,19 @@ index fc0884a..1b59a9e 100644
 +    const { world, key, code } = await refuse(row);
 +    assert.deepEqual([code, written(world)], [1, [key, comment]]);
 +    for (const part of [`at commit ${sha(3)}: `, text]) assert.ok(world.comments[0].body.includes(part), world.comments[0].body);
-   }
- });
- 
-@@ -277,3 +321,98 @@ test('malformed steps and a missing keeper token end act before any request', as
++  }
++});
++
+ test('AC5: a stopped PR is left alone at its head, and judged and merged as usual once a person pushes a new one', async () => {
+   const world = gitHub([pull(3)], { routes: { 'PUT pulls/3/merge': status(409) } });
+   await sweep(world);
+@@ -254,3 +303,102 @@ test('malformed steps and a missing keeper token end act before any request', as
    await assert.rejects(actOn(world, steps, { KEEPER_TOKEN: undefined }), /token is empty/);
    assert.deepEqual(world.calls, []);
  });
 +
-+test('AC1, AC7: the oldest current PR is merged, then the oldest one behind is updated, and every PR gets a line', async () => {
-+  const world = gitHub([pull(6, BEHIND), pull(5, BEHIND), pull(4), pull(3)]);
++test('AC1, AC7: the oldest current PR is merged, then the oldest one behind, here one that changes a workflow, is updated, and every PR gets a line', async () => {
++  const world = gitHub([pull(6, BEHIND), pull(5, BEHIND), pull(4), pull(3)], { routes: { 'GET pulls/5/files': gives([{ filename: '.github/workflows/ci.yml', status: 'modified', additions: 1, deletions: 0 }]) } });
 +  const { code, log, steps } = await sweep(world);
 +  assert.deepEqual([code, JSON.parse(steps).map(({ lane, number, headSha }) => [lane, number, headSha])], [0, [['merge', 3, sha(3)], ['update', 5, sha(5)]]]);
 +  assert.deepEqual(world.writes().map(({ key, body }) => [key, body]), [
@@ -300,10 +271,14 @@ index fc0884a..1b59a9e 100644
 +  }
 +});
 +
-+test('AC2: a PR that was just updated holds the lane, also while the list shows its old head and its Gate has no result', async () => {
++test('AC2: a PR that was just updated holds the lane, also for a choice made before, while the list shows its old head and its Gate has no result', async () => {
 +  const world = gitHub([pull(3, BEHIND), pull(4, BEHIND)]);
 +  const old = world.pulls.map((each) => ({ ...each }));
++  // The other group of the sweep chose #4 before the first one acted, at a time when a judgement refused #3.
++  const { steps } = await start('choose', world, { judge: ({ number }) => ({ result: number === 4 ? 'pass' : 'fail' }) });
 +  await sweep(world);
++  const { code, log } = await actOn(world, steps);
++  assert.deepEqual([code, written(world), lineOf(log, 4)], [0, ['PUT pulls/3/update-branch'], ['#4: skipped, one PR at a time: the keeper updated #3, which has not merged']]);
 +  await sweep(world);
 +  world.routes['GET pulls?state=open'] = gives(old);
 +  assert.match((await sweep(world)).log, /^#4: skipped, one PR at a time: the keeper updated #3/m);
@@ -356,11 +331,33 @@ index fc0884a..1b59a9e 100644
 +  await sweep(world);
 +  assert.deepEqual([written(world), world.comments.length, world.comments[0].body.includes(MAIN)], [['POST issues/3/comments', 'PATCH issues/comments/5'], 1, true]);
 +});
+diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
+index d3f28c8..37cf3dd 100644
+--- a/scripts/gate/sweep.test.mjs
++++ b/scripts/gate/sweep.test.mjs
+@@ -298,13 +298,14 @@ function below(text, header) {
+ }
+ const entries = (text, header) => below(text, header).split('\n').map((line) => line.trim());
+ 
+-test('the sweep starts hourly or by hand, on the default branch with a mode set, and shares the group of a judged event', () => {
+-  assert.deepEqual(entries(SWEEP, 'on:'), ['schedule:', "- cron: '17 * * * *'", 'workflow_dispatch:']);
++test('the sweep starts hourly, by hand or after a run of Gate, on the default branch with a mode set, and shares the group of a judged event', () => {
++  const triggers = entries(SWEEP, 'on:').filter((line) => !line.startsWith('#')).map((line) => line.split(' #')[0]);
++  assert.deepEqual(triggers, ['schedule:', "- cron: '17 * * * *'", 'workflow_dispatch:', 'workflow_run:', 'workflows: [gate]', 'types: [completed]']);
+   const [plan, sweep] = ['  plan:', '  sweep:'].map((header) => below(SWEEP, header));
+   assert.match(plan, /^ {4}if: vars\.GATE_MODE != '' && \(github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch\)$/m);
+   assert.deepEqual(entries(plan, '    permissions:'), ['contents: read', 'pull-requests: read']);
+   assert.ok(plan.includes(below(GATE, '  judge:').match(/ {4}steps:\n[^]*?(?= {6}- id: judge)/)[0]), 'plan checks out and sets up as gate.yml does');
+-  assert.match(sweep, /^ {4}if: needs\.plan\.outputs\.heads != ''$/m);
++  assert.match(sweep, /^ {4}if: needs\.plan\.outputs\.heads != '' && github\.event_name != 'workflow_run'$/m);
+   const judged = GATE.match(/^ {2}group: (.*)$/m)[1].replace(/\$\{\{ github\S+ \}\}/, 'SHA').replace(/\$\{\{ contains\(.*&& '(\w+)' \|\|.*\}\}/, '$1');
+   assert.deepEqual(entries(sweep, '    concurrency:'), [`group: ${judged.replace('SHA', '${{ matrix.head.sha }}')}`, 'cancel-in-progress: false']);
+   assert.deepEqual(entries(sweep, '    permissions:'), [...new Set(['  judge:', '  post:'].flatMap((job) => entries(below(CALLED, job), '    permissions:')))]);
 diff --git a/scripts/groundwork/check.test.mjs b/scripts/groundwork/check.test.mjs
-index 4839350..69427f1 100644
+index bb4fb4a..b6cbca7 100644
 --- a/scripts/groundwork/check.test.mjs
 +++ b/scripts/groundwork/check.test.mjs
-@@ -160,9 +160,9 @@ test('#395 AC3-AC4: each branch class requires only the check that Gate posts fo
+@@ -160,19 +160,22 @@ test('#395 AC3-AC4: each branch class requires only the check that Gate posts fo
      const posted = checkNames({ mode: 'active', pull: { baseRef } }).map((context) => ({ context, integration_id: keeper }));
      assert.deepEqual([posted.length, parametersOf(name, 'required_status_checks').required_status_checks], [1, posted]);
    }
@@ -372,8 +369,23 @@ index 4839350..69427f1 100644
    const review = { required_approving_review_count: 0, dismiss_stale_reviews_on_push: true, require_last_push_approval: false,
      required_review_thread_resolution: true, require_extra_approval_for_unattributed_changes: true };
    assert.deepEqual(parametersOf('main', 'pull_request'), { ...review, require_code_owner_review: true, allowed_merge_methods: ['squash'] });
-@@ -191,7 +191,7 @@ test('#404: the sweep that replaces the merge queue writes only from act, with t
-     [`GET ${R}/pulls?per_page=100&state=open`]: ok([]) });
+   assert.deepEqual(parametersOf('epic-branches', 'pull_request'), { ...review, require_code_owner_review: false, allowed_merge_methods: ['squash', 'merge'] });
+ });
+ 
+-test('#404: the sweep that replaces the merge queue writes only from act, with the keeper token, and one run at a time', async () => {
++test('#404: the sweep that replaces the merge queue writes only from act, with the keeper token, one act at a time, and uses nothing of a run that started it', async () => {
+   const text = readFileSync(path.join(REAL_ROOT, '.github', 'workflows', 'gate-sweep.yml'), 'utf8').replaceAll('\r\n', '\n');
+   const [head, , , choose, act] = text.split(/\n {2}(?=(?:plan|sweep|choose|act):\n)/);
+-  assert.match(head, /\npermissions: \{\}\n[^]*\nconcurrency:\n {2}group: gate-sweep\n {2}cancel-in-progress: false\n/);
++  assert.match(head, /\npermissions: \{\}\n[^]*\nconcurrency:\n {2}group: gate-sweep-\$\{\{ github\.event_name == 'workflow_run' && 'event' \|\| 'full' \}\}\n {2}cancel-in-progress: false\n/);
++  assert.ok(act.includes('\n    concurrency:\n      group: gate-sweep-act\n      cancel-in-progress: false\n'));
++  assert.doesNotMatch(text, /event\.workflow_run|head_ref|head_branch|\.title\b|\.body\b/);
++  assert.equal(text.match(/ref: \$\{\{ github\.event\.repository\.default_branch \}\}/g).length, text.match(/uses: actions\/checkout@/g).length);
+   const reads = /\n {4}permissions:\n {6}actions: read\n {6}checks: read\n {6}contents: read\n {6}issues: read\n {6}pull-requests: read\n {4}\w/;
+   for (const [job, condition, timeout] of [[choose, "always() && needs.plan.outputs.mode != ''", 20], [act, "needs.plan.outputs.mode == 'active' && needs.choose.outputs.steps != '' && !cancelled()", 10]]) {
+     for (const line of [`if: ${condition}`, `timeout-minutes: ${timeout}`, 'environment: main']) assert.ok(job.includes(`\n    ${line}\n`), line);
+@@ -189,7 +192,7 @@ test('#404: the sweep that replaces the merge queue writes only from act, with t
+   const client = createFixtureClient({ [`GET ${R}/rules/branches/main?per_page=100`]: ok(rulesets.find(({ name }) => name === 'main').rules), [`GET ${R}/pulls?per_page=100&state=open`]: ok([]) });
    const env = { GITHUB_REPOSITORY: `${OWNER}/${REPO}`, GATE_MODE: 'active', GATE_SWEEP_LANES: 'merge' };
    await runLanes('choose', { env, createClient: () => client, stdout: (line) => lines.push(line) });
 -  assert.match(lines.join(''), /^No lane works in this run: `main` has a merge queue\.$/m);
@@ -382,7 +394,7 @@ index 4839350..69427f1 100644
  
  function yamlBlock(text, name) {
 diff --git a/scripts/human/inbox.test.mjs b/scripts/human/inbox.test.mjs
-index 5da3a19..c20587b 100644
+index 5da3a19..a27db30 100644
 --- a/scripts/human/inbox.test.mjs
 +++ b/scripts/human/inbox.test.mjs
 @@ -578,6 +578,7 @@ test('#559 AC3, AC4: the inbox and gw status show the same Gate state and next s

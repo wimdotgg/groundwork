@@ -1,4 +1,4 @@
-> 2026-12-27: the patches in this branch are newer than this text: rebuilt on the repaired Gate of #396 (D-151). Trees, sizes and test counts below are the older ones; the new ones are in `trees.md`. An armed PR no longer waits (`row-differences.md`).
+> 2026-12-28: history. The patches, their trees and the answers of A18 and A19 are in `claim-notes.md`.
 
 > Saved 2026-12-26T23:48Z from the worktree of the thread. On this branch the files of `issue-425/rebuilt/` lie here in `issue-425/` itself. `drafts/`, `rebuild/`, `logs/` and `suite3.sh` exist only in that worktree.
 

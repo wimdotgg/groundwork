@@ -1,4 +1,28 @@
-# What differs from the reviewed drafts, per changed task
+# What differs from the row before, per task
+
+## 2026-12-28: the late sweep, the workflow files and the repair of On
+"Before" is commit d50cb0d of this branch. Causes: D-161 and D-167 (a finished `gate` starts the sweep; #401 showed that the keeper needs no Workflows permission), D-160 and D-165 (On), D-153 (A19).
+
+| Task | Lines before, now | Difference |
+|---|---|---|
+| #404 | 400, 400 | The skip for workflow files of #594 is gone with its tests. Naming both bases of a retargeted PR went to #601, the test about a refused merge whose PR has changed to #598 |
+| #598 | 393, 399 | Takes that test. The sweep starts after every finished `gate`. No workflow skip. `act` looks for an open keeper update again right before an update |
+| #601 | 392, 388 | No workflow skip. Names both bases of a retargeted PR. `readMain` moved to #590 |
+| #590 | 383, 395 | No workflow skip; takes `readMain` |
+| #405 | 399, 397 | The rule of D-135 is gone: a Dependabot PR that changes a workflow file is updated and merged like any other. Its test row now expects the merge, and the line in spec 10.2 is deleted. In `prepare`, `decide` and `lookAgain` its lines stand in the new code of #404 and #598. The routes of the test world stand before those of #590, which saves two lines |
+| #406 | 400, 400 | By p406-1: the lane also starts after `gate` and `release-please`. Here only line numbers |
+| #409 | 400, 400 | `409-look-files-fix.diff` of s5-3 folded in: `GATE_LINE` knows `concurrency:`, `group: gate-sweep-act` and `cancel-in-progress: false`; one expected list and one comment in the test. Without it Look would block On in every project |
+| #620 | 226, 226 | Now in `order.txt`, after #409. Only line numbers |
+| #416 | 383, 400 | By p416-1: the prefix `groundwork-`, the way back of On |
+| #604 | 394, 400 | By p416-1: the number of required checks |
+| #605 | 370, 399 | By p416-1: `--name`, the later steps and the export list from #609 |
+| #609 | 400, 400 | By p416-1: compares that number. In `docs/adopt.md` only line numbers moved, because of #620 |
+| #615 | 398, 400 | By p416-1: "N of N" counts. In `docs/adopt.md` only line numbers moved |
+| #425 | 400, 400 | `drift` runs in a full sweep only, with its test. Steps 4 to 6 of the import guide are those of D-153, made complete after two findings of Kimi: a missing ruleset, a name with `-old` that exists already, and the way back before and after the deletion; the comment above them and the order in the test follow. `425-a18-without-actions.diff` is gone: A18 showed that the App has Actions |
+
+**Overlapping sweeps and #405.** A light and a full sweep can both choose the same Dependabot PR. Their `act` jobs run one after the other, and the second reads the PR again: after the link its digest differs, after an update its head. It skips the PR, so there is one issue and one update.
+
+**`docs/adopt.md`.** #620 adds one paragraph in "Install", #609 and #615 change "On" and add the drill. The texts do not touch or contradict each other. "Leave it alone until the hourly sweep has answered" in the drill stays right: a light sweep posts no result.
 
 ## Second rebuild, 2026-12-27 evening: on the merged #594 and the new #404
 Cause: D-157 (the lane `merge` takes `unstable` too) and D-156 (why GitHub kept the drill PRs blocked). "Before" is commit afe8193 of this branch.

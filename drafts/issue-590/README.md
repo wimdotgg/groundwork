@@ -1,11 +1,11 @@
-> 2026-12-27: the patches are rebuilt on the repaired Gate of #396 (D-151). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
+> 2026-12-28: built again for D-161 and D-167 (no workflow skip, the sweep starts after every `gate`). Issue texts: `../shared/late-sweep-issue-texts.md`. For later tasks: `../shared/late-sweep-for-later-tasks.md`.
 
 # #590: the sweep makes the sync PR and merges landings
 
-State 2026-12-27, 22:45 SAST: built again on the merged #594 and the new #404 (D-157), reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #601. The order of the five is #594, #404, #598, #601, #590.
+State 2026-12-28: built again for D-161 and D-167, reviewed and tested, no claim. **Start with `claim-notes.md`.** Waits for #601. The order of the five is #594, #404, #598, #601, #590.
 
-- **Applies on** `epic/334` bb712135, where #594 and #400 have merged, and then #404, #598, #601 on it: tree `faaf10d849af`. After `590-tests.diff` the tree is `8a51c2809af2`, after `590-change.diff` `0da8a8a8d105`. Applied again on that base on 2026-12-27, with these trees. Use `git apply --index`, never `git am`.
-- 383 changed lines in 5 files, 17 are free. Tests of this rebuild: full suite 3,289 of 3,289. Kimi read what changed in the rebuild: pass, no findings. The claim runs the full suite.
+- **Applies on** `epic/334` bb712135 with the tasks before it: tree `b374a4a3d386`. After `590-tests.diff` the tree is `1e82a88da82c`, after `590-change.diff` `212919270039`. Use `git apply --index`, never `git am`.
+- 395 changed lines in 5 files, 5 are free. Full suite 3,290 of 3,290. Kimi read what changed: first round one fault (R1, two overlapping sweeps could update two PRs) and one wrong sentence, both repaired; second round pass, no findings. The claim runs the full suite.
 - These patches replace the ones for the older base 7764cde, which are in commit e7a51ad of this branch. `issue-405/5c-590-fixture.diff` is inside `590-tests.diff`: do not apply it again.
 
 | File | For |

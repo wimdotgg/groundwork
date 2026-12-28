@@ -26,10 +26,51 @@ index 0e61ffa..e47920f 100644
          "code_scanning_tools": [
            { "tool": "CodeQL", "security_alerts_threshold": "high_or_higher", "alerts_threshold": "errors" }
 diff --git a/.github/workflows/gate-sweep.yml b/.github/workflows/gate-sweep.yml
-index ebadb02..8a6ddb6 100644
+index ebadb02..1d811d5 100644
 --- a/.github/workflows/gate-sweep.yml
 +++ b/.github/workflows/gate-sweep.yml
-@@ -128,7 +128,7 @@ jobs:
+@@ -4,12 +4,18 @@ on:
+   schedule:
+     - cron: '17 * * * *'
+   workflow_dispatch:
++  # An approval, finished checks and a push to `main` all end in a run of Gate. Nothing of that run is read, however it ended:
++  # a filter here would not help, because a run that does nothing still takes the waiting place of one that would.
++  workflow_run: # zizmor: ignore[dangerous-triggers]
++    workflows: [gate]
++    types: [completed]
+ 
+ permissions: {}
+ 
+-# Two sweeps never overlap, and one that may be writing is never cut off.
++# A run started by Gate judges no head again, it only chooses and acts. Its own group keeps it from pushing out a waiting full sweep.
++# One that may be writing is never cut off.
+ concurrency:
+-  group: gate-sweep
++  group: gate-sweep-${{ github.event_name == 'workflow_run' && 'event' || 'full' }}
+   cancel-in-progress: false
+ 
+ jobs:
+@@ -44,7 +50,7 @@ jobs:
+   sweep:
+     name: "PR ${{ join(matrix.head.pulls, ', ') }}"
+     needs: plan
+-    if: needs.plan.outputs.heads != ''
++    if: needs.plan.outputs.heads != '' && github.event_name != 'workflow_run'
+     strategy:
+       fail-fast: false
+       max-parallel: 4
+@@ -106,6 +112,10 @@ jobs:
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+     environment: main
++    # Each of the two groups runs one sweep at a time, so at most one act waits here and none is pushed out.
++    concurrency:
++      group: gate-sweep-act
++      cancel-in-progress: false
+     permissions:
+       actions: read
+       checks: read
+@@ -128,7 +138,7 @@ jobs:
            private-key: ${{ secrets.KEEPER_APP_KEY }}
            permission-contents: write
            permission-pull-requests: write
@@ -39,7 +80,7 @@ index ebadb02..8a6ddb6 100644
            GITHUB_TOKEN: ${{ github.token }}
            KEEPER_TOKEN: ${{ steps.keeper.outputs.token }}
 diff --git a/scripts/gate/lanes.mjs b/scripts/gate/lanes.mjs
-index 49f162f..b30da69 100644
+index e033a0e..f525dda 100644
 --- a/scripts/gate/lanes.mjs
 +++ b/scripts/gate/lanes.mjs
 @@ -1,4 +1,4 @@
@@ -48,7 +89,7 @@ index 49f162f..b30da69 100644
  import { createHash } from 'node:crypto';
  import { appendFile as appendFileDefault } from 'node:fs/promises';
  import path from 'node:path';
-@@ -18,15 +18,21 @@ import { TITLES, findOwnComment, inert, readPull, saveComment } from './post.mjs
+@@ -18,14 +18,19 @@ import { TITLES, findOwnComment, inert, readPull, saveComment } from './post.mjs
  import { readOpenPulls, readPullEvidence } from './read-pr.mjs';
  import { pullKind } from './requirements.mjs';
  
@@ -59,8 +100,6 @@ index 49f162f..b30da69 100644
  const EPIC_HEAD = 'epic/';
  const LANDING = 'it is a landing, which this lane does not merge yet (#590). With the approval of the owner a session runs';
  const WRAPPER = 'node scripts/agent/token.mjs exec --';
- const WORKFLOWS = '.github/workflows/';
-+const MAX_COMPARED_FILES = 300; // GitHub cuts the files of a comparison here and does not say so.
  const PAUSE_MS = 5000;
 +const MAX_LOOKS = 12;
 +// 405: the merge cannot be done, 409: the head differs. "Base branch was modified" is taken to come as 405, which #401 shows.
@@ -71,7 +110,7 @@ index 49f162f..b30da69 100644
  const CO_AUTHOR = 'co-authored-by: ';
  const OTHER_LANES = { dependabot: 'a dependency update waits for lane `dependency` (#405)', release: 'a release PR waits for lane `release` (#406)' };
  const COMMANDS = { choose, act };
-@@ -92,19 +98,20 @@ async function gateProblem(context, live) {
+@@ -91,19 +96,20 @@ async function gateProblem(context, live) {
    return isRequired ? null : '`main` requires `Gate` from another App than the keeper';
  }
  
@@ -97,7 +136,7 @@ index 49f162f..b30da69 100644
  }
  
  const LANE_PROBLEMS = {
-@@ -114,15 +121,20 @@ const LANE_PROBLEMS = {
+@@ -113,6 +119,10 @@ const LANE_PROBLEMS = {
      if (!['clean', 'unstable'].includes(state)) return `GitHub gives its merge state as ${quote(state)}`;
      return head.ref.startsWith(EPIC_HEAD) ? `${LANDING} \`${WRAPPER} gh pr merge ${number} --auto --squash --subject "<title> (#${number})" --body "<release notes or empty>"\`` : null;
    },
@@ -107,26 +146,13 @@ index 49f162f..b30da69 100644
 +  },
  };
  
- const isWorkflow = ({ filename, previous_filename: previous }) => [filename, previous].some((name) => name?.startsWith(WORKFLOWS));
- 
--async function touchesWorkflows(context, { live }) {
-+async function touchesWorkflows(context, { live, lane }) {
-   const own = await context.client.paginate(pathOf(context, 'pulls/{number}/files', { number: live.number }));
--  if (!isList(own, (file) => isText(file?.filename))) throw new Error('GitHub returned a malformed file');
--  const isWhole = own.length >= live.changed_files;
--  return !isWhole || own.some(isWorkflow);
-+  const brought = lane === 'update' ? (await get(context, 'compare/{head}...main', { head: live.head.sha }))?.files : [];
-+  if (![own, brought].every((files) => isList(files, (file) => isText(file?.filename)))) throw new Error('GitHub returned a malformed file');
-+  const isWhole = own.length >= live.changed_files && brought.length < MAX_COMPARED_FILES;
-+  return !isWhole || [...own, ...brought].some(isWorkflow);
- }
- 
- async function workflowProblem(context, found) {
-@@ -150,7 +162,24 @@ async function prepare(context, found) {
+ async function digestOf(context, live) {
+@@ -131,15 +141,33 @@ async function prepare(context, found) {
    return { live, step: { lane, number: live.number, headSha: live.head.sha, digest: await digestOf(context, live) } };
  }
  
 -async function decide(context, { live, lane }) {
+-  const ready = await prepare(context, { live, lane });
 +/** One PR at a time: the oldest keeper update that has not merged, unless it is stopped or its Gate refuses it for more than an approval. */
 +async function findHolder(context, pulls) {
 +  for (const listed of pulls) {
@@ -141,14 +167,15 @@ index 49f162f..b30da69 100644
 +  return {};
 +}
 +
++const heldBy = ({ number } = {}, own) => (number && number !== own ? { reason: `one PR at a time: the keeper updated #${number}, which has not merged` } : null);
++
 +async function decide(context, { live, lane, holder }) {
 +  if (!context.lanes.includes(lane)) return { reason: `lane \`${lane}\` is off` };
 +  if (holder?.reason) return holder;
-+  if (holder?.number && holder.number !== live.number) return { reason: `one PR at a time: the keeper updated #${holder.number}, which has not merged` };
-   const ready = await prepare(context, { live, lane });
++  const ready = heldBy(holder, live.number) ?? await prepare(context, { live, lane });
    if (ready.reason) return ready;
    // After the digest, so that a change between the two makes act refuse.
-@@ -158,7 +187,7 @@ async function decide(context, { live, lane }) {
+   const { result, failures = [] } = await context.judge(context, { live, openPulls: context.openPulls }, context.rules);
    return result === 'pass' ? ready : { reason: `a fresh judgement gives ${quote(result)}: ${quote(failures[0]?.what)}` };
  }
  
@@ -157,7 +184,7 @@ index 49f162f..b30da69 100644
  
  /** Offers a lane to its PRs, oldest first, until one takes it. */
  async function takeLane(context, offers) {
-@@ -183,14 +212,17 @@ async function choose({ appendFile, ...input }) {
+@@ -164,14 +192,17 @@ async function choose({ appendFile, ...input }) {
    }
    const openPulls = (await readOpenPulls(input.client, input.repo)).toSorted(byAge);
    const context = { ...input, gateApp, openPulls };
@@ -177,7 +204,7 @@ index 49f162f..b30da69 100644
    if (steps.length > 0 && context.mode === 'active') await appendFile(context.env.GITHUB_OUTPUT, `steps=${JSON.stringify(steps)}\n`);
    if (context.mode === 'shadow') context.say('Nothing was written, because Gate is in mode `shadow`.');
    return 0;
-@@ -201,11 +233,13 @@ const isStep = (step) => isDeepStrictEqual(Object.keys(step ?? {}).sort(), ['dig
+@@ -182,15 +213,19 @@ const isStep = (step) => isDeepStrictEqual(Object.keys(step ?? {}).sort(), ['dig
  
  function readSteps(text) {
    const steps = JSON.parse(text);
@@ -193,7 +220,14 @@ index 49f162f..b30da69 100644
    const { reason, gateApp } = await readRules(context);
    if (reason) return { reason };
    const now = { ...context, gateApp };
-@@ -237,36 +271,86 @@ async function merge(context, live) {
+-  const found = await place(now, step.number);
++  // The other group of the sweep may have updated a PR since the choice.
++  const open = step.lane === 'update' ? (await readOpenPulls(now.client, now.repo)).toSorted(byAge) : [];
++  const found = heldBy(await findHolder(now, open), step.number) ?? await place(now, step.number);
+   const ready = found.reason ? found : await prepare(now, found);
+   return ready.reason || isDeepStrictEqual(ready.step, step) ? ready : { reason: 'it is not what was judged any more' };
+ }
+@@ -214,36 +249,86 @@ async function merge(context, live) {
    return `merged as ${merged.merge_commit_sha}`;
  }
  
@@ -240,7 +274,7 @@ index 49f162f..b30da69 100644
 +  const { number, head } = live;
 +  const now = isRefusal(error) ? { head, unread } : await readPull(context, number).catch((problem) => ({ head, unread: problem }));
 +  const doubt = now.unread ? `, and the PR could not be read again: ${quote(now.unread.message)}` : '';
-+  const cause = error.stopCause ?? `the ${lane} failed: ${quote(error.message)}`;
++  const cause = `the ${lane} failed: ${quote(error.message)}`;
 +  return stop(context, { number, headSha: now.head.sha, cause: `${cause}${doubt}`, code: 1 });
 +}
 +
@@ -264,7 +298,7 @@ index 49f162f..b30da69 100644
 -    return { code: 0, line: await merge(context, live) };
 +    return { code: 0, isDone: true, line: await WRITES[step.lane](context, live) };
    } catch (error) {
--    return stop(context, { ...step, cause: error.stopCause ?? `the merge failed: ${quote(error.message)}` });
+-    return stop(context, { ...step, cause: `the merge failed: ${quote(error.message)}` });
 +    const failed = { lane: step.lane, live, error };
 +    const found = isRefusal(error) ? await overtaken(context, failed).catch((unread) => ({ unread })) : {};
 +    return found.reason ? { code: 0, line: `skipped, ${found.reason}` } : stopAfter(context, { ...failed, unread: found.unread });
@@ -288,7 +322,7 @@ index 49f162f..b30da69 100644
  }
  
  export async function run(name, { env, appendFile = appendFileDefault, createClient = createClientDefault, wait = waitDefault,
-@@ -280,7 +364,7 @@ export async function run(name, { env, appendFile = appendFileDefault, createCli
+@@ -257,7 +342,7 @@ export async function run(name, { env, appendFile = appendFileDefault, createCli
      return 0;
    }
    const root = repoRoot(import.meta.url), config = await loadConfig({ root });
@@ -311,7 +345,7 @@ index 3110f73..32867e5 100644
  
  const unread = (what, error) => ({ kind: 'result-unread', what: `${what}: ${quote(error.message)}`, why: UNREAD_WHY, next: RERUN_STEP });
 diff --git a/scripts/human/inbox.mjs b/scripts/human/inbox.mjs
-index 30bd249..b58ed66 100644
+index 30bd249..f3ea40d 100644
 --- a/scripts/human/inbox.mjs
 +++ b/scripts/human/inbox.mjs
 @@ -36,6 +36,7 @@ const SWEEP = 'gate-sweep.yml';

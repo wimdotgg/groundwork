@@ -7,7 +7,7 @@
 ## Order
 1. Runbook 4.1 to 4.4. Visit 9. Read back all six rulesets and compare the project's three with the export: only the bypass list may differ, which the agent cannot see.
 2. Only if Q2 is "groundwork's release App": the release PR merges before the drill. Its first proof is the next real release, which nobody starts here: write "not proven yet" and hand it to #397.
-3. Runbook 5. Then the issue export.
+3. Runbook 5, with the same two `--name` for `gw drill` as `gw on` got. Then the issue export.
 4. Runbook 6 with the issue of Q7. Visit 10.
 5. #154 and #155: as decided in Q6, only after "passed".
 6. Record: AC8 to AC13. Copy the `Log entry` texts of #428 to #430. `docs/adopt.md`: what really happened, and its limits. AC14 after the merge.

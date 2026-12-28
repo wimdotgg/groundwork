@@ -62,7 +62,7 @@ Not in these exports, because the agent App cannot read it: comments, bypass lis
 1. In `P`: `git fetch origin && git switch main && git merge --ff-only origin/main`; `scripts/agent/claim.mjs` is there. Create a Chore from `.github/groundwork/templates/chore.md` with `W gh issue create --repo T` and the labels `type:maintenance`, `size:S`, `area:repo`; no parent. `next` offers it, `claim` takes it. A small pull request without a protected file, through the worker loop of `P`, reviewed by a second top-level session: `CONTRIBUTING.md` says that groundwork's block in `AGENTS.md` holds. Its check `Gate` says `passed`. Without it `gw on` refuses.
 2. `Verify` green and `Gate` still red for more than a few minutes: GitHub did not start `gate.yml` after `ci`. Note the times; the hourly run repairs it.
 3. In `X`: `node scripts/gw.mjs on T --name release-tag-creation=release-tag-creation --name release-tag-immutability=release-tag-immutability --create-labels`. Three files, and the seven labels that are still missing. Copy them to the owner's `Downloads/gw-copy-428/`.
-   **Its line "way back" also names the two tag rulesets of the project. Never disable those.**
+   Its way back names the three `groundwork-` rulesets; one line says that the two tag rulesets of the project stay on. Never disable those.
 4. Only if Q2 is "groundwork's release App". With "your own App stays" there is no such pull request; then the task that teaches Gate to trust that App has to be released before #428 starts, or stop here.
    The release pull request, through the whole worker loop: a Chore of its own as in 1, `claim`, evidence, State, `gh pr ready`, review by a second session. It changes three lines in `release-please.yml`: environment `main`, `KEEPER_APP_CLIENT_ID`, `KEEPER_APP_KEY`. The file is protected, so Gate stays red with exactly one reason, `approval-protected`, until the owner approves in visit 2. Another reason: repair it before you send the link.
 5. **Visit 2.** On "off": read that `groundwork-main` is disabled and the others active; write "read".
@@ -71,8 +71,8 @@ Not in these exports, because the agent App cannot read it: comments, bypass lis
 
 1. `GATE_SWEEP_LANES` stays unset (D-148). Read the log of the newest `gate-sweep` run: it names no lane.
 2. **Run 2 only:** the run has to make two new issues. If it takes those of run 1, their markers were not removed (section 8): stop, because it would pass without testing.
-3. In `X`: `node scripts/gw.mjs drill T`, again and again as its output says; up to 90 minutes for the missing signal. The two pull requests that merge go through the worker loop with a second session.
-4. Needs the repair F2. Without it steps 4 and 5 stay "not proven": GitHub answers "3 of 3 required status checks are expected."
+3. In `X`: `node scripts/gw.mjs drill T --name release-tag-creation=release-tag-creation --name release-tag-immutability=release-tag-immutability`, the same names as `gw on` got, again and again as its output says; up to 90 minutes for the missing signal. The two pull requests that merge go through the worker loop with a second session.
+4. The repair F2 is in the draft of #615 since 2026-12-28: "3 of 3 required status checks are expected." counts when `main` requires three checks.
 5. "passed", then compare: issues equal except the setup issue; the drill issues are listed as new.
 
 ## 6. Pick up one old issue

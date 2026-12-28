@@ -1,4 +1,4 @@
-> 2026-12-27: the patches are rebuilt on the repaired Gate of #396 (D-151). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
+> 2026-12-28: rebuilt on the sweep that starts from an event (D-167). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #405 at the claim
 
@@ -6,13 +6,13 @@
 
 **Touches:** the 15 files the issue names, no more: `scripts/gate/{dependency-lane.mjs,lanes.mjs,lanes.test.mjs,judge.mjs,judge.test.mjs}`, `scripts/ci/pr-metadata.mjs`, `scripts/agent/review-queue.mjs` and its test, `scripts/human/inbox.mjs` and its test, `scripts/groundwork/check.test.mjs`, `.github/workflows/gate-sweep.yml`, `docs/spec.md`, `AGENTS.md`, `.claude/skills/groundwork-worker/SKILL.md`.
 
-**Size:** 399 changed lines in 15 files; 1 is free.
-**Trees:** base `0da8a8a8d105` (epic 6d14a50c + the five sweep drafts), after the tests `7a20549d9caf`, after the change `03bf2bd604a1`.
-**Tests of this rebuild:** touched tests 1,205 of 1,205. The full suite ran later in the row, after #409 (3,345 of 3,345). One test row is new: an armed Dependabot PR is merged like any other.
-**Review:** Kimi: pass on the first rebuild and on what changed in this one, no findings. Not checked: live GitHub, App grants.
+**Size:** 397 changed lines in 15 files; 3 are free.
+**Trees:** base `212919270039` (epic bb712135 + #404, #598, #601, #590), after the tests `fe1c676c18d5`, after the change `caa30b726059`.
+**Tests of this rebuild:** full suite 3,301 of 3,301 (1,372 and 1,918 side by side, `edit-guard` alone 11). Red run on the tests tree: 13 of 148 fail in the five test files, `judge.test.mjs` as one, for the missing module.
+**Review:** Kimi: pass in round 3, no findings; rounds 1 and 2 found gaps in the import steps of #425, repaired; nothing found in #405 and #409. Not checked: live GitHub, App grants.
 
 ## Steps
-1. `git fetch origin`; read #405 live; `git log --oneline 6d14a50c..origin/epic/334 -- <Touches>`. Only the five sweep tasks: the trees above can hold. Anything else, #400 above all: compare the diff, not the tree.
+1. `git fetch origin`; read #405 live; `git log --oneline bb712135..origin/epic/334 -- <Touches>`. Only #404, #598, #601 and #590: the trees above can hold. Anything else: compare the diff, not the tree.
 2. After the claim, on `issue/405`, from the folder of these files:
    ```sh
    git apply --index 405-tests.diff      # on a moved base: git apply --index -3
@@ -32,11 +32,14 @@
 | What | Why |
 |---|---|
 | #399 as merged: `requireGateFolder()` in `review-queue.mjs` and `inbox.mjs` | This task adds `cleanUpdates, withoutUpdates` from `judge.mjs` behind that call. A static import breaks AC8 of #399: its test in `kit-update.test.mjs` turns red (tried) |
-| #404 and #598 as merged: `stop`, `carryOut`, `overtaken`, `lookAgain`, `findHolder` in `lanes.mjs` | This task changes each but `overtaken`; Git may merge a change there without a conflict |
-| #400: its changes to the spec | This task changes 8.3, 10.2 and the row of `review-queue` in the script table |
-| #401: writes on PRs with workflow files | Such updates get their issue only, until that is proven |
+| #404 and #598 as merged: `stop`, `carryOut`, `overtaken`, `lookAgain`, `findHolder`, `prepare` in `lanes.mjs` | This task changes each but `overtaken`; Git may merge a change there without a conflict |
+| #401: writes on PRs with workflow files | Answered: the keeper needs no Workflows permission. The rule of D-135 is gone; a real Dependabot PR of that kind is a drill of #408 |
 | #570 rule for Dependabot's own commits (`dependabotCommitsAreTrusted`) | Used as it is; no second one |
 | D-98 | The lane stays off. No session updates a Dependabot PR before #426 |
+
+**What the late sweep means here (D-167):** two sweeps can overlap, a light one after each `gate` and the full one. Their `act` jobs share one group. The second reads the PR again: when the first has linked or updated it, its digest or head differs and it is skipped, so no second issue. Linking edits the PR text, `gate` runs, and its end starts the next sweep.
+
+**Issue text:** `../issue-texts.md`, #405. Touches stay.
 
 **Conflict in `gate-sweep.yml`:** only `permission-issues: write` is added; #590 already renamed the step.
 

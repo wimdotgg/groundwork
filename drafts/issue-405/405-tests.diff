@@ -68,7 +68,7 @@ index 8faccd1..5b8d899 100644
    const release = (changes, world = childRoutes) => {
      const pull = livePull({ title: 'chore(main): release 1.2.3', body: 'x', user: { login: RELEASER }, head: headOf('release-please--branches--main'), ...changes });
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
-index de2e0a3..f664896 100644
+index 0acd704..fc09b26 100644
 --- a/scripts/gate/lanes.test.mjs
 +++ b/scripts/gate/lanes.test.mjs
 @@ -3,6 +3,7 @@ import { test } from 'node:test';
@@ -88,7 +88,7 @@ index de2e0a3..f664896 100644
  const [CURRENT, BEHIND] = [{ behind: 0 }, { behind: 2, mergeable_state: 'behind' }];
  const rule = (change, checks = [{ context: 'Gate', integration_id: APP }]) => ({ type: 'required_status_checks',
    parameters: { strict_required_status_checks_policy: true, required_status_checks: checks, ...change } });
-@@ -23,12 +24,15 @@ const pull = (number, { ref = `issue/${number}`, from = OWN, ...change } = {}) =
+@@ -23,21 +24,27 @@ const pull = (number, { ref = `issue/${number}`, from = OWN, ...change } = {}) =
    user: { login: config.accounts.agent }, base: { ref: 'main', sha: MAIN }, head: { sha: sha(number), ref, repo: { full_name: from, owner: { login: 'wimdotgg' } } },
    created_at: `2026-01-02T00:00:0${number}Z`, changed_files: 1, auto_merge: null, mergeable: true, mergeable_state: 'clean', gate: 'passed', parents: [sha(1)], ...CURRENT, ...change });
  const commit = (parents, message = 'x') => ({ author: KEEPER, parents: parents.map((parent) => ({ sha: parent })), commit: { message } });
@@ -105,26 +105,20 @@ index de2e0a3..f664896 100644
    const [calls, comments, commits] = [[], [], Object.fromEntries(pulls.map((each) => [each.head.sha, commit(each.parents)]))];
    const at = (id) => pulls.find((each) => [String(each.number), each.head.sha].includes(id));
    const checks = ({ gate, summary = 'text', statuses = ['completed'] }) => (gate ? statuses.map((each, id) => ({ id, status: each, name: 'Gate', app: { id: APP, slug: config.apps.release }, output: { title: gate, summary } })) : []);
-@@ -36,7 +40,9 @@ function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
+   const reads = [[/^rules/, () => [rule()]], [/^pulls\?.*state=open/, () => pulls.filter(({ state }) => state === 'open')], [/^pulls\/(\d+)$/, at],
      [/^pulls\/\d+\/files/, () => [{ filename: 'docs/a.md', status: 'modified', additions: 1, deletions: 0 }]],
      [/^compare\/main\.\.\.(.+)/, (id) => ({ behind_by: at(id).behind })], [/^commits\/(\w+)\/check-runs/, (id) => ({ check_runs: checks(at(id)) })],
-     [/^compare/, () => ({ behind_by: 0, files: [{ filename: 'docs/b.md' }] })], [/^commits\/(\w+)$/, (id) => commits[id] ?? commit([sha(1)])],
--    [/^issues\/(\d+)\/comments/, (id) => comments.filter(({ number }) => number === id)], [/^actions\/runs/, () => ({ workflow_runs: [] })], [/./, () => []],
-+    [/^issues\/(\d+)\/comments/, (id) => comments.filter(({ number }) => number === id)], [/^actions\/runs/, () => ({ workflow_runs: [] })],
 +    [/^issues\?creator=/, () => issues], [/^issues\/(\d+)$/, (id) => issues.find(({ number }) => String(number) === id)],
-+    [/^pulls\/(\d+)\/commits/, (id) => at(id).commits ?? [ownCommit(at(id))]], [/^activity/, () => pulls.map((each) => ({ activity_type: 'push', actor: each.pusher ?? BOT, after: each.head.sha, timestamp: each.created_at }))], [/./, () => []],
++    [/^pulls\/(\d+)\/commits/, (id) => at(id).commits ?? [ownCommit(at(id))]], [/^activity/, () => pulls.map((each) => ({ activity_type: 'push', actor: each.pusher ?? BOT, after: each.head.sha, timestamp: each.created_at }))],
+     [/^compare/, () => ({ behind_by: 0 })], [/^commits\/(\w+)$/, (id) => commits[id] ?? commit([sha(1)])], [/^issues\/(\d+)\/comments/, (id) => comments.filter(({ number }) => number === id)], [/^actions\/runs/, () => ({ workflow_runs: [] })], [/./, () => []],
    ];
-   const writes = [[/^pulls\/(\d+)\/merge/, (id, body) => {
+-  const writes = [[/^pulls\/(\d+)\/merge/, (id, body) => {
++  const writes = [[/^issues$/, (_id, body) => issues[issues.push({ number: 50 + issues.length, state: 'open', user: KEEPER, ...body, type: { name: body.type } }) - 1]], [/^pulls\/(\d+)$/, (id, body) => Object.assign(at(id), body)],
++  [/^pulls\/(\d+)\/merge/, (id, body) => {
      Object.assign(at(id), { state: 'closed', merged: true, merge_commit_sha: MERGED });
-@@ -46,6 +52,7 @@ function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
-     commits[UPDATED] = commit([at(id).head.sha, MAIN]);
-     Object.assign(at(id), { ...CURRENT, gate: null, head: { ...at(id).head, sha: UPDATED } });
-   }],
-+  [/^issues$/, (_id, body) => issues[issues.push({ number: 50 + issues.length, state: 'open', user: KEEPER, ...body, type: { name: body.type } }) - 1]], [/^pulls\/(\d+)$/, (id, body) => Object.assign(at(id), body)],
-   [/^issues\/(\d+)\/comments/, (number, body) => comments.push({ id: 5, number, user: KEEPER, ...body })],
-   [/^issues\/comments/, (_id, body) => Object.assign(comments[0], body)]];
-   const fetchImpl = async (url, { method, headers, body: text }) => {
-@@ -55,10 +62,10 @@ function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
+     commits[MERGED] = commit([MAIN], [body.commit_title, body.commit_message, 'Co-authored-by: A <a@b.c>'].filter(Boolean).join('\n\n'));
+   }], [/^pulls\/(\d+)\/update-branch/, (id) => {
+@@ -51,10 +58,10 @@ function gitHub(pulls, { routes = {}, after = () => {} } = {}) {
      if (routes[key]) return routes[key]();
      const [pattern, answer] = (method === 'GET' ? reads : writes).find(([each]) => each.test(name));
      const data = answer(pattern.exec(name)[1], body);
@@ -138,7 +132,7 @@ index de2e0a3..f664896 100644
    return world;
  }
  
-@@ -76,7 +83,7 @@ const actOn = (world, steps, extra) => start('act', world, { STEPS: steps, KEEPE
+@@ -72,7 +79,7 @@ const actOn = (world, steps, extra) => start('act', world, { STEPS: steps, KEEPE
  async function sweep(world, { between = () => {}, ...extra } = {}) {
    const chosen = await start('choose', world, extra);
    between(world);
@@ -147,7 +141,7 @@ index de2e0a3..f664896 100644
    return { ...chosen, code: acted.code, log: chosen.log + acted.log };
  }
  const written = (world) => world.writes().map(({ key }) => key);
-@@ -112,7 +119,7 @@ const [WORKFLOW, BROUGHT] = ['.github/workflows/ci.yml', `GET compare/${sha(3)}.
+@@ -106,7 +113,7 @@ test('a merge state that GitHub has not worked out yet is read once more', async
  test('a PR that a lane may not take is never chosen and gets its reason', async () => {
    const rows = [
      [{ base: { ref: 'epic/9' } }, /base is not `main`/], [{ draft: true }, /draft/], [{ from: 'stranger/groundwork' }, /another repository/],
@@ -156,7 +150,7 @@ index de2e0a3..f664896 100644
      [{ user: KEEPER }, /no lane/], [{ user: { login: 'stranger' } }, /no lane/],
      [{ gate: null }, /`Gate` is missing/], [{ gate: 'refused' }, /`Gate` is `refused`/], [{ gate: 'waiting for project checks' }, /waiting/],
      [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'has_hooks' }, /`has_hooks`/],
-@@ -141,7 +148,7 @@ const UNFIT = [
+@@ -133,7 +140,7 @@ const UNFIT = [
    [[rule({}, [{ context: 'Gate', integration_id: 1 }])], /another App/],
  ];
  test('a lane that is not named, an unset mode and rules that do not fit choose no PR', async () => {
@@ -165,7 +159,7 @@ index de2e0a3..f664896 100644
      [{ GATE_SWEEP_LANES: 'update, merge' }, true], [{ GATE_MODE: undefined }, false], [{ GATE_MODE: '' }, false]]) {
      const world = gitHub([pull(3)]);
      const { code, log } = await start('choose', world, extra);
-@@ -429,3 +436,97 @@ test('AC5: a conflict gives one comment that is edited in place for a new head,
+@@ -423,3 +430,98 @@ test('AC5: a conflict gives one comment that is edited in place for a new head,
    await sweep(world);
    assert.deepEqual([written(world), world.comments.length, world.comments[0].body.includes(MAIN)], [['POST issues/3/comments', 'PATCH issues/comments/5'], 1, true]);
  });
@@ -243,8 +237,9 @@ index de2e0a3..f664896 100644
 +  const issues = [chore(50)];
 +  for (const [change, expected, reason, extra, routes] of [[CURRENT, ['PUT pulls/3/merge'], /merged as/], [BEHIND, ['PUT pulls/3/update-branch'], /updated to/],
 +    [{ gate: 'refused', summary: 'WHAT: No review counts\nWHY: x\nWHAT: Check `scripts` failed' }, [], /`refused`, `WHAT: No review counts`, `WHAT: Check 'scripts' failed`/],
-+    [{ gate: null }, [], /`Gate` is missing/], [{ auto_merge: {} }, ['PUT pulls/3/merge'], /merged as/], [{}, [], /fresh judgement.*No review/, { judge: () => ({ result: 'fail', failures: [{ what: 'No review' }] }) }],
-+    [{}, [], /#401/, {}, { 'GET pulls/3/files': files(WORKFLOW) }], [{ ...BEHIND, mergeable: false }, ['POST issues/3/comments'], /stopped, it conflicts with `main`/]]) {
++    [{ gate: null }, [], /`Gate` is missing/], [{ auto_merge: {} }, ['PUT pulls/3/merge'], /merged as/], [{}, ['PUT pulls/3/merge'], /merged as/, {}, { 'GET pulls/3/files': gives([{ filename: '.github/workflows/ci.yml', status: 'modified', additions: 1, deletions: 0 }]) }],
++    [{}, [], /fresh judgement.*No review/, { judge: () => ({ result: 'fail', failures: [{ what: 'No review' }] }) }],
++    [{ ...BEHIND, mergeable: false }, ['POST issues/3/comments'], /stopped, it conflicts with `main`/]]) {
 +    const world = gitHub([update(3, { ...LINKED, ...change })], { issues, routes });
 +    const { log } = await sweep(world, { ...LANE, ...extra });
 +    assert.deepEqual(written(world), expected);
@@ -264,10 +259,10 @@ index de2e0a3..f664896 100644
 +  }
 +});
 diff --git a/scripts/groundwork/check.test.mjs b/scripts/groundwork/check.test.mjs
-index 69427f1..8f13879 100644
+index b6cbca7..fa8446e 100644
 --- a/scripts/groundwork/check.test.mjs
 +++ b/scripts/groundwork/check.test.mjs
-@@ -182,7 +182,7 @@ test('#404: the sweep that replaces the merge queue writes only from act, with t
+@@ -184,7 +184,7 @@ test('#404: the sweep that replaces the merge queue writes only from act, with t
      assert.ok(job.includes('GATE_SWEEP_LANES: ${{ vars.GATE_SWEEP_LANES }}'));
    }
    assert.doesNotMatch(choose, /KEEPER|secrets\./);
@@ -277,7 +272,7 @@ index 69427f1..8f13879 100644
    // The lanes work only under these rules, so the file and the code have to agree.
    const { rulesets } = await loadDesiredState({ root: REAL_ROOT });
 diff --git a/scripts/human/inbox.test.mjs b/scripts/human/inbox.test.mjs
-index c20587b..fd39763 100644
+index a27db30..b492a3b 100644
 --- a/scripts/human/inbox.test.mjs
 +++ b/scripts/human/inbox.test.mjs
 @@ -395,6 +395,17 @@ test('leaves out trusted authors, alert issues and pull requests', async () => {

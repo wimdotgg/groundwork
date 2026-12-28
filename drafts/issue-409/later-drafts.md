@@ -2,6 +2,8 @@
 
 > Saved 2026-12-27T00:18Z from the worktree of the thread. `patches/` and `drafts/` below lie in `../issue-609/`; `logs/` exists only in that worktree.
 
+> 2026-12-28: history. The later patches and their trees are in `../trees.md`.
+
 # The drafts after #409, tried on its final tree (for p416-1)
 
 Base: 5893f233 (#399, five sweep drafts, #405, #406 with part B), #409 on it: tree `61e22e91a698`. One commit per patch, `git apply --index` without `-3`. Script: `logs/later.sh`.

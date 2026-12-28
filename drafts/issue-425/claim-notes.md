@@ -1,66 +1,52 @@
-> 2026-12-27: the patches are rebuilt on the repaired Gate of #396 (D-151). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
+> 2026-12-28: rebuilt on the sweep that starts from an event (D-167). Order, trees and tests: `trees.md`; what changed: `row-differences.md`, both beside the task folders.
 
 # #425 at the claim
 
 **No claim is granted.** Wait for `CLAIM 425`: after #401, #404 and the merge of #405.
 
-**Touches**, to change at the claim, then `plan-lint` once. Add: `scripts/gate/drift.mjs` (new), `scripts/gate/drift.test.mjs` (new), `scripts/ci/fixtures/settings-drift.json` (new), `.github/workflows/gate-sweep.yml`, `scripts/groundwork/check.test.mjs`. Remove: `scripts/ci/fixtures/settings-plan.json`, `.github/workflows/ci.yml`. Stay: `scripts/gate/sweep.mjs` and its test, `scripts/ci/settings-plan.mjs` and its test. The verification commands with `sweep.test.mjs` then also name `drift.test.mjs`.
+**Touches**, to change at the claim, then `plan-lint` once: exact text in `../issue-texts.md`, #425, with the new words of AC1 and AC4 and the verification commands.
 
 **Size:** 400 changed lines (390 + 10) in 9 files. **Nothing is free**: a repair needs a line back elsewhere.
-**Trees:** base `03bf2bd604a1` (epic 6d14a50c + #594, #404, #598, #601, #590, #405), after the tests `059b27de1481`, after the change `e33110428f52`; with the A18 switch `62c4f04a3216`.
-**Red run** on the tests tree: 67 of 71 pass, 4 fail (`drift.test.mjs` as one, for the missing module; one each in the other three).
-**Tests:** at the end of the whole row the full suite, 3,384 of 3,384, on the tree in `trees.md`. Right after #405 no tests ran in this rebuild; before it, touched tests 907 of 907, without the A18 switch.
-**Review:** Kimi: pass on the first rebuild; its lines did not change since. The A18 switch was read, not applied by the reviewer. Not checked: live GitHub, App grants, a real import.
-**Lint:** actionlint 1.7.12 and zizmor 1.31.1 (offline): no finding in either A18 state.
+**Trees:** right after #405: base `caa30b726059`, after the tests `191873e02835`, after the change `fd29210469ef`. Elsewhere in the row: `../trees.md`.
+**Red run** on the tests tree: 68 of 72 pass, 4 fail (`drift.test.mjs` as one, for the missing module; one each in the other three).
+**Tests:** right after #405 the touched files and the lanes, 111 of 111; at the end of the row the full suite, in `../trees.md`.
+**Review:** Kimi: pass in round 3, no findings; rounds 1 and 2 found gaps in the import steps of #425, repaired; nothing found in #405 and #409. Not checked: live GitHub, a real import.
+**Lint:** actionlint 1.7.12 and zizmor 1.31.1 (offline) on the workflows at the end of the row: no finding.
 
 ## Steps
-1. `git fetch origin`; read #425 live; `git log --oneline 6d14a50c..origin/epic/334 -- <Touches> scripts/lib/settings.mjs scripts/kit-update.mjs .github/groundwork`. Only the five sweep tasks and #405: the trees above can hold. Anything else: compare the diff, not the tree.
-2. Read the A18 result of #401 and choose the state (below).
-3. After the claim, on `issue/425`, from the folder of these files:
+1. `git fetch origin`; read #425 live; `git log --oneline bb712135..origin/epic/334 -- <Touches> scripts/lib/settings.mjs scripts/kit-update.mjs .github/groundwork`. Only #404, #598, #601, #590 and #405: the trees above can hold. Anything else: compare the diff, not the tree.
+2. After the claim, on `issue/425`, from the folder of these files:
    ```sh
    git apply --index 425-tests.diff      # on a moved base: git apply --index -3
    node --test scripts/ci/settings-plan.test.mjs scripts/gate/drift.test.mjs scripts/gate/sweep.test.mjs scripts/groundwork/check.test.mjs   # red: keep the output for the PR
    node scripts/agent/token.mjs exec -- git commit -m "test(gate): cover the settings drift report"
    git apply --index 425-change.diff
-   git apply --index 425-a18-without-actions.diff   # only if A18 says so
    git write-tree                        # equal to a tree above: this code passed the review
    node scripts/agent/token.mjs exec -- git commit -m "feat(gate): report settings drift in the sweep"
    ```
    Never `git am`. Check author and committer of both commits before the push.
-4. Full suite on the final code in two groups, `edit-guard.test.mjs` alone (#599), Git's `usr/bin` on PATH. Another tree than above: also a Kimi review of what differs.
-5. `git diff --shortstat origin/epic/334`: at most 400 lines and 20 files.
-6. PR text: evidence per AC, the red run, `log-entry.md`, `pr-notes.md`. No closing words beside other issue numbers. Post the text for #408 as a dated note.
-7. Checkpoint, ready, checks green, chained merge command (`AGENTS.md`, "Commands"). It unlocks #426 (with #419).
+3. Full suite on the final code in two groups, `edit-guard.test.mjs` alone (#599), Git's `usr/bin` on PATH. Another tree than above: also a Kimi review of what differs.
+4. `git diff --shortstat origin/epic/334`: at most 400 lines and 20 files.
+5. PR text: evidence per AC, the red run, `log-entry.md`, `pr-notes.md`. No closing words beside other issue numbers. Post the text for #408 as a dated note.
+6. Checkpoint, ready, checks green, chained merge command (`AGENTS.md`, "Commands"). It unlocks #426 (with #419).
 
-## A18: two states
-The token step asks for three read permissions and fails when the App lacks one: the job is red and reports nothing.
-| A18 shows | Do |
-|---|---|
-| The App has Actions, Contents and Issues (expected; #401 grants Actions in visit 1) | Nothing: `425-change.diff` as it is |
-| The App has no Actions permission | Apply `425-a18-without-actions.diff` on top: one line less in the job and in its test in `check.test.mjs` (399 lines). Environments and workflows then read `unreadable`; probed with 403 and 404 |
-| Contents or Issues is missing | Stop and tell the overseer: `act` of #404 needs both as write, so the sweep itself does not work |
-| Another field is readable or unreadable than expected | Nothing: the rows follow from GitHub's answers |
+## Only in a full sweep (D-167)
+Every finished `gate` starts a light sweep. The job `drift` is left out of it: `if: needs.plan.outputs.mode != '' && github.event_name != 'workflow_run'`. By schedule and by hand it runs. '#425 AC1' in `check.test.mjs` pins the line.
 
-More permissions (Administration, Variables, Environments) are not asked for. To go back to the first state: `git apply -R --index` with the same file.
+## A18 is answered
+The App has Actions, Contents and Issues, and the token step with these three as `read` worked (#401, run of 2026-12-27, 23:33 SAST). So `425-a18-without-actions.diff` is gone; it is in commit d50cb0d of this branch. Eight merge settings that GitHub leaves out of its answer read `unreadable`, because `markUnreadable` takes a missing repository field for an unread one. More permissions (Administration, Variables, Environments) are not asked for.
 
 ## Read again
 | What | Why |
 |---|---|
-| A18 (#401) | the state above |
-| A19 (#396) | answered: GitHub refuses a name that exists. `IMPORT_STEPS` in `drift.mjs` are wrong now, see below |
 | A8 (#401) | failed: `main.json` keeps its queue. The report follows the file, no change here |
 | #399 as merged: `absentValueResult` in `lib/settings.mjs`, `KIT_PATHS` in `kit-update.mjs` | `drift.mjs` calls `isKitPath` and `compareStates` |
 | #404 and #405 as merged: the jobs `choose` and `act` in `gate-sweep.yml` | the test of #404 splits the file by job; `drift` stands between `plan` and `sweep`. This task changes the comment above `act` |
 | `sweep.test.mjs`: the list of scripts in both workflows | this task adds `sweep.mjs drift` to it |
 | `shared/owner-steps/389-switch-on.md` | `pr-notes.md` has the additions |
 
-## The import steps (A19, D-153): a repair at the claim
-GitHub refuses to import a ruleset whose name exists ("Name must be unique") and creates nothing. The patch still offers "two of one name" and "set the values from the table instead". Put these in the place of steps 4 to 6 of `IMPORT_STEPS`; the count of lines stays 400:
-> 4. Open the live ruleset, add `-old` to its name and press **Save changes**: GitHub takes no file whose name exists. It stays active. Then **New ruleset** → **Import a ruleset** → that file → **Create**.
-> 5. Compare the new ruleset with the table. When every value fits, delete the one that ends in `-old`. Until then both apply, so no branch is without rules.
-> 6. Undo: the same steps with the exported file.
-
-For a missing ruleset the rename falls away. This is new text in code: Kimi reads it with the difference at the claim.
+## The import steps (A19, D-153)
+The new steps 4 to 6 are in `IMPORT_STEPS` now: rename the live ruleset, which stays active, import the file, compare, delete the renamed one. For a missing ruleset nothing is renamed. The way back differs for a missing ruleset, before the renamed one is deleted and after it; step 6 names all three. The test pins their order.
 
 ## Files
-`425-tests.diff`, `425-change.diff`, `425-a18-without-actions.diff`, `SHA256SUMS`, `log-entry.md`, `pr-notes.md`, `contract.md` (history: its line and file counts are the plan of the first draft; `pr-notes.md` is newer).
+`425-tests.diff`, `425-change.diff`, `SHA256SUMS`, `log-entry.md`, `pr-notes.md`, `contract.md` (history: its line and file counts are the plan of the first draft; `pr-notes.md` is newer).
