@@ -2,7 +2,7 @@
 
 Three steps: **Look** reads and reports, **install** adds groundwork's files in one pull request, **On** makes the rules binding. What exists stays as it is unless you decide otherwise for that item. The contract is spec 14.5. Placeholders follow [setup.md](setup.md), whose Part 1 comes first; `<account>/<repo>` is the repository to adopt, in an organization or on a personal account. If `<account>` is not the organization of Part 1, only Look works for now: how the Apps get there is settled in #419 ([setup.md](setup.md#existing-repositories), step 1).
 
-**On is not available yet**: its drill is missing (#609, #615). Until then the repository stays unadopted: the installed files are there, but no rule enforces them. The older in-place conversion, which replaces rulesets and labels, is described [at the end](#the-older-way-bootstrap-with-adopt); do not use it for a repository whose settings you want to keep.
+**On is not available yet**: its drill has not passed on a live project (#419). Until then the repository stays unadopted: the installed files are there, but no rule enforces them. The older in-place conversion, which replaces rulesets and labels, is described [at the end](#the-older-way-bootstrap-with-adopt); do not use it for a repository whose settings you want to keep.
 
 ## Look
 
@@ -73,7 +73,7 @@ The contact page still shows the old phone number.
 
 ## On (not available yet)
 
-`gw on` is built (#416, #604), the drill is not (#609, #615). Do not import the rulesets before it is, because only the drill proves them. The rule in the first row of the table of open pull requests below works already.
+`gw on` (#416, #604) and the drill (#605, #609, #615) are built, but the drill has not passed on a live project yet (#419). Do not import the rulesets before that, because only the drill proves them. The rule in the first row of the table of open pull requests below works already.
 
 - **Owner:** the steps under "Existing repositories" in [setup.md](setup.md#existing-repositories): both Apps, the keeper key in an environment that only `main` can use, and `GATE_MODE`.
 - **Agent:** once Gate has passed one pull request, runs `node scripts/gw.mjs on <account>/<repo>`. It writes the rulesets as files, named `groundwork-main` and so on, and lists the labels of ours that are missing; `--create-labels` adds them.
@@ -88,6 +88,15 @@ The contact page still shows the old phone number.
 | Dependabot's | The same, with an issue of type Chore |
 | An outsider's | You adopt it through a new issue, or close it, first |
 | An unknown bot's | Treated as an outsider's |
+
+### The drill with one person and one computer
+
+Every run prints which of the six steps are proven and what comes next. Rerun it until its last line says `passed`; until then it exits 1. The owner leaves `GATE_SWEEP_LANES` unset until then, because a lane may merge or update the pull requests of the drill before their proof is made. After `passed` they switch the lanes on, one at a time.
+
+1. The first run makes two drill issues, and a rerun a minute later tries to merge a commit whose Gate is a forged commit status. The drill closes that pull request itself.
+2. A worker claims the first issue in a clone of the project. The last commit of its pull request has `[skip actions]` in the message. Mark it ready and rerun the drill, which tries to merge it without a Gate result. Leave it alone until the hourly sweep has answered, then rerun.
+3. Once step 5 is proven, the worker pushes an ordinary empty commit. The review comes from a second top-level session on the same machine with its own session ID, started with `Review the open groundwork PRs`. Merge with the command that the drill prints.
+4. The second issue removes the file again, with Release notes and the same kind of review. Rerun the drill.
 
 ## The older way: bootstrap with `adopt`
 
