@@ -1,0 +1,244 @@
+diff --git a/.github/groundwork/templates/pull-request.md b/.github/groundwork/templates/pull-request.md
+new file mode 100644
+index 0000000..4ed7063
+--- /dev/null
++++ b/.github/groundwork/templates/pull-request.md
+@@ -0,0 +1,41 @@
++Closes #<issue>
++
++## Summary
++- Problem:
++- Change:
++<!-- Only plan/E and epic/E PRs may fill the next line; other PRs leave it empty. -->
++- Epic plan:
++
++## Evidence
++| Criterion | Evidence (test name, command output, run link, screenshot link) |
++|---|---|
++| AC1 | |
++
++## Executed checks
++- [ ] `<command>`: <observed result>
++
++## Unexecuted checks
++- [ ] `<command>`: <why not, and when>  (or: None)
++
++## Risk and rollback
++- Risk: low | medium | high
++- Rollback:
++
++<!-- Only plan/E and epic/E PRs use this section; other PRs leave it empty. An empty section keeps the squash body empty. -->
++## Release notes
++
++## State  (checkpoint <checkpoint> · <time> · <agent> · session <session>)
++Done:        <done>
++In progress: <in progress>
++Next:        <next>
++Proven:      <proven>
++Unproven:    <unproven>
++Rejected:    <rejected>
++Gotchas:     <gotchas>
++Open:        <open>
++
++## Review log
++- <finding>: fixed in <sha> | answered: <reason>
++
++---
++Agent: <agent> · session <session>
+diff --git a/AGENTS.md b/AGENTS.md
+index f8aa005..819e773 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -116,7 +116,7 @@ Run every script as `node scripts/agent/token.mjs exec -- node scripts/agent/<na
+    - empty commit `chore(claim): #N [session <id>]` via `POST /git/commits` (tree and parent from the base selected by spec 7.1), no author or committer dates;
+    - `POST /git/refs` for `refs/heads/issue/N`. Only HTTP 201 means claimed;
+    - pointer comment on the issue with `<!-- groundwork:claim -->`;
+-   - draft PR from `issue/N` with the PR template, `Closes #N`, initial `## State`; then the claim comment on the PR.
++   - draft PR from `issue/N` with `templates/pull-request.md`, `Closes #N`, initial `## State`; then the claim comment on the PR.
+    - Exit 3: held, not claimable, or Definition of Ready unmet; run `next` again. Exit 1 with an Agent-footer repair command: repair the PR body as directed and rerun; any other exit 1: stop and report. A rerun by the same session completes missing steps. On a takeover candidate `claim` takes over (6.4).
+ 3. After a takeover, or when revived: `node scripts/agent/token.mjs exec -- node scripts/agent/resume.mjs N --session <id>`, then continue from its briefing. Exit 3: stop. Exit 1 with an Agent-footer repair command: repair the PR body as directed and rerun; any other exit 1: stop.
+ 4. Build on `issue/N`; push early through the wrapper; merge the PR's base in (`origin/main` or `origin/epic/E`), never rebase.
+@@ -174,7 +174,7 @@ Comment the question and options on the issue, apply `needs-decision` to the iss
+ | Kind | Selected | Age since | Holder or evidence | Next |
+ |---|---|---|---|---|
+ | `stale-draft` | Draft `issue/N` PR without the released marker | Last agent-account PR comment, else PR creation | Footer session | `claim N`, then `resume N` |
+-| `branch-without-pr` | `issue/N` branch that never had a PR, issue open | Claim pointer comment, else claim commit; neither: `unknown`, still listed | Claim commit's session | Fill the PR template (`Closes #N`, State, your own Agent footer) into a file, then `W gh pr create --draft --head issue/N --base <base> --title "<title>" --body-file <file>`, then `claim N` (`claim` reuses that PR and does not repair its title or body) |
++| `branch-without-pr` | `issue/N` branch that never had a PR, issue open | Claim pointer comment, else claim commit; neither: `unknown`, still listed | Claim commit's session | Fill `templates/pull-request.md` (`Closes #N`, State, your own Agent footer) into a file, then `W gh pr create --draft --head issue/N --base <base> --title "<title>" --body-file <file>`, then `claim N` (`claim` reuses that PR and does not repair its title or body) |
+ | `stalled-pr` | Ready `issue/N` PR that is red, conflicted or behind | Newest of: marked ready, last push (repository activity), agent-account comment, check result on the head | Footer session; failed checks, `conflicted` or `behind` | `W gh pr ready <PR> --undo`, `claim N`, `resume N`, then repair |
+ | `stalled-green-child` | Ready `issue/N` PR into `epic/E`, green, current and unmerged | As `stalled-pr` | Footer session, head SHA | The chained merge and handover under Commands |
+ | `approved-landing` | Ready `epic/E` PR to `main` with an owner approval that still counts, unmerged | That approval | Footer session; failed checks, `conflicted` or `behind` | Green: `W gh pr merge <PR> --auto --squash --subject "<title> (#<PR>)" --body "<release notes or empty>"`. Behind or conflicted: sync, below. Red: `W gh pr checks <PR>`, then repair through a child of E |
+@@ -195,7 +195,7 @@ Comment the question and options on the issue, apply `needs-decision` to the iss
+ ## PR contract (7)
+ 
+ - Branch `issue/N`; Epic branch pairs follow spec 7.1. Title `<type>(<scope>)!: <summary>`; type matches issue type: Feature `feat`, Bug `fix`, Chore `build|chore|ci|docs|refactor|style|test|perf|revert`, Spike `docs(spike)`. `!` for breaking. An Epic landing title follows spec 7.1.
+-- Body from `pull_request_template.md`: `Closes #N`, Summary with optional Epic plan, Evidence (one row per AC), Executed checks, Unexecuted checks, Risk and rollback, optional Release notes, State, Review log, agent footer with session.
++- Body from `templates/pull-request.md`: `Closes #N`, Summary with optional Epic plan, Evidence (one row per AC), Executed checks, Unexecuted checks, Risk and rollback, optional Release notes, State, Review log, agent footer with session.
+ - Evidence is attached in the PR, never committed.
+ - One task issue per task PR; an Epic has a PR per plan version and one landing PR (spec 7.1).
+ 
+diff --git a/docs/adopt.md b/docs/adopt.md
+index b509b98..6701111 100644
+--- a/docs/adopt.md
++++ b/docs/adopt.md
+@@ -34,6 +34,8 @@ Common blockers: the repository is private, the default branch is not `main`, a
+ "typeLabels": { "type:bug": "Bug", "type:maintenance": "Chore" }
+ ```
+ 
++A PR template you `keep` is what people get on GitHub's page. Agents' PRs use ours, `.github/groundwork/templates/pull-request.md`. To ask agents your own questions, add them to that file and list it in `.github/groundwork/kept-files.json`, so kit updates leave it alone.
++
+ - **Agent:** runs the same command again for the preview, with `--label` for each label the project's own checks want, then once more with `--write`. That opens one pull request from `issue/<N>`.
+ - **Owner:** reads the pull request: files with a decision, files added, workflows that start after the merge, what Look found and could not read. Merge it under the rules the repository has now; groundwork never merges it.
+ - **Verify:** the project's rulesets, labels and settings are unchanged, and so is every issue but the setup issue, which the merge closes. Way back: revert this one pull request.
+diff --git a/docs/spec.md b/docs/spec.md
+index 1e52eec..6fedda6 100644
+--- a/docs/spec.md
++++ b/docs/spec.md
+@@ -112,7 +112,7 @@ Paths marked `[control]` exist only in `groundwork` and are removed by bootstrap
+   ISSUE_TEMPLATE/
+     config.yml                    blank issues disabled
+     epic.yml  feature.yml  bug.yml  chore.yml  spike.yml
+-  pull_request_template.md
++  pull_request_template.md        what GitHub's page offers; a copy of groundwork/templates/pull-request.md
+   dependabot.yml
+   groundwork/
+     config.json                   org, accounts, App slugs, trust, label actors, limits, deploy mode, globs, suppression patterns
+@@ -127,7 +127,7 @@ Paths marked `[control]` exist only in `groundwork` and are removed by bootstrap
+     templates/                    markdown twins of the issue forms and comment formats
+       epic.md feature.md bug.md chore.md spike.md
+       plan-comment.md claim-comment.md checkpoint-comment.md
+-      handover-comment.md acceptance-comment.md state-section.md
++      handover-comment.md acceptance-comment.md state-section.md pull-request.md
+     kit-version.txt               [project] groundwork tag this project is on; written by bootstrap and kit-update
+   workflows/
+     ci.yml                        caller: verify, security, test-integrity, scripts, settings-plan; aggregate `Check`
+@@ -467,7 +467,7 @@ The queue is derived: `inbox` lists open untrusted-author issues with no linked
+ **Title:** Conventional Commit, `<type>(<scope>)!: <imperative summary>`. Types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test. `!` marks breaking. Title type must match issue type: Feature → `feat`; Bug → `fix`; Chore → `build|chore|ci|docs|refactor|style|test|perf|revert`; Spike → `docs(spike)`. An Epic landing title follows 7.1.
+ **Squash commit:** task PR title = PR title, body blank. Breaking changes therefore must use `!` in the title. Sync merge commits and Epic landing bodies follow 7.1.
+ 
+-**Body (`pull_request_template.md`)**
++**Body (`.github/groundwork/templates/pull-request.md`; a test keeps `.github/pull_request_template.md` equal to it byte for byte)**
+ 
+ ```
+ Closes #<issue>
+@@ -534,7 +534,7 @@ E is an Epic's issue number and N a task's. The reasons and decision trees are i
+ 5. **Scope:** plan and landing requirements apply only to `plan/E` and `epic/E` heads. An `issue/N` PR never needs a plan file and does not edit one; Gate refuses `docs/plans/N.md` in it also when you approved, on `main` as on `epic/E`. On `main` it may only remove one, with your approval, so that a landing can be reverted exactly. `docs/plans/README.md` is no plan and may change on both.
+ 6. **Closing:** `Closes #N` stays in the body because `PR metadata` needs it, but GitHub ignores it off the default branch. Right after the merge, the session runs `release --merged`. It closes the task as completed and posts the handover. No separate `gh issue close` is needed. Dependents stay blocked until the close. A parent issue never closes by itself.
+ 7. **Epic closing:** a landing links its Epic as `Epic: #E` without a closing keyword; you close E afterwards (4.5). Interim: [part 03](overhaul/03-decision-trees-build.md) lets Gate close it later.
+-8. **Landing squash:** the validator reads every merged child. The landing title type ranks at least as high as the highest child: `feat`, then `fix`, then the rest. A malformed child title fails. A child `!` without a landing `!` warns. The body is empty unless one deliberate `## Release notes` section supplies bullets only, one per line, each `- ` plus text. Prose, headings, tables, HTML comments, code fences, closing keywords, release-please controls and the PR template's own forms of Evidence, State, checkpoint and review-log lines are refused. The check does not recognise such text in other wording, so the landing reviewer must read the Release notes for it. Declare breaking changes with `!` in the landing title, never in the notes. GitHub's default text drops Release notes, so merge with explicit `--subject "<title> (#<PR>)"` and `--body`. The map is `sync/E` to `epic/E`: merge commit; `plan/E` and `issue/N` to `epic/E`: squash; `epic/E` and `issue/N` to `main`: squash. Nothing on GitHub refuses a wrong method. Where `main` has a merge queue, GitHub drops the explicit body: the squash keeps the PR title and a blank body, so the Release notes stay on the PR only (#370 drill). Put what the release must say in the landing title.
++8. **Landing squash:** the validator reads every merged child. The landing title type ranks at least as high as the highest child: `feat`, then `fix`, then the rest. A malformed child title fails. A child `!` without a landing `!` warns. The body is empty unless one deliberate `## Release notes` section supplies bullets only, one per line, each `- ` plus text. Prose, headings, tables, HTML comments, code fences, closing keywords, release-please controls and the PR template's own forms of Evidence, State, checkpoint and review-log lines are refused. The check does not recognise such text in other wording, so the landing reviewer must read the Release notes for it. Declare breaking changes with `!` in the landing title, never in the notes. GitHub's default text drops Release notes, so merge with explicit `--subject "<title> (#<PR>)"` and `--body`. The map is `sync/E` to `epic/E`: merge commit; `plan/E` and `issue/N` to `epic/E`: squash; `epic/E` and `issue/N` to `main`: squash. Nothing on GitHub refuses a wrong method. Where `main` has a merge queue, GitHub drops the explicit body: the squash keeps the PR title and a blank body, so the Release notes stay on the PR only (#370 drill). Put what the release must say in the landing title. Gate refuses hidden text in or above that section, except the comment lines that `.github/groundwork/templates/pull-request.md` holds above it; without that file it refuses every landing that has the section.
+ 9. **Interim risk:** a PR's workflow YAML comes from the PR, while validators come from its base, here `epic/E`. A child can change the checks that judge it or the next child and merge without you seeing it. At each landing, you therefore review every change under `.github/`, along with the other protected paths, before approving.
+ 10. **Updating:** a child merges `origin/epic/E`, its own base; the Epic ruleset refuses a branch that is behind. Never rebase or force-push. Children are judged by the validators at `epic/E`'s head, so a rule changed on `main` reaches them only with the next `sync/E`: after such a change, sync before you merge more children. While `PR metadata` is required, a sync needs `accepted`, so an Epic whose branch is older than the change is accepted first and synced before its first child. Under Gate the approved plan counts instead, and `accepted` only for `legacyEpics` (7.2).
+ 11. **Landing lease:** a landing PR is held by one session, draft or ready; unlike a task lease (6.4), the lease does not end at ready. Its Agent footer names the session that opened it, and `resolve-thread` refuses another session with exit 3. Another session takes the landing over only when the old session has said in a PR comment that it releases it (`release --decision` does not work on a landing), or when 4 hours (`limits.draftLeaseMinutes`) have passed since the last agent-account comment on the landing PR, or since the PR was created if there is none; never while the other session is active. It then replaces the session id in the Agent footer with `gh pr edit <PR> --body-file` under the wrapper and says so in a PR comment. No script enforces this for a landing. A `plan/E` or `sync/E` PR also needs an Agent footer before `resolve-thread` can act on it.
+@@ -1076,9 +1076,9 @@ Agent script contract (`next`, `claim`, `checkpoint`, `resume`, `release` and `r
+ - `release` success: `{ "ok": true, "number": N, "mode": "decision"|"merged", "changed": boolean }`; `changed` is false on a rerun.
+ - `resolve-thread` success: `{ "ok": true, "number": N, "threadId": "<id>", "alreadyResolved"?: true }`; with `--list`, `{ "ok": true, "number": N, "lines": ["<thread id> <path>:<line> <summary>"] }`.
+ - PR footer: `Agent: <agent> · session <session>` (agent is `<model>/<harness>`), the last line of the PR body after `---`. A takeover rewrites it to the new agent and session. `checkpoint` and `release --decision` read the footer session as `resume` does. An unreadable footer gives exit 1 with the repair command (`footerRefusal`, 13.1). A footer that names a session counts when it is visible or behind an unclosed comment or fence; one quoted in a closed comment or fence is never read.
+-- Initial PR body: `claim` fills `.github/pull_request_template.md` with `fillTemplate`: `<issue>` (so `Closes #<issue>` becomes `Closes #N`), the State keys with `checkpoint` 0, `time`, `agent`, `session`, and the fields `done`, `proven`, `rejected`, `gotchas`, `open` = `none`, `in progress` = `claimed, nothing built yet`, `next` = `start the first acceptance criterion`, `unproven` = `all`. Every other placeholder (`<command>`, `<observed result>`, `<why not, and when>`, `<finding>`, `<sha>`, `<reason>`) is the worker's to fill. `PR metadata` checks only `## State` for leftover placeholders; clearing the others is part of the worker's Definition of Done (4.5). `claim` refuses to post only when `unfilled` lists a key it owns, so the draft PR is never blocked by the worker-owned ones. The refuse-on-`unfilled` rule applies to comments, `## State` and the footer.
++- Initial PR body: `claim` fills `.github/groundwork/templates/pull-request.md`, not the file at GitHub's path, which a project may keep as its own (its own questions for agent PRs go into our copy, listed in `.github/groundwork/kept-files.json`), with `fillTemplate`: `<issue>` (so `Closes #<issue>` becomes `Closes #N`), the State keys with `checkpoint` 0, `time`, `agent`, `session`, and the fields `done`, `proven`, `rejected`, `gotchas`, `open` = `none`, `in progress` = `claimed, nothing built yet`, `next` = `start the first acceptance criterion`, `unproven` = `all`. Every other placeholder (`<command>`, `<observed result>`, `<why not, and when>`, `<finding>`, `<sha>`, `<reason>`) is the worker's to fill. `PR metadata` checks only `## State` for leftover placeholders; clearing the others is part of the worker's Definition of Done (4.5). `claim` refuses to post only when `unfilled` lists a key it owns, so the draft PR is never blocked by the worker-owned ones. The refuse-on-`unfilled` rule applies to comments, `## State` and the footer. If `claim` cannot read one of its two templates it refuses in one line, before any request to GitHub.
+ - Handover inputs: `release --merged` takes no input file. Done comes from the final `## State` `Done` field, Gotchas from its `Gotchas`, Follow-ups from its `Open`; `pr` is the merged PR number, `issue` the issue.
+-- Placeholder keys, one per meaning in every template (`state-section.md`, `pull_request_template.md`, comments): `issue`, `pr`, `checkpoint`, `session`, `previous session`, `agent`, `time` (UTC `YYYY-MM-DD HH:MM`), `journal`, the eight State fields in lower case (`done`, `in progress`, `next`, `proven`, `unproven`, `rejected`, `gotchas`, `open`), and `follow-ups`. Handover `done` and `gotchas` reuse the State keys of the same meaning.
++- Placeholder keys, one per meaning in every template (`state-section.md`, `pull-request.md`, comments): `issue`, `pr`, `checkpoint`, `session`, `previous session`, `agent`, `time` (UTC `YYYY-MM-DD HH:MM`), `journal`, the eight State fields in lower case (`done`, `in progress`, `next`, `proven`, `unproven`, `rejected`, `gotchas`, `open`), and `follow-ups`. Handover `done` and `gotchas` reuse the State keys of the same meaning.
+ 
+ Comment formats (`.github/groundwork/templates/`, filled with `fillTemplate`; placeholder keys are the text between the angle brackets). Every comment ends with its marker so a rerun can find it (`hasMarker`), matched together with the agent-account author.
+ 
+diff --git a/scripts/agent/claim.mjs b/scripts/agent/claim.mjs
+index 3594bb9..9bad4aa 100644
+--- a/scripts/agent/claim.mjs
++++ b/scripts/agent/claim.mjs
+@@ -423,10 +423,29 @@ function report({ number, json }, outcome) {
+   if (!ok) process.stderr.write(`${outcome.reason}\n`);
+ }
+ 
++async function readTemplate(root, { name, use }) {
++  const file = `.github/groundwork/templates/${name}`;
++  try {
++    return await readFile(path.join(root, file), 'utf8');
++  } catch (error) {
++    throw new GitHubError(`claim: cannot read ${file} (${error.code}), so nothing was written; claim fills ${use} from it. `
++      + "Next: merge the PR's base branch into this checkout; if the file is missing there too, restore it with a kit update "
++      + "or from groundwork's release in .github/groundwork/kit-version.txt, then rerun claim");
++  }
++}
++
++// The PR body comes from our copy: a project may keep its own template at GitHub's path, which claim cannot fill.
++export async function loadTemplates(root) {
++  return {
++    claimComment: await readTemplate(root, { name: 'claim-comment.md', use: 'its comments' }),
++    pullRequest: await readTemplate(root, { name: 'pull-request.md', use: 'the PR body' }),
++  };
++}
++
+ async function main(argv, env) {
+   const cli = parseCli(argv, env);
+   const root = repoRoot(import.meta.url);
+-  const templatesDir = path.join(root, '.github');
++  const templates = await loadTemplates(root);
+   const client = createClient({ env });
+   const repo = env.GITHUB_REPOSITORY ? repoFromEnv(env) : await currentRepo();
+   const config = await loadConfig({ root });
+@@ -439,10 +458,7 @@ async function main(argv, env) {
+     number: cli.number,
+     session: cli.session,
+     agent: cli.agent,
+-    templates: {
+-      claimComment: await readFile(path.join(templatesDir, 'groundwork', 'templates', 'claim-comment.md'), 'utf8'),
+-      pullRequest: await readFile(path.join(templatesDir, 'pull_request_template.md'), 'utf8'),
+-    },
++    templates,
+     now,
+     adoption,
+     findUnmetReadiness: async (number) => unmetReadiness(await loadIssueFacts(client, { ...repo, number }, { config, adoption }), { config, now }),
+diff --git a/scripts/gate/judge.mjs b/scripts/gate/judge.mjs
+index c213562..fe81788 100644
+--- a/scripts/gate/judge.mjs
++++ b/scripts/gate/judge.mjs
+@@ -65,8 +65,11 @@ async function readEpic(context, { facts, openPulls }) {
+ 
+ async function gatherFacts(context, { live, openPulls }) {
+   const { client, repo, root } = context;
+-  const [codeowners, template] = await Promise.all(['CODEOWNERS', 'pull_request_template.md']
+-    .map((name) => readFile(path.join(root, '.github', name), 'utf8')));
++  const [codeowners, { value: template }] = await Promise.all([
++    readFile(path.join(root, '.github', 'CODEOWNERS'), 'utf8'),
++    // Our copy, since a project may keep its own template at GitHub's path. Without it only the landing rule that needs it refuses.
++    attempt(() => readFile(path.join(root, '.github', 'groundwork', 'templates', 'pull-request.md'), 'utf8')),
++  ]);
+   // Accepted limit: a head pushed away and forced back between two reads mixes two states. The push back starts a new judgement.
+   const evidence = await readPullEvidence(client, repo, live);
+   const collected = await collectLegacy(context, live);
+diff --git a/scripts/gate/landing.mjs b/scripts/gate/landing.mjs
+index 4bde8bf..7f4212f 100644
+--- a/scripts/gate/landing.mjs
++++ b/scripts/gate/landing.mjs
+@@ -12,6 +12,9 @@ const NAME = 'landing';
+ const COMPLETED = 'completed';
+ const RELEASE_NOTES = 'Release notes';
+ const URL_TEXT = /^https:\/\/\S+$/;
++const PR_TEMPLATE = '.github/groundwork/templates/pull-request.md';
++const RESTORE_TEMPLATE_STEP = thenRerun(`Restore \`${PR_TEMPLATE}\` on the default branch through a PR of its own, which Gate can pass. `
++  + 'A kit update brings it in the same merge as the scripts.');
+ // Anywhere on the line, since comments or instructions may come first; a backtick marks a prose mention.
+ const RAW_HEADING = /(?<![`#])##[ \t]+Release notes\b/i;
+ const SECTION_HEADING = /^##[ \t]+Release notes[ \t]*(?:\([^()]*\))?[ \t]*$/;
+@@ -174,7 +177,7 @@ function releaseNotesFailures({ pr, prUrl, template }) {
+   const heading = views.findIndex(({ line }) => RAW_HEADING.test(line));
+   const live = parseSections(pr.body).byName[RELEASE_NOTES] !== undefined;
+   if (heading === -1 && !live) return [];
+-  if (typeof template !== 'string') return [unreadable('the PR template', prUrl)];
++  if (typeof template !== 'string') return [unreadable(PR_TEMPLATE, prUrl, RESTORE_TEMPLATE_STEP)];
+   const { index, inSection } = findHiddenLine(views, new Set(template.split('\n').map((line) => line.trim()).filter(isCommentLine)));
+   if (index === -1 && live && inSection) return [];
+   const at = index === -1 ? heading : index;
+diff --git a/scripts/human/dead-work.mjs b/scripts/human/dead-work.mjs
+index 41d9f7a..dcde10e 100644
+--- a/scripts/human/dead-work.mjs
++++ b/scripts/human/dead-work.mjs
+@@ -100,7 +100,7 @@ function branchRow({ number, issue, target }, details, context) {
+   const pointers = details[`i${number}`].comments.nodes.filter(({ author, body }) => isAgent(author, context.config) && hasMarker(body, 'claim'));
+   const since = newestOf(pointers.map(({ createdAt }) => createdAt)) ?? (claim ? target.committedDate : null);
+   if (since && !isStale(since, context)) return null;
+-  const next = `fill .github/pull_request_template.md (Closes #${number}, State, your own Agent footer) into a file, then `
++  const next = `fill .github/groundwork/templates/pull-request.md (Closes #${number}, State, your own Agent footer) into a file, then `
+     + `${WRAPPER} gh pr create --draft --head issue/${number} --base <base> --title "<title>" --body-file <file> && ${claimStep(number)}`;
+   const evidence = `session ${claim?.session ?? 'unknown'}`;
+   return { kind: 'branch-without-pr', number, since, subject: issue, subjectKind: 'issue', urls: [issue.html_url], evidence, next };

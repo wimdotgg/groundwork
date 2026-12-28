@@ -1,3 +1,5 @@
+> Since 2026-12-28 #437 is not planned: it moved into #436 with all its criteria (D-163). Where a file here says #437, read "the commits of #436 after the first".
+
 # Texts that become wrong, by task
 
 Found with `node tools/texts.mjs CHECKOUT 260` on `epic/334` db512a5 with the drafts, #408 included. It is a keyword search: read each line before you change it. The column of #440 takes every use of the word "accepted", so a few lines there mean something else. A line stands under the first task that makes it wrong. "History" (spec 19 to 21, `docs/runs/`) stays as it is.

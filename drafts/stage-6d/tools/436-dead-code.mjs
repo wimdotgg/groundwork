@@ -1,11 +1,9 @@
-// #437, part B: code that only the removed runners called.
-import { treeOf } from './lib.mjs';
-
-const tree = treeOf('437-b');
+// Second commit of #436 (formerly #437, part B): code that only the removed runners called. Needs #416.
 const RULES = 'scripts/groundwork/gate-rules.mjs';
 const TREE = 'scripts/groundwork/bootstrap-tree.mjs';
 const TREE_TEST = 'scripts/groundwork/bootstrap-tree.test.mjs';
 
+export function dropDeadCode(tree) {
 if (!tree.text(RULES).includes('export function assertKeeper(')) tree.problems.push(`${RULES}: #416 is not merged; it exports what stays here`);
 tree.replace(RULES, `// Which required checks the branch rulesets get. Gate that never answers would stop every merge, so a repository
 // keeps the old checks until the keeper has passed a pull request there.
@@ -39,7 +37,7 @@ const PULLS = \`GET \${REPO}/pulls?direction=desc&per_page=30&sort=updated&state
 const checksKey = (sha) => \`GET \${REPO}/commits/\${sha}/check-runs?filter=all&per_page=100\`;
 const ok = (data) => ({ status: 200, data });
 const pull = (sha, ref = 'main') => ({ head: { sha }, base: { ref } });
-const checks = ({ title = 'passed', name = 'Gate', slug = KEEPER } = {}) => ok({ check_runs: [{ id: 1, name, app: { slug }, output: { title, summary: 'Gate' } }] });
+const checks = ({ title = 'passed', name = 'Gate', slug = KEEPER, state = { status: 'completed' } } = {}) => ok({ check_runs: [{ id: 1, name, ...state, app: { slug }, output: { title, summary: 'Gate' } }] });
 const requiring = (name, context, integrationId = KEEPER_ID) => ({ name,
   rules: [{ type: 'required_status_checks', parameters: { required_status_checks: [{ context, integration_id: integrationId }] } }] });
 
@@ -57,7 +55,8 @@ test('#564: only the two active names of Gate make a ruleset require it', () => 
 
 test('#564 AC1: refused, waiting, shadow and foreign checks do not count', async () => {
   const refusedLater = ok({ check_runs: [{ ...checks({ title: 'refused' }).data.check_runs[0], id: 2 }, ...checks().data.check_runs] });
-  for (const answer of [checks({ title: 'refused' }), refusedLater, checks({ title: 'waiting for project checks' }), checks({ name: 'Gate (shadow)' }), checks({ slug: 'github-actions' })]) {
+  const blocked = ok({ check_runs: [{ ...checks().data.check_runs[0], id: 0, status: 'in_progress' }, ...checks().data.check_runs] });
+  for (const answer of [blocked, checks({ state: {} }), checks({ title: 'refused' }), refusedLater, checks({ title: 'waiting for project checks' }), checks({ name: 'Gate (shadow)' }), checks({ slug: 'github-actions' })]) {
     const { unpassed } = await count({ [PULLS]: ok([pull('a1'), pull('b2')]), [checksKey('a1')]: answer, [checksKey('b2')]: answer });
     assert.equal(unpassed, 2, JSON.stringify(answer));
   }
@@ -109,7 +108,4 @@ tree.replace(TREE_TEST, `  const adopted = adoptTreeEntries({ treeEntries: tree,
     assert.deepEqual(JSON.parse(find(entries, '.github/groundwork/config.json').content), FIXTURE_CONFIG);
   }
 `, "  assert.deepEqual(JSON.parse(find(tree, '.github/groundwork/config.json').content), FIXTURE_CONFIG);\n");
-
-
-tree.finish({ pattern: /adoptTreeEntries|settingsFiles\(|ADOPT_|rulesetsFor|oldRulesets|asksForOldChecks|wayBackNotice/,
-  known: [[/^docs\/(?:runs|overhaul|decisions)\/|^CHANGELOG/, 'history'], [/^docs\/|^AGENTS|^README/, 'texts, see texts.md']] });
+}

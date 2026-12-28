@@ -1,3 +1,5 @@
+> Since 2026-12-28 #437 is not planned: it moved into #436 with all its criteria (D-163). Where a file here says #437, read "the commits of #436 after the first".
+
 # Sizes, exceptions and order
 
 Counted with `git diff --numstat` in the scratch clone, on `epic/334` db512a5 with the drafts; in brackets on db512a5 alone. Limits: 400 lines, 20 files. "Exception" is what Gate's own rules refuse (`tools/exceptions.mjs`).

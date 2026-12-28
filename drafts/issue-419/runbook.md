@@ -6,7 +6,7 @@ Repository `T` = `wianvdm/gw-fresh-419` (free on 2026-12-26; check again). Decis
 
 ## 0. Before visit 1
 
-1. All of #409, #416, #604, #605, #609, #399, #598 and #408 merged; `gate.yml` and `gate-sweep.yml` on `epic/334` in their final form; the keeper App has Checks read/write and Actions read (#401).
+1. All of #409, #620, #416, #604, #605, #609, #399, #598 and #408 merged; `gate.yml` and `gate-sweep.yml` on `epic/334` in their final form; the keeper App has Checks read/write and Actions read (#401).
 2. `X`: clone groundwork from GitHub, check out the head of `epic/334` (it must be on GitHub: `ci.yml` of `T` will name it), `git tag v0.0.419` **locally only**. Then `git remote set-url origin https://github.com/wianvdm/gw-fresh-419.git` and `git remote set-url --push origin no-push`. Now every wrapper call in `X` acts on `T`, without `GITHUB_REPOSITORY`. Never push from `X`.
 3. Run `node scripts/look.mjs` through the wrapper in `X` once: it has to refuse with "no installation of this App". That is the before of AC4.
 4. Look twice on `wimdotgg/groundwork-drill`, which holds groundwork's own control files (`admin-run.yml` among them). Run it from an ordinary checkout of the head of `epic/334`, not from `X`: the token has to be the organization's. It only reads and costs the owner nothing. `cmp`, and record the verdict with each blocker.
@@ -19,7 +19,7 @@ Repository `T` = `wianvdm/gw-fresh-419` (free on 2026-12-26; check again). Decis
 
 1. `W gh repo view T --json owner,visibility,defaultBranchRef` in `X`: owner personal, public, `main`. The token came from `GET /repos/OWNER/REPO/installation`: AC4, resolved through the repository.
 2. Labels, with `gh label create`: `type:epic`, `type:feature`, `type:bug`, `type:chore`, `type:spike` (a personal account has no native types), `size:S`, `size:M`.
-3. One branch and one pull request with the project's own files, merged by the agent (no rule and no groundwork there yet; never a push to `main`): `package.json`, `test/a.test.mjs`, `.github/workflows/test.yml` with the job `test` on `pull_request`, `permissions: contents: read` and actions pinned by commit, and files that collide: `.gitignore`, `AGENTS.md`, `SECURITY.md`, `docs/README.md`.
+3. One branch and one pull request with the project's own files, merged by the agent (no rule and no groundwork there yet; never a push to `main`): `package.json`, `test/a.test.mjs`, `.github/workflows/test.yml` with the job `test` on `pull_request`, `permissions: contents: read` and actions pinned by commit, and files that collide: `.gitignore`, `AGENTS.md`, `SECURITY.md`, `docs/README.md`, and a `.github/pull_request_template.md` of its own, without `Closes` and without `## State`.
 4. Issues before the adoption: #a open, #b closed, #c open with #a as parent (a parent that is no Epic). One pull request left open on the branch `old-work`. Then the setup issue #s, type Chore by label.
 5. Export the issues as JSON: the before of the baseline proof.
 
@@ -32,7 +32,7 @@ List each `unreadable` row with its check for visit 3.1.
 ## 3. Install (AC2, AC3)
 
 1. `P`: clone `T`. In `X`: `node scripts/gw.mjs install T --clone P --issue s --label type:chore`. It writes the decision file.
-2. Decisions: `.gitignore` and `AGENTS.md` `merge`, `SECURITY.md` `add-beside`, `docs/README.md` `keep`; `LICENSE` and `README.md` appear only if the project has them, and stay `keep`. `typeLabels`: the five labels.
+2. Decisions: `.gitignore` and `AGENTS.md` `merge`, `SECURITY.md` `add-beside`, `docs/README.md` and `.github/pull_request_template.md` `keep`; `LICENSE` and `README.md` appear only if the project has them, and stay `keep`. `typeLabels`: the five labels.
 3. The same command: preview, save it. Moved-head proof: push one commit to `main` is not allowed, so merge a one-line pull request between preview and write, show the refusal, rename the decision file, run again: the new file has `keep` everywhere. Carry the words, `leaveOut` and `typeLabels` over from the renamed one, and preview once more.
 4. With `--write`: one pull request on `issue/s`. Read it back: one commit of the agent App, no file replaced without `merge`.
 5. Save the read-back of the one install commit first. Then add a second commit to the same branch, through the wrapper: `"checks": { "required": ["test"] }` in `.github/groundwork/config.json`, the name of the project's real test. The install leaves the list out, and Gate refuses every pull request without it. Say so in a comment on the pull request; do not edit its text.
@@ -67,7 +67,7 @@ List each `unreadable` row with its check for visit 3.1.
 3. The two drill pull requests that are merged go through the worker loop; the review comes from a second top-level session on the same computer.
 4. "not passed": do not go on. Tell the owner the named rulesets (end of visit 3), repair as its own task on `epic/334`, new tag and new `X`, Look, `gw on`, drill again.
 5. No admin App and no admin environment: the owner's installation page in 1.8 lists two Apps for `T` and no `wimdotgg-admin`; the list of environments (step 6.5) has no `admin`; `admin-run.yml` does not exist in `T`; no run of `admin-run` in `groundwork` names `T`.
-6. AC9: merge the approved plan pull request, `next` offers the task, `claim` accepts it. Save both outputs. The draft claim stays as it is: `release` has no way to end a task without a merge or a question.
+6. AC9: merge the approved plan pull request, `next` offers the task, `claim` accepts it. Save both outputs. Save the body of the PR that claim opened: Closes, State and the session are there, the project's text is not. The draft claim stays as it is: `release` has no way to end a task without a merge or a question.
 7. Only now the old pull request `old-work`: link it to an open trusted issue. Its branch, head and author stay.
 8. The checked release path of `T`: `release-please.yml`, skipped while `GROUNDWORK_READY` is unset. Name it; do not start it.
 

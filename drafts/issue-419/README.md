@@ -8,6 +8,7 @@ State 2026-12-26T21:13Z: written and reviewed, no claim. **Start with `claim-not
 - Corrected when saved: `sitting.md` and `runbook.md` named #433, which is not planned. Its gate is in #397 since D-129, so they say #397. **`419.patch` still says #433 in one line of `docs/overhaul/log.md`: change it at the claim.**
 - Not in the patch yet: the spec sentences that #408 passes on, and the line "On is not available yet" in `AGENTS.md` (notes in #419). Rebuild the patch on the merged #409.
 - The guide must not name `scripts/groundwork/stubs/setup/epic.md`, which #436 deletes; it names `.github/groundwork/templates/epic.md` (D-147).
+- Since 2026-12-28 `runbook.md` has a PR template of the project's own, which stays (`keep`): `claim` and Gate read groundwork's copy (#620, D-166). The ruleset of the project's own (D-160) is not in the papers yet.
 
 | File | For |
 |---|---|

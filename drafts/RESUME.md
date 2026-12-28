@@ -1,10 +1,10 @@
 # Resume epic #334
 
-**No new work since 2026-12-27, about 20:52Z, until the owner says to resume (D-159). State and first steps: `HANDOFF.md`.** This file keeps the lists of drafts, files and conflicts. Where another file here says that work runs, or speaks of an older pause, this line wins.
+**Work runs again since 2026-12-28, about 08:57Z, on the owner's word (D-162). State and next steps: `HANDOFF.md`.** This file keeps the lists of drafts, files and conflicts. Where another file here says that no new work may start, or speaks of a pause, this line wins.
 
-State of 2026-12-28T08:05Z. Where texts differ: live GitHub and the code first, then the issue, then `HANDOFF.md`, then this file, then the handovers and the READMEs of the drafts. Many of those were saved at about 10:00Z, during the first pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
+State of 2026-12-28T10:01Z. Where texts differ: live GitHub and the code first, then the issue, then `HANDOFF.md`, then this file, then the handovers and the READMEs of the drafts. Many of those were saved at about 10:00Z, during the first pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
 
-The coordinating session reads `HANDOFF.md`, then this file, then one handover file per line of work. A thread reads its handover, then its issue, then the draft folders named there. Nothing else is needed to start, but the word of the owner.
+The coordinating session reads `HANDOFF.md`, then this file, then one handover file per line of work. A thread reads its handover, then its issue, then the draft folders named there. Nothing else is needed to start, but the order of the coordinating session.
 
 - `epic/334` is bb712135, `main` is ea455381. 115 of 144 planned tasks are done; count again on GitHub.
 - Merged since the first pause: #552, #388, #576, #392, #570, #591, #571, #423, #572, #415, #390, #588, #393, #559, #575, #600, #395, #564, #578, #396, #399, #594, #400. Claimed: #401 (PR #616), which waits for visit 3 of the owner.
@@ -12,7 +12,7 @@ The coordinating session reads `HANDOFF.md`, then this file, then one handover f
 - Dependabot's PR #333 is open too. Nobody touches it before #570 is on `main` with #426 (D-98).
 - Gate, the new single merge check, is merged in parts and switched off. The old three checks decide.
 - Stages 0 to 4B are closed. Stages 5 and 6A to 6D are open.
-- Not written yet: the new texts of stage 6D, the texts of #427 for the documents, and the issue for `claim` in a project with its own PR template (D-160).
+- Not written yet: the new texts of stage 6D and the texts of #427 for the documents.
 
 Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archive FETCH_HEAD drafts | tar -x -C .artifacts`
 
@@ -20,40 +20,39 @@ Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archiv
 
 | Line | Tasks | State | Read | Waits for |
 |---|---|---|---|---|
-| s5-3 | #404, #598, #601, #590 | #594 has merged. #404 is new on it (D-157) and the whole row behind it is built again on bb712135, reviewed and tested | `trees.md`, then `claim-notes.md` in the folder of the task | #404: #401, and first the answer how an approved PR moves without waiting for the schedule (D-161). Then one after the other |
+| s5-3 | #404, #598, #601, #590 | #594 has merged. #404 is new on it (D-157) and the whole row behind it is built again on bb712135, reviewed and tested | `trees.md`, then `claim-notes.md` in the folder of the task | #404: #401. The drafts are being changed: a finished run of Gate starts the sweep (D-167). Then one after the other |
 | p401-1 | #401, with the probes of the former #420 | claimed, PR #616; visits 1 and 2 are done, A8, A15 and A18 are answered (D-154, D-155) | `issue-401/handover.md` | the owner for visit 3 |
 | p405-1 | #405, #613 | #405 rebuilt on the five sweep drafts, reviewed, touched tests passed; #613 written on the older #405, with a list for its port | `issue-405/README.md` | #405: #590. #613: #426 |
-| p406-1 | #406 | rebuilt on the rebuilt #405, reviewed, touched tests passed | `issue-406/README.md` | #405; the release lane also needs #401 |
+| p406-1 | #406 | rebuilt on the rebuilt #405, reviewed, touched tests passed; the start by a finished run (D-167) is written and comes here with the next batch | `issue-406/README.md` | #405; the release lane also needs #401 |
 | p408-1 | #408 | first draft with marked gaps; one repair in the runbook waits for a fourth review at the claim | `handover/p408-1.md` | #406 |
 | p409-1 | #409 | rebuilt on the rebuilt #405 and #406, reviewed, full suite passed; it knows the lines of `gate-sweep.yml` from all five tasks and `release-sweep.yml` (D-147) | `issue-409/README.md` | #408 |
-| p416-1 | #416, #604, #605, #609, #615 | all written, reviewed and tested; rebuilt on the rebuilt #409. **#604 and #615 are repaired before their claims** (D-160) | `issue-416/handover.md`; for #609 and #615 `issue-609/handover.md` | #416: #404, #598. Then one after the other; #609 also needs #409 |
-| p419-1 | #419 | written and reviewed, with marked gaps; its small project also gets a ruleset and a PR template of its own (D-160) | `handover/p419-1.md` | #409, #416, #615 |
-| p425-1 | #425 | rebuilt on the rebuilt #405, reviewed, full suite passed | `issue-425/README.md` | #401, #404; and #405, because it rests on it |
-| p426-1 | #426, #613, #389, #427 | papers ready: runbook, trial landing, notes for each claim, three pages for the owner | `handover/p426-1.md`, then `issue-426/order.md` | #426: #419, #425. Then #613, #389 (steps 8.17 and 8.18 of #401 are clean), #427 |
+| p409-1 | #620, `claim` in a project with its own PR template | new, reviewed, full suite passed (D-163, D-166) | `issue-620/claim-notes.md` | #409 |
+| p416-1 | #416, #604, #605, #609, #615 | all written, reviewed and tested; rebuilt on the rebuilt #409. **#604 and #615 are being repaired** (D-160), and AC2 of #416 gets the rule on the prefix (D-165) | `issue-416/handover.md`; for #609 and #615 `issue-609/handover.md` | #416: #404, #598. Then one after the other; #609 also needs #409 |
+| p419-1 | #419 | written and reviewed, with marked gaps; its small project also gets a ruleset and a PR template of its own (D-160) | `handover/p419-1.md` | #409, #620, #416, #615 |
+| p425-1 | #425 | rebuilt on the rebuilt #405, reviewed, full suite passed; its job `drift` must not run on `workflow_run` (D-167), not in the draft yet | `issue-425/README.md` | #401, #404; and #405, because it rests on it |
+| p426-1 | #426, #613, #389, #427 | papers ready: runbook, trial landing, notes for each claim, three pages for the owner | `handover/p426-1.md`, then `issue-426/order.md` | #426: #419, #425. Then #613, #389 (steps 8.17 and 8.18 of #401 are clean), #427, which also needs #620 |
 | p428-1 | #428, #429, #430, #431 | papers ready: findings, decisions for the owner, runbook, ten visits | `handover/p428-1.md`, then `stage-6c/README.md` | #427, #615 and `wianvdm/winzelle-projects#129` |
-| p434-1 | #397, #434, #436, #437, #438, #440 | rehearsed in scratch clones: scripts for the deletions, sizes, tests that go; the new texts are only listed | `handover/p434-1.md`, then `stage-6d/README.md` | #397: #431. Then one after the other |
+| p434-1 | #397, #434, #436, #438, #440 | rehearsed in scratch clones, with the former #437 in #436 (D-163): scripts for the deletions, sizes, tests that go; the new texts are only listed | `handover/p434-1.md`, then `stage-6d/README.md` | #397: #431. Then one after the other |
 
 ## Order
 
 1. #401, claimed: visit 3 of the owner, then its merge.
-2. #404 after #401 and the answer of D-161, then #598, #601 and #590, in that order.
-3. #405, #406, then #408 and #409. #416 after #598, then #604 and #605; #609 after #605 and #409, then #615.
+2. #404 after #401, then #598, #601 and #590, in that order.
+3. #405, #406, then #408 and #409. #620 after #409 and before #419 (D-163). #416 after #598, then #604 and #605; #609 after #605 and #409, then #615.
 4. #425 after #405.
 5. After #419 and #425: #426, #613, #389 and #427, one after the other, with a sync after #426 and after #613 (`issue-426/order.md`).
-6. Stage 6C: #428 to #431. Then stage 6D: #397, #434, #436, #437, #438, #440 (D-147).
-
-The new task for `claim` in a project with its own PR template (D-160) needs a free place under a stage and comes before #427.
+6. Stage 6C: #428 to #431. Then stage 6D: #397, #434, #436, #438, #440 (D-147, D-163).
 
 The rest of #416: #604 (the subcommand `gw on`), then #605 (the first drill), then #609 (`gw drill`) and #615 (the forbidden merges, the first possible "passed") (D-127, D-129, D-131, D-143). #434 deletes both first parts of the admin runner; #435 is folded into it (D-131).
 
 After #426 and before #389 comes #613, a standalone Chore on `main` outside the stages: it closes the issue of a closed or replaced dependency update (D-136).
 
-`next` does not offer every task: some sit under closed stages (#336, #338) or in a stage they do not belong to (#604, #605, #609, #615). Name the number in the order.
+`next` does not offer every task: some sit under closed stages (#336, #338) or in a stage they do not belong to (#604, #605, #609, #615, #620). Name the number in the order.
 #395, #564, #578 and #399 are merged. No release may carry #395 without the other three (D-112); the landing #426 brings all four.
 
 ## Decisions
 
-Two are open for the coordinating session: how an approved PR moves without waiting for the schedule (D-161, before #404), and the place for the task on `claim` (D-160, before #427). The eight that stood here are decided by the coordinating session under the owner's delegation; the full sentences are in `shared/decisions-for-the-owner-2.md`.
+None is open for the coordinating session. The eight that stood here are decided by the coordinating session under the owner's delegation; the full sentences are in `shared/decisions-for-the-owner-2.md`.
 
 | Old number | Decided | Record |
 |---|---|---|
@@ -68,7 +67,7 @@ Two are open for the coordinating session: how an approved PR moves without wait
 
 ## What only the owner can do
 
-Done: the three visits of the rehearsal #396, and visits 1 and 2 of #401 (D-154, D-155). Next: visit 3 of #401, then the word "resume". No yes is open. **Who does a step** (D-155): for each part that needs the owner's login the coordinating session asks first: an agent does exactly the named steps in the browser the owner has signed in to, or the owner is walked through them. A yes covers only those steps, and no answer is a no. No other session uses that login by itself or asks for it. `AGENTS.md` forbids acting under the owner login and stays the rule for every session; projects get it unchanged. D-155 is the owner's own exception for this epic: it holds only for a step for which the owner said yes in the coordinating session, passed on with their words. No session stops over the difference.
+Done: the three visits of the rehearsal #396, and visits 1 and 2 of #401 (D-154, D-155). Next: visit 3 of #401. No yes is open. **Who does a step** (D-155): for each part that needs the owner's login the coordinating session asks first: an agent does exactly the named steps in the browser the owner has signed in to, or the owner is walked through them. A yes covers only those steps, and no answer is a no. No other session uses that login by itself or asks for it. `AGENTS.md` forbids acting under the owner login and stays the rule for every session; projects get it unchanged. D-155 is the owner's own exception for this epic: it holds only for a step for which the owner said yes in the coordinating session, passed on with their words. No session stops over the difference.
 
 | When | Step | List |
 |---|---|---|
@@ -79,9 +78,8 @@ Done: the three visits of the rehearsal #396, and visits 1 and 2 of #401 (D-154,
 | #426, after a practice PR with the final tree has passed CodeQL (D-121) | the landing of `epic/334` on `main`, one visit: read four pages, labels `size-exception` and `integrity-exception`, approve (D-114) | `shared/owner-steps/426-landing.md` |
 | #613 and #389 | switch Gate on, four short visits: approve #613 and set `shadow`; `active`; the switch; the helpers one by one | `shared/owner-steps/389-switch-on.md` |
 | #427 | let the release go, one visit; then one minute for the lane `release` | `shared/owner-steps/427-release.md` |
-| #428 to #431 | convert `winzelle-projects`: ten visits, about 278 clicks by a first estimate; the questions in `stage-6c/decisions.md` come first | `stage-6c/visits.md` |
-| #397, #434, #436 | stage 6D, on each PR: a size and an integrity exception | the PR, with `stage-6d/tests-gone.md` |
-| #437 | an integrity exception for two test files | the same |
+| #428 to #431 | convert `winzelle-projects`: ten visits, about 278 clicks by a first estimate; the questions in `stage-6c/decisions.md` come first, and are asked only when the stage is next and nothing else is left (D-164) | `stage-6c/visits.md` |
+| #397, #434, #436 | stage 6D, on each PR: a size and an integrity exception; #436 also names the two test files of the former #437 | the PR, with `stage-6d/tests-gone.md` |
 | #438 | a size exception | the PR |
 | #440 | the last landing: both exceptions and the approval; afterwards delete the Actions policy `protected-labels-events` by hand | the PR; note in #397 |
 
@@ -106,6 +104,7 @@ Finished drafts, base and what the claim still needs:
 | #405 | `issue-405/`: `405-tests.diff`, then `405-change.diff` | #590 | compare with the merged tasks, #400 above all; suite; `issue-405/pr-lines.md` for the PR; 399 lines, 1 free |
 | #613 | `issue-405/`: 7a, then 7b | the older #405 (59ba574), then `main` after #426 | the port in `issue-405/changes-for-613.md`, suite, reading of the port; about 149 lines |
 | #409 | `issue-409/`: `409-tests.diff`, then `409-change.diff` | #406; the same patches when A10 fails | the wider Touches in `issue-409/claim-notes.md`; read the merged #408 for new lines in the Gate workflows; suite; AC1 and AC2 again; 400 lines, none free |
+| #620 | `issue-620/`: `tests.diff`, then `change.diff` | #409 | compare with the changed drafts of #416 to #615; suite; 226 lines, 16 files |
 | #416 | `issue-416/1-416.diff` | #409 | compare with the merged tasks, reading of what changed, full suite; `issue-416/pr-notes.md` for the PR |
 | #604 | `issue-604/2-604.diff` | #416 | first the repair of its way back, which can name a project's own rulesets (D-160); then the same; 394 lines, 6 free |
 | #605 | `issue-605/3-605.diff` | #604 | the same |
@@ -141,6 +140,7 @@ Conflicts known in that order, for the folders here:
 | `issue-406/` | the draft of #406: patches, a fallback when A10 fails, contract, notes for its claim. Start with `README.md` |
 | `issue-408/` | the first draft of #408: patch, runbook of the lane drills, owner page, spec text for the sweep tasks |
 | `issue-409/` | the draft of #409: tests, change, notes for its claim, text for its PR. Start with `README.md` |
+| `issue-620/` | the draft of #620: tests, change, text of the issue, notes for its claim. Start with `claim-notes.md` |
 | `issue-405/` | the drafts of #405 and #613, the used fixture of #590, contract and notes. Start with `README.md` |
 | `issue-416/`, `issue-604/`, `issue-605/` | the drafts of On: rules, command, first drill. Start with `issue-416/handover.md` |
 | `issue-419/` | the draft of #419: patch, owner page, runbook, and the documents of #409 with their conflict solved |
@@ -155,7 +155,7 @@ Conflicts known in that order, for the folders here:
 ## Also worth knowing
 
 - `shared/how-to-work.md`: how threads work, report, review and merge.
-- `shared/decisions-for-the-owner-2.md`: D-43 to D-161 in plain words, for the summary at the end. New ones continue at D-162.
+- `shared/decisions-for-the-owner-2.md`: D-43 to D-167 in plain words, for the summary at the end. New ones continue at D-168.
 - `shared/blocked-prs.md`: why practice PRs stayed blocked although Gate had passed them, and both halves of the experiment.
 - `shared/open-points.md`: small gaps without a task, and texts that are still owed. Its row about `findCleanUpdates` and `sync/E` is repaired by #588, merged.
 - `README.md`: which folders are live and which are history.

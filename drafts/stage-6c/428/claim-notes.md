@@ -31,13 +31,13 @@
 - `[GAP 428-8: owner answers Q1 to Q9]`
 
 ## Shipped tests inside the project
-2,603 tests ran in the final installed tree on 2026-12-27; 57 failed, in 11 files. No sign of a fault in the shipped scripts: the tests read files that the project owns. No workflow of the project runs them, because its own `ci.yml` stays.
+2,603 tests ran in the final installed tree on 2026-12-27; 57 failed, in 11 files. Take the count again: since #620 the joined text stands in another file. No sign of a fault in the shipped scripts: the tests read files that the project owns. No workflow of the project runs them, because its own `ci.yml` stays.
 
 | File | Failing tests | Cause |
 |---|---|---|
 | `gate/judge` 17 of 20, `ci/issue-format` 6, `gate/sweep` 5, `gate/metadata` 1, `gate/sync-lane` 1 | 30 | Their invented issue numbers are on the project's list of old issues. With an empty list they pass (tried) |
 | `gate/judge` 3 of 20, `gate/requirements` 1 | 4 | The project's `CODEOWNERS` protects all of `scripts/`. With ours they pass (tried) |
-| `gate/visibility` 1 | 1 | The joined PR template. With ours it passes (tried) |
+| `gate/visibility` 1 | 1 | The joined copy in `.github/groundwork/templates/pull-request.md`, if it holds HTML comments of the project. With ours it passes |
 | `ci/failure-alert` 16, `agent/release` 1, `ci/deploy-record` 1, `human/inbox` 1 | 19 | The project keeps its release workflow and code owners, and `deploy.yml` stays out. Read from the test names, not tried one by one |
 
 The numbers per file are the top lines of the output; the total also counts tests inside them. Of the five files in #424's note, `release`, `inbox` and `deploy-record` fail and `settings` and `config` pass.

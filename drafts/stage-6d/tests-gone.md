@@ -1,3 +1,5 @@
+> Since 2026-12-28 #437 is not planned: it moved into #436 with all its criteria (D-163). Where a file here says #437, read "the commits of #436 after the first".
+
 # Tests that go, and where each proof stands afterwards
 
 For the owner's `integrity-exception`. The files are what Gate's own rule refuses, asked with `node tools/exceptions.mjs CHECKOUT FROM TO JUDGE`; the numbers are of 2026-12-26 with the drafts. Every single test name with its line: `tests-gone.txt`.

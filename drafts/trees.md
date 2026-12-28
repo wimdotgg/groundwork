@@ -17,12 +17,15 @@ Older rows are in the commits afe8193 (on 6d14a50c), 9a3110b8 (on b285611) and f
 | 5 | #405 | 399, 15 | `issue-405/`: `405-tests`, `405-change` | 7a20549d9caf | 03bf2bd604a1 | carried lines | touched 1,205 of 1,205 |
 | 6 | #406 | 400, 6 | `issue-406/`: `a1-tests`, `a2-change`, `b1-tests`, `b2-change` | dae442b619b2 (a1), fae537389231 (b1) | 3febc09acf87 (a2), 9acfd84f3dbd (b2) | one line in b2 | touched 1,036 of 1,036 |
 | 7 | #409 | 400, 17 | `issue-409/`: `409-tests`, `409-change` | 5c19af982b65 | be71bc0589f4 | no | full suite 3,345 of 3,345 |
+|  | #620 after #409 | 226, 16 | `issue-620/`: `tests`, `change` | 6bb8990c999f | 1ef94f84afea | new, 2026-12-28 | full suite 3,352 of 3,352 |
 | 8 | #416 | 383, 3 | `issue-416/1-416` |  | 276406fc7ce4 | no | touched 1,282 of 1,282 |
 | 9 | #604 | 394, 10 | `issue-604/2-604` |  | 6e80c9dd2799 | no | touched 1,222 of 1,222 |
 | 10 | #605 | 370, 2 | `issue-605/3-605` |  | c35902b02b24 | no | touched 1,228 of 1,228 |
 | 11 | #609 | 400, 6 | `issue-609/drafts/`: `1-609-tests`, `2-609-change` | f5c2a5719d21 | e90622eb4ebd | yes | touched 903 of 903 |
 | 12 | #615 | 398, 3 | `issue-609/drafts/`: `3-new-tests`, `4-new-change` | 480ee5b37c99 | 1433faa11517 | tests | with #425: next row |
 |  | #425 last | 400, 9 | `issue-425/`: `425-tests`, `425-change` | 22b6578f2e40 | be013abbd286 | one comment | full suite 3,384 of 3,384, at the end of the row |
+
+#620 is new and not in `order.txt`. The trees of the rows from #416 on are without it; those with it stand in `issue-620/claim-notes.md`, where every later patch applied without a conflict and no tests ran. The drafts of #404 to #590, #406 and #416 to #615 are being changed (D-160, D-165, D-167): new rows come with the next batch.
 
 "Changed" compares with the older patches: `row-differences.md` says what. Kimi read every change: pass, no findings. "Touched" is every test of `scripts/gate`, the settings, check, inbox and review-queue tests, and what the task touches.
 

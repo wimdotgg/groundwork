@@ -16,9 +16,11 @@ Merged on 2026-12-26 from the coordinating session's working rules. `AGENTS.md` 
 That covers claim, commits, pushes to `issue/N`, the PR and its comments, the merge into `epic/334` and closing the task. It does not cover `main`, labels reserved for the owner, settings or rulesets, other issues or PRs, or the owner's login. If GitHub refuses something, report it; do not work around it.
 
 ## Pause
-**No new work since 2026-12-27, about 20:52Z, until the owner says to resume (D-159). State and first steps: `../HANDOFF.md`.** Before that: no claim, no new session, no new task. Every session has finished what it had been given; #401 keeps its claim and waits for the owner.
+**Work runs again since 2026-12-28, about 08:57Z, on the owner's word (D-162).** Their message: "This message lifts the stop on new work of 2026-12-27; where the epic, the drafts branch or the board still says that no new work may start, this message wins." State: `../HANDOFF.md`.
 
-When the owner resumes, work runs in fast mode with at most 4 claimed tasks. One coordinating session grants the claims; read the live claims from GitHub. A session that only reads this file has not been told to start: it waits for its order. A message that starts or restarts a thread is that order: begin at once, without ACK and GO (D-139). A task that only waits for the owner is never cancelled for its maximum time (D-140).
+Work runs in fast mode with at most 4 claimed tasks. One coordinating session grants the claims; read the live claims from GitHub. A session that only reads this file has not been told to start: it waits for its order. A message that starts or restarts a thread is that order: begin at once, without ACK and GO (D-139). A task that only waits for the owner is never cancelled for its maximum time (D-140).
+
+Nobody asks the owner about `winzelle-projects` before stage 6C is next and nothing else is left in the epic (D-164).
 
 ## Reading
 Read your handover file, the live issue, the draft folder, then the spec clauses the issue names. Do not read #334's comments, stage issues, closed tasks or old threads unless a decision needs them.

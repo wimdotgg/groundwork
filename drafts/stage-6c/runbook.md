@@ -51,7 +51,7 @@ Not in these exports, because the agent App cannot read it: comments, bypass lis
 3. `node scripts/gw.mjs install T --clone P --issue S --label type:maintenance --label area:repo` in `X`. It writes `.artifacts/adoption/<owner>-<repo>.json`.
 4. Fill in `files` and `leaveOut` from `tools/recommended.json`, `typeLabels` from `decisions.md` 4c. The same command twice: equal previews. Compare the list "Files with a decision" with `decisions.md`, row by row.
 5. The same with `--write`. One pull request, one commit of the agent App.
-6. On its branch, in a clean clone of `T` with `npm ci`: `node D/tools/project-commit.mjs <X>/.github/pull_request_template.md`, then the project's formatter on the changed files, then `npm run verify`. It stops when a sentence it replaces has changed: repair the script, never by force. Commit and push through the wrapper. A comment on the pull request lists the 10 files with their rows.
+6. On its branch, in a clean clone of `T` with `npm ci`: `node D/tools/project-commit.mjs <X>/.github/groundwork/templates/pull-request.md`, then the project's formatter on the changed files, then `npm run verify`. It stops when a sentence it replaces has changed: repair the script, never by force. Commit and push through the wrapper. A comment on the pull request lists the 10 files with their rows.
 7. In the same clone the shipped tests, once per run: `node --test "scripts/**/*.test.mjs"` (`npm run verify` leaves them out). `node D/tools/failed-files.mjs OUTPUT` lists the failing files. Compare with `428/claim-notes.md`: another file is a finding.
 8. `Verify` and `PR metadata` are green. On the copy the agent merges; on the real project only the owner does.
 

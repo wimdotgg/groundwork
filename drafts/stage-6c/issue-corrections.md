@@ -1,3 +1,5 @@
+> History: these texts were written on 2026-12-28. What they say about joining the PR template is replaced by #620 (D-166).
+
 # Corrections for the issues of stage 6C
 
 Read live on 2026-12-27, 20:06Z. Nothing is written to GitHub; `rec-1` writes after the coordinating session has read this. Every old text stands exactly once in its issue, checked by `tools/corrections.mjs`. Touches: #428, #429, #430 and #431 are right, apart from the count in the size line of #428. Sizes and labels stay. Links: none is missing; #428 already waits for #615, which carries the repair F2.

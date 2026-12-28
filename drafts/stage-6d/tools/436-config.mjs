@@ -1,13 +1,11 @@
-// #437, part A: the admin App, its environment, and every list that still names the removed paths.
-import { treeOf } from './lib.mjs';
-
-const tree = treeOf('437');
+// Second commit of #436 (formerly #437, part A): the admin App, its environment, and every list that still names the removed paths.
 const CONFIG = '.github/groundwork/config.json';
 const TREE = 'scripts/groundwork/bootstrap-tree.mjs';
 const TREE_TEST = 'scripts/groundwork/bootstrap-tree.test.mjs';
 const INBOX = 'scripts/human/inbox.mjs';
 const INBOX_TEST = 'scripts/human/inbox.test.mjs';
 
+export function dropAdminApp(tree) {
 tree.replace(CONFIG, '    "admin": "wimdotgg-admin",\n', '');
 tree.replace(CONFIG, '    { "actor": "app:admin", "scope": "issues" },\n', '');
 tree.cut('.github/groundwork/settings.json', '    "admin": {\n      "repos": "control"', '    "main": {\n');
@@ -37,11 +35,4 @@ tree.replace(INBOX_TEST, 'Pending production and admin approvals', 'Pending prod
 // This test took its environment from the shipped settings; it keeps the same case with its own data.
 tree.replace('scripts/lib/settings.test.mjs', "from desired false', async () => {\n  const desired = await resolvedDesiredState();\n",
   "from desired false', async () => {\n  const desired = await resolvedDesiredState();\n  desired.settings.environments.admin = { ...desired.settings.environments.production, repos: 'control' };\n");
-
-tree.finish({
-  pattern: /admin-run|admin-ops|scripts\/(?:owner|admin)\b|app:admin|apps\.admin|ADMIN_APP|wimdotgg-admin|production and admin|groundwork-setup/,
-  known: [[/^docs\/(?:runs|overhaul|decisions)\/|^CHANGELOG/, 'history'], [/^docs\/|^AGENTS|^README/, 'texts, see texts.md'],
-    [/^scripts\/kit-update|KIT_EXCLUDED|groundwork-setup/, 'removes old copies from projects (#437 AC2, #290)'],
-    [/^scripts\/.*(?:\.test\.mjs|fixtures\/config-root\/.*): /, 'test data with a project of its own names'],
-    [/^scripts\/groundwork\/gate-rules/, 'part B']],
-});
+}

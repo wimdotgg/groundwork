@@ -1,3 +1,5 @@
+> Since 2026-12-28 #437 is not planned: it moved into #436 with all its criteria (D-163). Where a file here says #437, read "the commits of #436 after the first".
+
 # Map: who still needs what stage 6D takes away
 
 Read on 2026-12-26 on `epic/334` db512a5 ("epic"), and on the same commit with the drafts of #399, #594, #404, #598, #601, #590, #405, #406, #409, #416, #604, #605, #425 and #408 on top ("drafts"). `imports-epic.txt` and `imports-drafts.txt` hold every import and path name; `node tools/imports.mjs CHECKOUT` makes them again.

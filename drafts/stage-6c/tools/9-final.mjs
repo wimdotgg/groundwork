@@ -10,4 +10,4 @@ for (const e of JSON.parse(readFileSync(path.join(HERE, 'out/plan-final.json'), 
   git(DIR, 'add', '-f', '--', e.path); git(DIR, 'update-index', `--chmod=${e.mode === '100755' ? '+x' : '-x'}`, '--', e.path);
 }
 git(DIR, 'commit', '-qm', 'chore(adopt): install groundwork v0.12.0');
-execFileSync(process.execPath, [path.join(HERE, 'tools/project-commit.mjs'), path.join(KIT, '.github/pull_request_template.md')], { cwd: DIR, stdio: 'inherit' });
+execFileSync(process.execPath, [path.join(HERE, 'tools/project-commit.mjs'), path.join(KIT, '.github/groundwork/templates/pull-request.md')], { cwd: DIR, stdio: 'inherit' });

@@ -1,0 +1,252 @@
+diff --git a/scripts/agent/claim.test.mjs b/scripts/agent/claim.test.mjs
+index 127baa5..9da6f50 100644
+--- a/scripts/agent/claim.test.mjs
++++ b/scripts/agent/claim.test.mjs
+@@ -1,10 +1,14 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+-import { readFile } from 'node:fs/promises';
++import { spawnSync } from 'node:child_process';
++import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
++import os from 'node:os';
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
+ import { GitHubError, createFixtureClient } from '../lib/github.mjs';
+ import { findClosingRefs, parseSections } from '../lib/markdown.mjs';
+ import { IssueTypeError, parseFooter } from '../lib/issue-model.mjs';
+-import { EXIT_CLAIMED, EXIT_ERROR, EXIT_HELD, runClaim } from './claim.mjs';
++import { EXIT_CLAIMED, EXIT_ERROR, EXIT_HELD, loadTemplates, runClaim } from './claim.mjs';
+ 
+ const REPO = { owner: 'o', repo: 'r' };
+ const SESSION = 'w85-a1';
+@@ -12,10 +16,8 @@ const AGENT = 'sonnet/claude-code';
+ const AGENT_LOGIN = 'wimdotgg-agent[bot]';
+ const CONFIG = { accounts: { agent: AGENT_LOGIN }, limits: { tasksPerWorker: 1, draftLeaseMinutes: 240, claimWithoutPrMinutes: 15 } };
+ const NOW = new Date('2026-11-20T10:05:30Z');
+-const templates = {
+-  claimComment: await readFile(new URL('../../.github/groundwork/templates/claim-comment.md', import.meta.url), 'utf8'),
+-  pullRequest: await readFile(new URL('../../.github/pull_request_template.md', import.meta.url), 'utf8'),
+-};
++const ROOT = fileURLToPath(new URL('../../', import.meta.url));
++const templates = await loadTemplates(ROOT);
+ const FOOTER = `---\nAgent: ${AGENT} · session ${SESSION}`;
+ const comment = (body) => [{ user: { login: AGENT_LOGIN }, body }];
+ const POINTER = comment('Claimed on `issue/7` by session w85-a1.\n<!-- groundwork:claim -->');
+@@ -329,6 +331,47 @@ test('AC3: pointer comment, draft PR and PR claim comment follow in order, from
+   assert.match(pull.body, /<command>/, 'worker-owned placeholders stay for the worker');
+ });
+ 
++/** A project root that holds groundwork's templates beside a PR template of its own. */
++async function projectRoot(t) {
++  const root = await mkdtemp(path.join(os.tmpdir(), 'claim-project-'));
++  t.after(() => rm(root, { recursive: true, force: true }));
++  await cp(path.join(ROOT, '.github', 'groundwork', 'templates'), path.join(root, '.github', 'groundwork', 'templates'), { recursive: true });
++  await writeFile(path.join(root, '.github', 'pull_request_template.md'), '## What changed\n\n## Our checklist\n');
++  return root;
++}
++
++test('a project that keeps its own PR template still gets the claim PR body from ours', async (t) => {
++  const { client, calls } = recordingClient(creationRoutes);
++  const loaded = await loadTemplates(await projectRoot(t));
++  await runClaim({ client, repo: REPO, config: CONFIG, number: 7, session: SESSION, agent: AGENT, templates: loaded, now: NOW, findUnmetReadiness: READY });
++  const { body } = bodyOf(calls, POST_PULL);
++  for (const line of [/^Closes #7$/m, /^## State {2}\(checkpoint 0 /m, /^## Evidence$/m, /^## Review log$/m]) assert.match(body, line);
++  assert.match(body, /\n---\nAgent: sonnet\/claude-code · session w85-a1\n?$/);
++  assert.doesNotMatch(body, /What changed|Our checklist/);
++});
++
++test('a missing template refuses in one line that names the file and the next step', async (t) => {
++  for (const name of ['claim-comment.md', 'pull-request.md']) {
++    const root = await projectRoot(t);
++    await rm(path.join(root, '.github', 'groundwork', 'templates', name), { force: true });
++    const refusal = new RegExp('^claim: cannot read \\.github/groundwork/templates/' + name
++      + ' \\(ENOENT\\), so nothing was written; [^\\n]*Next: [^\\n]*kit-version\\.txt, then rerun claim$');
++    await assert.rejects(loadTemplates(root), (error) => error instanceof GitHubError && refusal.test(error.message), name);
++  }
++});
++
++test('the claim command reads its templates before it asks GitHub for anything', async (t) => {
++  const root = await projectRoot(t);
++  await cp(path.join(ROOT, 'scripts'), path.join(root, 'scripts'), { recursive: true });
++  await rm(path.join(root, '.github', 'groundwork', 'templates', 'pull-request.md'), { force: true });
++  // Without a token the first request would refuse with another message.
++  const env = { ...process.env, GH_TOKEN: '', GITHUB_ACTIONS: '', GITHUB_REPOSITORY: 'o/r' };
++  const script = path.join(root, 'scripts', 'agent', 'claim.mjs');
++  const { status, stderr } = spawnSync(process.execPath, [script, '7', '--session', SESSION, '--agent', AGENT], { env, encoding: 'utf8' });
++  assert.equal(status, EXIT_ERROR);
++  assert.match(stderr, /^claim: cannot read \.github\/groundwork\/templates\/pull-request\.md [^\n]*\n$/);
++});
++
+ test('AC4: a rerun after a failed PR creation completes the missing steps with no second commit or ref', async () => {
+   const { client, calls } = recordingClient({
+     ...creationRoutes,
+diff --git a/scripts/gate/judge.test.mjs b/scripts/gate/judge.test.mjs
+index 5b8d899..2351e88 100644
+--- a/scripts/gate/judge.test.mjs
++++ b/scripts/gate/judge.test.mjs
+@@ -1,12 +1,14 @@
+ import assert from 'node:assert/strict';
+ import { execFileSync } from 'node:child_process';
+-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
++import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+ import os from 'node:os';
+ import path from 'node:path';
+ import { test } from 'node:test';
+ import { fileURLToPath } from 'node:url';
++import * as claim from '../agent/claim.mjs';
+ import { loadConfig } from '../lib/config.mjs';
+ import { createFixtureClient } from '../lib/github.mjs';
++import { fillTemplate } from '../lib/markdown.mjs';
+ import { assertVoice } from './assert-voice.mjs';
+ import { issueFor } from './dependency-lane.mjs';
+ import { judgePull } from './judge.mjs';
+@@ -498,3 +500,47 @@ test('#571 AC7: the approval of the owner does not let a task PR change a plan f
+   const unapprovedRemoval = { ...mainRoutes(), [FILES]: ok([file({ filename: 'docs/plans/3.md', ...removed })]) };
+   assert.deepEqual(kinds(await judged(unapprovedRemoval)), ['approval-protected']);
+ });
++
++const OUR_TEMPLATE = ['.github', 'groundwork', 'templates', 'pull-request.md'];
++const landingWith = (notes) => ({ ...pairRoutes({ ...pairPull('epic/3', 'main'), body: `Epic: #3\n\n${notes}\n\n---\nAgent: model/harness · session s-1` }),
++  ...planned('- #5 task\n') });
++
++/** A project that keeps its own PR template at GitHub's path. */
++async function ownTemplateRoot(t) {
++  const root = await mkdtemp(path.join(os.tmpdir(), 'gate-project-'));
++  t.after(() => rm(root, { recursive: true, force: true }));
++  for (const kept of ['.github/CODEOWNERS', '.github/groundwork/templates']) await cp(path.join(ROOT, kept), path.join(root, kept), { recursive: true });
++  await writeFile(path.join(root, '.github', 'pull_request_template.md'), '## What changed\n\n## Our checklist\n');
++  return root;
++}
++
++test('in a project with its own PR template the body that claim writes passes, as a draft and filled in', async (t) => {
++  const root = await ownTemplateRoot(t);
++  const { pullRequest } = await claim.loadTemplates(root);
++  const values = { issue: 5, checkpoint: 0, time: '2026-01-02 00:00', agent: 'model/harness', session: 's-1', done: 'none', 'in progress': 'claimed, nothing built yet',
++    next: 'start the first acceptance criterion', proven: 'none', unproven: 'all', rejected: 'none', gotchas: 'none', open: 'none' };
++  // judgePull runs collect and the evaluation of scripts/ci/pr-metadata.mjs under the Gate policy.
++  const judgeBody = async (body, draft) => kinds(await judged(mainRoutes(livePull({ body, draft })), { root }));
++  // The empty AC1 row is the worker's to fill, and PR metadata asks for it on a draft as well.
++  assert.deepEqual(await judgeBody(fillTemplate(pullRequest, values).text, true), ['evidence']);
++  const filled = fillTemplate(pullRequest, { ...values, checkpoint: 1, done: 'notes', 'in progress': 'none', next: 'merge', proven: 'AC1', unproven: 'none' }).text
++    .replace('| AC1 | |', '| AC1 | test run |').replace('- Risk: low | medium | high', '- Risk: low');
++  assert.deepEqual(await judgeBody(filled, false), []);
++});
++
++test('a landing that keeps our comment above Release notes passes in a project with its own PR template', async (t) => {
++  const root = await ownTemplateRoot(t);
++  const [comment] = (await readFile(path.join(root, ...OUR_TEMPLATE), 'utf8')).match(/<!--[^\n]*-->(?=\n## Release notes)/);
++  assert.deepEqual(kinds(await judged(landingWith(`${comment}\n## Release notes\n- Added notes.`), { root })), []);
++});
++
++test('without our PR template an ordinary PR passes, and a landing with Release notes is refused with the step', async (t) => {
++  const root = await ownTemplateRoot(t);
++  await rm(path.join(root, ...OUR_TEMPLATE), { force: true });
++  assert.deepEqual(kinds(await judged(mainRoutes(), { root })), []);
++  const judgement = await judged(landingWith('## Release notes\n- Added notes.'), { root });
++  assert.deepEqual(kinds(judgement), ['landing-unreadable']);
++  const [{ what, next }] = judgement.failures;
++  assert.match(what, /\.github\/groundwork\/templates\/pull-request\.md/);
++  assert.match(next, /^Restore `\.github\/groundwork\/templates\/pull-request\.md` on the default branch through a PR of its own.*kit update.*Re-run Gate/);
++});
+diff --git a/scripts/gate/landing.test.mjs b/scripts/gate/landing.test.mjs
+index 0b0c416..9892c19 100644
+--- a/scripts/gate/landing.test.mjs
++++ b/scripts/gate/landing.test.mjs
+@@ -6,7 +6,7 @@ import { lintClose } from '../agent/plan-lint.mjs';
+ import { assertVoice } from './assert-voice.mjs';
+ import { NEW_HEAD_STEP, RERUN_STEP } from './guidance.mjs';
+ 
+-const TEMPLATE = readFileSync(new URL('../../.github/pull_request_template.md', import.meta.url), 'utf8')
++const TEMPLATE = readFileSync(new URL('../../.github/groundwork/templates/pull-request.md', import.meta.url), 'utf8')
+   .replace(/\r\n/g, '\n');
+ const PR_URL = 'https://github.com/o/r/pull/9';
+ const HEADING = '## Release notes';
+@@ -174,7 +174,6 @@ test('AC1, AC3: an unreadable or incomplete fact refuses and names it', () => {
+     [{ descendants: [task(1, { subIssueCount: null })] }, /sub-issue count of #1\.$/],
+     [{ epicBody: null }, /body of #10/],
+     [{ pr: { body: null } }, /the PR body/],
+-    [{ template: null }, /PR template/],
+   ];
+   for (const [facts, what] of cases) {
+     const result = evaluate(facts);
+@@ -182,6 +181,9 @@ test('AC1, AC3: an unreadable or incomplete fact refuses and names it', () => {
+     assert.match(result.failures[0].what, what);
+     assert.equal(result.failures[0].next, RERUN_STEP);
+   }
++  const [{ what, next }] = evaluate({ template: null }).failures;
++  assert.match(what, /\.github\/groundwork\/templates\/pull-request\.md/);
++  assert.ok(next.startsWith('Restore ') && next.endsWith(RERUN_STEP), next);
+ });
+ 
+ test('a missing or malformed URL falls back to the PR, and without a PR URL the caller is told', () => {
+diff --git a/scripts/gate/visibility.test.mjs b/scripts/gate/visibility.test.mjs
+index 10e8c54..7090219 100644
+--- a/scripts/gate/visibility.test.mjs
++++ b/scripts/gate/visibility.test.mjs
+@@ -193,7 +193,7 @@ test('a fence with an unsure start or end hides the rest', () => {
+ });
+ 
+ test('in the pull request template only its two comments are hidden', () => {
+-  const template = readFileSync(new URL('../../.github/pull_request_template.md', import.meta.url), 'utf8');
++  const template = readFileSync(new URL('../../.github/groundwork/templates/pull-request.md', import.meta.url), 'utf8');
+   const views = viewLines(template);
+   const hidden = views.filter(({ view }) => view === HIDDEN);
+   assert.equal(hidden.length, 2);
+diff --git a/scripts/groundwork/install-tree.test.mjs b/scripts/groundwork/install-tree.test.mjs
+index 4d0403d..18c94c7 100644
+--- a/scripts/groundwork/install-tree.test.mjs
++++ b/scripts/groundwork/install-tree.test.mjs
+@@ -220,6 +220,14 @@ test('AC3 a file of theirs that does the job of ours from another place is a col
+   assert.equal(entryOf(leftOut, 'SECURITY.md'), undefined);
+ });
+ 
++test('our PR template is a kit file of its own, equal to the one GitHub offers', () => {
++  const [github, ours] = ['.github/pull_request_template.md', '.github/groundwork/templates/pull-request.md'];
++  const bytes = (path) => readFileSync(new URL(path, new URL('../../', import.meta.url)));
++  assert.deepEqual(bytes(ours), bytes(github), `${ours} is the source: copy it over ${github}`);
++  const result = plan({ entries: [blob(github)], files: { [github]: 'keep' } });
++  assert.ok(result.kept.includes(github) && entryOf(result, ours));
++});
++
+ test('#558 AC3 a file of theirs with our name and another extension is a collision, once, unless they also have ours', () => {
+   const rowsOf = (...places) => installCollisions(optionsOf({ entries: places.map((place) => blob(place)) }))
+     .filter(({ state }) => state !== 'existing asset').map(({ path, state, allowed }) => [path, state, allowed]);
+diff --git a/scripts/human/dead-work.test.mjs b/scripts/human/dead-work.test.mjs
+index 3ddbfac..41d08aa 100644
+--- a/scripts/human/dead-work.test.mjs
++++ b/scripts/human/dead-work.test.mjs
+@@ -28,7 +28,7 @@ test('#403 AC1: lists the five kinds in order, each with age, evidence and next
+   ]);
+   assert.deepEqual(rows.map(({ next }) => next), [
+     `${CLAIM(11)} && ${RESUME(11)}`,
+-    'fill .github/pull_request_template.md (Closes #12, State, your own Agent footer) into a file, then '
++    'fill .github/groundwork/templates/pull-request.md (Closes #12, State, your own Agent footer) into a file, then '
+       + `${W} gh pr create --draft --head issue/12 --base <base> --title "<title>" --body-file <file> && ${CLAIM(12)}`,
+     `${W} gh pr ready 113 --undo && ${CLAIM(13)} && ${RESUME(13)}, then repair the PR`,
+     `${W} gh pr merge 114 --squash --match-head-commit ${headOf(114)} && ${W} node scripts/agent/release.mjs 14 --merged --session SESSION_ID`,
+diff --git a/scripts/lib/issue-model.test.mjs b/scripts/lib/issue-model.test.mjs
+index 23416e8..ff13be9 100644
+--- a/scripts/lib/issue-model.test.mjs
++++ b/scripts/lib/issue-model.test.mjs
+@@ -908,7 +908,7 @@ test('parseFooter ignores footers quoted in closed comments and fences on either
+ });
+ 
+ test('parseFooter keeps honest template, marker, prose, table, rule and CRLF bodies', async () => {
+-  const template = await readFile(new URL('../../.github/pull_request_template.md', import.meta.url), 'utf8');
++  const template = await readFile(new URL('../../.github/groundwork/templates/pull-request.md', import.meta.url), 'utf8');
+   const filled = template.replaceAll('<agent>', 'sonnet/claude-code').replaceAll('<session>', 'w87-a1').replace(/<[^>]+>/g, 'filled');
+   const controls = [
+     filled,
+diff --git a/scripts/lib/templates.test.mjs b/scripts/lib/templates.test.mjs
+index c2a9843..e9a4fdb 100644
+--- a/scripts/lib/templates.test.mjs
++++ b/scripts/lib/templates.test.mjs
+@@ -173,7 +173,7 @@ test('the checkpoint comment header and the State header use the same keys and t
+ });
+ 
+ test('the PR template embeds state-section.md and leaves only worker-owned placeholders after claim fills it', () => {
+-  const template = readRepoFile('.github/pull_request_template.md');
++  const template = readRepoFile('.github/groundwork/templates/pull-request.md');
+   const stateTemplate = readTemplate('state-section');
+   assert.ok(template.includes(stateTemplate.trimEnd()));
+   const { text, unfilled } = fillTemplate(template, FILL_VALUES);

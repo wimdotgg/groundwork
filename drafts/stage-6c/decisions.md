@@ -22,7 +22,7 @@ Read the bold word; it is the recommendation. By D-5 the coordinating session re
 |---|---|---|---|
 | 1a | `.gitignore`, `CODEOWNERS` | **merge** | Our lines above yours; yours win. With "keep" nobody guards 31 of our files |
 | 1b | `AGENTS.md`, `CLAUDE.md` | **merge**, and one sentence in each | Our rules stand below yours in a marked block. The sentence says: our block wins for branches, texts of issues and pull requests, labels, reviews and merges. Your rules on production, secrets and proof by screenshot stay. This is Q1 in words |
-| 1c | Pull request template | **join by hand**: ours, with your questions on UI, deployment and privacy, and rollback | With yours alone no agent can start a task |
+| 1c | Pull request template | **keep yours**, for people who open a pull request on GitHub's page; your three questions also go into groundwork's copy, which agents fill | Without the three questions in the copy, agents' pull requests do not ask them |
 | 1d | `ci.yml` | **keep**, change two lines | It also runs for Epic branches, and gets the name that Gate listens to |
 | 1e | `pr-metadata.yml` | **keep**, and its script skips groundwork's two Apps | Gate judges those. For everybody else your check stays |
 | 1f | `bug.yml`, `config.yml` and your five other issue forms | **keep** | Ours for chore, epic, feature and spike come beside them. An issue from one of your forms gets the label `needs-format` until an agent has put it in shape |

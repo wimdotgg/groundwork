@@ -21,7 +21,7 @@ else tree.texts.set(CI, text.slice(0, checkAt));
 tree.cut('.github/groundwork/settings.json', ',\n    "eventPolicies": [', '\n  },\n  "variables"');
 
 const MOVED = ["test('#366 AC3: the real settings enable", "test('#366 AC1-AC3: the real branch", "test('#395 AC3-AC4: each branch class",
-  "test('#404: the sweep that replaces", "test('#425 AC1: the drift job", 'function yamlBlock(', "test('#366 AC4: ci triggers"];
+  "test('#404: the sweep that replaces", "test('the job that chooses in the sweep", "test('#425 AC1: the drift job", 'function yamlBlock(', "test('#366 AC4: ci triggers"];
 const base = tree.text(CHECK_TEST);
 const moved = MOVED.filter((start) => base.includes(`\n${start}`)).map((start) => tree.cutBlock(CHECK_TEST, start));
 const missing = MOVED.filter((start) => !base.includes(`\n${start}`));

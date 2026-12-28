@@ -41,12 +41,14 @@ edit('scripts/pr-metadata.test.ts', [["describe('evaluatePrMetadata decision mat
   })
 
 `]]);
-// 4. groundwork's PR template, with the project's three own questions kept
+// 4. the copy that claim fills, with the project's three own questions; the project's own template for GitHub's page stays
 const [ours, theirs] = [readFileSync(process.argv[2], 'utf8'), readFileSync('.github/pull_request_template.md', 'utf8')];
 const section = (title) => { const match = new RegExp(`## ${title}\\n[\\s\\S]*?(?=\\n## |\\n<!--\\nRules)`).exec(theirs); if (!match) throw new Error(`no section ${title}`); return match[0].trimEnd(); };
 const own = ['UI Evidence', 'Deployment & Privacy Impact', 'Rollback Plan'].map(section).join('\n\n');
 if (ours.split('\n## State ').length !== 2) throw new Error('no single State in our template');
-writeFileSync('.github/pull_request_template.md', ours.replace('\n## State ', () => `\n${own}\n\n## State `));
+const COPY = '.github/groundwork/templates/pull-request.md';
+writeFileSync(COPY, ours.replace('\n## State ', () => `\n${own}\n\n## State `));
+const KEPT = '.github/groundwork/kept-files.json'; const list = JSON.parse(readFileSync(KEPT, 'utf8')); list.kept = [...new Set([...list.kept, COPY])].sort(); writeFileSync(KEPT, `${JSON.stringify(list, null, 2)}\n`);
 // 5. which text wins
 edit('CLAUDE.md', [['If any file disagrees with this one, this one wins.\n', `If any file disagrees with this one, this one wins, except for groundwork.
 
