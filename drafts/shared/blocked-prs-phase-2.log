@@ -1,0 +1,13 @@
+Phase 2, 2026-12-27, UTC. Rules since 20:48Z: epic-branches 30653362 and main 30653299, Gate from App 5796650 alone; epic/109 930d0f20; no thread.
+Before: old head 4cd4ec69 (pass of the stand-in 15368 only) reads BLOCKED at 20:49, as the new rules ask.
+step 1 expected: new commit; pass by App 5796650 in its one suite; UNSTABLE twice
+step 1 read 1 20:52:10: pass 161321841087 at 20:51:49, App 5796650, suite 141056939596; UNSTABLE
+step 2 expected: comment review -> signal and gate-signal run for the review event; new pass, same App suite; UNSTABLE twice
+step 1 read 2 20:54:12: UNSTABLE. As expected. (Sweep of p401-1 52169654422 started 20:50:52, during step 1.)
+step 2 seen: review 20:54:24; signal, gate-signal for pull_request_review 20:54:26; pass 161323288312 at 20:55:38, same suite; UNSTABLE 20:55:59 and 20:58:02. As expected.
+step 3a expected: title without a type -> gate-signal, pr-metadata for pull_request; refusal for the title, same App suite; BLOCKED twice
+step 3a seen: title 20:58:21; gate-signal, pr-metadata 20:58:22; refusal 161324666788 at 20:59:21 "Title is not a Conventional Commit", same suite; required check = this refusal, only required check; rules, base (930d0f20), threads (0) unchanged, mergeable, no draft; BLOCKED 21:00:00 and 21:02:00. As expected.
+step 3b expected: right title -> gate-signal, pr-metadata again for pull_request; new pass, same suite; UNSTABLE twice
+step 3b seen: title 21:02:14; gate-signal, pr-metadata for pull_request 21:02:16; pass 161326321003 at 21:03:35, same suite; UNSTABLE 21:03:46 and 21:05:48. As expected.
+step 4 expected: close and reopen -> all five workflows again; new pass, same suite; UNSTABLE twice
+step 4 seen: reopen 21:06:10; all five workflows again 21:06:12; pass 161328133615 at 21:08:08, same suite 141056939596; nothing unfinished; UNSTABLE 21:08:44 and 21:10:50; epic/109 unchanged. As expected.

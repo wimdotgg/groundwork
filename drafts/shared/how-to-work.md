@@ -8,7 +8,7 @@ Merged on 2026-12-26 from the coordinating session's working rules. `AGENTS.md` 
 - Their login, since 2026-12-27: "i want you to continue using my account, but just ask me everytime when you do if you have permission to use my account, or to walk me through on what to do" (D-155). It replaces "Never use my login"; "or work around a rule" stands.
   - **For a thread:** never use the owner's login by yourself, never assume a yes, and never ask for one. Tell the coordinating session which steps need it, exactly what and where. Only the coordinating session asks the owner, and only a yes that it passes on with the owner's words counts, for the steps it names. No answer is a no.
   - With such a yes: only in the browser the owner has signed in to. No `gh` or API under that login, no cookies, tokens or passwords, no bypass as administrator. Password prompts and the text of a key are the owner's. The record says plainly that an agent did it. When the last named step is done, the yes has ended.
-  - A browser session that is still signed in is not a permission. The earlier permissions, for #396 (D-152), for visit 1 of #401 (D-154 and the first yes under D-155), have ended.
+  - A browser session that is still signed in is not a permission. All earlier permissions have ended: for #396 (D-152), for visit 1 of #401 with one approval more (D-154 and the first two yeses under D-155), and for visit 2 of #401 (the third). No yes is open.
   - `AGENTS.md` forbids acting under the owner login and stays the rule for every session; projects get it unchanged. D-155 is the owner's own exception for this epic: it holds only for a step for which the owner said yes in the coordinating session, passed on with their words. No session stops over the difference.
 - "If a text contradicts a newer decision, live GitHub or the code, trust those, correct the text and go on."
 - For PRs into `epic/334` the owner chose: "Task PRs merge on green checks, without asking you", with "push allowed after every commit".
@@ -16,7 +16,9 @@ Merged on 2026-12-26 from the coordinating session's working rules. `AGENTS.md` 
 That covers claim, commits, pushes to `issue/N`, the PR and its comments, the merge into `epic/334` and closing the task. It does not cover `main`, labels reserved for the owner, settings or rulesets, other issues or PRs, or the owner's login. If GitHub refuses something, report it; do not work around it.
 
 ## Pause
-None. The owner stopped new work on 2026-12-26 at 18:05Z and lifted that at about 19:58Z (D-138). Work runs, in fast mode, with at most 4 claimed tasks. One coordinating session grants the claims; read the live claims from GitHub. A session that only reads this file has not been told to start: it waits for its order. A message that starts or restarts a thread is that order: begin at once, without ACK and GO (D-139). A task that only waits for the owner is never cancelled for its maximum time (D-140).
+**No new work since 2026-12-27, about 20:52Z, until the owner says to resume (D-159). State and first steps: `../HANDOFF.md`.** Before that: no claim, no new session, no new task. Every session has finished what it had been given; #401 keeps its claim and waits for the owner.
+
+When the owner resumes, work runs in fast mode with at most 4 claimed tasks. One coordinating session grants the claims; read the live claims from GitHub. A session that only reads this file has not been told to start: it waits for its order. A message that starts or restarts a thread is that order: begin at once, without ACK and GO (D-139). A task that only waits for the owner is never cancelled for its maximum time (D-140).
 
 ## Reading
 Read your handover file, the live issue, the draft folder, then the spec clauses the issue names. Do not read #334's comments, stage issues, closed tasks or old threads unless a decision needs them.
@@ -59,6 +61,7 @@ Read your handover file, the live issue, the draft folder, then the spec clauses
 - Each merge makes every other PR outdated. So one at a time: before "ready" and again before the merge, list the open PRs into `epic/334` that are not drafts. If another one is ready, wait for it; the lower number goes first. If it is red or has not moved for 20 minutes, tell the overseer and go on.
 - Merge with the chained command in `AGENTS.md` ("Commands"). Do not close the issue by hand.
 - `protected-labels` ends in `startup_failure` on every PR until #389 and is not required.
+- **No label, title edit or reopening on a PR that Gate has passed with the workflow token**, in the drill or before #389: a newer run of the workflow that holds the check makes the pass not count, and only a new commit freed such a PR (D-156, `blocked-prs.md`).
 - Keep words that start with `+`, the option `-f` and any mention of `main` out of a command line that pushes; a deny rule matches them, also when they belong to another command on that line.
 - In a repository with a merge queue `gh pr merge`, with or without `--auto`, does not refuse a PR that is not ready: it arms it, and GitHub merges it later. After you have tested a refusal, read the state with `node scripts/agent/token.mjs exec -- gh pr view N --json state,autoMergeRequest`, and if it is armed, disarm it with `node scripts/agent/token.mjs exec -- gh pr merge N --disable-auto`. If it is already in the queue, tell the coordinating session: **Remove from queue** on the page of the PR takes it out.
 - No session pushes to, enqueues or merges a Dependabot PR, #333 included, until #426 has landed (D-98).

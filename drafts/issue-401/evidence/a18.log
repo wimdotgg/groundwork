@@ -1,0 +1,285 @@
+reads	Set up job	﻿2026-12-27T21:33:19.4400420Z Current runner version: '2.338.2'
+reads	Set up job	2026-12-27T21:33:19.4423575Z ##[group]Runner Image Provisioner
+reads	Set up job	2026-12-27T21:33:19.4424635Z Hosted Compute Agent
+reads	Set up job	2026-12-27T21:33:19.4425423Z Version: 20261207.648
+reads	Set up job	2026-12-27T21:33:19.4426313Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+reads	Set up job	2026-12-27T21:33:19.4427183Z Build Date: 2026-12-07T12:11:09Z
+reads	Set up job	2026-12-27T21:33:19.4428030Z Worker ID: {4015e4cb-887e-4993-9c62-d1db9e2302d6}
+reads	Set up job	2026-12-27T21:33:19.4428876Z Region: westus2
+reads	Set up job	2026-12-27T21:33:19.4429831Z Cloud: Azure
+reads	Set up job	2026-12-27T21:33:19.4430604Z ##[endgroup]
+reads	Set up job	2026-12-27T21:33:19.4431973Z ##[group]Operating System
+reads	Set up job	2026-12-27T21:33:19.4432755Z Ubuntu
+reads	Set up job	2026-12-27T21:33:19.4433445Z 26.04.1
+reads	Set up job	2026-12-27T21:33:19.4434078Z LTS
+reads	Set up job	2026-12-27T21:33:19.4434834Z ##[endgroup]
+reads	Set up job	2026-12-27T21:33:19.4435546Z ##[group]Runner Image
+reads	Set up job	2026-12-27T21:33:19.4436262Z Image: ubuntu-26.04
+reads	Set up job	2026-12-27T21:33:19.4437038Z Version: 20261214.36.1
+reads	Set up job	2026-12-27T21:33:19.4438231Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+reads	Set up job	2026-12-27T21:33:19.4440117Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+reads	Set up job	2026-12-27T21:33:19.4441203Z ##[endgroup]
+reads	Set up job	2026-12-27T21:33:19.4442463Z ##[group]GITHUB_TOKEN Permissions
+reads	Set up job	2026-12-27T21:33:19.4444323Z Contents: read
+reads	Set up job	2026-12-27T21:33:19.4445112Z Metadata: read
+reads	Set up job	2026-12-27T21:33:19.4445816Z ##[endgroup]
+reads	Set up job	2026-12-27T21:33:19.4447745Z Secret source: Actions
+reads	Set up job	2026-12-27T21:33:19.4448926Z Cache mode: write
+reads	Set up job	2026-12-27T21:33:19.4449916Z Prepare workflow directory
+reads	Set up job	2026-12-27T21:33:19.4709684Z Prepare all required actions
+reads	Set up job	2026-12-27T21:33:19.4754889Z Getting action download info
+reads	Set up job	2026-12-27T21:33:19.9020617Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+reads	Set up job	2026-12-27T21:33:20.1750491Z Download action repository 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1' (SHA:949feb2413d6458794dcd2491c4babbbce0c15c1)
+reads	Set up job	2026-12-27T21:33:20.2923918Z Download action repository 'actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510' (SHA:64ab729a6294000f5aa4a4bc0b73d1f32bc45510)
+reads	Set up job	2026-12-27T21:33:20.5384871Z Complete job name: reads
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	﻿2026-12-27T21:33:20.6144753Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6145762Z with:
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6146285Z   persist-credentials: false
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6146885Z   repository: wimdotgg/groundwork-drill
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6150373Z   token: ***
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6150895Z   ssh-strict: true
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6151417Z   ssh-user: git
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6151920Z   clean: true
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6152442Z   sparse-checkout-cone-mode: true
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6153029Z   fetch-depth: 1
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6153532Z   fetch-tags: false
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6154055Z   show-progress: true
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6154584Z   lfs: false
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6155086Z   submodules: false
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6155610Z   set-safe-directory: true
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6156177Z   allow-unsafe-pr-checkout: false
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6156929Z ##[endgroup]
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6971235Z Syncing repository: wimdotgg/groundwork-drill
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6973844Z ##[group]Getting Git version info
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6975320Z Working directory is '/home/runner/work/groundwork-drill/groundwork-drill'
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6977200Z [command]/usr/bin/git version
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.6982994Z git version 2.56.1
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7004301Z ##[endgroup]
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7035394Z Temporarily overriding HOME='/home/runner/work/_temp/fd91b7ed-58de-45a4-baff-a63b2c7ad217' before making global git config changes
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7037731Z Adding repository directory to the temporary git global config as a safe directory
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7042109Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/groundwork-drill/groundwork-drill
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7104828Z Deleting the contents of '/home/runner/work/groundwork-drill/groundwork-drill'
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7112660Z ##[group]Determining repository object format
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7114035Z ##[endgroup]
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7114860Z ##[group]Initializing the repository
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7115671Z [command]/usr/bin/git init /home/runner/work/groundwork-drill/groundwork-drill
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7236335Z hint: Using 'master' as the name for the initial branch. This default branch name
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7237385Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7238561Z hint: to use in all of your new repositories, which will suppress this warning,
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7239542Z hint: call:
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7240337Z hint:
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7241025Z hint: 	git config --global init.defaultBranch <name>
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7241708Z hint:
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7242337Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7243252Z hint: 'development'. The just-created branch can be renamed via this command:
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7244005Z hint:
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7244519Z hint: 	git branch -m <name>
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7245071Z hint:
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7245746Z hint: Disable this message with "git config set advice.defaultBranchName false"
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7253953Z Initialized empty Git repository in /home/runner/work/groundwork-drill/groundwork-drill/.git/
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7262080Z [command]/usr/bin/git remote add origin https://github.com/wimdotgg/groundwork-drill
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7333756Z ##[endgroup]
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7335172Z ##[group]Disabling automatic garbage collection
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7336474Z [command]/usr/bin/git config --local gc.auto 0
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7370316Z ##[endgroup]
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7371656Z ##[group]Setting up auth
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7372676Z Removing SSH command configuration
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7375068Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7405651Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7822683Z Removing HTTP extra header
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7827387Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.7855545Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.8115917Z Removing includeIf entries pointing to credentials config files
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.8120043Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.8154365Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.8387296Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-246b2101-fefa-4f97-a8c4-b678902d446b.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.8419842Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git.path /home/runner/work/_temp/git-credentials-246b2101-fefa-4f97-a8c4-b678902d446b.config
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.8446242Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-246b2101-fefa-4f97-a8c4-b678902d446b.config
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.9222734Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-246b2101-fefa-4f97-a8c4-b678902d446b.config
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.9257394Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-246b2101-fefa-4f97-a8c4-b678902d446b.config
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.9283701Z ##[endgroup]
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.9284650Z ##[group]Fetching the repository
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:20.9289054Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +2b8ad46f247abd2c85a0804fc99a170df37f4c7b:refs/remotes/origin/main
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.3594009Z From https://github.com/wimdotgg/groundwork-drill
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.3596181Z  * [new ref]         2b8ad46f247abd2c85a0804fc99a170df37f4c7b -> origin/main
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.3600934Z [command]/usr/bin/git branch --list --remote origin/main
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.3623647Z   origin/main
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.3630672Z [command]/usr/bin/git rev-parse refs/remotes/origin/main
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.3651132Z 2b8ad46f247abd2c85a0804fc99a170df37f4c7b
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.3655276Z ##[endgroup]
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.3656787Z ##[group]Determining the checkout info
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.3658739Z ##[endgroup]
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.3660844Z [command]/usr/bin/git sparse-checkout disable
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.3705097Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.3732915Z ##[group]Checking out the ref
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.3735586Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4029682Z Switched to a new branch 'main'
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4034350Z branch 'main' set up to track 'origin/main'.
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4042811Z ##[endgroup]
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4083678Z [command]/usr/bin/git log -1 --format=%H
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4107067Z 2b8ad46f247abd2c85a0804fc99a170df37f4c7b
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4117950Z ##[group]Removing auth
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4119955Z Removing SSH command configuration
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4123220Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4158382Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4405694Z Removing HTTP extra header
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4408588Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4435758Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4664984Z Removing includeIf entries pointing to credentials config files
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4668476Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4692357Z includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git.path
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4696716Z includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4700557Z includeif.gitdir:/github/workspace/.git.path
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4703320Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4708375Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git.path
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4722184Z /home/runner/work/_temp/git-credentials-246b2101-fefa-4f97-a8c4-b678902d446b.config
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4731890Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-246b2101\-fefa\-4f97\-a8c4\-b678902d446b\.config
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4762885Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4785416Z /home/runner/work/_temp/git-credentials-246b2101-fefa-4f97-a8c4-b678902d446b.config
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4796234Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-246b2101\-fefa\-4f97\-a8c4\-b678902d446b\.config
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4831875Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4853250Z /github/runner_temp/git-credentials-246b2101-fefa-4f97-a8c4-b678902d446b.config
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4860179Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-246b2101\-fefa\-4f97\-a8c4\-b678902d446b\.config
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4890687Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4910854Z /github/runner_temp/git-credentials-246b2101-fefa-4f97-a8c4-b678902d446b.config
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4918055Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-246b2101\-fefa\-4f97\-a8c4\-b678902d446b\.config
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.4953964Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.5207868Z Removing credentials config '/home/runner/work/_temp/git-credentials-246b2101-fefa-4f97-a8c4-b678902d446b.config'
+reads	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:21.5216281Z ##[endgroup]
+reads	Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1	﻿2026-12-27T21:33:21.5555048Z ##[group]Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+reads	Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1	2026-12-27T21:33:21.5556761Z with:
+reads	Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1	2026-12-27T21:33:21.5557793Z   node-version: 24
+reads	Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1	2026-12-27T21:33:21.5558945Z   package-manager-cache: false
+reads	Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1	2026-12-27T21:33:21.5560383Z   check-latest: false
+reads	Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1	2026-12-27T21:33:21.5568071Z   token: ***
+reads	Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1	2026-12-27T21:33:21.5569133Z ##[endgroup]
+reads	Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1	2026-12-27T21:33:21.8349877Z Found in cache @ /opt/hostedtoolcache/node/24.24.0/x64
+reads	Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1	2026-12-27T21:33:22.3315004Z ##[group]Environment details
+reads	Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1	2026-12-27T21:33:22.9040552Z node: v24.24.0
+reads	Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1	2026-12-27T21:33:22.9041870Z npm: 11.21.3
+reads	Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1	2026-12-27T21:33:22.9042299Z yarn: 1.22.22
+reads	Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1	2026-12-27T21:33:22.9043545Z ##[endgroup]
+reads	Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	﻿2026-12-27T21:33:22.9338323Z ##[group]Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+reads	Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	2026-12-27T21:33:22.9338832Z with:
+reads	Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	2026-12-27T21:33:22.9339162Z   client-id: Iv23liaJleQs0W1ikljd
+reads	Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	2026-12-27T21:33:22.9345331Z   private-key: ***
+reads	Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	
+reads	Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	2026-12-27T21:33:22.9345678Z   permission-actions: read
+reads	Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	2026-12-27T21:33:22.9346015Z   permission-checks: read
+reads	Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	2026-12-27T21:33:22.9346344Z   permission-contents: read
+reads	Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	2026-12-27T21:33:22.9346688Z   permission-issues: read
+reads	Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	2026-12-27T21:33:22.9347019Z   permission-pull-requests: read
+reads	Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	2026-12-27T21:33:22.9347375Z   skip-token-revoke: false
+reads	Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	2026-12-27T21:33:22.9347786Z   github-api-url: https://api.github.com
+reads	Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	2026-12-27T21:33:22.9348162Z ##[endgroup]
+reads	Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	2026-12-27T21:33:22.9931218Z Inputs 'owner' and 'repositories' are not set. Creating token for this repository (wimdotgg/groundwork-drill).
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	﻿2026-12-27T21:33:23.6035223Z ##[group]Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:23.6035973Z ^[[36;1mnode .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"^[[0m
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:23.6078671Z shell: /usr/bin/bash -e {0}
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:23.6078978Z env:
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:23.6081675Z   GH_TOKEN: ***
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:23.6081951Z   READER: wimdotgg-release
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:23.6082223Z ##[endgroup]
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9801845Z Reader: wimdotgg-release · /repos/wimdotgg/groundwork-drill · 2026-12-27T21:33:29.979Z · 36 requests, methods: GET
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9802487Z 
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9802763Z | Field | Request | HTTP | Result | Shape |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9803308Z |---|---|---|---|---|
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9804062Z | repository.visibility | `/repos/wimdotgg/groundwork-drill` | 200 | readable | string |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9805080Z | repository.has_issues | `/repos/wimdotgg/groundwork-drill` | 200 | readable | boolean |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9805860Z | repository.has_projects | `/repos/wimdotgg/groundwork-drill` | 200 | readable | boolean |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9806707Z | repository.has_wiki | `/repos/wimdotgg/groundwork-drill` | 200 | readable | boolean |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9807521Z | repository.has_discussions | `/repos/wimdotgg/groundwork-drill` | 200 | readable | boolean |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9808726Z | repository.allow_squash_merge | `/repos/wimdotgg/groundwork-drill` | 200 | unreadable | absent from the response |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9810007Z | repository.allow_merge_commit | `/repos/wimdotgg/groundwork-drill` | 200 | unreadable | absent from the response |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9810861Z | repository.allow_rebase_merge | `/repos/wimdotgg/groundwork-drill` | 200 | unreadable | absent from the response |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9811751Z | repository.squash_merge_commit_title | `/repos/wimdotgg/groundwork-drill` | 200 | unreadable | absent from the response |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9812719Z | repository.squash_merge_commit_message | `/repos/wimdotgg/groundwork-drill` | 200 | unreadable | absent from the response |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9813615Z | repository.allow_auto_merge | `/repos/wimdotgg/groundwork-drill` | 200 | unreadable | absent from the response |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9814450Z | repository.delete_branch_on_merge | `/repos/wimdotgg/groundwork-drill` | 200 | unreadable | absent from the response |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9815478Z | repository.allow_update_branch | `/repos/wimdotgg/groundwork-drill` | 200 | unreadable | absent from the response |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9816424Z | repository.security_and_analysis.secret_scanning.status | `/repos/wimdotgg/groundwork-drill` | 200 | unreadable | absent from the response |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9817505Z | repository.security_and_analysis.secret_scanning_push_protection.status | `/repos/wimdotgg/groundwork-drill` | 200 | unreadable | absent from the response |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9818419Z | repository.is_template | `/repos/wimdotgg/groundwork-drill` | 200 | readable | boolean |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9819169Z | teamAccess | `/repos/wimdotgg/groundwork-drill/teams?per_page=100` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9820287Z | security.private_vulnerability_reporting | `/repos/wimdotgg/groundwork-drill/private-vulnerability-reporting` | 200 | readable | boolean |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9821333Z | security.vulnerability_alerts | `/repos/wimdotgg/groundwork-drill/vulnerability-alerts` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9822402Z | security.automated_security_fixes | `/repos/wimdotgg/groundwork-drill/automated-security-fixes` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9823333Z | security.code_scanning_default_setup.state | `/repos/wimdotgg/groundwork-drill/code-scanning/default-setup` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9824227Z | actions.permissions.enabled | `/repos/wimdotgg/groundwork-drill/actions/permissions` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9825152Z | actions.permissions.allowed_actions | `/repos/wimdotgg/groundwork-drill/actions/permissions` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9826719Z | actions.permissions.sha_pinning_required | `/repos/wimdotgg/groundwork-drill/actions/permissions` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9828210Z | actions.workflow.default_workflow_permissions | `/repos/wimdotgg/groundwork-drill/actions/permissions/workflow` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9829447Z | actions.workflow.can_approve_pull_request_reviews | `/repos/wimdotgg/groundwork-drill/actions/permissions/workflow` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9830608Z | actions.fork_pr_contributor_approval.approval_policy | `/repos/wimdotgg/groundwork-drill/actions/permissions/fork-pr-contributor-approval` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9831554Z | variables | `/repos/wimdotgg/groundwork-drill/actions/variables?per_page=100` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9832280Z | labels | `/repos/wimdotgg/groundwork-drill/labels?per_page=100` | 200 | readable | array(20) |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9833063Z | environments.release.protection_rules | `/repos/wimdotgg/groundwork-drill/environments/release` | 200 | readable | array(1) |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9833932Z | environments.release.can_admins_bypass | `/repos/wimdotgg/groundwork-drill/environments/release` | 200 | readable | boolean |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9834941Z | environments.release.deployment_refs | `/repos/wimdotgg/groundwork-drill/environments/release/deployment-branch-policies?per_page=100` | 200 | readable | array(1) |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9836159Z | environments.release.secrets | `/repos/wimdotgg/groundwork-drill/environments/release/secrets?per_page=100` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9837156Z | environments.release.variables | `/repos/wimdotgg/groundwork-drill/environments/release/variables?per_page=100` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9838162Z | environments.production.protection_rules | `/repos/wimdotgg/groundwork-drill/environments/production` | 404 | not present | not in the list |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9839148Z | environments.production.can_admins_bypass | `/repos/wimdotgg/groundwork-drill/environments/production` | 404 | not present | not in the list |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9840448Z | environments.production.deployment_refs | `/repos/wimdotgg/groundwork-drill/environments/production/deployment-branch-policies?per_page=100` | 404 | not present | not in the list |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9841595Z | environments.production.secrets | `/repos/wimdotgg/groundwork-drill/environments/production/secrets?per_page=100` | 404 | not present | not in the list |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9843171Z | environments.production.variables | `/repos/wimdotgg/groundwork-drill/environments/production/variables?per_page=100` | 404 | not present | not in the list |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9844180Z | environments.admin.protection_rules | `/repos/wimdotgg/groundwork-drill/environments/admin` | 404 | not present | not in the list |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9845122Z | environments.admin.can_admins_bypass | `/repos/wimdotgg/groundwork-drill/environments/admin` | 404 | not present | not in the list |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9846234Z | environments.admin.deployment_refs | `/repos/wimdotgg/groundwork-drill/environments/admin/deployment-branch-policies?per_page=100` | 404 | not present | not in the list |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9847311Z | environments.admin.secrets | `/repos/wimdotgg/groundwork-drill/environments/admin/secrets?per_page=100` | 404 | not present | not in the list |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9848331Z | environments.admin.variables | `/repos/wimdotgg/groundwork-drill/environments/admin/variables?per_page=100` | 404 | not present | not in the list |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9849398Z | environments.main.protection_rules | `/repos/wimdotgg/groundwork-drill/environments/main` | 200 | readable | array(1) |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9850246Z | environments.main.can_admins_bypass | `/repos/wimdotgg/groundwork-drill/environments/main` | 200 | readable | boolean |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9851240Z | environments.main.deployment_refs | `/repos/wimdotgg/groundwork-drill/environments/main/deployment-branch-policies?per_page=100` | 200 | readable | array(1) |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9852418Z | environments.main.secrets | `/repos/wimdotgg/groundwork-drill/environments/main/secrets?per_page=100` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9853383Z | environments.main.variables | `/repos/wimdotgg/groundwork-drill/environments/main/variables?per_page=100` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9854362Z | actions.eventPolicies.protected-labels-events.name | `/repos/wimdotgg/groundwork-drill/actions/policies/0` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9855405Z | actions.eventPolicies.protected-labels-events.enforcement | `/repos/wimdotgg/groundwork-drill/actions/policies/0` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9856445Z | actions.eventPolicies.protected-labels-events.conditions | `/repos/wimdotgg/groundwork-drill/actions/policies/0` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9857586Z | actions.eventPolicies.protected-labels-events.rules | `/repos/wimdotgg/groundwork-drill/actions/policies/0` | 403 | unreadable | HTTP 403 |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9858815Z | rulesets.epic-branches.target | `/repos/wimdotgg/groundwork-drill/rulesets/30653362` | 200 | readable | string |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9859932Z | rulesets.epic-branches.enforcement | `/repos/wimdotgg/groundwork-drill/rulesets/30653362` | 200 | readable | string |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9861076Z | rulesets.epic-branches.conditions | `/repos/wimdotgg/groundwork-drill/rulesets/30653362` | 200 | readable | object |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9862122Z | rulesets.epic-branches.rules | `/repos/wimdotgg/groundwork-drill/rulesets/30653362` | 200 | readable | array(4) |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9863175Z | rulesets.epic-branches.bypass_actors | `/repos/wimdotgg/groundwork-drill/rulesets/30653362` | 200 | unreadable | absent from the response |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9864288Z | rulesets.issue-branches.target | `/repos/wimdotgg/groundwork-drill/rulesets/0` | 404 | not present | not in the list |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9865382Z | rulesets.issue-branches.enforcement | `/repos/wimdotgg/groundwork-drill/rulesets/0` | 404 | not present | not in the list |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9866411Z | rulesets.issue-branches.conditions | `/repos/wimdotgg/groundwork-drill/rulesets/0` | 404 | not present | not in the list |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9880999Z | rulesets.issue-branches.rules | `/repos/wimdotgg/groundwork-drill/rulesets/0` | 404 | not present | not in the list |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9882605Z | rulesets.issue-branches.bypass_actors | `/repos/wimdotgg/groundwork-drill/rulesets/0` | 404 | not present | not in the list |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9883973Z | rulesets.main.target | `/repos/wimdotgg/groundwork-drill/rulesets/30653299` | 200 | readable | string |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9884740Z | rulesets.main.enforcement | `/repos/wimdotgg/groundwork-drill/rulesets/30653299` | 200 | readable | string |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9885519Z | rulesets.main.conditions | `/repos/wimdotgg/groundwork-drill/rulesets/30653299` | 200 | readable | object |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9886283Z | rulesets.main.rules | `/repos/wimdotgg/groundwork-drill/rulesets/30653299` | 200 | readable | array(6) |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9887145Z | rulesets.main.bypass_actors | `/repos/wimdotgg/groundwork-drill/rulesets/30653299` | 200 | unreadable | absent from the response |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9888041Z | rulesets.release-tag-creation.target | `/repos/wimdotgg/groundwork-drill/rulesets/30653390` | 200 | readable | string |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9888914Z | rulesets.release-tag-creation.enforcement | `/repos/wimdotgg/groundwork-drill/rulesets/30653390` | 200 | readable | string |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9890034Z | rulesets.release-tag-creation.conditions | `/repos/wimdotgg/groundwork-drill/rulesets/30653390` | 200 | readable | object |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9890903Z | rulesets.release-tag-creation.rules | `/repos/wimdotgg/groundwork-drill/rulesets/30653390` | 200 | readable | array(1) |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9891851Z | rulesets.release-tag-creation.bypass_actors | `/repos/wimdotgg/groundwork-drill/rulesets/30653390` | 200 | unreadable | absent from the response |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9892943Z | rulesets.release-tag-immutability.target | `/repos/wimdotgg/groundwork-drill/rulesets/30653400` | 200 | readable | string |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9893832Z | rulesets.release-tag-immutability.enforcement | `/repos/wimdotgg/groundwork-drill/rulesets/30653400` | 200 | readable | string |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9894735Z | rulesets.release-tag-immutability.conditions | `/repos/wimdotgg/groundwork-drill/rulesets/30653400` | 200 | readable | object |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9895612Z | rulesets.release-tag-immutability.rules | `/repos/wimdotgg/groundwork-drill/rulesets/30653400` | 200 | readable | array(3) |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9896568Z | rulesets.release-tag-immutability.bypass_actors | `/repos/wimdotgg/groundwork-drill/rulesets/30653400` | 200 | unreadable | absent from the response |
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9897058Z 
+reads	Run node .github/probes/keeper-reads.mjs | tee -a "${GITHUB_STEP_SUMMARY}"	2026-12-27T21:33:29.9902101Z owner verification required: repository.allow_squash_merge, repository.allow_merge_commit, repository.allow_rebase_merge, repository.squash_merge_commit_title, repository.squash_merge_commit_message, repository.allow_auto_merge, repository.delete_branch_on_merge, repository.allow_update_branch, repository.security_and_analysis.secret_scanning.status, repository.security_and_analysis.secret_scanning_push_protection.status, teamAccess, security.vulnerability_alerts, security.automated_security_fixes, security.code_scanning_default_setup.state, actions.permissions.enabled, actions.permissions.allowed_actions, actions.permissions.sha_pinning_required, actions.workflow.default_workflow_permissions, actions.workflow.can_approve_pull_request_reviews, actions.fork_pr_contributor_approval.approval_policy, variables, environments.release.secrets, environments.release.variables, environments.main.secrets, environments.main.variables, actions.eventPolicies.protected-labels-events.name, actions.eventPolicies.protected-labels-events.enforcement, actions.eventPolicies.protected-labels-events.conditions, actions.eventPolicies.protected-labels-events.rules, rulesets.epic-branches.bypass_actors, rulesets.main.bypass_actors, rulesets.release-tag-creation.bypass_actors, rulesets.release-tag-immutability.bypass_actors
+reads	Post Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	﻿2026-12-27T21:33:30.0074214Z Post job cleanup.
+reads	Post Run actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510	2026-12-27T21:33:30.3765547Z Token revoked
+reads	Post Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1	﻿2026-12-27T21:33:30.4166034Z Post job cleanup.
+reads	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	﻿2026-12-27T21:33:30.5274064Z Post job cleanup.
+reads	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:30.5989541Z [command]/usr/bin/git version
+reads	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:30.6037941Z git version 2.56.1
+reads	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:30.6070661Z Temporarily overriding HOME='/home/runner/work/_temp/ab4b3c71-6879-47e2-afc2-579515e82966' before making global git config changes
+reads	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:30.6072071Z Adding repository directory to the temporary git global config as a safe directory
+reads	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:30.6074412Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/groundwork-drill/groundwork-drill
+reads	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:30.6107192Z Removing SSH command configuration
+reads	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:30.6113914Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+reads	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:30.6148302Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+reads	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:30.6418766Z Removing HTTP extra header
+reads	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:30.6423927Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+reads	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:30.6463690Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+reads	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:30.6719716Z Removing includeIf entries pointing to credentials config files
+reads	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:30.6720537Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+reads	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-27T21:33:30.6780042Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+reads	Complete job	﻿2026-12-27T21:33:30.7130187Z Cleaning up orphan processes

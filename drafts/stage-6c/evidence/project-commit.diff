@@ -1,0 +1,253 @@
+diff --git a/.github/groundwork/config.json b/.github/groundwork/config.json
+index 5275530..406c598 100644
+--- a/.github/groundwork/config.json
++++ b/.github/groundwork/config.json
+@@ -132,5 +132,10 @@
+     "type:feature": "Feature",
+     "type:maintenance": "Chore",
+     "type:spike": "Spike"
++  },
++  "checks": {
++    "required": [
++      "Verify"
++    ]
+   }
+ }
+diff --git a/.github/pull_request_template.md b/.github/pull_request_template.md
+index 4cd2d1a..446e149 100644
+--- a/.github/pull_request_template.md
++++ b/.github/pull_request_template.md
+@@ -1,33 +1,32 @@
+-<!-- Title: <type>(<scope>): <short imperative summary> -->
+-
+-Closes #<issue-number>
++Closes #<issue>
+ 
+ ## Summary
++- Problem:
++- Change:
++<!-- Only plan/E and epic/E PRs may fill the next line; other PRs leave it empty. -->
++- Epic plan:
+ 
+-- Motivation: <problem and why>
+-- Changes: <high-level modifications>
+-
+-## UI Evidence
+-
+-<screenshots/recording for UI changes, otherwise N/A>
+-
+-## Executed Checks
++## Evidence
++| Criterion | Evidence (test name, command output, run link, screenshot link) |
++|---|---|
++| AC1 | |
+ 
++## Executed checks
+ - [ ] `<command>`: <observed result>
+-- [ ] Manual verification: <steps and observed outcome>
+ 
+-## Unexecuted Checks
++## Unexecuted checks
++- [ ] `<command>`: <why not, and when>  (or: None)
+ 
+-- [ ] `<command>`: <why it was not executed, and when it will be>
+-      <None: every relevant check was executed.>
++## Risk and rollback
++- Risk: low | medium | high
++- Rollback:
+ 
+-## Metadata Exemption
++<!-- Only plan/E and epic/E PRs use this section; other PRs leave it empty. An empty section keeps the squash body empty. -->
++## Release notes
+ 
+-<None. Otherwise name exactly one class:>
++## UI Evidence
+ 
+-- `no-issue`: the maintainer applied this label to the PR, and re-applies it after any new commit or force-push. Maintainer-only ticket exemption; agents and contributors cannot apply it.
+-- `dependencies`: Dependabot dependency PR from the approved bot identity.
+-- `automated`: Release Please release PR from the approved bot identity.
++<screenshots/recording for UI changes, otherwise N/A>
+ 
+ ## Deployment & Privacy Impact
+ 
+@@ -38,10 +37,18 @@ Closes #<issue-number>
+ 
+ <revert/recovery procedure and limitations>
+ 
+-## Notes
+-
+-<limitations, known issues, follow-ups, prerequisite/follow-up PR links>
+-
+-<!--
+-Rules: mark a check only when actually executed and observed. `Closes #N` references the child issue, never the parent. The maintainer merges, or an agent with the maintainer's approval for the current session. The `PR metadata` check enforces these rules.
+--->
++## State  (checkpoint <checkpoint> · <time> · <agent> · session <session>)
++Done:        <done>
++In progress: <in progress>
++Next:        <next>
++Proven:      <proven>
++Unproven:    <unproven>
++Rejected:    <rejected>
++Gotchas:     <gotchas>
++Open:        <open>
++
++## Review log
++- <finding>: fixed in <sha> | answered: <reason>
++
++---
++Agent: <agent> · session <session>
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index ed1ae73..49db054 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1,9 +1,11 @@
+-name: CI
++# gate.yml waits for the workflow named ci.
++name: ci
+ 
+ on:
+   pull_request:
+     branches:
+       - main
++      - 'epic/*'
+   push:
+     branches:
+       - main
+diff --git a/.oxfmtrc.json b/.oxfmtrc.json
+index 0a817c2..78e7cfb 100644
+--- a/.oxfmtrc.json
++++ b/.oxfmtrc.json
+@@ -11,6 +11,18 @@
+     "src/routeTree.gen.ts",
+     "dist",
+     "package-lock.json",
+-    "CHANGELOG.md"
++    "CHANGELOG.md",
++    ".claude/**",
++    ".github/CODEOWNERS",
++    ".github/ISSUE_TEMPLATE/{chore,epic,feature,spike}.yml",
++    ".github/groundwork/**",
++    ".github/workflows/{gate,gate-signal,gate-sweep,gate-sweep-pr,issue-format,plan-lint}.yml",
++    ".github/pull_request_template.md",
++    "AGENTS.md",
++    "CLAUDE.md",
++    "docs/README.md",
++    "scripts/{admin,agent,ci,gate,human,lib,stubs}/**",
++    "scripts/{gw,kit-update,look}*.mjs",
++    "scripts/verify*"
+   ]
+ }
+diff --git a/.oxlintrc.json b/.oxlintrc.json
+index c11a419..3ee2ff8 100644
+--- a/.oxlintrc.json
++++ b/.oxlintrc.json
+@@ -4,5 +4,10 @@
+   "categories": {
+     "correctness": "error"
+   },
+-  "ignorePatterns": ["src/routeTree.gen.ts", "dist"]
++  "ignorePatterns": [
++    "src/routeTree.gen.ts",
++    "dist",
++    "scripts/{admin,agent,ci,gate,human,lib,stubs}/**",
++    "scripts/{gw,kit-update,look}*.mjs"
++  ]
+ }
+diff --git a/AGENTS.md b/AGENTS.md
+index 9e7c1cf..d85f6cd 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -2,7 +2,7 @@
+ 
+ The canonical agent policy lives in [`CLAUDE.md`](CLAUDE.md) at the repository root. Read it in full before any work and follow it: issue-first `issue/N-short-description` branches, established labels only, focused PRs with Conventional Commit titles, truthful verification, UI evidence, impact and rollback statements, human-only merges, and the agent prohibitions.
+ 
+-This file adds nothing to `CLAUDE.md`. If the two ever disagree, `CLAUDE.md` wins.
++If the two ever disagree, `CLAUDE.md` wins, except for the groundwork block below, as `CLAUDE.md` says.
+ <!-- groundwork:begin -->
+ # AGENTS.md
+ 
+diff --git a/CLAUDE.md b/CLAUDE.md
+index a30c993..22d8479 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -1,6 +1,8 @@
+ # Agent policy (canonical)
+ 
+-Single source of truth for how agents and contributors work in this repository. `AGENTS.md` and `CONTRIBUTING.md` point here. If any file disagrees with this one, this one wins.
++Single source of truth for how agents and contributors work in this repository. `AGENTS.md` and `CONTRIBUTING.md` point here. If any file disagrees with this one, this one wins, except for groundwork.
++
++**groundwork:** the block in `AGENTS.md` between the groundwork markers wins for branch names, issue and pull request texts, labels, reviews and merges, for every change since the adoption. Everything else here stays: the production rules, the secrets, the UI evidence and what agents never do.
+ 
+ ## Repository facts
+ 
+diff --git a/scripts/pr-metadata.mjs b/scripts/pr-metadata.mjs
+index f244b9b..505fb01 100644
+--- a/scripts/pr-metadata.mjs
++++ b/scripts/pr-metadata.mjs
+@@ -30,6 +30,11 @@ export const MAINTAINERS = ['WianVDM']
+ export const DEPENDABOT_LOGIN = 'dependabot[bot]'
+ // Release Please opens release PRs under this GitHub App login.
+ export const AUTOMATION_LOGINS = ['winzelle-release[bot]']
++// Gate judges the pull requests of these two Apps by groundwork's rules.
++export const GATE_JUDGED_LOGINS = [
++  'wimdotgg-agent[bot]',
++  'wimdotgg-release[bot]',
++]
+ 
+ const TIMELINE_PAGE_SIZE = 100
+ 
+@@ -166,6 +171,9 @@ function closingIssueErrors(closingIssues) {
+ }
+ 
+ export function evaluatePrMetadata(input) {
++  if (includesLogin(GATE_JUDGED_LOGINS, input.authorLogin))
++    return { ok: true, errors: [] }
++
+   const errors = []
+   const labels = new Set(input.labels)
+ 
+diff --git a/scripts/pr-metadata.test.ts b/scripts/pr-metadata.test.ts
+index 66f2f99..4db2047 100644
+--- a/scripts/pr-metadata.test.ts
++++ b/scripts/pr-metadata.test.ts
+@@ -64,6 +64,18 @@ describe('exported constants', () => {
+ })
+ 
+ describe('evaluatePrMetadata decision matrix', () => {
++  it("leaves the PRs of groundwork's Apps to Gate, and nobody else's", () => {
++    const bare = { labels: [], closingIssues: [] }
++    for (const authorLogin of ['wimdotgg-agent[bot]', 'wimdotgg-release[bot]'])
++      expect(evaluatePrMetadata(validInput({ ...bare, authorLogin })).ok).toBe(
++        true,
++      )
++    for (const authorLogin of ['wimdotgg-agent', 'WianVDM', 'someone[bot]'])
++      expect(evaluatePrMetadata(validInput({ ...bare, authorLogin })).ok).toBe(
++        false,
++      )
++  })
++
+   it('passes a valid PR', () => {
+     const result = evaluatePrMetadata(validInput())
+     expect(result).toEqual({ ok: true, errors: [] })
+diff --git a/vitest.config.ts b/vitest.config.ts
+index 9b4a890..7171705 100644
+--- a/vitest.config.ts
++++ b/vitest.config.ts
+@@ -1,4 +1,4 @@
+-import { defineConfig } from 'vitest/config'
++import { configDefaults, defineConfig } from 'vitest/config'
+ import tsconfigPaths from 'vite-tsconfig-paths'
+ 
+ export default defineConfig({
+@@ -6,5 +6,11 @@ export default defineConfig({
+   test: {
+     environment: 'node',
+     setupFiles: ['src/test/setup.ts'],
++    // groundwork's own tests run with node --test.
++    exclude: [
++      ...configDefaults.exclude,
++      'scripts/{admin,agent,ci,gate,human,lib,stubs}/**',
++      'scripts/{gw,kit-update,look}*.mjs',
++    ],
+   },
+ })

@@ -1,6 +1,6 @@
 # Stage 6 probes: A18 keeper reads, A15 pinned action
 
-**Status:** runbook ready, nothing has run. Record of [#401](https://github.com/wimdotgg/groundwork/issues/401), AC7 to AC11 (the former #420). Uses the visits of [stage 5](stage-5.md) and has no owner step of its own. Times are UTC.
+**Status:** both probes ran on 2026-12-27 and passed; A18 found eight more unreadable fields than expected. Record of [#401](https://github.com/wimdotgg/groundwork/issues/401), AC7 to AC11 (the former #420). Uses the visits of [stage 5](stage-5.md) and has no owner step of its own. Times are UTC.
 
 `W` stands for `node scripts/agent/token.mjs exec --`, `D` for `wimdotgg/groundwork-drill` (public, GitHub Free). Keeper: the release App `wimdotgg-release`, App ID 5796650. The stage 6A re-check is skipped: these probes run before that stage exists.
 
@@ -25,23 +25,23 @@ The run counts only when its log ends with the table: the step pipes into `tee`,
 
 | Field | Request | Expected | Observed |
 |---|---|---|---|
-| repository settings, 14 fields with `is_template` | `/repos/D` | readable | pending |
-| `security_and_analysis`: secret scanning, push protection | `/repos/D` | unreadable: absent from a 200 response | pending |
-| teamAccess | `/teams` | unreadable, 403 | pending |
-| private vulnerability reporting | `/private-vulnerability-reporting` | readable | pending |
-| vulnerability alerts | `/vulnerability-alerts` | unreadable, 403. A 404 means off or not allowed and counts as unreadable | pending |
-| automated security fixes | `/automated-security-fixes` | unreadable, 403 | pending |
-| code scanning default setup | `/code-scanning/default-setup` | unreadable, 403 | pending |
-| Actions permissions, 3 fields | `/actions/permissions` | unreadable, 403 | pending |
-| Actions workflow defaults, 2 fields | `/actions/permissions/workflow` | unreadable, 403 | pending |
-| fork PR approval | `/actions/permissions/fork-pr-contributor-approval` | unreadable, 403 | pending |
-| event policy `protected-labels-events`: name, enforcement, conditions, rules | `/actions/policies`, `/actions/policies/ID` | unreadable, 403 | pending |
-| variables | `/actions/variables` | unreadable, 403 | pending |
-| environments: names, protection rules, admin bypass, branches | `/environments`, `/deployment-branch-policies` | readable through Actions read | pending |
-| environments: secret names, variable names | `/environments/NAME/secrets`, `/variables`, for `main` and `release` | unreadable, 403 | pending |
-| labels | `/labels` | readable | pending |
-| rulesets: target, enforcement, conditions, rules | `/rulesets`, `/rulesets/ID` | readable | pending |
-| rulesets: `bypass_actors` | `/rulesets/ID` | unreadable: absent from a 200 response | pending |
+| repository settings, 14 fields with `is_template` | `/repos/D` | readable | **differs:** 6 readable (visibility, issues, projects, wiki, discussions, `is_template`), 8 absent from the 200 answer: the five merge and squash fields, auto-merge, delete branch, update branch |
+| `security_and_analysis`: secret scanning, push protection | `/repos/D` | unreadable: absent from a 200 response | as expected |
+| teamAccess | `/teams` | unreadable, 403 | as expected |
+| private vulnerability reporting | `/private-vulnerability-reporting` | readable | as expected |
+| vulnerability alerts | `/vulnerability-alerts` | unreadable, 403. A 404 means off or not allowed and counts as unreadable | as expected |
+| automated security fixes | `/automated-security-fixes` | unreadable, 403 | as expected |
+| code scanning default setup | `/code-scanning/default-setup` | unreadable, 403 | as expected |
+| Actions permissions, 3 fields | `/actions/permissions` | unreadable, 403 | as expected |
+| Actions workflow defaults, 2 fields | `/actions/permissions/workflow` | unreadable, 403 | as expected |
+| fork PR approval | `/actions/permissions/fork-pr-contributor-approval` | unreadable, 403 | as expected |
+| event policy `protected-labels-events`: name, enforcement, conditions, rules | `/actions/policies`, `/actions/policies/ID` | unreadable, 403 | as expected |
+| variables | `/actions/variables` | unreadable, 403 | as expected |
+| environments: names, protection rules, admin bypass, branches | `/environments`, `/deployment-branch-policies` | readable through Actions read | as expected |
+| environments: secret names, variable names | `/environments/NAME/secrets`, `/variables`, for `main` and `release` | unreadable, 403 | as expected |
+| labels | `/labels` | readable | as expected |
+| rulesets: target, enforcement, conditions, rules | `/rulesets`, `/rulesets/ID` | readable | as expected |
+| rulesets: `bypass_actors` | `/rulesets/ID` | unreadable: absent from a 200 response | as expected |
 
 GitHub's permission list agrees: the 403 rows need Administration, Variables or Environments ([permissions for GitHub Apps](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps)). None of these grants is asked: an unreadable field is a valid result here, and Administration read on the App that merges and releases is a wider step for #416, #419 and #425 to decide.
 
@@ -132,11 +132,11 @@ jobs:
 
 | Job | Expected | Observed: conclusion, action SHA, time |
 |---|---|---|
-| `os (ubuntu-latest)` | success; log downloads both actions by SHA | pending |
-| `os (windows-latest)` | the same | pending |
-| `os (macos-latest)` | the same | pending |
-| `kit` | success: `reusable-verify.yml` of the control repository resolves by SHA from another repository. It runs on Linux only | pending |
-| `referenced_workflows` | both paths with exactly `CALLED_SHA` and `KIT_SHA` | pending |
+| `os (ubuntu-latest)` | success; log downloads both actions by SHA | as expected, 10 s, Node v24.24.0 |
+| `os (windows-latest)` | the same | as expected, 18 s, Node v24.24.0 |
+| `os (macos-latest)` | the same | as expected, 12 s, Node v24.24.0; it waited 5 minutes for a runner |
+| `kit` | success: `reusable-verify.yml` of the control repository resolves by SHA from another repository. It runs on Linux only | as expected, 11 s |
+| `referenced_workflows` | both paths with exactly `CALLED_SHA` and `KIT_SHA` | as expected: `CALLED_SHA` bff00b5803d2844b6ececcf9ac9b960cfd951255, `KIT_SHA` ea4553817f56eee70614b9ffd25901169e0cba28 |
 
 **Pass:** all four jobs succeed with an empty cache list before the run.
 **Inconclusive:** the caches could not be cleared. A job that does not start is a failure.
@@ -150,8 +150,8 @@ jobs:
 | Field | Record |
 |---|---|
 | Actors | Keeper reads (A18); agent App dispatches and pushes |
-| Drill `main` and workflow SHAs | pending |
-| Run URLs | pending |
-| Unreadable fields | pending |
-| Fallbacks taken | pending |
-| Cleanup state | pending |
+| Drill `main` and workflow SHAs | A18: 2b8ad46f. A15: caller 9dc3340ee4e7b7af2e0e4534d80a901e959c27a6 on `probe/401-pinned` |
+| Run URLs | [A18](https://github.com/wimdotgg/groundwork-drill/actions/runs/52174726203), 21:33Z; [A15](https://github.com/wimdotgg/groundwork-drill/actions/runs/52175011642), 21:35 to 21:40Z. 25 CodeQL caches deleted before it, the list empty before and after |
+| Unreadable fields | 33, each named in [the comment on #401](https://github.com/wimdotgg/groundwork/issues/401#issuecomment-8131043655): the merge settings (8), secret scanning (2), team access, vulnerability alerts, automated fixes, code scanning, the Actions permissions, defaults and fork approval (6), the event policy (4), variables, the secrets and variables of both environments (4), `bypass_actors` of all four rulesets. **Owner verification required** for each |
+| Fallbacks taken | A18: owner verification for these 33 (AC9). The merge settings were readable for the agent App, which holds Contents write; #425 has to treat them as unreadable, or ask for more than a read. A15: none |
+| Cleanup state | The branch `probe/401-pinned` is deleted after the review of this record; nothing else to undo |

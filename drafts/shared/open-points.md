@@ -23,7 +23,7 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 | `scripts/agent/token.mjs` follows `GITHUB_API_URL` for every agent script, so a foreign address in the environment receives the App's token; the install refuses it since #415 (D-120) | none |
 | Long texts are slow in `scripts/gate/visibility.mjs`: about 3 seconds for a PR text, up to about 45 for 3,000 very long file names, only on the PR that holds them. Repair: count a line over 10,000 characters as hidden (D-125) | with the next change to that file |
 | `scripts/owner/steps.test.mjs` takes 7 to 8 minutes and sets the length of every full suite | none |
-| Gate judged Dependabot's PR 1 in the practice repository rightly: that repository lacks the label `dependencies`, which an agent creates at the reseed (D-121) | #396 |
+| (Old; see `HANDOFF.md`, section 6.) Gate judged Dependabot's PR 1 in the practice repository rightly: that repository lacks the label `dependencies`, which an agent creates at the reseed (D-121) | #396 |
 | Until #426 the repository check compares files with `main`, but rulesets and labels with its own checkout | #415 pins one version for both |
 
 ## Texts and steps that are still owed
@@ -38,10 +38,14 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 - `apply-settings` must not run on `groundwork` before #426: `main` does not declare `epic-branches`, so the run would delete the live ruleset.
 - #389: the owner reads the bypass lists of both rulesets (step 9 of the list), and the undeclared live setting `require_extra_approval_for_unattributed_changes` has to be settled.
 
+> **Old; see `HANDOFF.md`, section 6**, and section 7 for what is not proven.
+
 Not run live yet: `claim` takeover, `release --decision` and fork PRs with the new footer rule; a declared sync conflict on a GitHub runner; `resolve-thread` on a landing PR; an explicit squash text with auto-merge armed before the approval; release-please on a real landing; an update of a real project; the wrapper's token on a personal account; anything on macOS by hand.
 
 Platform facts to record when a probe shows them: `workflow_run` after a `merge_group` signal; approvals and check runs across a base change; importing a ruleset over an existing name (A19, answered in #396: refused, D-153); a required check bound to an App that never posted (#401); the merge queue on a Free organization.
 
 ## The practice repository, 2026-12-25
+
+> **Old; see `HANDOFF.md`, section 6.**
 
 `wimdotgg/groundwork-drill`: `main` is 86e7b1e1. Rulesets `main` (30509851) and `epic-branches` (30426354) are Active and match the committed files; the live `main` rules also want a CodeQL result, so look for it on a landing PR before asking the owner. Open: PR 53 (db0b09b2), 55 (94c00b7f), 57 (b1118293), 58 (f2593b1b, to be closed), Dependabot PR 1; issues 52, 54, 56 (probe tasks), Epics 2 and 35 (left open on purpose). Agents never push to its `main`. Its README and `docs/setup.md` miss some stage 3 lines, and `docs/drill-epic.md` names plan version 3 after #45 and says the landing is ready after reviews; do not use those lines as a guide. The owner deletes it, and `wianvdm/gw-probe-personal`, at the end of the epic.

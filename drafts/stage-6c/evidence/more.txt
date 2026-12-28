@@ -1,0 +1,15 @@
+leaveOut .github/workflows/deploy.yml -> 202 files, left out by decision: .github/workflows/deploy.yml
+leaveOut .github/workflows/release-sweep.yml -> 202 files, left out by decision: .github/workflows/release-sweep.yml
+leaveOut .github/workflows/deploy.yml + .github/workflows/release-sweep.yml -> 201 files, left out by decision: .github/workflows/deploy.yml,.github/workflows/release-sweep.yml
+type:docs too as Chore -> install refused / type Chore: has "type:maintenance", "type:docs"; use one label
+a label that does not exist -> look failed / WHAT type-label
+before the labels type:epic and type:spike exist -> look failed
+WHAT type-label
+WHY the target has no label "type:epic"
+NEXT use a label that exists at https://github.com/wianvdm/winzelle-projects/labels, or create it first
+Look after the install, twice equal: true | Look wianvdm/winzelle-projects: BLOCKED (3 blockers, 7 unreadable)
+  [blocks: yes] WHAT ruleset "main" from "wianvdm/winzelle-projects" collides with kit ruleset "main" WHY ours cannot have the same name NEXT owner op
+  [blocks: yes] WHAT ruleset "release-tag-creation" from "wianvdm/winzelle-projects" collides with kit ruleset "release-tag-creation" WHY ours cannot 
+  [blocks: yes] WHAT ruleset "release-tag-immutability" from "wianvdm/winzelle-projects" collides with kit ruleset "release-tag-immutability" WHY ours
+
+child PR into epic/E, where "Verify" never starts -> fail Required check `Verify` has no run on the current head.

@@ -1,29 +1,31 @@
-> Older than RESUME.md, which wins (2026-12-26).
+> HANDOFF.md and RESUME.md win over this file.
 
 # Drafts and records of epic #334
 
-**Start with [RESUME.md](RESUME.md).** Work runs again since 2026-12-26, about 19:58Z, when the owner lifted the stop on new work; one coordinating session grants the claims.
+**Start with [HANDOFF.md](HANDOFF.md), then [RESUME.md](RESUME.md).** No new work since 2026-12-27, about 20:52Z, until the owner says to resume (D-159).
 
 This branch keeps drafts, handovers and records of [epic #334](https://github.com/wimdotgg/groundwork/issues/334). It is never merged and has no PR. Only `drafts/` differs from its first commit. Delete it after #440. Live issues and the live `epic/334` win over every file here.
 
 ## Live folders
 
-| Folder | Task | State on 2026-12-26 |
+| Folder | Task | State on 2026-12-28 |
 |---|---|---|
+| `HANDOFF.md` | a file: the state of 2026-12-28 and the first steps after "resume" | current |
 | `handover/` | one file per line of work | current |
 | `shared/` | rules, decisions, open points, owner steps | current, except the files its README calls history |
 | `trees.md`, `row-differences.md`, `0-repair-gate-3.diff` | files, not folders | the row of all drafts from #404 on: order and trees, what changed on 2026-12-27, and the repair of Gate, merged with #396 |
-| `issue-401` | keeper probes | claimed, PR #616; reviewed, visit 1 done, the setup PR merged in the drill |
+| `issue-401` | keeper probes | claimed, PR #616; visits 1 and 2 done, raw results in `evidence/`, visit 3 is left |
 | `issue-404`, `issue-598`, `issue-601`, `issue-590` | sweep finishes work | #404 is new on the merged #594, the others are built again on it; reviewed and tested |
 | `issue-405` | dependency updates | rebuilt on the sweep drafts, reviewed; the part for #613 rests on the older one |
 | `issue-406` | release lane, first-push scan | rebuilt on the sweep drafts, reviewed |
 | `issue-408` | lane drills, closes stage 5 | first draft; one repair not read yet |
 | `issue-409` | contract of Look, install and On | rebuilt on #405 and #406, reviewed |
-| `issue-416`, `issue-604`, `issue-605` | rules and command of On, first drill | rebuilt with the row, reviewed |
-| `issue-609` | second and third part of the drill of On: #609 and #615 | reviewed |
+| `issue-416`, `issue-604`, `issue-605` | rules and command of On, first drill | rebuilt with the row, reviewed; #604 needs a repair before its claim (D-160) |
+| `issue-609` | second and third part of the drill of On: #609 and #615 | reviewed; #615 needs a repair before its claim (D-160) |
 | `issue-419` | evidence of On, closes stage 6A | reviewed, with marked gaps |
 | `issue-425` | settings drift report | rebuilt on #405, reviewed |
 | `issue-426` | landing, switch and release: #426, #613, #389, #427 | papers ready |
+| `stage-6c` | conversion of `winzelle-projects`: #428 to #431 | papers ready; the owner's answers are missing |
 | `stage-6d` | clean-up: #397, #434, #436, #437, #438, #440 | rehearsed; scripts are drafts, texts only listed |
 
 In each: `README.md` first; `criteria.md` is a copy of the live issue's criteria from 2026-12-26 about 10:00Z.

@@ -1,0 +1,6 @@
+run 1: install PR changes 208 paths; not added: .github/CODEOWNERS .github/pull_request_template.md .github/workflows/ci.yml .gitignore .oxfmtrc.json .oxlintrc.json AGENTS.md CLAUDE.md scripts/pr-metadata.mjs scripts/pr-metadata.test.ts vitest.config.ts 
+run 1: left after the way back: A later-1.txt 
+run 1: tree equal to the one before the install
+run 2: install PR changes 208 paths; not added: .github/CODEOWNERS .github/pull_request_template.md .github/workflows/ci.yml .gitignore .oxfmtrc.json .oxlintrc.json AGENTS.md CLAUDE.md scripts/pr-metadata.mjs scripts/pr-metadata.test.ts vitest.config.ts 
+run 2: left after the way back: A later-2.txt 
+run 2: tree equal to the one before the install

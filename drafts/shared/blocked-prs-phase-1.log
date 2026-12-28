@@ -1,0 +1,12 @@
+step 1 expected: host = oldest Actions suite, no repeat, pass, CLEAN
+step 1 seen 18:54:50: host gate-signal, pull_request, suite 141017150790 (oldest), no repeat; pass 161276649341 at 18:54:40; UNSTABLE (PR metadata red, not required) = not blocked
+step 2 expected: comment review -> gate-signal runs again for pull_request_review only; new pass in the same suite; NOT blocked (UNSTABLE). BLOCKED would refute "same event".
+step 2 seen 18:57:42 (2 min after the review run): host gate-signal/pull_request; again for pull_request_review 18:55:40, not for pull_request; pass 161277375004 at 18:56:35, same suite; UNSTABLE = not blocked. As expected.
+step 3 expected: title edit -> gate-signal runs again for pull_request; new pass in the same old suite; BLOCKED with a green Gate (epic). UNSTABLE/CLEAN would refute the cause.
+step 3 seen 19:00:15 and 19:00:41: gate-signal again for pull_request at 18:58:10 (suite 141018951939); new pass 161278374214 at 18:59:19 in the old suite 141017150790; nothing unfinished; BLOCKED. As expected.
+step 4 expected: close and reopen -> every host candidate runs again; new pass in the old suite; still BLOCKED.
+step 4 seen 19:05:07: reopen 19:01:57 repeated all five workflows; pass 161280207856 at 19:03:55 in the old suite; nothing unfinished; BLOCKED. As expected.
+step 5 expected: new head 4cd4ec69, pass, not blocked. Host by push: probably protected-labels.
+step 5 seen 19:09:11: head 4cd4ec69, host protected-labels/pull_request_target suite 141021895052, no repeat; pass 161282119412 at 19:08:39; UNSTABLE = not blocked. As expected.
+step 6 (added) expected: the title edit of step 3 again; gate-signal runs again but is not the host -> new pass, NOT blocked. BLOCKED would refute the cause.
+step 6 seen 19:12:11: gate-signal again 19:09:52, host protected-labels not; pass 161283102900 at 19:11:06; UNSTABLE = not blocked. As expected.

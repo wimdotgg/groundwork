@@ -1,0 +1,157 @@
+Look wianvdm/winzelle-projects: BLOCKED (5 blockers, 7 unreadable)
+facts:
+  visibility: public
+  account kind: User
+  default branch: "main"
+  latest release: "v0.4.0"
+  open issues: 24
+  open pull requests: 2
+findings:
+  [blocks: yes] WHAT issue type "Epic" is missing or disabled WHY groundwork requires every fixed issue type NEXT owner personal accounts cannot add types; rerun Look with --type-label LABEL=Epic, naming the label that stands for it
+  [blocks: yes] WHAT issue type "Spike" is missing or disabled WHY groundwork requires every fixed issue type NEXT owner personal accounts cannot add types; rerun Look with --type-label LABEL=Spike, naming the label that stands for it
+  [blocks: yes] WHAT ruleset "main" from "wianvdm/winzelle-projects" collides with kit ruleset "main" WHY ours cannot have the same name NEXT owner open https://github.com/wianvdm/winzelle-projects/rules and read its rules and who may bypass it; it stays, and gw on imports ours under another name
+  [blocks: yes] WHAT ruleset "release-tag-creation" from "wianvdm/winzelle-projects" collides with kit ruleset "release-tag-creation" WHY ours cannot have the same name NEXT owner open https://github.com/wianvdm/winzelle-projects/rules and read its rules and who may bypass it; it stays, and gw on imports ours under another name
+  [blocks: yes] WHAT ruleset "release-tag-immutability" from "wianvdm/winzelle-projects" collides with kit ruleset "release-tag-immutability" WHY ours cannot have the same name NEXT owner open https://github.com/wianvdm/winzelle-projects/rules and read its rules and who may bypass it; it stays, and gw on imports ours under another name
+  [blocks: no] WHAT existing v* tags: highest version "v0.4.0", 0 not ranked WHY releases must start above every version in use NEXT agent check https://github.com/wianvdm/winzelle-projects/tags and start release numbering above them
+  [blocks: no] WHAT issue type "Chore" is covered by label "type:maintenance" WHY the type is not native here, so the label stands in for it NEXT agent keep this mapping in the project config
+  [blocks: no] WHAT merge queue is unavailable on a personal account WHY no kit ruleset asks for a merge queue NEXT agent keep the kit rulesets free of merge_queue rules
+  [blocks: no] WHAT open Dependabot pull requests: #154, #155 WHY they stay on their own branches during adoption NEXT agent leave https://github.com/wianvdm/winzelle-projects/pulls alone until the drill of On has passed, then link each to a trusted issue
+  [blocks: no] WHAT push workflow ".github/workflows/ci.yml" does not look like a deploy WHY a push to the default branch can start it NEXT owner review what it does before the first merge
+  [blocks: no] WHAT push workflow ".github/workflows/failure-alert.yml" does not look like a deploy WHY a push to the default branch can start it NEXT owner review what it does before the first merge
+  [blocks: no] WHAT push workflow ".github/workflows/release-please.yml" does not look like a deploy WHY a push to the default branch can start it NEXT owner review what it does before the first merge
+  [blocks: no] WHAT release-please workflow ".github/workflows/release-please.yml" is compatible WHY it uses the checked pull request release flow NEXT owner leave its release and tag steps as they are
+unreadable:
+  WHAT agent App installation WHY cannot tell which account the installation list belongs to NEXT owner install the agent App on that account and repository if it is not there yet, then rerun with GITHUB_REPOSITORY=wianvdm/winzelle-projects set for the wrapper command; token.mjs then refuses by name when the App is missing
+  WHAT allow_auto_merge WHY the answer holds no value Look knows NEXT owner open https://github.com/wianvdm/winzelle-projects/settings and verify allow_auto_merge
+  WHAT allow_squash_merge WHY the answer holds no value Look knows NEXT owner open https://github.com/wianvdm/winzelle-projects/settings and verify allow_squash_merge
+  WHAT deployment by workflow ".github/workflows/failure-alert.yml" WHY Look cannot tell whether it deploys: a word in it names a deploy, but the file shows no access to make one NEXT owner check by hand that ".github/workflows/failure-alert.yml" neither deploys nor releases; Look keeps this line
+  WHAT deployment by workflow ".github/workflows/release-please.yml" WHY Look cannot tell whether it deploys: it has secrets, write access or its own runner NEXT owner check by hand that ".github/workflows/release-please.yml" does not deploy, and releases only through a checked pull request; Look keeps this line
+  WHAT release App "wimdotgg-release" installation WHY only its own key can prove installation NEXT owner verify it at https://github.com/apps/wimdotgg-release/installations/new
+  WHAT secrets WHY 403 Resource not accessible by integration NEXT owner open https://github.com/wianvdm/winzelle-projects/settings/secrets/actions and move every secret there to an environment restricted to main
+secrets: unreadable
+issues:
+  #90 | native type: none | resolved type: "Feature" | labels: ["area:frontend", "type:feature"] | parent: none | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #103 | native type: none | resolved type: "Chore" | labels: ["area:content", "type:maintenance"] | parent: #90 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #129 | native type: none | resolved type: "Feature" | labels: ["area:frontend", "type:feature"] | parent: none | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #130 | native type: none | resolved type: "Feature" | labels: ["area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #131 | native type: none | resolved type: "Feature" | labels: ["area:content", "area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #132 | native type: none | resolved type: "Feature" | labels: ["area:forms", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #133 | native type: none | resolved type: "Chore" | labels: ["area:ci", "type:maintenance"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #134 | native type: none | resolved type: "Feature" | labels: ["area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #135 | native type: none | resolved type: "Feature" | labels: ["area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #136 | native type: none | resolved type: "Feature" | labels: ["area:content", "area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #137 | native type: none | resolved type: "Feature" | labels: ["area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #138 | native type: none | resolved type: "Feature" | labels: ["area:content", "area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #139 | native type: none | resolved type: "Feature" | labels: ["area:content", "area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #140 | native type: none | resolved type: "Feature" | labels: ["area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #141 | native type: none | resolved type: "Feature" | labels: ["area:content", "area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #142 | native type: none | resolved type: "Feature" | labels: ["area:content", "area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #143 | native type: none | resolved type: "Feature" | labels: ["area:content", "area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #144 | native type: none | resolved type: "Feature" | labels: ["area:content", "area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #145 | native type: none | resolved type: "Feature" | labels: ["area:content", "area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #146 | native type: none | resolved type: "Feature" | labels: ["area:content", "area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #147 | native type: none | resolved type: "Feature" | labels: ["area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #148 | native type: none | resolved type: "Feature" | labels: ["area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #149 | native type: none | resolved type: "Feature" | labels: ["area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+  #150 | native type: none | resolved type: "Feature" | labels: ["area:ci", "area:frontend", "type:feature"] | parent: #129 | author: "wianvdm" | trusted: yes | baseline eligible: yes
+pull requests:
+  #154 | head: "dependabot/github_actions/actions-f008c5d056" | author: "dependabot[bot]" | outsider handling: no
+  #155 | head: "dependabot/npm_and_yarn/npm-dependencies-86924eb65c" | author: "dependabot[bot]" | outsider handling: no
+labels:
+  "area:ci"
+  "area:HOSTING"
+  "area:content"
+  "area:dependencies"
+  "area:forms"
+  "area:frontend"
+  "area:release"
+  "area:repo"
+  "area:seo"
+  "automated"
+  "autorelease: pending"
+  "autorelease: tagged"
+  "blocked"
+  "bug"
+  "dependencies"
+  "documentation"
+  "duplicate"
+  "enhancement"
+  "good first issue"
+  "help wanted"
+  "invalid"
+  "needs-info"
+  "no-issue"
+  "priority:p0"
+  "priority:p1"
+  "priority:p2"
+  "priority:p3"
+  "question"
+  "type:bug"
+  "type:content"
+  "type:docs"
+  "type:feature"
+  "type:maintenance"
+  "type:security"
+  "wontfix"
+rulesets:
+  "main" | target: "branch" | enforcement: "active" | source: "wianvdm/winzelle-projects"
+  "release-tag-creation" | target: "tag" | enforcement: "active" | source: "wianvdm/winzelle-projects"
+  "release-tag-immutability" | target: "tag" | enforcement: "active" | source: "wianvdm/winzelle-projects"
+workflows:
+  "CI" | path: ".github/workflows/ci.yml" | state: "active"
+  "HOSTING check" | path: ".github/workflows/HOSTING-check.yml" | state: "active"
+  "CodeQL" | path: "dynamic/github-code-scanning/codeql" | state: "active"
+  "Dependabot Updates" | path: "dynamic/dependabot/dependabot-updates" | state: "active"
+  "Deploy production" | path: ".github/workflows/deploy-production.yml" | state: "active"
+  "Design gate" | path: ".github/workflows/design-gate.yml" | state: "active"
+  "Failure alert" | path: ".github/workflows/failure-alert.yml" | state: "active"
+  "PR metadata" | path: ".github/workflows/pr-metadata.yml" | state: "active"
+  "Production smoke" | path: ".github/workflows/production-smoke.yml" | state: "active"
+  "Release Please" | path: ".github/workflows/release-please.yml" | state: "active"
+  "Rollback production" | path: ".github/workflows/rollback.yml" | state: "active"
+tags:
+  v* count: 6
+  highest v* version: "v0.4.0"
+  "v0.1.0"
+  "v0.2.0"
+  "v0.2.1"
+  "v0.2.2"
+  "v0.3.0"
+  "v0.4.0"
+decisions:
+  ".gitattributes" | differs | decision: open (gw install lists the possible words)
+  ".github/CODEOWNERS" | differs | decision: open (gw install lists the possible words)
+  ".github/ISSUE_TEMPLATE/bug.yml" | differs | decision: open (gw install lists the possible words)
+  ".github/ISSUE_TEMPLATE/config.yml" | differs | decision: open (gw install lists the possible words)
+  ".github/ISSUE_TEMPLATE/content.yml" | existing asset | decision: open (gw install lists the possible words)
+  ".github/ISSUE_TEMPLATE/investigation.yml" | existing asset | decision: open (gw install lists the possible words)
+  ".github/ISSUE_TEMPLATE/maintenance.yml" | existing asset | decision: open (gw install lists the possible words)
+  ".github/ISSUE_TEMPLATE/release.yml" | existing asset | decision: open (gw install lists the possible words)
+  ".github/ISSUE_TEMPLATE/task.yml" | existing asset | decision: open (gw install lists the possible words)
+  ".github/dependabot.yml" | differs | decision: open (gw install lists the possible words)
+  ".github/pull_request_template.md" | differs | decision: open (gw install lists the possible words)
+  ".github/workflows/ci.yml" | differs | decision: open (gw install lists the possible words)
+  ".github/workflows/failure-alert.yml" | differs | decision: open (gw install lists the possible words)
+  ".github/workflows/pr-metadata.yml" | differs | decision: open (gw install lists the possible words)
+  ".github/workflows/release-please.yml" | differs | decision: open (gw install lists the possible words)
+  ".gitignore" | differs | decision: open (gw install lists the possible words)
+  ".release-please-manifest.json" | differs | decision: open (gw install lists the possible words)
+  "AGENTS.md" | differs | decision: open (gw install lists the possible words)
+  "CHANGELOG.md" | differs | decision: open (gw install lists the possible words)
+  "CLAUDE.md" | differs | decision: open (gw install lists the possible words)
+  "LICENSE" | differs | decision: open (gw install lists the possible words)
+  "README.md" | differs | decision: open (gw install lists the possible words)
+  "SECURITY.md" | differs | decision: open (gw install lists the possible words)
+  "release-please-config.json" | differs | decision: open (gw install lists the possible words)
+  label "automated" | same name as kit label "automated" | decision: none, it stays as it is
+  label "autorelease: pending" | same name as kit label "autorelease: pending" | decision: none, it stays as it is
+  label "autorelease: tagged" | same name as kit label "autorelease: tagged" | decision: none, it stays as it is
+  label "dependencies" | same name as kit label "dependencies" | decision: none, it stays as it is
+  label "no-issue" | same name as kit label "no-issue" | decision: none, it stays as it is
+  label "priority:p0" | same name as kit label "priority:p0" | decision: none, it stays as it is
+  label "priority:p1" | same name as kit label "priority:p1" | decision: none, it stays as it is
+  label "priority:p2" | same name as kit label "priority:p2" | decision: none, it stays as it is
+  label "priority:p3" | same name as kit label "priority:p3" | decision: none, it stays as it is
+  ruleset "main" from "wianvdm/winzelle-projects" | same name as kit ruleset "main" | decision: none, it stays; gw on imports ours under another name
+  ruleset "release-tag-creation" from "wianvdm/winzelle-projects" | same name as kit ruleset "release-tag-creation" | decision: none, it stays; gw on imports ours under another name
+  ruleset "release-tag-immutability" from "wianvdm/winzelle-projects" | same name as kit ruleset "release-tag-immutability" | decision: none, it stays; gw on imports ours under another name

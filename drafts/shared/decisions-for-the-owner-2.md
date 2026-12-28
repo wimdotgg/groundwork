@@ -1,15 +1,15 @@
-# Decisions made for you on epic #334 (D-43 to D-157)
+# Decisions made for you on epic #334 (D-43 to D-161)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep is the hourly run that finishes approved work.
-- Nothing here was switched on in `groundwork`. One thing was added there: the environment `main` with the App's key, which nothing uses before the landing (D-154); the App's two new permissions reach `groundwork` too. An agent used your signed-in browser only on your own orders: for #396 (D-152), with two separate permissions for parts A and B and for part C of #401 (D-154), and for approvals in the practice repository that you were asked about one by one (D-155).
-- State on 2026-12-27T20:01Z: Gate's rules are merged into the epic's branch and switched off. The rehearsal (#396) has merged, with the repair of the fault it found (D-151), and so has the update that carries Gate to projects (#399). Of your visits for #401 the first is done. The first helper has merged too (#594): it only names the pull request it would merge. With #400 the last task of the stage that prepares Gate is done. Next comes your second visit, at the computer; you are asked before it.
+- Nothing here was switched on in `groundwork`. One thing was added there: the environment `main` with the App's key, which nothing uses before the landing (D-154); the App's two new permissions reach `groundwork` too. An agent used your signed-in browser only on your own orders: for #396 (D-152), with two separate permissions for parts A and B and for part C of #401 (D-154), and for steps in the practice repository that you were asked about one by one (D-155).
+- State on 2026-12-28T08:05Z: **no new work since 2026-12-27, about 20:52Z, on your word (D-159).** Gate's rules are merged into the epic's branch and switched off; on `main` nothing has changed. 115 of 144 tasks are done, and the stages up to 4B are closed. Of your three visits for #401 two are done. Next: your third visit, 6 clicks, also from the phone; you are asked before it. Then your word to resume.
 
 ## Worth a second look
 
-- Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125, D-133, D-134, D-136, D-144, D-157.
-- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146, D-148, D-149, D-153, D-155.
+- Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125, D-133, D-134, D-136, D-144, D-157, D-158.
+- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146, D-148, D-149, D-153, D-155, D-160, D-161.
 - One review round more than the limit: D-57, D-63, D-82, D-95, D-103, D-116, D-126.
 
 ## Tasks cut into smaller ones
@@ -75,9 +75,21 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
   - A pull request that was stuck in this way still counted as blocked minutes after its old check was closed, and only a new commit freed it. The reason is found since: D-156. Whether an unfinished check alone would block is not proven; the repair stays, because it does no harm.
   - Not chosen: writing "waiting" as a failure, because that throws a pull request out of the merge queue; and stopping early judgements, because that would have proved a way that real pull requests do not take.
 - D-156: why two pull requests in the practice repository stayed blocked although Gate had passed them. There Gate's result is written with the built-in key of the run. GitHub files such a result under another workflow, and when that workflow runs again, for example after a new title, GitHub no longer counts the result, although it still looks green. GitHub's own help page says so. We caused it on purpose, and six of six steps came out as predicted.
-  - In `groundwork` this should not happen: there our release App writes Gate's result, and an App has a place of its own. That is still to be proven, in the practice repository after your second visit for #401, with no step for you.
-  - Until that test is clean, Gate is not switched on (#389).
+  - In `groundwork` this should not happen: there our release App writes Gate's result, and an App has a place of its own. Shown in the practice repository on 2026-12-27, after your second visit for #401: five of five steps on an epic's branch and one on `main` came out as predicted, so every new result of the App counted.
+  - So this condition for switching Gate on (#389) is met. Not shown: the same with a merge queue. A new commit freed both stuck pull requests; no other way out was found.
 - D-157: the hourly helper also merges an approved pull request beside which a check is red that nobody requires. After the switch-on the old checks still run for a while and no longer decide; without this choice one red old check would keep a finished pull request waiting for ever. A red, missing or unfinished check that Gate or the rules of `main` require still stops the merge.
+- D-158: what counts as a pass, in three places:
+  - In the trial of a project that is switched on (#609, #615), a pass of Gate counts, also when an older check of Gate beside it never finished. A merged pull request whose newest result is unfinished, refused or missing is a failure.
+  - The release helper (#406) merges a release only when no check at all is red. It only reads Gate's result and does not judge again, so it has to be stricter than the helper of D-157. Until the old checks are taken out (#397), a release beside which one of them is red waits.
+  - The report on changed settings (#425) says "unreadable" for eight merge settings, because GitHub hides them from an App that may only read. The App gets no more rights for that.
+- D-160: what a trial of the conversion against the public `winzelle-projects` changes. Nothing was written there.
+  - The trial of a switched-on project (#615) could never say "passed" where the project requires checks of its own, because GitHub then answers with a number and does not name Gate. That is repaired before the task starts. The way back that it and #604 print may name only our own rules, never the project's.
+  - Your small test project (#419) gets a rule and a pull request form of its own, so that such faults show early. That is about 5 clicks more for you.
+  - An agent cannot start a task properly in a project that keeps its own pull request form. A small new task repairs that before the release (#427). It still needs a free place in a stage.
+  - After the switch-on, Gate refuses releases made by the project's own App. The recommendation is that our release App makes them there. **You decide that**, with the other questions about the project, when you resume.
+- D-161: the sweep that should run every hour comes far less often: 2 runs in its first 14 planned hours in the practice repository. So nothing may wait for it.
+  - Before the helper that merges (#404) is started, its session answers how an approved pull request moves on at once, from an event or from a run started by hand. The schedule stays as a safety net. The release helper (#406) has the same question.
+  - The status command calls a sweep "down" too early; #408 repairs that and tries more starts per hour. At the switch-on (#389) an agent starts the first run by hand.
 - D-128: a pull request that repairs the settings Gate itself reads is refused by Gate, because Gate cannot judge with broken settings. You then merge it by hand: with your bypass, or, in a project without one, by switching the rule off for that one pull request. A pull request into an unknown branch is refused for that reason alone.
 - D-134: four choices for the hourly sweep. A pull request from another repository never keeps `main` from being brought into a waiting epic. When a finished epic is in conflict with `main`, the sweep only writes a comment. When the sweep skips an update, it still brings `main` in; when it stops because something is wrong, it does not. One known limit: if somebody makes such an update by hand under the name of our release App and Gate lets it pass, your approval of that epic is lost and you approve once more. Nothing reaches `main` without you.
 - D-137: groundwork will tell you when the live settings no longer match the files on `main` (#425). Five choices belong to it:
@@ -209,8 +221,9 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
   - What stays: only the browser, no program under your login, no passwords, cookies or tokens. Password prompts and the text of a key are yours. No rule is passed by as administrator. The record always says that an agent did it.
   - Sometimes your approval is itself the proof or your own judgement, as at a landing or an exception. The question then says so.
   - The rule in `AGENTS.md`, that no agent acts under your login, stays for every session and goes to projects unchanged. This is your own exception for this epic only.
-  - Asked so far, both times you chose "A", an agent: at about 18:05Z three approvals in the practice repository (the pull requests 112, 115 and 116, the end of visit 1 of #401), done and ended; at about 18:32Z one more approval of 116, because it had to get a new version. It was given at 18:41Z, so that yes has ended too.
+  - Asked so far, three times, you chose "A", an agent: at about 18:05Z three approvals in the practice repository (the pull requests 112, 115 and 116, the end of visit 1 of #401), done and ended; at about 18:32Z one more approval of 116, because it had to get a new version. It was given at 18:41Z, so that yes has ended too. At about 20:37Z visit 2 of #401: two rulesets of the practice repository renamed, four files imported, five approvals (137, 141, 121, 124 and 143), and the two renamed rulesets deleted after the new ones had been read back. An agent did it from 20:41Z to 20:48Z, you confirmed the access yourself, and that yes has ended. No yes is open.
+- D-159, your decision on 2026-12-27 at about 20:52Z: "do not delegate any new work. let the current running threads finish their given tasks. do not wrap up the work, let them finish completely, just don't delegate any new work. we'll resume later". All of them have finished; #401 waits for your third visit. Only you lift this.
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-158.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-162.

@@ -1,0 +1,24 @@
+# The project check "PR metadata", from its own code
+- install PR, with the two labels of the preview: PASS
+- task PR as claim opens it (no labels): FAIL
+    exactly one type label is required (type:bug, type:feature, type:maintenance, type:docs, type:content, type:security)
+    at least one area label is required (area:ci, area:release, area:dependencies, area:repo, area:frontend, area:forms, area:content, area:HOSTING, area:seo)
+- drill PR of the forged Gate (no issue, no labels): FAIL
+    exactly one type label is required (type:bug, type:feature, type:maintenance, type:docs, type:content, type:security)
+    at least one area label is required (area:ci, area:release, area:dependencies, area:repo, area:frontend, area:forms, area:content, area:HOSTING, area:seo)
+    the PR must close exactly one issue (e.g. "Closes #N" in the body)
+- Epic landing, labelled by hand (body has "Epic: #E", closes nothing): FAIL
+    the PR must close exactly one issue (e.g. "Closes #N" in the body)
+- spike PR with type:spike: FAIL
+    exactly one type label is required (type:bug, type:feature, type:maintenance, type:docs, type:content, type:security)
+
+# Kind of a release PR in Gate, by author
+- winzelle-release[bot]: main (isReleasePull: false)
+- wimdotgg-release[bot]: release (isReleasePull: true)
+- winzelle-release[bot] a trusted author of PRs: false
+
+# What the drill counts as a refusal that names Gate
+- Required status check "Gate" is expected. -> proves
+- 3 of 3 required status checks are expected. -> does not prove
+- 3 of 3 required status checks have not succeeded: 3 expected. -> does not prove
+- Required status check "Verify" is expected. -> does not prove

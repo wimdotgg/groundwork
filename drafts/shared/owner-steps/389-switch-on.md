@@ -4,7 +4,9 @@ Four short visits. Use the browser, not the GitHub app. The agent writes when a 
 Stop and tell the agent when a page shows something other than "You see".
 
 Done before: the App may post checks (#401), and environment `main` holds its key (#401). The agent starts only when it has checked what it can see of both.
-The agent may bring one question from the visit for #401: whether the App also gets the permission **Workflows: Read and write**. Only you decide that.
+Tested before, in the practice repository (#401): each new result of the App counts, also after a review, a new title, and a close and reopen (D-156). The App does not need the permission **Workflows: Read and write**.
+Not tested: a merge queue with results of the App, and a run on the schedule that posts with the App's key.
+**About the sweep:** GitHub starts it on a schedule, but often hours late or not at all: 2 runs in the first 14 planned hours of the practice repository. So the agent starts the first run by hand each time, and you never wait for the schedule.
 
 ## Visit 1 (phone): one approval and the trial run
 
@@ -18,14 +20,14 @@ You see: "approved these changes". The agent merges. **Starts by itself:** nothi
 Undo before the merge: **Submit review** → **Request changes**. After it: tell the agent "back"; it sends a PR that reverts it.
 
 **1.3** [Repository variables](https://github.com/wimdotgg/groundwork/settings/variables/actions) → **New repository variable** → name `GATE_MODE` → value `shadow` → **Add variable**.
-You see: `GATE_MODE` with `shadow`. **Starts by itself:** Gate judges every open pull request, when something changes on it and once an hour, and writes only a check named `Gate (shadow)`. Nothing is blocked or merged by it. You need not wait for the merge of 1.2. The agent now runs the sweep until it is clean.
+You see: `GATE_MODE` with `shadow`. **Starts by itself:** Gate judges every open pull request, when something changes on it or when the sweep runs, and writes only a check named `Gate (shadow)`. Nothing is blocked or merged by it. You need not wait for the merge of 1.2. The agent now starts the sweep by hand and repeats it until it is clean.
 Undo: delete `GATE_MODE`.
 
 ## Visit 2 (phone): Gate answers, the old checks still decide
 
 **2.1** [The same page](https://github.com/wimdotgg/groundwork/settings/variables/actions) → pencil at `GATE_MODE` → `active` → **Update variable**.
-**Starts by itself:** Gate now writes its real result on every pull request, and the hourly run looks for missing results and for settings that differ. It merges nothing.
-You see, after the next hourly run: an issue **Settings drift**. Leave it open and follow none of its steps. The switch in visit 3 repairs what it lists.
+**Starts by itself:** Gate now writes its real result on every pull request, and the sweep looks for missing results and for settings that differ. The agent starts its first run by hand. It merges nothing.
+You see, after that run: an issue **Settings drift**. Leave it open and follow none of its steps. The switch in visit 3 repairs what it lists.
 Undo: delete `GATE_MODE`. No rule has changed yet.
 
 **2.2** [PR 333](https://github.com/wimdotgg/groundwork/pull/333) → comment exactly `@dependabot rebase`. Do not press "Update branch".
@@ -72,7 +74,8 @@ Undo: **Reopen issue**.
 | 3 | `merge,update,sync` | brings `main` into an Epic |
 | 4 | `merge,update,sync,dependency` | handles Dependabot |
 
-**Starts by itself:** once an hour, the helpers that you have named here, and no others.
+**Starts by itself:** when the sweep runs, the helpers that you have named here, and no others. The agent starts the first run of each helper by hand; after that GitHub starts it on the schedule, sometimes hours late.
+Until the old checks are taken out (#397), a release pull request beside which one of them is red waits (D-158).
 
 When the agent says that a test of these helpers failed in #401, skip this visit. Otherwise it writes after each clean run. It may leave a helper out and send another value; take the agent's. Never add `release` here.
 Undo: put the previous value back. All off: delete the variable.

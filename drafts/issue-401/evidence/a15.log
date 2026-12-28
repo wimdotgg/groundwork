@@ -1,0 +1,730 @@
+kit / verify	UNKNOWN STEP	﻿2026-12-27T21:35:39.6126451Z Current runner version: '2.338.2'
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6146596Z ##[group]Runner Image Provisioner
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6147582Z Hosted Compute Agent
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6148088Z Version: 20261207.648
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6148611Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6149247Z Build Date: 2026-12-07T12:11:09Z
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6149802Z Worker ID: {b4046154-842c-4613-a05d-202137d9f5ad}
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6150353Z Region: westus2
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6150903Z Cloud: Azure
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6151391Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6152482Z ##[group]Operating System
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6152992Z Ubuntu
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6153437Z 26.04.1
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6153921Z LTS
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6154356Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6154835Z ##[group]Runner Image
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6155338Z Image: ubuntu-26.04
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6155828Z Version: 20261214.36.1
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6156904Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6158525Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6159352Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6160324Z ##[group]GITHUB_TOKEN Permissions
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6161835Z Contents: read
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6162316Z Metadata: read
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6162889Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6164551Z Secret source: Actions
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6165389Z Cache mode: write
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6165957Z Prepare workflow directory
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6421660Z Prepare all required actions
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:39.6464113Z Getting action download info
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.1028129Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.4107099Z Download action repository 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1' (SHA:949feb2413d6458794dcd2491c4babbbce0c15c1)
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6084032Z Uses: wimdotgg/groundwork/.github/workflows/reusable-verify.yml@ea4553817f56eee70614b9ffd25901169e0cba28
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6088884Z Complete job name: kit / verify
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6883169Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6884682Z with:
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6885433Z   persist-credentials: false
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6886364Z   repository: wimdotgg/groundwork-drill
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6894419Z   token: ***
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6895158Z   ssh-strict: true
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6895919Z   ssh-user: git
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6896670Z   clean: true
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6897528Z   sparse-checkout-cone-mode: true
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6898461Z   fetch-depth: 1
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6899235Z   fetch-tags: false
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6900023Z   show-progress: true
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6900802Z   lfs: false
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6901524Z   submodules: false
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6902300Z   set-safe-directory: true
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6903178Z   allow-unsafe-pr-checkout: false
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.6904335Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.7777606Z Syncing repository: wimdotgg/groundwork-drill
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.7781105Z ##[group]Getting Git version info
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.7783075Z Working directory is '/home/runner/work/groundwork-drill/groundwork-drill'
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8321401Z [command]/usr/bin/git version
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8367343Z git version 2.56.1
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8387646Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8397025Z Temporarily overriding HOME='/home/runner/work/_temp/d25f93e4-1865-4533-a87f-fb41f280593c' before making global git config changes
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8402643Z Adding repository directory to the temporary git global config as a safe directory
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8412047Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/groundwork-drill/groundwork-drill
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8489044Z Deleting the contents of '/home/runner/work/groundwork-drill/groundwork-drill'
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8491399Z ##[group]Determining repository object format
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8493432Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8494754Z ##[group]Initializing the repository
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8505628Z [command]/usr/bin/git init /home/runner/work/groundwork-drill/groundwork-drill
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8623516Z hint: Using 'master' as the name for the initial branch. This default branch name
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8625367Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8626970Z hint: to use in all of your new repositories, which will suppress this warning,
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8628492Z hint: call:
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8629204Z hint:
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8630070Z hint: 	git config --global init.defaultBranch <name>
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8631141Z hint:
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8632147Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8633741Z hint: 'development'. The just-created branch can be renamed via this command:
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8635037Z hint:
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8635766Z hint: 	git branch -m <name>
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8636664Z hint:
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8637843Z hint: Disable this message with "git config set advice.defaultBranchName false"
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8683830Z Initialized empty Git repository in /home/runner/work/groundwork-drill/groundwork-drill/.git/
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8692812Z [command]/usr/bin/git remote add origin https://github.com/wimdotgg/groundwork-drill
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8741968Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8743519Z ##[group]Disabling automatic garbage collection
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8744948Z [command]/usr/bin/git config --local gc.auto 0
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8772522Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8773767Z ##[group]Setting up auth
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8774806Z Removing SSH command configuration
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8776488Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.8803950Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.9198682Z Removing HTTP extra header
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.9203950Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.9232405Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.9460863Z Removing includeIf entries pointing to credentials config files
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.9463538Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.9492515Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.9726298Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-be274430-48ff-426b-8427-35ad96e945f2.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.9760658Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git.path /home/runner/work/_temp/git-credentials-be274430-48ff-426b-8427-35ad96e945f2.config
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.9790203Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-be274430-48ff-426b-8427-35ad96e945f2.config
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.9820911Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-be274430-48ff-426b-8427-35ad96e945f2.config
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.9850150Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-be274430-48ff-426b-8427-35ad96e945f2.config
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.9876903Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.9878959Z ##[group]Fetching the repository
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:40.9882858Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +9dc3340ee4e7b7af2e0e4534d80a901e959c27a6:refs/remotes/origin/probe/401-pinned
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.4550384Z From https://github.com/wimdotgg/groundwork-drill
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.4551309Z  * [new ref]         9dc3340ee4e7b7af2e0e4534d80a901e959c27a6 -> origin/probe/401-pinned
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.4557632Z [command]/usr/bin/git branch --list --remote origin/probe/401-pinned
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.4581406Z   origin/probe/401-pinned
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.4588407Z [command]/usr/bin/git rev-parse refs/remotes/origin/probe/401-pinned
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.4609459Z 9dc3340ee4e7b7af2e0e4534d80a901e959c27a6
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.4612642Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.4613225Z ##[group]Determining the checkout info
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.4613842Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.4616444Z [command]/usr/bin/git sparse-checkout disable
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.4665299Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.4691804Z ##[group]Checking out the ref
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.4694994Z [command]/usr/bin/git checkout --progress --force -B probe/401-pinned refs/remotes/origin/probe/401-pinned
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.4991551Z Switched to a new branch 'probe/401-pinned'
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.4996700Z branch 'probe/401-pinned' set up to track 'origin/probe/401-pinned'.
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.5002278Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.7993255Z [command]/usr/bin/git log -1 --format=%H
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8020149Z 9dc3340ee4e7b7af2e0e4534d80a901e959c27a6
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8028933Z ##[group]Removing auth
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8029228Z Removing SSH command configuration
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8032082Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8062332Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8296872Z Removing HTTP extra header
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8300567Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8326386Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8557310Z Removing includeIf entries pointing to credentials config files
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8561228Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8591107Z includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git.path
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8591846Z includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8592291Z includeif.gitdir:/github/workspace/.git.path
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8592617Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8599126Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git.path
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8620047Z /home/runner/work/_temp/git-credentials-be274430-48ff-426b-8427-35ad96e945f2.config
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8629056Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-be274430\-48ff\-426b\-8427\-35ad96e945f2\.config
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8665095Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8685021Z /home/runner/work/_temp/git-credentials-be274430-48ff-426b-8427-35ad96e945f2.config
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8691805Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-be274430\-48ff\-426b\-8427\-35ad96e945f2\.config
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8723463Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8744380Z /github/runner_temp/git-credentials-be274430-48ff-426b-8427-35ad96e945f2.config
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8750784Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-be274430\-48ff\-426b\-8427\-35ad96e945f2\.config
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8779520Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8798796Z /github/runner_temp/git-credentials-be274430-48ff-426b-8427-35ad96e945f2.config
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8805433Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-be274430\-48ff\-426b\-8427\-35ad96e945f2\.config
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.8834274Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.9064106Z Removing credentials config '/home/runner/work/_temp/git-credentials-be274430-48ff-426b-8427-35ad96e945f2.config'
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.9072771Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.9296556Z ##[group]Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.9296920Z with:
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.9297123Z   node-version: 24
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.9297342Z   check-latest: false
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.9299615Z   token: ***
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.9299836Z   package-manager-cache: true
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:41.9300083Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:42.0352750Z Found in cache @ /opt/hostedtoolcache/node/24.24.0/x64
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:42.3796845Z ##[group]Environment details
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:43.1694737Z node: v24.24.0
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:43.1694981Z npm: 11.21.3
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:43.1695171Z yarn: 1.22.22
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:43.1695741Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:43.1853226Z ##[group]Run sh scripts/verify
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:43.1853522Z ^[[36;1msh scripts/verify^[[0m
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:43.1900073Z shell: /usr/bin/bash -e {0}
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:43.1900321Z ##[endgroup]
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.0025151Z verify: 183 files checked, 0 failed
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.0139482Z Post job cleanup.
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.1383298Z Post job cleanup.
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.2116898Z [command]/usr/bin/git version
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.2159333Z git version 2.56.1
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.2217945Z Temporarily overriding HOME='/home/runner/work/_temp/b80df963-0b6b-48e4-9be8-280e2ff7cb24' before making global git config changes
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.2219443Z Adding repository directory to the temporary git global config as a safe directory
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.2222913Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/groundwork-drill/groundwork-drill
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.2257761Z Removing SSH command configuration
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.2263593Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.2298308Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.2567918Z Removing HTTP extra header
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.2587017Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.2623208Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.2901789Z Removing includeIf entries pointing to credentials config files
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.2906895Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.2941415Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+kit / verify	UNKNOWN STEP	2026-12-27T21:35:47.3295359Z Cleaning up orphan processes
+os (macos-latest) / resolve	UNKNOWN STEP	﻿2026-12-27T21:40:36.7206380Z Current runner version: '2.338.2'
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7226490Z ##[group]Runner Image Provisioner
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7227080Z Hosted Compute Agent
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7227460Z Version: 20261207.648
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7227940Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7228420Z Build Date: 2026-12-07T12:11:09Z
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7228870Z Worker ID: {8e08ffc9-6636-40e9-9db9-e21722e50afa}
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7229350Z Region: westus
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7229790Z Cloud: MacCloud
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7230130Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7231530Z ##[group]Operating System
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7231920Z macOS
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7232250Z 26.7.3
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7232580Z 25G342
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7232990Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7233350Z ##[group]Runner Image
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7233730Z Image: macos-26-arm64
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7234100Z Version: 20261215.0569.1
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7235400Z Included Software: https://github.com/actions/runner-images/blob/macos-26-arm64/20261215.0569/images/macos/macos-26-arm64-Readme.md
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7236520Z Image Release: https://github.com/actions/runner-images/releases/tag/macos-26-arm64%2F20261215.0569
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7237190Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7238070Z ##[group]GITHUB_TOKEN Permissions
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7242360Z Contents: read
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7242780Z Metadata: read
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7243140Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7244770Z Secret source: Actions
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7245420Z Cache mode: write
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7245890Z Prepare workflow directory
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7676560Z Prepare all required actions
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:36.7748020Z Getting action download info
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:37.3741110Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:38.9759110Z Download action repository 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1' (SHA:949feb2413d6458794dcd2491c4babbbce0c15c1)
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.3084860Z Uses: wimdotgg/groundwork-drill/.github/workflows/probe-pinned-os.yml@bff00b5803d2844b6ececcf9ac9b960cfd951255
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.3089080Z ##[group] Inputs
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.3089660Z   os: macos-latest
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.3090110Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.3090570Z Complete job name: os (macos-latest) / resolve
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4216000Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4217020Z with:
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4217530Z   persist-credentials: false
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4218050Z   repository: wimdotgg/groundwork-drill
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4228090Z   token: ***
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4229180Z   ssh-strict: true
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4231740Z   ssh-user: git
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4232840Z   clean: true
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4233950Z   sparse-checkout-cone-mode: true
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4235210Z   fetch-depth: 1
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4236340Z   fetch-tags: false
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4237410Z   show-progress: true
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4238480Z   lfs: false
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4240450Z   submodules: false
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4240920Z   set-safe-directory: true
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4241380Z   allow-unsafe-pr-checkout: false
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.4242980Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.9208940Z Syncing repository: wimdotgg/groundwork-drill
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.9211990Z ##[group]Getting Git version info
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.9213280Z Working directory is '/Users/runner/work/groundwork-drill/groundwork-drill'
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.9214920Z [command]/opt/homebrew/bin/git version
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.9608480Z git version 2.56.1
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.9632360Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.9646730Z Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/192ac7be-2443-4235-adbc-9ef346b0c045/.gitconfig'
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.9654880Z Temporarily overriding HOME='/Users/runner/work/_temp/192ac7be-2443-4235-adbc-9ef346b0c045' before making global git config changes
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.9661540Z Adding repository directory to the temporary git global config as a safe directory
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.9665480Z [command]/opt/homebrew/bin/git config --global --add safe.directory /Users/runner/work/groundwork-drill/groundwork-drill
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.9822310Z Deleting the contents of '/Users/runner/work/groundwork-drill/groundwork-drill'
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.9830910Z ##[group]Determining repository object format
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.9834180Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.9837460Z ##[group]Initializing the repository
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:39.9840610Z [command]/opt/homebrew/bin/git init /Users/runner/work/groundwork-drill/groundwork-drill
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0182830Z hint: Using 'master' as the name for the initial branch. This default branch name
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0244130Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0245980Z hint: to use in all of your new repositories, which will suppress this warning,
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0355910Z hint: call:
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0357260Z hint:
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0358580Z hint: 	git config --global init.defaultBranch <name>
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0367260Z hint:
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0435330Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0462610Z hint: 'development'. The just-created branch can be renamed via this command:
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0490150Z hint:
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0492530Z hint: 	git branch -m <name>
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0565600Z hint:
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0636360Z hint: Disable this message with "git config set advice.defaultBranchName false"
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0638520Z Initialized empty Git repository in /Users/runner/work/groundwork-drill/groundwork-drill/.git/
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0643180Z [command]/opt/homebrew/bin/git remote add origin https://github.com/wimdotgg/groundwork-drill
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0646720Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0648750Z ##[group]Disabling automatic garbage collection
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0649920Z [command]/opt/homebrew/bin/git config --local gc.auto 0
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0652090Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0653120Z ##[group]Setting up auth
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0653830Z Removing SSH command configuration
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0655100Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.0660730Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.2467960Z Removing HTTP extra header
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.2471880Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.2629790Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.4053380Z Removing includeIf entries pointing to credentials config files
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.4064550Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.4137680Z [command]/opt/homebrew/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.5277010Z [command]/opt/homebrew/bin/git config --file /Users/runner/work/_temp/git-credentials-824c8cb0-7009-483b-a643-05217164af94.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.5362120Z [command]/opt/homebrew/bin/git config --local includeIf.gitdir:/Users/runner/work/groundwork-drill/groundwork-drill/.git.path /Users/runner/work/_temp/git-credentials-824c8cb0-7009-483b-a643-05217164af94.config
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.5441950Z [command]/opt/homebrew/bin/git config --local includeIf.gitdir:/Users/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path /Users/runner/work/_temp/git-credentials-824c8cb0-7009-483b-a643-05217164af94.config
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.5599240Z [command]/opt/homebrew/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-824c8cb0-7009-483b-a643-05217164af94.config
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.5697680Z [command]/opt/homebrew/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-824c8cb0-7009-483b-a643-05217164af94.config
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.5772600Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.5774010Z ##[group]Fetching the repository
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:40.5780410Z [command]/opt/homebrew/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +9dc3340ee4e7b7af2e0e4534d80a901e959c27a6:refs/remotes/origin/probe/401-pinned
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.1543960Z From https://github.com/wimdotgg/groundwork-drill
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.1546580Z  * [new ref]         9dc3340ee4e7b7af2e0e4534d80a901e959c27a6 -> origin/probe/401-pinned
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.1560890Z [command]/opt/homebrew/bin/git branch --list --remote origin/probe/401-pinned
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.1648250Z   origin/probe/401-pinned
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.1656430Z [command]/opt/homebrew/bin/git rev-parse refs/remotes/origin/probe/401-pinned
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.1752720Z 9dc3340ee4e7b7af2e0e4534d80a901e959c27a6
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.1762320Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.1763930Z ##[group]Determining the checkout info
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.1768890Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.1771450Z [command]/opt/homebrew/bin/git sparse-checkout disable
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.1867850Z [command]/opt/homebrew/bin/git config --local --unset-all extensions.worktreeConfig
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.1961710Z ##[group]Checking out the ref
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.1967750Z [command]/opt/homebrew/bin/git checkout --progress --force -B probe/401-pinned refs/remotes/origin/probe/401-pinned
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.2645750Z Switched to a new branch 'probe/401-pinned'
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.2649070Z branch 'probe/401-pinned' set up to track 'origin/probe/401-pinned'.
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.2679040Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.2784530Z [command]/opt/homebrew/bin/git log -1 --format=%H
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.2889220Z 9dc3340ee4e7b7af2e0e4534d80a901e959c27a6
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.2892770Z ##[group]Removing auth
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.2893810Z Removing SSH command configuration
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.2901510Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.3001160Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.4672810Z Removing HTTP extra header
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.4675740Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.4757770Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6335150Z Removing includeIf entries pointing to credentials config files
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6377630Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6398020Z includeif.gitdir:/Users/runner/work/groundwork-drill/groundwork-drill/.git.path
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6402230Z includeif.gitdir:/Users/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6404030Z includeif.gitdir:/github/workspace/.git.path
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6405220Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6409130Z [command]/opt/homebrew/bin/git config --local --get-all includeif.gitdir:/Users/runner/work/groundwork-drill/groundwork-drill/.git.path
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6489990Z /Users/runner/work/_temp/git-credentials-824c8cb0-7009-483b-a643-05217164af94.config
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6507930Z [command]/opt/homebrew/bin/git config --local --unset includeif.gitdir:/Users/runner/work/groundwork-drill/groundwork-drill/.git.path \/Users\/runner\/work\/_temp\/git\-credentials\-824c8cb0\-7009\-483b\-a643\-05217164af94\.config
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6588470Z [command]/opt/homebrew/bin/git config --local --get-all includeif.gitdir:/Users/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6649700Z /Users/runner/work/_temp/git-credentials-824c8cb0-7009-483b-a643-05217164af94.config
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6664740Z [command]/opt/homebrew/bin/git config --local --unset includeif.gitdir:/Users/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path \/Users\/runner\/work\/_temp\/git\-credentials\-824c8cb0\-7009\-483b\-a643\-05217164af94\.config
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6744330Z [command]/opt/homebrew/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6815920Z /github/runner_temp/git-credentials-824c8cb0-7009-483b-a643-05217164af94.config
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6828880Z [command]/opt/homebrew/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-824c8cb0\-7009\-483b\-a643\-05217164af94\.config
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6918700Z [command]/opt/homebrew/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.6992630Z /github/runner_temp/git-credentials-824c8cb0-7009-483b-a643-05217164af94.config
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.7006470Z [command]/opt/homebrew/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-824c8cb0\-7009\-483b\-a643\-05217164af94\.config
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.7188060Z [command]/opt/homebrew/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.8622990Z Removing credentials config '/Users/runner/work/_temp/git-credentials-824c8cb0-7009-483b-a643-05217164af94.config'
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.8686080Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.9019990Z ##[group]Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.9021110Z with:
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.9021690Z   node-version: 24
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.9035200Z   package-manager-cache: false
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.9036670Z   check-latest: false
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.9043260Z   token: ***
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:41.9043830Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:42.1104680Z Found in cache @ /Users/runner/hostedtoolcache/node/24.24.0/arm64
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:42.2994450Z ##[group]Environment details
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.0790420Z node: v24.24.0
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.0852170Z npm: 11.21.3
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.0853110Z yarn: 1.22.22
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.0855220Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.1062550Z ##[group]Run node -p '[process.platform, process.version, new Date().toISOString()].join(" ")'
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.1063320Z ^[[36;1mnode -p '[process.platform, process.version, new Date().toISOString()].join(" ")'^[[0m
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.1165700Z shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.1166070Z ##[endgroup]
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.2250850Z darwin v24.24.0 2026-12-27T21:40:43.217Z
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.2468460Z Post job cleanup.
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.4075960Z Post job cleanup.
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.5469800Z [command]/opt/homebrew/bin/git version
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.5572630Z git version 2.56.1
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.5900360Z Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/91dfda4d-c1d9-42e1-bdaf-fc54fa4a9c07/.gitconfig'
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.5903080Z Temporarily overriding HOME='/Users/runner/work/_temp/91dfda4d-c1d9-42e1-bdaf-fc54fa4a9c07' before making global git config changes
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.5904490Z Adding repository directory to the temporary git global config as a safe directory
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.5918550Z [command]/opt/homebrew/bin/git config --global --add safe.directory /Users/runner/work/groundwork-drill/groundwork-drill
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.5922670Z Removing SSH command configuration
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.5924280Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.6011650Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.7257160Z Removing HTTP extra header
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.7261900Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.7343470Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.8909180Z Removing includeIf entries pointing to credentials config files
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.8912950Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:43.9002940Z [command]/opt/homebrew/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+os (macos-latest) / resolve	UNKNOWN STEP	2026-12-27T21:40:44.1452910Z Cleaning up orphan processes
+os (windows-latest) / resolve	UNKNOWN STEP	﻿2026-12-27T21:35:35.4635394Z Current runner version: '2.338.2'
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4661602Z ##[group]Runner Image Provisioner
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4662447Z Hosted Compute Agent
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4663000Z Version: 20261207.648
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4663591Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4664331Z Build Date: 2026-12-07T12:11:09Z
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4664965Z Worker ID: {66d5c193-b680-4b5f-be43-39f44c617e10}
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4665662Z Region: northcentralus
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4666209Z Cloud: Azure
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4667169Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4668641Z ##[group]Operating System
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4669255Z Microsoft Windows Server 2025
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4669930Z 10.0.26100
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4670434Z Datacenter
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4670938Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4671500Z ##[group]Runner Image
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4672058Z Image: windows-2025-vs2026
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4672630Z Version: 20261213.340.1
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4674053Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261213.340/images/windows/Windows2025-VS2026-Readme.md
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4675661Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261213.340
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4676617Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4677660Z ##[group]GITHUB_TOKEN Permissions
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4679533Z Contents: read
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4680127Z Metadata: read
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4680645Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4682650Z Secret source: Actions
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4683637Z Cache mode: write
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.4684322Z Prepare workflow directory
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.5085418Z Prepare all required actions
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.5133509Z Getting action download info
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.8297604Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:35.9688033Z Download action repository 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1' (SHA:949feb2413d6458794dcd2491c4babbbce0c15c1)
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.2664180Z Uses: wimdotgg/groundwork-drill/.github/workflows/probe-pinned-os.yml@bff00b5803d2844b6ececcf9ac9b960cfd951255
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.2669601Z ##[group] Inputs
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.2670145Z   os: windows-latest
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.2670620Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.2671123Z Complete job name: os (windows-latest) / resolve
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4327815Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4329405Z with:
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4329996Z   persist-credentials: false
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4330701Z   repository: wimdotgg/groundwork-drill
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4336759Z   token: ***
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4337297Z   ssh-strict: true
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4337838Z   ssh-user: git
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4338398Z   clean: true
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4338948Z   sparse-checkout-cone-mode: true
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4339611Z   fetch-depth: 1
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4340146Z   fetch-tags: false
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4340710Z   show-progress: true
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4341635Z   lfs: false
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4342234Z   submodules: false
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4342783Z   set-safe-directory: true
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4343410Z   allow-unsafe-pr-checkout: false
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.4344375Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.6038993Z Syncing repository: wimdotgg/groundwork-drill
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.6042079Z ##[group]Getting Git version info
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.6043866Z Working directory is 'D:\a\groundwork-drill\groundwork-drill'
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:36.7028616Z [command]"C:\Program Files\Git\bin\git.exe" version
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.1039410Z git version 2.56.1.windows.2
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.1089280Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.1106013Z Temporarily overriding HOME='D:\a\_temp\7937ed18-0856-4993-a861-4d94225234d9' before making global git config changes
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.1107943Z Adding repository directory to the temporary git global config as a safe directory
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.1115980Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\groundwork-drill\groundwork-drill
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.1828162Z Deleting the contents of 'D:\a\groundwork-drill\groundwork-drill'
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.1833429Z ##[group]Determining repository object format
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.1835405Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.1837344Z ##[group]Initializing the repository
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.1844820Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\groundwork-drill\groundwork-drill
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.2720993Z Initialized empty Git repository in D:/a/groundwork-drill/groundwork-drill/.git/
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.2768332Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/wimdotgg/groundwork-drill
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.3517798Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.3519576Z ##[group]Disabling automatic garbage collection
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.3526594Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.3875580Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.3877331Z ##[group]Setting up auth
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.3878619Z Removing SSH command configuration
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.3884640Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:37.4252095Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:38.9870473Z Removing HTTP extra header
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:38.9880110Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:39.0233019Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:39.5811179Z Removing includeIf entries pointing to credentials config files
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:39.5826499Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:39.6191576Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:40.1442432Z [command]"C:\Program Files\Git\bin\git.exe" config --file D:\a\_temp\git-credentials-4fa76a22-bdb0-480d-89de-3a34049e652c.config http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:40.1810232Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:D:/a/groundwork-drill/groundwork-drill/.git.path D:\a\_temp\git-credentials-4fa76a22-bdb0-480d-89de-3a34049e652c.config
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:40.2220065Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:D:/a/groundwork-drill/groundwork-drill/.git/worktrees/*.path D:\a\_temp\git-credentials-4fa76a22-bdb0-480d-89de-3a34049e652c.config
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:40.2637678Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-4fa76a22-bdb0-480d-89de-3a34049e652c.config
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:40.2998708Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-4fa76a22-bdb0-480d-89de-3a34049e652c.config
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:40.3367399Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:40.3368050Z ##[group]Fetching the repository
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:40.3380560Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +9dc3340ee4e7b7af2e0e4534d80a901e959c27a6:refs/remotes/origin/probe/401-pinned
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.5069844Z From https://github.com/wimdotgg/groundwork-drill
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.5070847Z  * [new ref]         9dc3340ee4e7b7af2e0e4534d80a901e959c27a6 -> origin/probe/401-pinned
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.5115485Z [command]"C:\Program Files\Git\bin\git.exe" branch --list --remote origin/probe/401-pinned
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.5552605Z   origin/probe/401-pinned
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.5591956Z [command]"C:\Program Files\Git\bin\git.exe" rev-parse refs/remotes/origin/probe/401-pinned
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.5964980Z 9dc3340ee4e7b7af2e0e4534d80a901e959c27a6
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.5994912Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.5995356Z ##[group]Determining the checkout info
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.5996353Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.6004923Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.6496180Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.6839689Z ##[group]Checking out the ref
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.6847300Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force -B probe/401-pinned refs/remotes/origin/probe/401-pinned
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.9718723Z Switched to a new branch 'probe/401-pinned'
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.9787458Z branch 'probe/401-pinned' set up to track 'origin/probe/401-pinned'.
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:41.9829608Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:42.0350958Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:42.0709920Z 9dc3340ee4e7b7af2e0e4534d80a901e959c27a6
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:42.0750822Z ##[group]Removing auth
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:42.0751975Z Removing SSH command configuration
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:42.0760251Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:42.1128366Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:42.6365884Z Removing HTTP extra header
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:42.6373904Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:42.6730586Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.2298266Z Removing includeIf entries pointing to credentials config files
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.2306936Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.2635274Z includeif.gitdir:D:/a/groundwork-drill/groundwork-drill/.git.path
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.2637747Z includeif.gitdir:D:/a/groundwork-drill/groundwork-drill/.git/worktrees/*.path
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.2638273Z includeif.gitdir:/github/workspace/.git.path
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.2638627Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.2681913Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:D:/a/groundwork-drill/groundwork-drill/.git.path
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.3003399Z D:\a\_temp\git-credentials-4fa76a22-bdb0-480d-89de-3a34049e652c.config
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.3044779Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:D:/a/groundwork-drill/groundwork-drill/.git.path D\:\\a\\_temp\\git\-credentials\-4fa76a22\-bdb0\-480d\-89de\-3a34049e652c\.config
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.3410855Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:D:/a/groundwork-drill/groundwork-drill/.git/worktrees/*.path
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.3723333Z D:\a\_temp\git-credentials-4fa76a22-bdb0-480d-89de-3a34049e652c.config
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.3762201Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:D:/a/groundwork-drill/groundwork-drill/.git/worktrees/*.path D\:\\a\\_temp\\git\-credentials\-4fa76a22\-bdb0\-480d\-89de\-3a34049e652c\.config
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.4112903Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:/github/workspace/.git.path
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.4432995Z /github/runner_temp/git-credentials-4fa76a22-bdb0-480d-89de-3a34049e652c.config
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.4470771Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-4fa76a22\-bdb0\-480d\-89de\-3a34049e652c\.config
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.4935354Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.5257855Z /github/runner_temp/git-credentials-4fa76a22-bdb0-480d-89de-3a34049e652c.config
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.5305048Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-4fa76a22\-bdb0\-480d\-89de\-3a34049e652c\.config
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:43.5660491Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:44.1099133Z Removing credentials config 'D:\a\_temp\git-credentials-4fa76a22-bdb0-480d-89de-3a34049e652c.config'
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:44.1111634Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:44.1530102Z ##[group]Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:44.1530548Z with:
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:44.1530719Z   node-version: 24
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:44.1530924Z   package-manager-cache: false
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:44.1531158Z   check-latest: false
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:44.1533648Z   token: ***
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:44.1533826Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:44.3217924Z Found in cache @ C:\hostedtoolcache\windows\node\24.24.0\x64
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:45.2607343Z ##[group]Environment details
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8805577Z node: v24.24.0
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8805901Z npm: 11.21.3
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8806081Z yarn: 1.22.22
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8806513Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.9094792Z ##[group]Run node -p '[process.platform, process.version, new Date().toISOString()].join(" ")'
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.9095586Z ^[[36;1mnode -p '[process.platform, process.version, new Date().toISOString()].join(" ")'^[[0m
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.9122035Z shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.9122468Z ##[endgroup]
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.1612468Z win32 v24.24.0 2026-12-27T21:35:49.156Z
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.1935131Z Post job cleanup.
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.3694308Z Post job cleanup.
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.5917050Z [command]"C:\Program Files\Git\bin\git.exe" version
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.6271189Z git version 2.56.1.windows.2
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.6343847Z Temporarily overriding HOME='D:\a\_temp\bfe4e848-f666-44f9-834d-130abe881e99' before making global git config changes
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.6345396Z Adding repository directory to the temporary git global config as a safe directory
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.6355740Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\groundwork-drill\groundwork-drill
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.6729242Z Removing SSH command configuration
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.6740541Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.7166261Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.2753308Z Removing HTTP extra header
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.2763530Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.3130237Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.8730605Z Removing includeIf entries pointing to credentials config files
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.8741869Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.9088831Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+os (windows-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:51.4353967Z Cleaning up orphan processes
+os (ubuntu-latest) / resolve	UNKNOWN STEP	﻿2026-12-27T21:35:47.3717796Z Current runner version: '2.338.2'
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3736522Z ##[group]Runner Image Provisioner
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3737176Z Hosted Compute Agent
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3737660Z Version: 20261207.648
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3738139Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3738674Z Build Date: 2026-12-07T12:11:09Z
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3739178Z Worker ID: {a2c1d656-3f31-4529-bbb6-34c4d486dce3}
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3739670Z Region: us-west-2
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3740091Z Cloud: AWS
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3740467Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3741391Z ##[group]Operating System
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3741847Z Ubuntu
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3742217Z 26.04.1
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3742590Z LTS
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3742983Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3743599Z ##[group]Runner Image
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3744070Z Image: ubuntu-26.04
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3744468Z Version: 20261214.36.1
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3745377Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3746651Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3747356Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3748154Z ##[group]GITHUB_TOKEN Permissions
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3749762Z Contents: read
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3750187Z Metadata: read
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3750622Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3752130Z Secret source: Actions
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3752770Z Cache mode: write
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3753449Z Prepare workflow directory
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.3979940Z Prepare all required actions
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.4016580Z Getting action download info
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:47.8233163Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.5767522Z Download action repository 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1' (SHA:949feb2413d6458794dcd2491c4babbbce0c15c1)
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8159411Z Uses: wimdotgg/groundwork-drill/.github/workflows/probe-pinned-os.yml@bff00b5803d2844b6ececcf9ac9b960cfd951255
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8163754Z ##[group] Inputs
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8164777Z   os: ubuntu-latest
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8165641Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8166562Z Complete job name: os (ubuntu-latest) / resolve
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8889730Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8891174Z with:
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8892014Z   persist-credentials: false
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8892969Z   repository: wimdotgg/groundwork-drill
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8900334Z   token: ***
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8901120Z   ssh-strict: true
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8901910Z   ssh-user: git
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8902708Z   clean: true
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8903644Z   sparse-checkout-cone-mode: true
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8904571Z   fetch-depth: 1
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8905372Z   fetch-tags: false
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8906153Z   show-progress: true
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8906982Z   lfs: false
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8907783Z   submodules: false
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8908605Z   set-safe-directory: true
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8909552Z   allow-unsafe-pr-checkout: false
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.8910702Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.9809787Z Syncing repository: wimdotgg/groundwork-drill
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.9812900Z ##[group]Getting Git version info
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.9814511Z Working directory is '/home/runner/work/groundwork-drill/groundwork-drill'
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.9816541Z [command]/usr/bin/git version
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.9870956Z git version 2.56.1
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.9886278Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.9901758Z Temporarily overriding HOME='/home/runner/work/_temp/6714714d-9eea-4881-911f-068f0ffc9698' before making global git config changes
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.9904605Z Adding repository directory to the temporary git global config as a safe directory
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:48.9907209Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/groundwork-drill/groundwork-drill
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0006387Z Deleting the contents of '/home/runner/work/groundwork-drill/groundwork-drill'
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0010012Z ##[group]Determining repository object format
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0012516Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0015006Z ##[group]Initializing the repository
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0017012Z [command]/usr/bin/git init /home/runner/work/groundwork-drill/groundwork-drill
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0554843Z hint: Using 'master' as the name for the initial branch. This default branch name
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0557404Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0559791Z hint: to use in all of your new repositories, which will suppress this warning,
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0561141Z hint: call:
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0561862Z hint:
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0562784Z hint: 	git config --global init.defaultBranch <name>
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0564020Z hint:
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0565031Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0566650Z hint: 'development'. The just-created branch can be renamed via this command:
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0568034Z hint:
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0568796Z hint: 	git branch -m <name>
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0569660Z hint:
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0570745Z hint: Disable this message with "git config set advice.defaultBranchName false"
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0597004Z Initialized empty Git repository in /home/runner/work/groundwork-drill/groundwork-drill/.git/
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0607808Z [command]/usr/bin/git remote add origin https://github.com/wimdotgg/groundwork-drill
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0685310Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0687248Z ##[group]Disabling automatic garbage collection
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0688823Z [command]/usr/bin/git config --local gc.auto 0
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0711360Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0713078Z ##[group]Setting up auth
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0714544Z Removing SSH command configuration
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0716421Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.0739560Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.2608851Z Removing HTTP extra header
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.2611598Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.2634879Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.2808595Z Removing includeIf entries pointing to credentials config files
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.2814283Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.2838634Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.3011213Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-da6a0cde-92a4-40e0-82ab-d84a169e3e75.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.3036870Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git.path /home/runner/work/_temp/git-credentials-da6a0cde-92a4-40e0-82ab-d84a169e3e75.config
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.3057641Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-da6a0cde-92a4-40e0-82ab-d84a169e3e75.config
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.3083419Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-da6a0cde-92a4-40e0-82ab-d84a169e3e75.config
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.3104150Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-da6a0cde-92a4-40e0-82ab-d84a169e3e75.config
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.3122276Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.3123169Z ##[group]Fetching the repository
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.3126654Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +9dc3340ee4e7b7af2e0e4534d80a901e959c27a6:refs/remotes/origin/probe/401-pinned
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9014925Z From https://github.com/wimdotgg/groundwork-drill
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9015947Z  * [new ref]         9dc3340ee4e7b7af2e0e4534d80a901e959c27a6 -> origin/probe/401-pinned
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9026103Z [command]/usr/bin/git branch --list --remote origin/probe/401-pinned
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9044565Z   origin/probe/401-pinned
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9049655Z [command]/usr/bin/git rev-parse refs/remotes/origin/probe/401-pinned
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9066764Z 9dc3340ee4e7b7af2e0e4534d80a901e959c27a6
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9068862Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9069534Z ##[group]Determining the checkout info
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9070218Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9072955Z [command]/usr/bin/git sparse-checkout disable
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9124566Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9144388Z ##[group]Checking out the ref
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9147157Z [command]/usr/bin/git checkout --progress --force -B probe/401-pinned refs/remotes/origin/probe/401-pinned
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9419082Z Switched to a new branch 'probe/401-pinned'
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9427744Z branch 'probe/401-pinned' set up to track 'origin/probe/401-pinned'.
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9431060Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9473218Z [command]/usr/bin/git log -1 --format=%H
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9490500Z 9dc3340ee4e7b7af2e0e4534d80a901e959c27a6
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9497273Z ##[group]Removing auth
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9497787Z Removing SSH command configuration
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9500021Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9520240Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9704811Z Removing HTTP extra header
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9707753Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9729522Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9905486Z Removing includeIf entries pointing to credentials config files
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9907306Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9927162Z includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git.path
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9928486Z includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9929212Z includeif.gitdir:/github/workspace/.git.path
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9929660Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9932516Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git.path
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9948488Z /home/runner/work/_temp/git-credentials-da6a0cde-92a4-40e0-82ab-d84a169e3e75.config
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9954839Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-da6a0cde\-92a4\-40e0\-82ab\-d84a169e3e75\.config
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9976926Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9993760Z /home/runner/work/_temp/git-credentials-da6a0cde-92a4-40e0-82ab-d84a169e3e75.config
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:49.9999108Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/groundwork-drill/groundwork-drill/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-da6a0cde\-92a4\-40e0\-82ab\-d84a169e3e75\.config
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0021154Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0037082Z /github/runner_temp/git-credentials-da6a0cde-92a4-40e0-82ab-d84a169e3e75.config
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0041126Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-da6a0cde\-92a4\-40e0\-82ab\-d84a169e3e75\.config
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0062537Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0077786Z /github/runner_temp/git-credentials-da6a0cde-92a4-40e0-82ab-d84a169e3e75.config
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0082816Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-da6a0cde\-92a4\-40e0\-82ab\-d84a169e3e75\.config
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0102909Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0275809Z Removing credentials config '/home/runner/work/_temp/git-credentials-da6a0cde-92a4-40e0-82ab-d84a169e3e75.config'
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0280911Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0463126Z ##[group]Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0463839Z with:
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0464111Z   node-version: 24
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0464402Z   package-manager-cache: false
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0464703Z   check-latest: false
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0466789Z   token: ***
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.0467060Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:50.2956515Z Found in cache @ /opt/hostedtoolcache/node/24.24.0/x64
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:51.2961775Z ##[group]Environment details
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.1366458Z node: v24.24.0
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.1366873Z npm: 11.21.3
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.1369141Z yarn: 1.22.22
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.1369795Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.1454840Z ##[group]Run node -p '[process.platform, process.version, new Date().toISOString()].join(" ")'
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.1455472Z ^[[36;1mnode -p '[process.platform, process.version, new Date().toISOString()].join(" ")'^[[0m
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.4997113Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.4997762Z ##[endgroup]
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.5294729Z linux v24.24.0 2026-12-27T21:35:53.526Z
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.5416679Z Post job cleanup.
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.6401820Z Post job cleanup.
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.7041543Z [command]/usr/bin/git version
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.7086472Z git version 2.56.1
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.7114237Z Temporarily overriding HOME='/home/runner/work/_temp/064fd685-d97e-4493-ae61-29bfa99c2a78' before making global git config changes
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.7115092Z Adding repository directory to the temporary git global config as a safe directory
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.7119212Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/groundwork-drill/groundwork-drill
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.7144722Z Removing SSH command configuration
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.7149534Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.7175035Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.7359406Z Removing HTTP extra header
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.7363007Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.7394456Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.7581865Z Removing includeIf entries pointing to credentials config files
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.7586139Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.7608358Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+os (ubuntu-latest) / resolve	UNKNOWN STEP	2026-12-27T21:35:53.7892751Z Cleaning up orphan processes

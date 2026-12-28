@@ -135,12 +135,14 @@ Write **"visit 2 done"**. The agent may ask for Epic X or Y once more. Then one 
 
 Start when the agent sends the link.
 
+**What changes in this visit:** the practice repository publishes its second test release, 0.12.0, through its own release workflow. **Starts by itself, from 3.1 on:** that workflow, at every merge into `main` of the practice repository; and after 3.2, once the agent lets the App merge, the release. The real `groundwork` is not touched.
+
 **3.1 Switch the release workflow on.** [New variable of the repository](https://github.com/wimdotgg/groundwork-drill/settings/variables/actions/new) → name `GROUNDWORK_READY` → value `true` → **Add variable**. The address must say **groundwork-drill**. `groundwork` already has a variable of this name and releases with it. If GitHub says the name exists, you are there: change and delete nothing, and open the link again. If GitHub took it in `groundwork`, stop and tell the agent.
 You see: `GROUNDWORK_READY` under repository variables.
 From now on every merge into `main` of the practice repository starts its own release workflow: it opens or updates a release PR, and publishes a release when such a PR was merged. It still merges nothing, and nothing is deployed.
 Undo: [Variables](https://github.com/wimdotgg/groundwork-drill/settings/variables/actions) → `GROUNDWORK_READY` → **Delete**.
 
-**3.2 Approve [the second release](https://github.com/wimdotgg/groundwork-drill/pull/<R2>/files)**, after 3.1: **Submit review** → **Approve** → **Submit review**.
+**3.2 Approve [the second release](https://github.com/wimdotgg/groundwork-drill/pull/146/files)**, after 3.1: **Submit review** → **Approve** → **Submit review**.
 You see: version 0.12.0, its notes hold one feature. **Gate** turns green and the App merges. Some minutes later there are [two releases](https://github.com/wimdotgg/groundwork-drill/releases), v0.11.2 and v0.12.0, both by wimdotgg-release.
 If the page says the content changed since you looked, look again before you approve.
 Undo before the merge: **Request changes**. After it nothing needs undoing: it is a practice release.

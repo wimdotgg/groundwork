@@ -1,0 +1,2 @@
+{ "files": { ".gitignore": "merge", ".github/CODEOWNERS": "merge", "AGENTS.md": "merge", "CLAUDE.md": "merge" },
+  "leaveOut": [".github/workflows/deploy.yml", ".github/workflows/release-sweep.yml"] }

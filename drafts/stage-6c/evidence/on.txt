@@ -1,0 +1,106 @@
+
+=== 1-no-checks (writes: 0)
+on refused
+checks.required in .github/groundwork/config.json of the project names no checks; name the checks that Gate has to wait for there, then rerun
+
+installed config: checks undefined | issueTypeLabels {"type:bug":"Bug","type:epic":"Epic","type:feature":"Feature","type:maintenance":"Chore","type:spike":"Spike"} | legacyEpics undefined | org wimdotgg
+
+=== 2-gate-never-passed (writes: 0)
+on refused
+Gate has passed none of the newest pull requests of the project (30 read), so the rules would stop every merge; in this order: the environment with the key of the keeper App, GATE_MODE active, one pull request that Gate passes, then this command and the import
+
+=== 3-all-five (writes: 0)
+ruleset files:
+  <kit>\.artifacts\on\wianvdm\winzelle-projects\epic-branches.json
+  <kit>\.artifacts\on\wianvdm\winzelle-projects\issue-branches.json
+  <kit>\.artifacts\on\wianvdm\winzelle-projects\main.json
+  <kit>\.artifacts\on\wianvdm\winzelle-projects\release-tag-creation.json
+  <kit>\.artifacts\on\wianvdm\winzelle-projects\release-tag-immutability.json
+to import them, the owner opens https://github.com/wianvdm/winzelle-projects/settings/rules, New ruleset, Import a ruleset, one file at a time; then the drill of docs/adopt.md
+way back: set these names to Disabled at https://github.com/wianvdm/winzelle-projects/settings/rules, repair, then run Look again
+names:
+  "groundwork-epic-branches"
+  "groundwork-issue-branches"
+  "groundwork-main"
+  "groundwork-release-tag-creation"
+  "groundwork-release-tag-immutability"
+live rulesets, untouched:
+  "main" | target: "branch" | enforcement: "active"
+  "release-tag-creation" | target: "tag" | enforcement: "active" | the keeper App also needs a place in its bypass list, or no release can be tagged: the owner reads that list
+  "release-tag-immutability" | target: "tag" | enforcement: "active" | the keeper App also needs a place in its bypass list, or no release can be tagged: the owner reads that list
+merge settings to change by hand:
+  allow_squash_merge | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+  allow_merge_commit | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+  squash_merge_commit_title | wanted: "PR_TITLE" | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+  squash_merge_commit_message | wanted: "BLANK" | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+  allow_auto_merge | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+  allow_update_branch | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+  delete_branch_on_merge | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+labels the project lacks, --create-labels creates them:
+  "accepted"
+  "size-exception"
+  "integrity-exception"
+  "needs-decision"
+  "needs-format"
+  "size:S"
+  "size:M"
+  "size:L"
+  "flaky"
+Look could not read, for the owner to check:
+  WHAT allow_auto_merge WHY the answer holds no value Look knows NEXT owner open https://github.com/wianvdm/winzelle-projects/settings and verify allow_auto_merge
+  WHAT allow_squash_merge WHY the answer holds no value Look knows NEXT owner open https://github.com/wianvdm/winzelle-projects/settings and verify allow_squash_merge
+  WHAT code that workflow ".github/workflows/gate.yml" runs WHY it runs scripts/gate/, and Look reads no scripts NEXT owner check once that scripts/gate/ is the folder that groundwork installed; Look keeps this line
+  WHAT deployment by workflow ".github/workflows/failure-alert.yml" WHY Look cannot tell whether it deploys: a word in it names a deploy, but the file shows no access to make one NEXT owner check by hand that ".github/workflows/failure-alert.yml" neither deploys nor releases; Look keeps this line
+  WHAT deployment by workflow ".github/workflows/release-please.yml" WHY Look cannot tell whether it deploys: it has secrets, write access or its own runner NEXT owner check by hand that ".github/workflows/release-please.yml" does not deploy, and releases only through a checked pull request; Look keeps this line
+  WHAT release App "wimdotgg-release" installation WHY only its own key can prove installation NEXT owner verify it at https://github.com/apps/wimdotgg-release/installations/new
+  WHAT secrets WHY 403 Resource not accessible by integration NEXT owner open https://github.com/wianvdm/winzelle-projects/settings/secrets/actions and move every secret there to an environment restricted to main
+the rulesets, workflows, labels, environments and deploys of the project stay as they are
+
+
+=== 4-keep-their-tag-rules (writes: 0)
+ruleset files:
+  <kit>\.artifacts\on\wianvdm\winzelle-projects\epic-branches.json
+  <kit>\.artifacts\on\wianvdm\winzelle-projects\issue-branches.json
+  <kit>\.artifacts\on\wianvdm\winzelle-projects\main.json
+to import them, the owner opens https://github.com/wianvdm/winzelle-projects/settings/rules, New ruleset, Import a ruleset, one file at a time; then the drill of docs/adopt.md
+way back: set these names to Disabled at https://github.com/wianvdm/winzelle-projects/settings/rules, repair, then run Look again
+names:
+  "groundwork-epic-branches"
+  "groundwork-issue-branches"
+  "groundwork-main"
+  "release-tag-creation"
+  "release-tag-immutability"
+live rulesets, untouched:
+  "main" | target: "branch" | enforcement: "active"
+  "release-tag-creation" | target: "tag" | enforcement: "active" | live, not compared: only the drill proves its rules. If no earlier import made it, pass --name release-tag-creation=NAME
+  "release-tag-immutability" | target: "tag" | enforcement: "active" | live, not compared: only the drill proves its rules. If no earlier import made it, pass --name release-tag-immutability=NAME
+merge settings to change by hand:
+  allow_squash_merge | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+  allow_merge_commit | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+  squash_merge_commit_title | wanted: "PR_TITLE" | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+  squash_merge_commit_message | wanted: "BLANK" | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+  allow_auto_merge | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+  allow_update_branch | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+  delete_branch_on_merge | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+labels the project lacks, --create-labels creates them:
+  "accepted"
+  "size-exception"
+  "integrity-exception"
+  "needs-decision"
+  "needs-format"
+  "size:S"
+  "size:M"
+  "size:L"
+  "flaky"
+Look could not read, for the owner to check:
+  WHAT allow_auto_merge WHY the answer holds no value Look knows NEXT owner open https://github.com/wianvdm/winzelle-projects/settings and verify allow_auto_merge
+  WHAT allow_squash_merge WHY the answer holds no value Look knows NEXT owner open https://github.com/wianvdm/winzelle-projects/settings and verify allow_squash_merge
+  WHAT code that workflow ".github/workflows/gate.yml" runs WHY it runs scripts/gate/, and Look reads no scripts NEXT owner check once that scripts/gate/ is the folder that groundwork installed; Look keeps this line
+  WHAT deployment by workflow ".github/workflows/failure-alert.yml" WHY Look cannot tell whether it deploys: a word in it names a deploy, but the file shows no access to make one NEXT owner check by hand that ".github/workflows/failure-alert.yml" neither deploys nor releases; Look keeps this line
+  WHAT deployment by workflow ".github/workflows/release-please.yml" WHY Look cannot tell whether it deploys: it has secrets, write access or its own runner NEXT owner check by hand that ".github/workflows/release-please.yml" does not deploy, and releases only through a checked pull request; Look keeps this line
+  WHAT release App "wimdotgg-release" installation WHY only its own key can prove installation NEXT owner verify it at https://github.com/apps/wimdotgg-release/installations/new
+  WHAT secrets WHY 403 Resource not accessible by integration NEXT owner open https://github.com/wianvdm/winzelle-projects/settings/secrets/actions and move every secret there to an environment restricted to main
+the rulesets, workflows, labels, environments and deploys of the project stay as they are
+
+[ 'epic-branches.json', 'issue-branches.json', 'main.json' ]
+{ "name": "groundwork-main", "target": "branch", "enforcement": "active", "conditions": { "ref_name": { "include": [ "~DEFAULT_BRANCH" ], "exclude": [] } }, "bypass_actors": [], "rules": [ { "type": "deletion" }, { "type": "non_fast_forward" }, { "type": "required_linear_history" }, { "type": "pull_request", "parameters": { "required_approving_review_count": 0, "require_code_owner_review": true, "dismiss_stale_reviews_on_push": true, "require_last_push_approval": false, "required_review_thread_resolution": true, "require_extra_approval_for_unattributed_changes": true, "allowed_merge_methods": [ "squash" ] } }, { "type": "required_status_checks", "parameters": { "strict_required_status_checks_policy": true, "do_not_enforce_on_create": false, "required_status_checks": [ { "context": "Gate", "integration_id": 5796650 } ] } } ] } 

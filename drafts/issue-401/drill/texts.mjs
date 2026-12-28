@@ -18,7 +18,7 @@ export const FIXTURES = {
 };
 export const EPICS = {
   X: { title: 'Probe Epic: armed landing', goal: 'Show that an armed landing merges after a sync.', landing: 'docs(probes): land the armed probe Epic', notes: '' },
-  Y: { title: 'Probe Epic: keeper release', goal: 'Show that the keeper merges a landing and releases it.', landing: 'feat(probes): land the release probe Epic', notes: 'The drill has a note that shows an Epic release.' },
+  Y: { title: 'Probe Epic: keeper release', goal: 'Show that the keeper merges a landing and releases it.', landing: 'feat(probes): land the release probe Epic', notes: '- The drill has a note that shows an Epic release.' },
 };
 const TASK = 'wimdotgg/groundwork#401';
 
