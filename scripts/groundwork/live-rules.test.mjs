@@ -41,24 +41,22 @@ describe('live rules of On', () => {
   test('a main that lets something else than a squashed pull request with the Gate of the keeper through refuses', async () => {
     const noChecks = { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true } };
     const loose = [gateRule({ integration_id: 15368 }), gateRule({ context: 'Check' }), gateRule({}, false), noChecks, { type: 'required_status_checks' }];
-    for (const rule of loose) {
+    for (const rule of loose)
       await assert.rejects(check({ main: [rule, pullRule('squash')] }),
         /^Error: main does not require Gate from the keeper's App 77 on an up to date branch; import/);
-    }
-    for (const rule of [pullRule('squash', 'merge'), pullRule('merge'), pullRule(), { type: 'pull_request' }]) {
+    for (const rule of [pullRule('squash', 'merge'), pullRule('merge'), pullRule(), { type: 'pull_request' }])
       await assert.rejects(check({ main: [gateRule(), rule] }), /^Error: main does not require a pull request with squash as its only merge method; import/);
-    }
   });
 
   test('a tag rule that does not keep the agent App from every v* tag refuses, without a word of the project', async () => {
     const loose = [{ enforcement: 'evaluate' }, { enforcement: 'disabled' }, { target: 'branch' },
-      { current_user_can_bypass: 'always' }, { current_user_can_bypass: 'exempt' }, { current_user_can_bypass: undefined },
       { rules: [{ type: 'update' }] }, { rules: [null] }, { rules: null }, { conditions: null },
       refNames(['refs/tags/x*'], []), refNames(null, []), refNames(['refs/tags/v*'], ['refs/tags/v0*']), refNames(['refs/tags/v*'], undefined)];
     const message = 'no active ruleset keeps the agent App from creating refs/tags/v*; import the rulesets of `gw on` first, then rerun';
-    for (const rulesets of [[], ...loose.map((change) => [tagRuleset(change)])]) {
-      await assert.rejects(check({ rulesets }), { message });
-    }
+    for (const rulesets of [[], ...loose.map((change) => [tagRuleset(change)])]) await assert.rejects(check({ rulesets }), { message });
+    for (const bypass of ['always', 'exempt', undefined])
+      await assert.rejects(check({ rulesets: [tagRuleset({ id: 8, current_user_can_bypass: bypass }), tagRuleset({ id: 9, rules: [{ type: 'deletion' }] })] }),
+        /^Error: no active ruleset keeps the agent App .*; run this as the agent App, take it off the bypass list of ruleset 8, or import the rulesets/);
   });
 
   test('a read that is denied or malformed is an error of GitHub and never a pass', async () => {
