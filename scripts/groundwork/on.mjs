@@ -3,21 +3,23 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { loadAdoption } from '../lib/adoption.mjs';
 import { CONFIG_DIR, loadConfig } from '../lib/config.mjs';
-import { loadDesiredState, lookupAppId, resolvePlaceholders } from '../lib/settings.mjs';
+import { createMissingLabels, loadDesiredState, lookupAppId, resolvePlaceholders } from '../lib/settings.mjs';
 import { normalizeLabel, sameLogin } from '../lib/trust.mjs';
 import { look } from '../look.mjs';
 import { readOnly, readText } from '../look-read.mjs';
 import { quote } from '../look-report.mjs';
 import { assertKeeper, countUnpassed, requiresGate } from './gate-rules.mjs';
 import { refusalText as installRefusalText, refuse, requireTarget } from './install-preview.mjs';
+import { requireAgent } from './install-write.mjs';
+import { requireOnRules } from './live-rules.mjs';
 
 const PROJECT_CONFIG = `${CONFIG_DIR}/config.json`;
 const KEEPER_KEY = 'release';
 const MAIN = 'main';
 const ON_PREFIX = 'groundwork-';
 const NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,99}$/;
-// Only the names of live rulesets make such a blocker, and the import has names of its own.
-const BLOCKER = /^ {2}\[blocks: yes\] (?!WHAT ruleset )/;
+// A blocker about a ruleset is only about its name, and the import has its own. An unread installation can mean the token of another project.
+const BLOCKER = /^ {2}(?:\[blocks: yes\] (?!WHAT ruleset )|WHAT agent App installation )/;
 const UNREAD = /^ {2}(?=WHAT )/;
 // Rules for a keeper, an agent or an owner that this checkout does not know would trust somebody else.
 const SAME_IDENTITY = [['apps', 'agent'], ['apps', KEEPER_KEY], ['accounts', 'owner']];
@@ -84,7 +86,7 @@ function requireConfig(theirs, ours) {
 async function requireNoBlocker(request) {
   const rows = (await look(request)).split('\n');
   const blockers = rows.filter((row) => BLOCKER.test(row));
-  if (blockers.length > 0) refuse(`Look found what stops On:\n${blockers.join('\n')}`, '\nrepair each as its NEXT says, then rerun');
+  if (blockers.length > 0) refuse(`Look found what stops On:\n${blockers.join('\n')}`, '\nrepair each as its NEXT says, unset GH_TOKEN, then rerun');
   return rows.filter((row) => UNREAD.test(row)).map((row) => row.trimStart());
 }
 
@@ -132,19 +134,31 @@ function writeRulesets(folder, { kits, files }) {
   return files.map(({ kit }) => fileOf(kit));
 }
 
+/** Only the drill proves the rules, so what speaks against them here is told and does not stop the run. */
+async function liveRulesRow({ client, config, target }) {
+  try {
+    await requireOnRules({ client, base: `/repos/${target}`, keeperId: await lookupAppId(KEEPER_KEY, { client, config }) });
+    return 'they hold for the agent App';
+  } catch (error) {
+    return `not proven: ${quote(error.message)}`;
+  }
+}
+
 const section = (title, rows) => [`${title}:`, ...(rows.length > 0 ? rows : ['none']).map((row) => `  ${row}`)];
 
 /**
- * Checks the project and writes the files for the import below `.artifacts/on`. Reads only.
- * @param {{ target: string, names: string[] }} request each name is KIT=NAME
+ * Checks the project and writes the files for the import below `.artifacts/on`. Reads only, unless `createLabels` asks for the missing labels.
+ * @param {{ target: string, names: string[], createLabels: boolean }} request each name is KIT=NAME
  * @param {{ client: import('../lib/github.mjs').GitHubClient, root: string }} deps
  * @returns {Promise<{ text: string }>}
  */
-export async function planOn({ target, names }, { client, root }) {
+export async function planOn({ target, names, createLabels }, { client, root }) {
   requireTarget(target);
   const [config, desired] = await Promise.all([loadConfig({ root }), loadDesiredState({ root })]);
   const kits = desired.rulesets.map(({ name }) => name);
   const chosen = chooseNames(kits, names);
+  // Also when nothing is created: what a login of the owner can read says nothing about the agent App.
+  await requireAgent({ client, root });
   const project = openProject(client, target);
   const repo = await project.get('settings');
   if (!sameLogin(repo.full_name, target)) refuse(`${target} is now ${quote(repo.full_name)}`, 'rerun with that name');
@@ -168,19 +182,23 @@ export async function planOn({ target, names }, { client, root }) {
   const wayBack = splitByOn([...chosen.values()], chosen);
   const present = new Set((await project.list('labels')).map((label) => normalizeLabel(label.name)));
   const missing = desired.labels.filter((label) => !present.has(normalizeLabel(label.name)));
+  if (createLabels) await createMissingLabels({ client, org: owner, repo: name, labels: desired.labels });
 
   const files = rulesets.filter((ruleset) => !taken.has(ruleset.name)).map((ruleset) => ({ kit: ruleset.name, ruleset: { ...ruleset, name: chosen.get(ruleset.name) } }));
+  const liveRules = files.length > 0 ? [] : section('live rules of main and the release tags', [await liveRulesRow({ client, config, target })]);
   const written = writeRulesets(path.join(root, '.artifacts/on', owner, name), { kits, files });
   return { text: [
     ...section('ruleset files', written),
     files.length > 0 ? `to import them, the owner opens ${page}, New ruleset, Import a ruleset, one file at a time; then the drill of docs/adopt.md, with the same --name`
       : 'nothing to import; next is the drill of docs/adopt.md, with the same --name',
+    ...liveRules,
     `way back: set these names to Disabled at ${page}, repair, then run Look again`,
     ...section('names', wayBack.mayDisable.map(quote)),
     ...(wayBack.stayOn.length > 0 ? [`left out of the names, because these are the project's own and stay on: ${wayBack.stayOn.map(quote).join(', ')}`] : []),
     ...section('live rulesets, untouched', live.map((entry) => liveRow(entry, kitOf(entry)))),
     ...section('merge settings to change by hand', mergeRows(repo, desired.settings.repository)),
-    ...section('labels the project lacks', missing.map((label) => quote(label.name))),
+    ...section(createLabels ? 'labels created' : 'labels the project lacks, --create-labels creates them', missing.map((label) => quote(label.name))),
     ...section('Look could not read, for the owner to check', unread),
-    'the rulesets, workflows, labels, environments and deploys of the project stay as they are', ''].join('\n') };
+    createLabels ? 'the rulesets, workflows, environments and deploys of the project stay as they are, and its existing labels are unchanged'
+      : 'the rulesets, workflows, labels, environments and deploys of the project stay as they are', ''].join('\n') };
 }
