@@ -17,10 +17,11 @@ import './agent/token.mjs';
 
 const PICK_UP_USAGE = 'usage: gw.mjs pick-up --issue N [--type T] [--size S|M] [--sections FILE] [--write --seen FINGERPRINT]';
 const USAGE = 'usage: gw.mjs start (--issue N [--type T] | --type T --size S|M --title TITLE --body-file PATH) | status [--json] | pick-up --issue N'
-  + ' | install OWNER/REPO --clone DIR --issue N [--label NAME]... [--write] | on OWNER/REPO [--name KIT=NAME]... [--create-labels]';
+  + ' | install OWNER/REPO --clone DIR --issue N [--label NAME]... [--write] | on OWNER/REPO [--name KIT=NAME]... [--create-labels] | drill OWNER/REPO [--name KIT=NAME]...';
 const STATUS_USAGE = 'usage: gw.mjs status [--json]';
 const INSTALL_USAGE = 'usage: gw.mjs install OWNER/REPO --clone DIR --issue N [--label NAME]... [--write]';
 const ON_USAGE = 'usage: gw.mjs on OWNER/REPO [--name KIT=NAME]... [--create-labels]';
+const DRILL_USAGE = 'usage: gw.mjs drill OWNER/REPO [--name KIT=NAME]...';
 const GITHUB_API = /^(https:\/\/api\.github\.com\/*)?$/;
 const NOT_INSTALLED = /^token: \S+: no installation of this App /;
 const PRIVATE_APPS = "\nToday's Apps are private to the organization that owns them, so they can only be installed on that account."
@@ -307,14 +308,16 @@ async function runForTarget({ args, tokenFor, load, explain = () => '' }, contex
   if (!hasToken) {
     const result = await runWithToken(args, context, tokenFor ? { GITHUB_REPOSITORY: tokenFor } : {});
     context.writeOut(redact(result.stdout, context.env));
+    // A drill that is not passed yet is an answer; any other command that fails owes a reason.
+    if (args[0] === 'drill' && result.code === 1 && result.stdout && !result.stderr) return 1;
     const failure = redact(result.stderr, context.env).trimEnd() || `${args[0]} exited ${result.code} without a reason; run the same command again`;
     return result.code === 0 ? 0 : refuse(context, `${failure}${setupHint(failure)}${explain(failure)}`);
   }
   const { run, refusalText } = await load();
   try {
-    const { text } = await run({ client: context.client ?? createClient({ env: context.env, token: context.env.GH_TOKEN }), root: context.root, now: context.now });
+    const { text, isDone } = await run({ client: context.client ?? createClient({ env: context.env, token: context.env.GH_TOKEN }), root: context.root, now: context.now });
     context.writeOut(redact(text, context.env));
-    return 0;
+    return isDone === false ? 1 : 0;
   } catch (error) {
     return refuse(context, redact(refusalText(error), context.env));
   }
@@ -347,17 +350,30 @@ function onRequest(argv) {
   }
 }
 
-async function turnOn(argv, context) {
-  const module = path.join(context.root, 'scripts/groundwork/on.mjs');
-  if (!existsSync(module)) return refuse(context, 'on runs from a groundwork checkout, not from a project; run it there');
-  const request = onRequest(argv);
-  if (!request) return refuse(context, ON_USAGE);
-  const args = ['on', request.target, ...request.names.map((name) => `--name=${name}`), ...(request.createLabels ? ['--create-labels'] : [])];
+/** Runs `start` of a module that does not ship to projects, on the project that `request` names. */
+async function runFromCheckout({ command, file, start, usage, request, flags = [] }, context) {
+  const module = path.join(context.root, 'scripts/groundwork', file);
+  if (!existsSync(module)) return refuse(context, `${command} runs from a groundwork checkout, not from a project; run it there`);
+  if (!request) return refuse(context, usage);
+  const args = [command, request.target, ...flags];
   const load = async () => {
-    const { planOn, refusalText } = await import(pathToFileURL(module).href);
-    return { run: (deps) => planOn(request, deps), refusalText };
+    const { [start]: run, refusalText } = await import(pathToFileURL(module).href);
+    return { run: (deps) => run(request, deps), refusalText };
   };
   return runForTarget({ args, tokenFor: request.target, load, explain: (failure) => (NOT_INSTALLED.test(failure) ? PRIVATE_APPS : '') }, context);
+}
+
+function turnOn(argv, context) {
+  const request = onRequest(argv);
+  const flags = [...(request?.names ?? []).map((name) => `--name=${name}`), ...(request?.createLabels ? ['--create-labels'] : [])];
+  return runFromCheckout({ command: 'on', file: 'on.mjs', start: 'planOn', usage: ON_USAGE, request, flags }, context);
+}
+
+function drill(argv, context) {
+  // The drill has to resolve the names that `on` got; it creates no labels.
+  const request = onRequest(argv);
+  const flags = (request?.names ?? []).map((name) => `--name=${name}`);
+  return runFromCheckout({ command: 'drill', file: 'drill-merges.mjs', start: 'drill', usage: DRILL_USAGE, request: request?.createLabels ? null : request, flags }, context);
 }
 
 export async function main(options) {
@@ -369,6 +385,7 @@ export async function main(options) {
   if (argv[0] === 'pick-up') return pickUpMain(argv, context);
   if (argv[0] === 'install') return install(argv, context);
   if (argv[0] === 'on') return turnOn(argv, context);
+  if (argv[0] === 'drill') return drill(argv, context);
   return refuse(context, USAGE);
 }
 

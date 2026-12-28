@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '../lib/github.mjs';
 import { validateIssueSyntax } from '../lib/issue-model.mjs';
-import { runDrill } from './drill.mjs';
+import { isForWantOfGate, runDrill } from './drill.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const [AGENT, KEEPER, TARGET, BASE] = ['wimdotgg-agent[bot]', 77, 'acme/shop', '/repos/acme/shop'];
@@ -75,6 +75,14 @@ const refuses = async (change, pattern) => {
 };
 
 describe('gw drill', () => {
+  test('#605 a refused merge is for want of Gate only when it names Gate or expects every check of main', () => {
+    const many = (count) => `Repository rule violations found\n\n${count} required status checks are expected.`;
+    for (const [message, checks] of [['Required status check "Gate" is expected.', 4], [many('1 OF 1'), 1], [many('3 of 3'), 3], [many('4 of 4'), 4]])
+      assert.ok(isForWantOfGate(message, checks), message);
+    const others = [[many('2 of 3'), 3], [many('2 of 3'), 2], [many('2 of 2'), 3], [many('4 of 4'), 3], [many('13 of 3'), 3], ['3 of 3 required status checks have failed.', 3], ['Required status check "Gate" is failing.', 1], [null, 3], [[many('3 of 3')], 3]];
+    for (const [message, checks] of others) assert.ok(!isForWantOfGate(message, checks), `${message} ${checks}`);
+  });
+
   test('a first run proves steps 1 and 2 and never says passed; a second one reads it back and writes nothing', async () => {
     const world = github();
     const { text, isDone } = await world.run();

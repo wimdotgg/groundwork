@@ -16,6 +16,9 @@ const [CHORE, SIZE_LABEL, TAG] = ['Chore', 'size:S', 'v0.0.0-groundwork-drill'];
 // What is exported here and not called elsewhere is for the steps after the tag, which have a module of their own.
 export const [CREATED, NOT_FOUND, REFUSED] = [201, 404, [403, 409, 422]];
 const [KINDS, RULE_REFUSAL, RERUN] = [['add', 'remove'], 'Repository rule violations found', 'then rerun'];
+// The answer to a merge may come without the line that starts every other refusal by a rule.
+const NAMES_GATE = /required status check "Gate" is expected/i;
+const ALL_EXPECTED = /^(\d+) of \1 required status checks are expected\.?\r?$/im;
 const TAG_RECORD = `A repository rule refused to create the tag \`${TAG}\`.`;
 // The reasons for a close that say the work was not done, and the others that GitHub gives.
 const [DROPPED, KEPT] = [['not_planned', 'duplicate'], ['completed', 'reopened', null]];
@@ -33,6 +36,11 @@ const isIssue = (item) => isNumbered(item) && isPost(item) && ['open', 'closed']
 export const proven = (detail) => ({ state: 'proven', detail });
 export const notProven = (detail) => ({ state: 'not proven', detail });
 export const failed = (detail, rulesets) => ({ state: 'FAILED', detail, rulesets });
+
+/** With several checks missing GitHub gives their number and no name; when all are missing, Gate is one of them. */
+export function isForWantOfGate(message, checks) {
+  return isText(message) && (NAMES_GATE.test(message) || Number(ALL_EXPECTED.exec(message)?.[1]) === checks);
+}
 
 async function readTypeLabels({ client, base }) {
   const { data } = await client.request('GET', `${base}/contents/${CONFIG_DIR}/config.json`);
