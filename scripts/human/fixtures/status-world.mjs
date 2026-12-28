@@ -64,6 +64,10 @@ export const OWNER_WAIT = evaluateApprovals({
 
 export const RULES = ok([{ type: 'deletion' }, { type: 'required_status_checks', parameters: {
   strict_required_status_checks_policy: true, required_status_checks: [{ context: 'Check', integration_id: 7 }] } }]);
+/** GraphQL names no App for a check of a private one; REST does. */
+export const hiddenCheck = (conclusion, extra = {}) => check(conclusion, { checkSuite: { app: null }, ...extra });
+export const checkRunsOf = (number) => `GET ${BASE}/commits/${headOf(number)}/check-runs?check_name=Check&per_page=100`;
+export const postedBy = (...apps) => ok({ check_runs: apps.map((id, index) => ({ id: index + 1, app: id ? { id } : null })) });
 export const activityOf = (head) => `GET ${BASE}/activity?per_page=1&ref=${encodeURIComponent(`refs/heads/${head}`)}`;
 
 /** `details` overrides one alias of the detail query (p13, b13, i10, h12); `routes` one REST route. */
@@ -99,5 +103,6 @@ export const everyKind = () => ({
     draft(111, 'issue/11', { comments: nodes(comment(50, 'x', AGENT)) }),
   ],
   branches: [branch(12, 40)],
-  details: { p113: checked([check('SUCCESS'), check('FAILURE', { databaseId: 2 })], { mergeable: 'CONFLICTING' }), b113: behind },
+  details: { p113: checked([check('SUCCESS'), check('FAILURE', { databaseId: 2 })], { mergeable: 'CONFLICTING' }), b113: behind, p114: checked([hiddenCheck('SUCCESS')]) },
+  routes: { [checkRunsOf(114)]: postedBy(7) },
 });
