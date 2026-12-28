@@ -96,10 +96,9 @@ export async function collect(ctx) {
 }
 
 function foreignRow([section, prefix, names, declared]) {
-  return names.filter((live, index) => !declared.includes(live) || names.indexOf(live) !== index).map((live) => {
-    const isTwin = declared.some((own) => own.toLowerCase() === live.toLowerCase());
-    return { section, key: `${prefix}${live}`, ...(isTwin ? { desired: 'one of each name; the owner decides which one stays', live, result: 'differ' } : { desired: null, live: null, result: 'not ours' }) };
-  });
+  const isTwin = (live) => declared.some((own) => own.toLowerCase() === live.toLowerCase());
+  return names.filter((live, index) => !declared.includes(live) || names.indexOf(live) !== index).map((live) => ({ section, key: `${prefix}${live}`,
+    ...(isTwin(live) ? { desired: 'one of each name; the owner decides which one stays', live, result: 'differ' } : { desired: null, live: null, result: 'not ours' }) }));
 }
 
 /** Live names that no declaration covers: the project's own, by name alone, or the twin of a declared name. */

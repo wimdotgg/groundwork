@@ -15,9 +15,8 @@ after(() => rm(root, { recursive: true, force: true }));
 await cp(new URL('../lib/fixtures/config-root', import.meta.url), root, { recursive: true });
 await mkdir(path.join(root, '.github/groundwork/rulesets'));
 for (const [name, content] of Object.entries(files)) await writeFile(path.join(root, `.github/groundwork/${name}.json`), JSON.stringify(content));
-const RULESETS = [MAIN, { ...TAGS, bypass_actors: [{ ...TAGS.bypass_actors[0], actor_id: 77 }] }];
-const BOT = { login: 'github-actions[bot]' };
-const KEEPER_DENIED = /^(teams|vulnerability-alerts|automated-security-fixes|code-scanning\/default-setup|actions\/(permissions.*|policies|variables)|environments\/release\/(secrets|variables))$/;
+const [BOT, RULESETS] = [{ login: 'github-actions[bot]' }, [MAIN, { ...TAGS, bypass_actors: [{ ...TAGS.bypass_actors[0], actor_id: 77 }] }]];
+const KEEPER_DENIED = /^(teams|vulnerability-alerts|automated-security-fixes|code-scanning\/default-setup|actions\/(permissions.*|policies|variables)|environments\/main\/(secrets|variables))$/;
 
 /** GitHub over HTTP below the real client; it keeps the issue for a second run, beside a later one, one of a stranger and a PR with the same marker. */
 function gitHub({ routes = {}, rulesets = RULESETS, denied, appStatus = 200 } = {}) {
@@ -31,8 +30,7 @@ function gitHub({ routes = {}, rulesets = RULESETS, denied, appStatus = 200 } = 
     if (method === 'PATCH') Object.assign(issues.find(({ number }) => name === `issues/${number}`), sent);
     if (method !== 'GET' || name === 'issues') return Response.json(issues);
     if (name.startsWith('/apps/')) return Response.json({ id: 77 }, { status: appStatus });
-    const status = denied && KEEPER_DENIED.test(name) ? denied : known[name]?.status ?? (name in known ? 200 : 404);
-    return Response.json(known[name] ?? {}, { status });
+    return Response.json(known[name] ?? {}, { status: denied && KEEPER_DENIED.test(name) ? denied : known[name]?.status ?? (name in known ? 200 : 404) });
   };
   return { calls, routes: known, fetchImpl, writes: () => calls.filter(({ method }) => method !== 'GET').map(({ method, name, state }) => `${method} ${name} ${state}`) };
 }
@@ -49,8 +47,7 @@ async function start(world, extra) {
 test('#425 AC1: the keeper token only reads, the built-in token only touches the issue, and a missing keeper token ends the run', async () => {
   const [world, unread] = [gitHub({ routes: { labels: [] } }), gitHub()];
   await start(world);
-  const seen = world.calls.map(({ token, method, name }) => (token === 'keeper' ? `keeper ${method}` : `${token} ${method} ${name}`));
-  assert.deepEqual([...new Set(seen)], ['keeper GET', 'built-in GET issues', 'built-in POST issues']);
+  assert.deepEqual([...new Set(world.calls.map(({ token, method, name }) => (token === 'keeper' ? `keeper ${method}` : `${token} ${method} ${name}`)))], ['keeper GET', 'built-in GET issues', 'built-in POST issues']);
   await assert.rejects(start(unread, { KEEPER_TOKEN: undefined }), /token is empty/);
   const reader = fieldReader(createClient({ env: {}, token: 'keeper', fetchImpl: unread.fetchImpl }), []);
   for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) await assert.rejects(reader.request(method, '/x'), /only reads/);
@@ -61,36 +58,48 @@ test('#425 AC3: what the token may not read is unreadable per field, never match
   const rulesets = RULESETS.map(({ bypass_actors: _hidden, ...ruleset }) => ruleset);
   for (const denied of [403, 404]) {
     const { rows, all } = await start(gitHub({ denied, rulesets, routes: { '': { has_wiki: false } } }));
-    assert.deepEqual(rows.sort(), [...['actions permissions.enabled', 'environments release.secrets.APP_KEY', 'environments release.variables.APP_ID', 'repository allow_merge_commit',
-      'repository security_and_analysis.secret_scanning.status', 'rulesets main.bypass_actors', 'rulesets tags.bypass_actors', 'security automated_security_fixes',
-      'security code_scanning_default_setup.state', 'security vulnerability_alerts', 'teamAccess (anything not declared)', 'teamAccess devs', 'variables (anything not declared)',
-      'variables READY'].map((row) => `${row}: unreadable`), 'variables GATE_MODE: not ours'].sort());
-    for (const row of ['environments,release.can_admins_bypass', 'environments,release.deployment_refs', 'security,private_vulnerability_reporting']) assert.ok(all.includes(`${row},match`), row);
+    assert.deepEqual(rows.sort(), [...['actions permissions.enabled', 'environments main.secrets.APP_KEY', 'environments main.variables.APP_ID', 'repository allow_merge_commit', 'repository security_and_analysis.secret_scanning.status',
+      'rulesets main.bypass_actors', 'rulesets tags.bypass_actors', 'security automated_security_fixes', 'security code_scanning_default_setup.state', 'security vulnerability_alerts',
+      'teamAccess (anything not declared)', 'teamAccess devs', 'variables (anything not declared)', 'variables READY'].map((row) => `${row}: unreadable`), 'variables GATE_MODE: not ours'].sort());
+    for (const row of ['environments,main.can_admins_bypass', 'environments,main.deployment_refs', 'security,private_vulnerability_reporting']) assert.ok(all.includes(`${row},match`), row);
   }
 });
 
 test('#425 AC1, AC2, AC3: a setting drifts in one row, a second or differently cased name drifts, and names of the project are only "not ours"', async () => {
   const strict = { ...MAIN, rules: [MAIN.rules[0], { type: 'pull_request', parameters: { strict: true, extra: 5 } }, { type: 'update' }] };
   const routes = { labels: [{ ...LABEL, color: 'ffffff' }, { ...LABEL, name: 'theirs' }], teams: [{ slug: 'ops', permission: 'pull' }],
-    'actions/variables': { variables: [{ name: 'READY', value: 'true' }, { name: 'THEIRS', value: 'their-value' }, { name: 'gate_mode', value: 'active' }] },
-    environments: { environments: [...LIVE.environments.environments, { name: 'staging' }] }, 'environments/release/secrets': { secrets: [{ name: 'APP_KEY' }, { name: 'THEIR_KEY' }] },
+    'actions/variables': { variables: [{ name: 'READY', value: 'true' }, { name: 'THEIRS', value: 'their-value' }, { name: 'GATE_MODE', value: 'active' }] },
+    environments: { environments: [...LIVE.environments.environments, { name: 'staging' }] }, 'environments/main/secrets': { secrets: [{ name: 'APP_KEY' }, { name: 'THEIR_KEY' }] },
     'actions/workflows': { workflows: ['dynamic/pages', '.github/workflows/own.yml', '.github/workflows/plan-lint.yml'].map((file) => ({ path: file })) } };
   const { rows, text } = await start(gitHub({ routes, rulesets: [strict, MAIN, { ...MAIN, name: 'Tags' }, RULESETS[1], { ...MAIN, name: 'theirs' }] }));
-  assert.deepEqual(rows.sort(), ['environments release.secrets.THEIR_KEY: not ours', 'environments staging: not ours', 'labels bug: differ', 'labels theirs: not ours', 'rulesets Tags: differ',
-    'rulesets main.rules.pull_request: differ', 'rulesets main.rules.update: extra', 'rulesets main: differ', 'rulesets theirs: not ours', 'teamAccess devs: missing',
-    'teamAccess ops: not ours', 'variables THEIRS: not ours', 'variables gate_mode: not ours', 'workflows dynamic/pages: not ours']);
+  assert.deepEqual(rows.sort(), ['environments main.secrets.THEIR_KEY: not ours', 'environments staging: not ours', 'labels bug: differ', 'labels theirs: not ours', 'rulesets Tags: differ', 'rulesets main.rules.pull_request: differ',
+    'rulesets main.rules.update: extra', 'rulesets main: differ', 'rulesets theirs: not ours', 'teamAccess devs: missing', 'teamAccess ops: not ours', 'variables GATE_MODE: not ours', 'variables THEIRS: not ours', 'workflows dynamic/pages: not ours']);
   assert.ok(text.includes('\n| `rulesets` | `main` | `"one of each name; the owner decides which one stays"` |') && !text.includes('their-value'), text);
   const project = await start(gitHub({ routes: { ...routes, 'contents/.github/groundwork/kit-version.txt': { status: 403 } } }), { GITHUB_REPOSITORY: 'wimdotgg/app' });
   assert.deepEqual(project.rows.filter((row) => /^workflows|READY/.test(row)), ['variables READY: unreadable', 'workflows .github/workflows/own.yml: not ours', 'workflows dynamic/pages: not ours']);
 });
 
-test('#425 AC3: an App ID that cannot be resolved leaves the bypass actors unreadable, and any other failed read writes nothing', async () => {
-  const { rows } = await start(gitHub({ appStatus: 404, routes: { 'actions/workflows': { status: 403 } } }));
-  assert.deepEqual(rows, ['rulesets tags.bypass_actors: unreadable', 'workflows (anything not declared): unreadable', 'variables GATE_MODE: not ours']);
+test('#425 AC3: an App ID that cannot be resolved leaves the bypass actors unreadable, a keeper value is due without GATE_MODE in the list, and any other failed read writes nothing', async () => {
+  const { rows } = await start(gitHub({ appStatus: 404, routes: { 'actions/workflows': { status: 403 }, 'environments/main/variables': { variables: [] } } }));
+  assert.deepEqual(rows, ['environments main.variables.APP_ID: missing', 'rulesets tags.bypass_actors: unreadable', 'workflows (anything not declared): unreadable', 'variables GATE_MODE: not ours']);
   for (const broken of [{ appStatus: 500 }, { routes: { labels: { status: 500 } } }, { routes: { 'vulnerability-alerts': { status: 502 } } }]) {
     const world = gitHub(broken);
     await assert.rejects(start(world), /: 50\d/);
     assert.deepEqual(world.writes(), []);
+  }
+});
+
+test('#425 AC3: an answer that leaves a part out, or holds an unknown one, is unreadable for exactly the fields it was to fill, never match, missing or deferred', async () => {
+  const security = 'security code_scanning_default_setup.state', main = ['conditions', 'enforcement', 'rules.deletion', 'rules.pull_request', 'target'].map((field) => `rulesets main.${field}`);
+  const rule = { type: 'required_reviewers', reviewers: [], prevent_self_review: false }, guards = ['main.prevent_self_review', 'main.reviewers'].map((field) => `environments ${field}`);
+  const release = (change) => ({ environments: { environments: [{ ...LIVE.environments.environments[0], ...change }, { name: 'theirs' }] } });
+  const cases = [[{ 'private-vulnerability-reporting': {} }, ['security private_vulnerability_reporting']], [{ 'automated-security-fixes': { enabled: true } }, ['security automated_security_fixes']],
+    [{ 'code-scanning/default-setup': {} }, [security]], [{ 'code-scanning/default-setup': { state: 'new-state' } }, [security]], [{ 'actions/permissions': {} }, ['actions permissions.enabled']],
+    [{ '': { ...LIVE[''], allow_merge_commit: null } }, ['repository allow_merge_commit']], [{ teams: [{ slug: 'devs' }] }, ['teamAccess devs']], [{ 'rulesets/0': { name: 'main', bypass_actors: [] } }, main],
+    [release({ can_admins_bypass: undefined }), ['environments main.can_admins_bypass']], [release({ deployment_branch_policy: undefined }), ['environments main.deployment_refs']],
+    ...[undefined, [{}], [{ ...rule, reviewers: undefined }], [{ ...rule, prevent_self_review: undefined }]].map((rules) => [release({ protection_rules: rules }), guards]), [release({ protection_rules: [rule] }), []]];
+  for (const [routes, fields] of cases) {
+    assert.deepEqual((await start(gitHub({ routes }))).rows.filter((row) => !row.endsWith(': not ours')).sort(), fields.map((field) => `${field}: unreadable`), JSON.stringify(routes));
   }
 });
 
@@ -121,8 +130,7 @@ test('#425 AC4: the guide names page, file and undo, exports before it imports, 
   const { text } = await start(gitHub({ routes: { teams: [] }, rulesets: [{ ...MAIN, enforcement: 'disabled' }] }));
   const order = ['already shows the check `Gate` as passed', 'Export ruleset', 'Download raw file', 'such as `-old`', 'Import a ruleset', 'delete the one you renamed', 'Undo', '"{{app-id:release}}"` with `77`', '| Section |'].map((part) => text.indexOf(part));
   assert.deepEqual([order.includes(-1), order], [false, order.toSorted((a, b) => a - b)]);
-  const links = ['blob/main/.github/groundwork/rulesets/main.json', 'blob/main/.github/groundwork/rulesets/tags.json', 'settings/rules', 'settings/access'];
-  assert.deepEqual(links.filter((link) => !text.includes(`](https://github.com/wimdotgg/groundwork/${link})`)), []);
+  for (const link of ['blob/main/.github/groundwork/rulesets/main.json', 'blob/main/.github/groundwork/rulesets/tags.json', 'settings/rules', 'settings/access']) assert.ok(text.includes(`](https://github.com/wimdotgg/groundwork/${link})`), link);
   assert.doesNotMatch(text, /apply-settings|request\.mjs|\bgh /);
   assert.doesNotMatch((await start(gitHub({ routes: { teams: [] } }))).text, /Import a ruleset/);
   const summary = summarize(['differ', 'missing', 'unreadable', 'not ours'].map((result) => ({ result })));
