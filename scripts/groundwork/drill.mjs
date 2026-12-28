@@ -22,15 +22,15 @@ const [DROPPED, KEPT] = [['not_planned', 'duplicate'], ['completed', 'reopened',
 
 const lineOf = (text, index) => String(text ?? '').split(/\r?\n/, index + 1)[index] ?? null;
 const marker = (name) => `<!-- groundwork:drill ${name} -->`;
-const names = (rulesets) => rulesets.map(quote).join(', ');
 export const isRuleRefusal = (status, data) => REFUSED.includes(status) && isText(data?.message) && data.message.startsWith(RULE_REFUSAL);
 export const isNumbered = (item) => Number.isSafeInteger(item?.number) && item.number > 0;
+const isObject = (item) => typeof item === 'object' && item !== null && !Array.isArray(item);
 const isNamed = (item) => isText(item?.name);
 const isIssueType = (item) => isNamed(item) && typeof item.is_enabled === 'boolean';
 // Whatever GitHub leaves out, sends in another type or names in a word unknown here is an error, never a proof.
 const isPost = (item) => isNullOr(item?.user, (user) => isText(user?.login)) && isNullOr(item.body, (body) => typeof body === 'string');
 const isIssue = (item) => isNumbered(item) && isPost(item) && ['open', 'closed'].includes(item.state) && [...DROPPED, ...KEPT].includes(item.state_reason)
-  && isNullOr(item.type, isNamed) && isList(item.labels, isNamed);
+  && isNullOr(item.type, isNamed) && isList(item.labels, isNamed) && (item.pull_request === undefined || isObject(item.pull_request));
 export const proven = (detail) => ({ state: 'proven', detail });
 export const notProven = (detail) => ({ state: 'not proven', detail });
 export const failed = (detail, rulesets) => ({ state: 'FAILED', detail, rulesets });
@@ -38,7 +38,9 @@ export const failed = (detail, rulesets) => ({ state: 'FAILED', detail, rulesets
 async function readTypeLabels({ client, base }) {
   const { data } = await client.request('GET', `${base}/contents/${CONFIG_DIR}/config.json`);
   try {
-    return JSON.parse(Buffer.from(data.content, 'base64').toString('utf8')).issueTypeLabels ?? {};
+    const { issueTypeLabels = {} } = JSON.parse(Buffer.from(data.content, 'base64').toString('utf8'));
+    if (data.encoding === 'base64' && isText(data.content) && isObject(issueTypeLabels) && Object.values(issueTypeLabels).every(isText)) return issueTypeLabels;
+    throw new TypeError('issueTypeLabels has to map labels to types, in a file that comes as base64');
   } catch (error) {
     throw new GitHubError(`${CONFIG_DIR}/config.json of the project cannot be read: ${error.message}`);
   }
@@ -58,8 +60,7 @@ async function chooseType(context) {
   if (types.some((type) => type.is_enabled && type.name === CHORE)) return { fields: { type: CHORE, labels: [SIZE_LABEL] }, issueTypeLabels: {} };
   const issueTypeLabels = await readTypeLabels(context);
   const labels = Object.keys(issueTypeLabels).filter((label) => issueTypeLabels[label] === CHORE);
-  if (labels.length !== 1) refuse(`${target} has no issue type ${CHORE}, and issueTypeLabels of its config maps ${labels.length} labels to it`,
-    `map exactly one, ${RERUN}`);
+  if (labels.length !== 1) refuse(`${target} has no issue type ${CHORE}, and issueTypeLabels of its config maps ${labels.length} labels to it`, `map exactly one, ${RERUN}`);
   await requireLabel(context, labels[0], `create it, ${RERUN}`);
   return { fields: { labels: [SIZE_LABEL, labels[0]] }, issueTypeLabels };
 }
@@ -107,19 +108,18 @@ function issueProblem([issue, ...extra], type, kind) {
   if (DROPPED.includes(issue.state_reason)) return `${numbers} was closed as not planned: reopen it`;
   // GitHub drops the type and the labels without an error when the App may not set them.
   if (resolveIssueType(issue, type) !== CHORE) return `${numbers} does not have the type ${CHORE}: set it`;
-  const isSmall = ({ name }) => normalizeLabel(name) === normalizeLabel(SIZE_LABEL);
-  if (!issue.labels.some(isSmall)) return `${numbers} lacks the label ${SIZE_LABEL}: add it`;
+  if (!issue.labels.some(({ name }) => normalizeLabel(name) === normalizeLabel(SIZE_LABEL))) return `${numbers} lacks the label ${SIZE_LABEL}: add it`;
   const isIntact = issue.body.replaceAll('\r\n', '\n').trim() === newIssue(kind, type.fields).body.trim();
   return isIntact ? null : `${numbers} no longer has the text that the drill gave it: restore it from its edit history`;
 }
 
-async function drillIssues({ client, base, type, findIssues }) {
+async function drillIssues({ client, base, agent, type, findIssues }) {
   const issues = [];
   for (const kind of KINDS) {
     const found = findIssues(kind);
     // Two runs at the same moment can both get here and make two; the next run names them.
     issues.push(found.length > 0 ? found : [(await client.request('POST', `${base}/issues`, { body: newIssue(kind, type.fields) })).data]);
-    requireItems(issues.at(-1), (item) => isIssue(item) && lineOf(item.body, 0) === marker(kind), 'issues');
+    requireItems(issues.at(-1), (item) => isIssue(item) && sameLogin(item.user?.login, agent) && lineOf(item.body, 0) === marker(kind), 'issues');
   }
   const [[{ number: issue }], [second]] = issues;
   const problems = issues.map((found, index) => issueProblem(found, type, KINDS[index])).filter(Boolean);
@@ -167,9 +167,9 @@ const attempt = (step) => Promise.resolve().then(step).catch((error) => (error i
 function stepLines({ target, chosen }, { name, state, detail, rulesets }) {
   if (state !== 'FAILED') return [`${name}: ${state}: ${detail}`];
   const { mayDisable, stayOn } = splitByOn(rulesets, chosen);
-  const disable = mayDisable.length > 0 ? `${names(mayDisable)} to Disabled at https://github.com/${target}/settings/rules` : 'no ruleset to Disabled';
+  const disable = mayDisable.length > 0 ? `${mayDisable.map(quote).join(', ')} to Disabled at https://github.com/${target}/settings/rules` : 'no ruleset to Disabled';
   const wayBack = `  way back: the owner sets ${disable}, repairs what this step names, then runs Look again (scripts/look.mjs ${target})`;
-  const others = stayOn.length > 0 ? [`  not named, because they are the project's own and stay on, or came with another --name of gw on: ${names(stayOn)}`] : [];
+  const others = stayOn.length > 0 ? [`  not named, because they are the project's own and stay on, or came with another --name of gw on: ${stayOn.map(quote).join(', ')}`] : [];
   return [`${name}: ${state}: ${detail}`, wayBack, ...others];
 }
 
