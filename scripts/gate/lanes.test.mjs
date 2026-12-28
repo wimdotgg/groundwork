@@ -112,7 +112,6 @@ test('a PR that a lane may not take is never chosen and gets its reason', async 
     [{ statuses: ['queued', 'completed'] }, /`Gate` passed, but an older check of it is unfinished/], [{ auto_merge: undefined }, /did not say/], [{ mergeable_state: 'blocked' }, /`blocked`/], [{ mergeable_state: 'has_hooks' }, /`has_hooks`/],
     [{ mergeable: null, mergeable_state: 'unknown' }, /`unknown`/], [{ mergeable: false, mergeable_state: 'dirty' }, /`dirty`/],
     [{ ...BEHIND, mergeable: null }, /not computed/], [{ ...BEHIND, ref: 'epic/9' }, /lane `sync` is off/],
-    [{ ref: 'epic/9' }, /it is a landing.* \(#590\)\. With the approval of the owner a session runs `node \S+ exec -- gh pr merge 3 --auto --squash --subject /],
   ];
   for (const [change, reason] of rows) {
     const world = gitHub([pull(3, change)]);
@@ -176,6 +175,20 @@ test('AC5: beside a merge state of `unstable` a red, missing or unfinished proje
     [[], /`fail`.*has no run/], [[{ ...green, status: 'in_progress', conclusion: null }], /skipped, .* is not completed/]]) {
     const { conclusion: result, failures } = evaluateChecks({ ...fixtures, runs, config: { checks: { required: ['test'] } }, baseChangedAt: null });
     assert.match((await start('choose', gitHub([pull(3, { mergeable_state: 'unstable' })]), { judge: () => ({ result, failures }) })).log, line);
+  }
+});
+
+test('#590 AC7: the lane merges a landing with exactly its release notes, and a merge that says anything else ends red', async () => {
+  const [notes, text] = ['- Added a board.\n- Fixed a lane.', 'Epic: #9\n\n## Release notes\n- Added a board.\n- Fixed a lane.\n\n## State\nx'];
+  const spoil = (change) => ({ commits }) => { commits[MERGED].commit.message = change(commits[MERGED].commit.message); };
+  // The keeper asks for no issue type, so an Epic and a stage landing differ in nothing but their number.
+  for (const [ref, body, expected] of [['epic/9', text, notes], ['epic/8', text, notes], ['epic/9', 'Epic: #9', ''], ['epic/9', null, ''], ['issue/3', text, '']]) {
+    for (const [after, code] of [[undefined, 0], [spoil((old) => old.split('\n\nCo-')[0]), 0], [spoil((old) => `${old}\n- More.`), 1], [spoil((old) => old.replace(/Added|chore/, 'x')), 1]]) {
+      const world = gitHub([pull(3, { ref, body })], { after });
+      const { code: found } = await sweep(world);
+      const [{ key, body: request }, comment] = world.writes();
+      assert.deepEqual([found, key, request.commit_title, request.commit_message, Boolean(comment)], [code, 'PUT pulls/3/merge', 'chore: 3 (#3)', expected, code === 1]);
+    }
   }
 });
 
@@ -301,7 +314,7 @@ test('AC5: a stopped PR is left alone at its head, and judged and merged as usua
 test('malformed steps and a missing keeper token end act before any request', async () => {
   const { steps } = await start('choose', gitHub([pull(3)]));
   const [step] = JSON.parse(steps);
-  for (const bad of [[], {}, [null], [step, step], [{ ...step, lane: 'sync' }], [{ ...step, number: 0 }], [{ ...step, number: '3' }], [{ ...step, headSha: 'main' }],
+  for (const bad of [[], {}, [null], [step, step], [{ ...step, lane: 'sync' }], [{ ...step, sync: {} }], [{ ...step, number: 0 }], [{ ...step, number: '3' }], [{ ...step, headSha: 'main' }],
     [{ ...step, digest: undefined }], [{ ...step, force: true }]].map((value) => JSON.stringify(value)).concat('', 'x', undefined)) {
     const world = gitHub([pull(3)]);
     await assert.rejects(actOn(world, bad), /malformed|JSON/);
@@ -341,7 +354,7 @@ test('AC2: one PR at a time: a keeper update that is still open holds back every
     [blocked, []], [blocked, ['PUT pulls/3/update-branch'], byPerson], [{ parents, draft: true }, ['PUT pulls/3/update-branch']], [{ parents, base: { ref: 'epic/9' } }, ['PUT pulls/3/update-branch']],
     [{ parents, from: 'stranger/groundwork' }, ['PUT pulls/3/update-branch']], [{ parents, user: { login: 'stranger' } }, ['PUT pulls/3/update-branch']],
     [{ parents, user: { login: 'dependabot[bot]' } }, ['PUT pulls/3/update-branch']],
-    [{ parents, ref: 'epic/9' }, ['PUT pulls/3/update-branch']], [{ ...blocked, ref: 'sync/9' }, ['PUT pulls/3/update-branch']],
+    [{ parents, ref: 'epic/9' }, ['PUT pulls/4/merge', 'PUT pulls/3/update-branch']], [{ ...blocked, ref: 'sync/9' }, ['PUT pulls/3/update-branch']],
     [refused(what, 'A check failed'), ['PUT pulls/3/update-branch']],
     [{ gate: null }, ['PUT pulls/3/update-branch']], [{ parents }, ['PUT pulls/4/merge', 'PUT pulls/3/update-branch']], [{ parents, ...BEHIND }, ['PUT pulls/4/update-branch']]]) {
     const world = gitHub([pull(3, BEHIND), pull(4, change)], { routes });
