@@ -31,9 +31,7 @@ jobs:
           GATE_SWEEP_LANES: ${{ vars.GATE_SWEEP_LANES }}
         run: |
           release=false
-          case ",${GATE_SWEEP_LANES// /}," in
-            *,release,*) release=true ;;
-          esac
+          if [[ ",${GATE_SWEEP_LANES}," =~ ,[[:space:]]*release[[:space:]]*, ]]; then release=true; fi
           echo "release=${release}" >> "${GITHUB_OUTPUT}"
 
   release:
