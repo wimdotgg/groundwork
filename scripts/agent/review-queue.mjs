@@ -39,9 +39,10 @@ function latestPerName(runs) {
 }
 
 async function checksAreGreen(client, repoRef, sha) {
-  const runs = await client.paginate(apiPath(`${REPO_PATH}/commits/{sha}/check-runs`, { ...repoRef, sha }), { itemsKey: 'check_runs' });
-  const latest = latestPerName(runs);
-  return latest.length > 0 && latest.every((run) => run.status === 'completed' && PASSING_CONCLUSIONS.includes(run.conclusion));
+  const runs = await client.paginate(apiPath(`${REPO_PATH}/commits/{sha}/check-runs`, { ...repoRef, sha }), { query: { filter: 'all' }, itemsKey: 'check_runs' });
+  // GitHub may block a PR on an unfinished check, even beside a newer pass of the same name.
+  const isFinished = runs.length > 0 && runs.every((run) => run.status === 'completed');
+  return isFinished && latestPerName(runs).every((run) => PASSING_CONCLUSIONS.includes(run.conclusion));
 }
 
 function targetsDefaultBranch(pull) {
