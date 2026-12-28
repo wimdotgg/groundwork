@@ -111,7 +111,7 @@ test('#416 AC1 a checkout with a merge queue, another keeper or a main that does
   }
 });
 
-test('#416 AC1 every missing condition refuses before a file is written', async () => {
+test('#416 AC3 every missing condition refuses before a file is written', async () => {
   const cases = [
     [/is now "Acme\/new"; rerun with that name/, {}, { full_name: 'Acme/new' }],
     [/not installed on the default branch/, { [ADOPTION]: undefined }],
@@ -200,7 +200,7 @@ test('#416 AC2 the way back holds only the names of this run with the prefix, an
   }
 });
 
-test('#416 AC6 the labels that the project lacks are listed without regard to case, and none is created', async () => {
+test('#416 AC2 the labels that the project lacks are listed without regard to case, and none is created', async () => {
   const [first, second, ...rest] = KIT_LABELS;
   const shop = shopWith({ '/labels': [...rest, { name: first.name.toUpperCase() }, { name: 'own' }] });
   assert.match(await run(shop), new RegExp(`labels the project lacks:\\n {2}"${second.name}"\\n\\S`));
