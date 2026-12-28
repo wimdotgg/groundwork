@@ -173,15 +173,23 @@ async function postChecks({ client, repo }, { headSha, names }, check) {
   return names;
 }
 
-async function upsertComment({ client, repo, keeper }, number, report) {
-  const commentsPath = apiPath('/repos/{owner}/{repo}/issues/{number}/comments', { ...repo, number }), comments = await client.paginate(commentsPath);
-  const own = comments.findLast((comment) => sameLogin(comment.user?.login, keeper) && hasMarker(comment.body ?? '', MARKER));
-  const body = addMarker(renderReport(report), MARKER);
-  if (!own && report.result !== 'fail') return;
-  if (!own) return client.request('POST', commentsPath, { body: { body } });
+const commentsPath = (repo, number) => apiPath('/repos/{owner}/{repo}/issues/{number}/comments', { ...repo, number });
+
+export async function findOwnComment({ client, repo, keeper }, number, marker) {
+  const comments = await client.paginate(commentsPath(repo, number));
+  return comments.findLast((comment) => sameLogin(comment.user?.login, keeper) && hasMarker(comment.body ?? '', marker));
+}
+
+export async function saveComment({ client, repo }, number, { own, body }) {
+  if (!own) return client.request('POST', commentsPath(repo, number), { body: { body } });
   if (own.body.replaceAll('\r\n', '\n').trimEnd() === body.trimEnd()) return;
   const ownPath = apiPath('/repos/{owner}/{repo}/issues/comments/{id}', { ...repo, id: own.id });
   await client.request('PATCH', ownPath, { body: { body } });
+}
+
+async function upsertComment(github, number, report) {
+  const own = await findOwnComment(github, number, MARKER);
+  if (own || report.result === 'fail') await saveComment(github, number, { own, body: addMarker(renderReport(report), MARKER) });
 }
 
 // A number besides the judged PR is only the verdict's word, so GitHub has to show it open with the judged head.
