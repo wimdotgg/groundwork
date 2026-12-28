@@ -489,3 +489,79 @@ Gemini, another vendor and session, read the twelve squashes together on 2026-12
 **Text that is still old:** step 3 of a new project (14.2 of the spec, Part 2 of setup) tells the owner to apply `accepted` to "Project setup", which no longer makes its tasks ready: [#419](https://github.com/wimdotgg/groundwork/issues/419) AC9, before any release. The counts in `06-stages-and-changeover.md`: [#440](https://github.com/wimdotgg/groundwork/issues/440).
 
 **Holds that remain:** no release may carry [#395](https://github.com/wimdotgg/groundwork/issues/395) without [#564](https://github.com/wimdotgg/groundwork/issues/564), [#578](https://github.com/wimdotgg/groundwork/issues/578) and [#399](https://github.com/wimdotgg/groundwork/issues/399); one landing brings them all. The release PR stays unmerged from the merge of [#426](https://github.com/wimdotgg/groundwork/issues/426) until [#427](https://github.com/wimdotgg/groundwork/issues/427) has merged. No session updates, enqueues or merges a Dependabot PR before #426, and none runs `apply-settings` here before it. **Next live action:** [#389](https://github.com/wimdotgg/groundwork/issues/389), after #426 and [#613](https://github.com/wimdotgg/groundwork/issues/613). **Next tasks:** none becomes ready by this close (`next`, 2026-12-27T19:46:51Z): [#401](https://github.com/wimdotgg/groundwork/issues/401) is claimed, [#404](https://github.com/wimdotgg/groundwork/issues/404) follows it. **Owner steps:** none for this entry; the protected diff is reviewed at #426. **Release:** none affected.
+
+## [GAP 408-7: UTC time of the entry]: stage 5 closing
+
+Approved work can finish without an open session: the drill repository shows it, and nothing is switched on here. This entry belongs to S5-C [#408](https://github.com/wimdotgg/groundwork/issues/408), PR [GAP 408-8]. [#342](https://github.com/wimdotgg/groundwork/issues/342) closes right after it merges. [#341](https://github.com/wimdotgg/groundwork/issues/341) closed as completed on [GAP 408-9: time].
+
+### Tasks
+
+| Issue | PR | Squash | Check on the final head |
+|---|---|---|---|
+| [#402](https://github.com/wimdotgg/groundwork/issues/402) dead work | [#516](https://github.com/wimdotgg/groundwork/pull/516) | `f03d0a5c` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51873292211/job/160375484918) |
+| [#533](https://github.com/wimdotgg/groundwork/issues/533), [#534](https://github.com/wimdotgg/groundwork/issues/534) facts and rows of `gw status` | [#546](https://github.com/wimdotgg/groundwork/pull/546), [#549](https://github.com/wimdotgg/groundwork/pull/549) | `f767c643`, `d1b1f372` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51889288328/job/160426922607), [Check](https://github.com/wimdotgg/groundwork/actions/runs/51890926844/job/160432108323) |
+| [#403](https://github.com/wimdotgg/groundwork/issues/403) `gw status` | [#555](https://github.com/wimdotgg/groundwork/pull/555) | `848fa363` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51910836590/job/160495768114) |
+| [#401](https://github.com/wimdotgg/groundwork/issues/401) probes A8 and A10 | [#616](https://github.com/wimdotgg/groundwork/pull/616) | `2e2e7e17` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/52291394551/job/161715864946) |
+| [#594](https://github.com/wimdotgg/groundwork/issues/594), [#404](https://github.com/wimdotgg/groundwork/issues/404) lane `merge` | [#618](https://github.com/wimdotgg/groundwork/pull/618), [#621](https://github.com/wimdotgg/groundwork/pull/621) | `f8227739`, `b8f2ead1` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/52158709436/job/161286673859), [Check](https://github.com/wimdotgg/groundwork/actions/runs/52294787547/job/161727172994) |
+| [#598](https://github.com/wimdotgg/groundwork/issues/598) lane `update`, ruleset | [#622](https://github.com/wimdotgg/groundwork/pull/622) | `accbdfde` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/52299976260/job/161744548921) |
+| [#601](https://github.com/wimdotgg/groundwork/issues/601), [#590](https://github.com/wimdotgg/groundwork/issues/590) lane `sync`, landings | [#623](https://github.com/wimdotgg/groundwork/pull/623), [#625](https://github.com/wimdotgg/groundwork/pull/625) | `371259b6`, `6f2f660f` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/52304530238/job/161759888486), [Check](https://github.com/wimdotgg/groundwork/actions/runs/52310369683/job/161779565583) |
+| [#405](https://github.com/wimdotgg/groundwork/issues/405) lane `dependency` | [#627](https://github.com/wimdotgg/groundwork/pull/627) | `0abd0f29` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/52317213677/job/161802820490) |
+| [#406](https://github.com/wimdotgg/groundwork/issues/406) lane `release`, first push | [#629](https://github.com/wimdotgg/groundwork/pull/629) | `3ea34f34` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/52322346344/job/161820545298) |
+
+The `Log entry` texts of these PRs, #406 written here:
+
+- #401 (S5-P), PR #616, 2026-12-27 to 28. A8 passed: the release App posts Gate, updates and merges armed and unarmed PRs and both landings; approvals survive its updates and a clean sync; no Workflows permission is needed; an empty squash message stays empty. No PR got stuck with the App as poster (8.17, 8.18), unlike with the stand-in. A10: v0.11.2 released and tagged by the App; an approved release PR that is behind reads `BEHIND`. v0.12.0 came from the real release workflow, started by the merge itself; no new release PR. A tag forged through GitHub Actions was refused without a named rule. The hourly sweep started three times in 17 planned hours: nothing may depend on it.
+- #594 (S5-3a), PR #618. Every hourly sweep names the one PR to `main` that it would merge now, and gives each other open PR its reason. It judges the PR afresh first and writes nothing: the job `choose` has no keeper key. An armed PR is chosen like any other, because GitHub does not start an auto-merge that was armed while a rule blocked; a pass beside an unfinished check of Gate is not a pass. The lane is off until `GATE_SWEEP_LANES` names `merge` and `GATE_MODE` is set. It names nobody while `main` has a merge queue, does not ask for an up-to-date branch, or does not require `Gate` from an App. A PR with workflow changes waits for the answer of #401. Split from #404 for size. Nothing is switched on; #408 drills it.
+- #404 (S5-3), PR #621. The sweep can merge the oldest approved green PR to `main` that is up to date, armed for auto-merge or not, also while a check that does not decide is red, at most one in a run. The job `act` alone holds the keeper key; it reads every fact again and writes only when nothing changed since the choice. Each merge is read back. A write that is refused, lost or read back wrong ends the run red, with one comment on the PR in WHAT, WHY and NEXT, and the sweep leaves that head alone. `gh pr merge N --auto --squash` stays the command of a session. Known limit: GitHub takes no expected base with a merge, so a PR retargeted in that moment is only noticed afterwards. The lane is off; #408 drills it and #389 switches it on.
+- #598 (S5-3c), PR #622. The sweep can bring `main` into the oldest approved green PR that is behind, one PR at a time, and waits for a fresh Gate on the new head. A conflict gets one comment and no red run. A merge refused only because `main` moved is a skip, and so is one that GitHub's own auto-merge did first. The inbox and `gw status` name an unfinished check of Gate beside a finished one. The file of the `main` ruleset has no merge queue any more and asks for an up-to-date branch. The live ruleset is unchanged: #408 drills the file and #389 applies it. Every finished run of `gate` now starts a light sweep, which only chooses and acts, so no approved PR waits for the schedule; the schedule stays the net.
+- #601 (S5-3d), PR #623. For every landing that is behind `main` the sweep names the next step for `sync/N`: make, open, merge, make again, or none and why. It writes nothing. A sync PR waits while an unfinished `Gate (epic)` stands beside a passed one, and `review-queue` reads every check run of a Dependabot PR for the same reason. Gate now accepts one more shape from the release App: a PR from `sync/N` of this repository into `epic/N`, judged like any sync. Anything else from that App but its release PRs is refused as before. Split from #590 for size.
+- #590 (S5-3b), PR #625. The sweep can carry `main` into an approved landing through a PR from `sync/N`, one step in a run, and never writes to `epic/N` itself. A clean sync keeps the owner's approval of the landing (#588): shown with real Git repositories and the merged `clean-update.mjs`. A `sync/N` that is not the keeper's own is named and left alone. A conflict, or a sync that Gate refuses, gets one comment on the landing. The lane `merge` now also merges a landing that is up to date, with exactly its Release notes as the text. Known limits: GitHub takes no expected commit with a deletion, and a sync PR of the keeper that somebody closes by hand is opened again. Both lanes are off; #408 drills them.
+- #405 (S5-4), PR #627. The sweep has a lane `dependency`: it opens one Chore issue for a Dependabot PR to `main` without one, links it on top of the PR text, updates the PR when it is behind and merges it once Gate has passed. Gate asks for a second agent's review of the current head for every class, and for the owner's approval of a major update unless `dependency.majorApproval` is `off`. Only commits proven to be Dependabot's own get an issue. A link counts only when its issue names the PR. A conflict gets one comment that leaves the branch to Dependabot. `review-queue` leaves clean updates of the base out before it judges the commits, as Gate does, and takes `--session` to hide the PRs of that session. Updates under `.github/workflows/` go the same way, because #401 showed that the keeper needs no Workflows permission. Known limit: the issue of a closed or replaced update stays open until #613. The lane is off; #408 drills it.
+- #406 (S5-5), PR #629. The first push of a branch is scanned for secrets with every commit reachable from the pushed one; before, only its tip was (C12). `release-sweep.yml` updates an approved release PR that is behind, or merges one that is `CLEAN` with a green Gate; the release then follows the old path. It starts after each finished `gate` or `release-please`, hourly, or by hand, and is off until `GATE_MODE` is `active` and `GATE_SWEEP_LANES` holds exactly `release`. Known limits: a red check that does not decide holds it back, and approval, update and merge belong on one UTC day.
+
+### Probes and drill settings
+
+| Item | Result |
+|---|---|
+| A8 sweep, A10 keeper release | Both passed: [record](probes/stage-5.md) |
+| Exports of the rulesets and labels before the first write | [GAP 408-14: links] |
+| Settings check, drift and its repair | [GAP 408-14] |
+| Read-back after the import | [GAP 408-15: queue, strict updates, merge methods, `Gate` and its App, protected paths] |
+
+### Lane drills
+
+Repository `wimdotgg/groundwork-drill`, one lane with a ready PR at a time (D-168). Runbook: [GAP 408-25: links to the comments on #408].
+
+| Drill | Lane | PRs and runs | Result |
+|---|---|---|---|
+| Behind-base update, armed and unarmed | `update` | [GAP 408-16] | [GAP 408-16] |
+| Conflict of a standalone PR | `update` | [GAP 408-16] | [GAP 408-16] |
+| Standalone merge, armed and unarmed (B12) | `merge` | [GAP 408-16] | [GAP 408-16] |
+| Refused: red, unapproved, stale review, draft | `merge` | [GAP 408-16] | [GAP 408-16] |
+| Epic: clean `sync/E`, landing, conflict | `sync`, `merge` | [GAP 408-16] | [GAP 408-16] |
+| Release: patch and Epic | `release` | [GAP 408-17] | [GAP 408-17] |
+| Dependency: minor or patch, major, linked issue once | `dependency` | [GAP 408-18] | [GAP 408-18] |
+| Missing signal; every lane off | none | [GAP 408-16] | [GAP 408-16] |
+| Secret in the older of two commits of a first push (C12) | none | [GAP 408-19] | [GAP 408-19] |
+| `gw status`: five kinds, answered item, outage, sweep down | none | [GAP 408-20] | [GAP 408-20] |
+
+Not drilled: [GAP 408-21].
+
+### Owner time
+
+| | Before: clicks, waiting | After: clicks, waiting |
+|---|---|---|
+| One ordinary PR | [GAP 408-22] | [GAP 408-22] |
+| One Epic | [GAP 408-22] | [GAP 408-22] |
+
+### Seven invariant answers
+
+1. **Traceability:** [GAP 408-23]
+2. **Current checks:** [GAP 408-23]
+3. **Actionable blocks:** [GAP 408-23]
+4. **One merge authority:** [GAP 408-23]
+5. **Approvals, permissions and rulesets:** [GAP 408-23]
+6. **Restoration:** [GAP 408-23]
+7. **Generated projects and PR #333:** [GAP 408-23]
+
+**Tests:** [GAP 408-24]. **Known limits:** [GAP 408-21]. **Next task:** [#419](https://github.com/wimdotgg/groundwork/issues/419), after #609 and #615. [#389](https://github.com/wimdotgg/groundwork/issues/389) follows the steps in `docs/setup.md`, "Sweep lanes, one at a time". **Release:** none affected; no setting, ruleset or lane of `groundwork` was changed.
