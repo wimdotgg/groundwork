@@ -121,7 +121,7 @@ No `--push` on `gh repo create`: the wizard pushes with its own hook-free Git af
 - Page: https://github.com/organizations/<org>/settings/apps/new (the wizard opens it and lists these values).
 - Fields and values common to all three Apps: GitHub App name, the slug you chose (check the slug in the App's URL afterwards); Homepage URL `https://github.com/<org>`; Webhook "Active" unchecked; "Where can this GitHub App be installed?" "Only on this account"; no callback URL, user authorization or device flow.
 - Field: Repository permissions. Value: Contents RW, Pull requests RW, Issues RW, Workflows RW, Actions RW, Commit statuses R, Metadata R. No organization permissions.
-- Then: "Generate a private key" (the browser downloads a `.pem`); note the App ID and client ID; Install App, choose `<org>`, "All repositories".
+- Then: **Credentials**, **Key pairs**, **New key** (the browser downloads a `.pem`); note the App ID and client ID; Install App, choose `<org>`, "All repositories".
 - Verify: https://github.com/organizations/<org>/settings/installations lists `<app>` with "All repositories", and the App page URL ends in `/apps/<app>`.
 
 Slug recovery: if GitHub gives any App a slug other than the one `repo-copy` wrote (name taken, or slugified differently), correct `apps.*` and `accounts.agent` in `.github/groundwork/config.json`, commit that file by path and push to `main` before `apply-settings` (`main` is unprotected until then). On Windows, name the `agent-key-store` files after the corrected slug.
@@ -148,14 +148,14 @@ Your own `gh` and Git Credential Manager logins may stay on the machine. Agents 
 
 - Page: https://github.com/organizations/<org>/settings/apps/new, the common fields of `app-agent`, name `<admin-app>`.
 - Field: Repository permissions. Value: Administration RW, Contents RW, Environments RW, Secrets RW, Variables RW, Issues RW, Pull requests RW, Workflows RW, Actions RW, Metadata R. Field: Organization permissions. Value: Issue types RW, Members R.
-- Then: generate a private key and keep the `.pem` for `admin-secrets`; note the client ID; install on `<org>` with "All repositories".
+- Then: **Credentials**, **Key pairs**, **New key**; keep the `.pem` for `admin-secrets`; note the client ID; install on `<org>` with "All repositories".
 - Verify: the installations page lists `<admin-app>` with "All repositories", and the App page URL ends in `/apps/<admin-app>`, the `apps.admin` value in `config.json`.
 
 ### `app-release` · browser
 
 - Page: https://github.com/organizations/<org>/settings/apps/new, the common fields of `app-agent`, name `<release-app>`.
 - Field: Repository permissions. Value: Contents RW, Pull requests RW, Issues RW, Metadata R. No organization permissions.
-- Then: generate a private key and keep the `.pem` for `admin-secrets` and "Gate sweep: owner only"; note the App ID and client ID; install on `<org>` with "All repositories".
+- Then: **Credentials**, **Key pairs**, **New key**; keep the `.pem` for `admin-secrets` and "Gate sweep: owner only"; note the App ID and client ID; install on `<org>` with "All repositories".
 - Verify: the installations page lists `<release-app>` with "All repositories", and the App page URL ends in `/apps/<release-app>`, the `apps.release` value in `config.json`.
 
 ### `admin-environment` · wizard
@@ -227,25 +227,38 @@ The agent runs `node scripts/agent/token.mjs exec -- gh workflow run release-ple
 ### `release-merge` · browser
 
 - Page: https://github.com/<org>/groundwork/pulls, the release PR by `<release-app>[bot]`.
-- Field: "Review changes". Value: Approve (you are the code owner of the version files). Then "Merge when ready". Agents never merge release PRs.
+- On **Files changed**: **Submit review** (top right), **Approve**, **Submit review** (you are the code owner of the version files). Then "Squash and merge", or leave it to the lane `release` when that is on. Agents never merge release PRs.
 - Verify: https://github.com/<org>/groundwork/tags lists `v0.1.0`. Setup and consent end here; bootstrap refuses to run without a release tag. Next: item 4 of the order under `apply-settings`.
 
 ## Gate sweep: owner only
 
-`gate-sweep` judges every open PR to `main` and `epic/*` each hour (spec 7.2) and does nothing until step 4. Keep this order: GitHub creates a missing environment without protection as soon as a job names it. Agents have no route to write any of these values. On this repository you do this in #389.
+`gate-sweep` judges every open PR to `main` and `epic/*` by schedule or by hand (spec 7.2) and does nothing until step 4. Keep this order: GitHub creates a missing environment without protection as soon as a job names it. Agents have no route to write any of these values. On this repository you do this in #389.
 
 1. Keeper permission, on `<release-app>`: https://github.com/organizations/<org>/settings/apps/<release-app>/permissions
    - Field: Repository permissions, Checks. Value: Read and write; leave the others. Save. Then: https://github.com/organizations/<org>/settings/installations, `<release-app>`, Configure: accept the new permission.
 2. Environment, before step 4. `apply-settings` creates it; if it is missing: https://github.com/<org>/groundwork/settings/environments/new
    - Field: Name. Value: `main`. No required reviewers. Field: Deployment branches and tags. Value: "Selected branches and tags", one rule: branch `main`.
 3. On the page of environment `main`:
-   - Environment secret `KEEPER_APP_KEY`: the `.pem` kept from `admin-secrets`. Only if it is gone, open https://github.com/organizations/<org>/settings/apps/<release-app>, Private keys, "Generate a private key"; the old key stays valid. Paste the full file, BEGIN and END lines included, then delete it.
+   - Environment secret `KEEPER_APP_KEY`: the `.pem` kept from `admin-secrets`. Only if it is gone, open https://github.com/organizations/<org>/settings/apps/<release-app>, **Credentials**, **Key pairs**, **New key**; the old key stays valid. Paste the full file, BEGIN and END lines included, then delete it.
    - Environment variable `KEEPER_APP_CLIENT_ID`: the `<release-app>` client ID.
 4. Last: https://github.com/<org>/groundwork/settings/variables/actions
    - New repository variable `GATE_MODE`. Value: `shadow`. It belongs neither in the environment nor in `settings.json`.
    - Verify: with a PR open that has not changed for 30 minutes and has no result of Gate, Actions, `gate-sweep`, "Run workflow" on `main`. The key is proven when the job `post` of that PR is green: without the key its App token step fails. A green run that skipped every `post` proves nothing.
 
 To switch off: delete `GATE_MODE`, or open Actions, `gate-sweep`, "Disable workflow" (`gate` then still judges events).
+
+### Sweep lanes, one at a time
+
+A lane lets the keeper finish approved work without a session. The environment variable `GATE_SWEEP_LANES` names the lanes; unset, empty or unknown values turn nothing on. The order here, for #389:
+
+1. One clean full sweep in `shadow`, started by hand, then `GATE_MODE` = `active`, exports, `check`, the apply and its read-back, as in "On `groundwork`" above. You approve two runs in the environment `admin`: `check`, which changes nothing, then `apply-settings`.
+2. The PRs of #389 and #613 have merged on Gate alone. The live `main` ruleset has no merge queue, requires an up-to-date branch and requires `Gate` from `<release-app>`: without all three no lane works, and the run says which one is missing.
+3. You open https://github.com/<org>/groundwork/settings/environments, `main`, and add the environment variable `GATE_SWEEP_LANES` with the first lane. The next finished `gate`, for example after an approval, starts `gate-sweep`; when none comes, the agent starts it: `node scripts/agent/token.mjs exec -- gh workflow run gate-sweep.yml --ref main`. It reads the log: every open PR has one line, and only the named lane wrote.
+4. After that clean run you add the next lane, separated by a comma. All five passed their drill (log entry of stage 5). The order here: `merge` ([run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52469927144)), `update` ([run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52356379803)), `sync` ([run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52392968236)), `dependency` ([run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52470169234)), `release` ([run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52350592541)). The lane `release` stays out until #427 has merged.
+
+- To stop one lane: take its name out of the variable; the next run no longer uses it. To stop all: delete the variable.
+- A lane that stopped at a PR says so in one comment with the cause and `say: continue #N`. It leaves that PR alone until its head changes.
+- Do not take the merge queue back while `merge` or `update` is on: empty the variable first.
 
 ## Part 2: each project
 
