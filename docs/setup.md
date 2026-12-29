@@ -154,7 +154,7 @@ Your own `gh` and Git Credential Manager logins may stay on the machine. Agents 
 ### `app-release` · browser
 
 - Page: https://github.com/organizations/<org>/settings/apps/new, the common fields of `app-agent`, name `<release-app>`.
-- Field: Repository permissions. Value: Contents RW, Pull requests RW, Issues RW, Metadata R. No organization permissions.
+- Field: Repository permissions. Value: Contents RW, Pull requests RW, Issues RW, Actions R, Metadata R. No organization permissions.
 - Then: **Credentials**, **Key pairs**, **New key**; keep the `.pem` for `admin-secrets` and "Gate sweep: owner only"; note the App ID and client ID; install on `<org>` with "All repositories".
 - Verify: the installations page lists `<release-app>` with "All repositories", and the App page URL ends in `/apps/<release-app>`, the `apps.release` value in `config.json`.
 
@@ -195,8 +195,6 @@ Import `.github/groundwork/rulesets/epic-branches.json` yourself or let `apply-s
 
 Both shipped ruleset files declare `require_extra_approval_for_unattributed_changes`. An `extra` row ending in that parameter means a project's own or older ruleset file does not declare it. `check`, and the checks ending `apply-settings`, `bootstrap` and `bootstrap-pass2`, stay red until the owner declares that parameter in the file or switches it off in the live ruleset.
 
-**WARNING:** Until #426 lands, `apply-settings` run from `main` deletes the live `epic-branches` ruleset on `groundwork`, because `main` does not declare it.
-
 Both files require Gate alone: `Gate` on `main`, `Gate (epic)` on `epic/*`, from the App with ID 5796650. Nothing can merge under these rules while Gate does not post in `active` mode, the first release PR included. So a run writes them only after Gate has passed a PR in that repository; until then it writes the old checks `Check`, `PR metadata` and `pr-size`.
 
 In a new organization, keep this order:
@@ -235,7 +233,7 @@ The agent runs `node scripts/agent/token.mjs exec -- gh workflow run release-ple
 `gate-sweep` judges every open PR to `main` and `epic/*` by schedule or by hand (spec 7.2) and does nothing until step 4. Keep this order: GitHub creates a missing environment without protection as soon as a job names it. Agents have no route to write any of these values. On this repository you do this in #389.
 
 1. Keeper permission, on `<release-app>`: https://github.com/organizations/<org>/settings/apps/<release-app>/permissions
-   - Field: Repository permissions, Checks. Value: Read and write; leave the others. Save. Then: https://github.com/organizations/<org>/settings/installations, `<release-app>`, Configure: accept the new permission.
+   - Field: Repository permissions. Value: Checks: Read and write. Actions: Read-only. Leave the others. Save. Then: https://github.com/organizations/<org>/settings/installations, `<release-app>`, Configure: accept the new permissions.
 2. Environment, before step 4. `apply-settings` creates it; if it is missing: https://github.com/<org>/groundwork/settings/environments/new
    - Field: Name. Value: `main`. No required reviewers. Field: Deployment branches and tags. Value: "Selected branches and tags", one rule: branch `main`.
 3. On the page of environment `main`:
@@ -303,7 +301,7 @@ What only you can do there, `<account>` being the organization or personal accou
 2. Before Look can come out without a blocker: switch the dependency graph on (https://github.com/<account>/<repo>/settings/security_analysis) and allow squash merging and auto-merge (https://github.com/<account>/<repo>/settings). A new repository has the first and the last of these off.
 3. Merge the install PR under the rules the repository has now.
 4. Check by hand what the report of Look lists under `unreadable`, and what it does not read: who may bypass the existing rulesets, classic branch protection and the environments.
-5. For On: follow steps 2 to 4 of "Gate sweep: owner only" with `<account>/<repo>` in the place of `<org>/groundwork`. The environment `main` with its branch rule comes before the key, the key goes only there, and `GATE_MODE` comes last, here as `active`. `checks.required` has to name the project's test by then; the agent adds it to the install PR. Import the rulesets only after Gate has passed one PR there, and let the drill follow at once.
+5. For On: follow steps 1 to 4 of "Gate sweep: owner only" (step 1 once per App) with `<account>/<repo>` in the place of `<org>/groundwork`. The environment `main` with its branch rule comes before the key, the key goes only there, and `GATE_MODE` comes last, here as `active`. `checks.required` has to name the project's test by then; the agent adds it to the install PR. Import the rulesets only after Gate has passed one PR there, and let the drill follow at once.
 
 ## Upstream updates
 
