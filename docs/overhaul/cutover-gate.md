@@ -1,6 +1,6 @@
 # Switching to Gate: runbook and drill record
 
-[#396](https://github.com/wimdotgg/groundwork/issues/396) drilled this in `wimdotgg/groundwork-drill`; [#389](https://github.com/wimdotgg/groundwork/issues/389) runs it here, after the landing [#426](https://github.com/wimdotgg/groundwork/issues/426); [#397](https://github.com/wimdotgg/groundwork/issues/397) deletes the old jobs last. #396 changed no setting of this repository.
+[#396](https://github.com/wimdotgg/groundwork/issues/396) drilled this in `wimdotgg/groundwork-drill`; [#389](https://github.com/wimdotgg/groundwork/issues/389) runs it here, after the landing [#426](https://github.com/wimdotgg/groundwork/issues/426); last, [#397](https://github.com/wimdotgg/groundwork/issues/397) deletes the old jobs on `epic/*` and [#440](https://github.com/wimdotgg/groundwork/issues/440) those on `main`. #396 changed no setting of this repository.
 
 `W` stands for `node scripts/agent/token.mjs exec --`. "Old checks" are `Check`, `PR metadata` and `pr-size` from GitHub Actions (App ID 15368). Times are UTC.
 
@@ -45,7 +45,7 @@ Before step 1, all of this holds:
 | The `check` run or the apply run waits | Reject the run | 1 minute | Nothing changes |
 | The apply stopped red | Nothing yet. The agent reads both rulesets: on the old checks, repair and send it again; one or both on Gate, take the next row | 5 minutes | The rulesets are the last step, so most faults leave the old checks in force |
 | After the apply, Gate answers wrongly | Approve the run of item 1 below, then item 2 | about 5 minutes | A PR whose old checks are green is free again at once, if it is up to date with its base. Armed PRs are disarmed first |
-| After the apply, no result of Gate comes | A result is missing for 30 minutes and one sweep by hand brings none: the same run. A broken key of the keeper does not stop it, because it uses the admin App | about 35 minutes | Nothing merges until then, and nothing wrong merges |
+| After the apply, no result of Gate comes | A result is missing for 30 minutes and one sweep by hand brings none: the same run. A broken key of the keeper does not stop it, because it uses the admin App | about 35 minutes | A PR whose head already has a pass can still merge, the armed #651 included; every other one waits |
 | GitHub Actions is down, or that run fails | Item 4 below, by hand. While Actions is down no old check runs either: only a PR with green old checks on its head can merge | about 10 minutes | They wait |
 | GitHub itself is down | Nothing. Wait, then one sweep by hand | | They wait; nothing is lost |
 
@@ -59,7 +59,7 @@ Before step 1, all of this holds:
 
 A ruleset imported by hand never replaces one of the same name: GitHub refuses it ("Name must be unique"). Rename the live one, import, read back, then delete the renamed one; no branch is without rules in between. **Drift warning:** while the renamed one stands, both decide, and `W node scripts/admin/request.mjs check --repo groundwork` lists it as `extra`. The way back never deletes it, a normal `apply-settings` does. Delete it by hand, then run that `check` again (the owner approves the run). An auto-merge armed while a rule blocked it does not start when the rule goes: `gh pr merge PR --disable-auto`, then arm it again. A PR that stays blocked although its newest `Gate` passed: seen in the drill only, and it belongs to the stand-in, see "Blocked after a pass" below. If it happens here, where the keeper App posts, that explanation is wrong: take the way back above.
 
-The old jobs run until #397, so the old rules work again at once. No check enforces the second-agent review then: no session enqueues a PR without one.
+The old jobs run on `epic/*` until #397 and on `main` until #440, so the old rules work again at once. No check enforces the second-agent review then: no session enqueues a PR without one.
 
 ## Broken Gate
 
@@ -87,8 +87,8 @@ A broken Gate refuses or stays silent on PRs that follow the rules, and a rerun 
 | Reading | Time (UTC) | Observed |
 |---|---|---|
 | Condition of #389: each new result of the App counts | 12-27 | Steps 8.17 and 8.18 of the [stage 5 probes](probes/stage-5.md), every result as planned |
-| Shadow | 12-29 17:06 to 17:08 | [Run](https://github.com/wimdotgg/groundwork/actions/runs/52570981936), every job green: #333, #645, #647 and #648 judged, `GATE_SWEEP_LANES` empty, `act` skipped. The three `post` jobs wrote with the App's key; #648 already had its result |
-| Four right verdicts in `shadow` | 12-29 17:00 to 17:15, the last one open | All from App ID 5796650. `main`: #613 (PR #647) [refused](https://github.com/wimdotgg/groundwork/runs/162666548465), #599 (PR #648) [passed](https://github.com/wimdotgg/groundwork/runs/162658769753). `epic/*`: draft PR #649 [refused](https://github.com/wimdotgg/groundwork/runs/162668552596), no evidence for AC1 to AC8 and `scripts` still running; its pass: open |
+| Shadow, before the claim of #389 | 12-29 17:06 to 17:08 | [Run](https://github.com/wimdotgg/groundwork/actions/runs/52570981936), every job green: #333, #645, #647 and #648 judged, `GATE_SWEEP_LANES` empty, `act` skipped. The three `post` jobs wrote with the App's key; #648 already had its result |
+| Four right verdicts in `shadow` | 12-29 17:00 to 17:15, the last one open | All from App ID 5796650. `main`: #613 (PR #647) [refused](https://github.com/wimdotgg/groundwork/runs/162666548465), #599 (PR #648) [passed](https://github.com/wimdotgg/groundwork/runs/162658769753). `epic/*`: draft PR #649 [refused](https://github.com/wimdotgg/groundwork/runs/162674072133), only for missing evidence of AC1 to AC8; its pass: open |
 | Active, the old checks decide | open | Open: filled in after step 2 |
 | Armed or queued PRs before the switch | open | Open: filled in after step 2 |
 | The armed PR after the rules changed | open | Open: filled in after the apply |
@@ -172,4 +172,4 @@ This corrects two readings above. That an unfinished check of Gate blocks a PR b
 
 ## Handover to #389
 
-Do the live runbook in its order: #426 has landed, #389 applies, #397 deletes the old jobs. The drill found one fault, repaired here (AC15): Gate left its check "waiting for project checks" unfinished beside a pass. Whether that alone blocks a PR is unproven ("Blocked after a pass"). Shadow cannot show it, because it posts every result as completed.
+Do the live runbook in its order: #426 has landed, #389 applies, #397 deletes the old jobs on `epic/*`, #440 those on `main`. The drill found one fault, repaired here (AC15): Gate left its check "waiting for project checks" unfinished beside a pass. Whether that alone blocks a PR is unproven ("Blocked after a pass"). Shadow cannot show it, because it posts every result as completed.
