@@ -9,7 +9,7 @@ import { quote } from '../look-report.mjs';
 import { refuse, requireTarget } from './install-preview.mjs';
 import { requireAgent } from './install-write.mjs';
 import { requireItems, requireOnRules } from './live-rules.mjs';
-import { chooseNames, splitByOn } from './on.mjs';
+import { branchNamesOf, chooseNames, splitByOn } from './on.mjs';
 
 export const DRILL_FILE = 'groundwork-drill.txt';
 const [CHORE, SIZE_LABEL, TAG] = ['Chore', 'size:S', 'v0.0.0-groundwork-drill'];
@@ -91,9 +91,9 @@ export async function readSha({ client, base }, ref) {
 
 /** Every read that decides whether the drill may write at all. */
 async function preflight(context, config) {
-  const { client, base } = context;
+  const { client, base, branchNames } = context;
   await requireAgent(context);
-  const onRules = await requireOnRules({ client, base, keeperId: await lookupAppId('release', { client, config }) });
+  const onRules = await requireOnRules({ client, base, keeperId: await lookupAppId('release', { client, config }), branchNames });
   const type = await chooseType(context);
   const findIssues = await readIssues(context);
   const head = await readSha(context, 'heads/main') ?? refuse('the project has no branch main', 'groundwork needs one');
@@ -186,7 +186,7 @@ export async function runDrill({ target, names: pairs = [] }, { client, root }, 
   requireTarget(target);
   const [config, { rulesets: kits }] = await Promise.all([loadConfig({ root }), loadDesiredState({ root })]);
   const chosen = chooseNames(kits.map(({ name }) => name), pairs);
-  const context = { client, root, config, chosen, target, base: `/repos/${target}`, agent: `${config.apps.agent}[bot]` };
+  const context = { client, root, config, chosen, branchNames: branchNamesOf(kits, chosen), target, base: `/repos/${target}`, agent: `${config.apps.agent}[bot]` };
   const facts = await preflight(context, config).catch((error) => {
     if (!(error instanceof GitHubError)) throw error;
     return refuse(`the drill wrote nothing, because it could not read what it needs: ${quote(error.message)}`, 'check the access of the agent App, then rerun');

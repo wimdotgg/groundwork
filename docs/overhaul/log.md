@@ -558,3 +558,103 @@ Not drilled: a real outage in the middle of a lane, a conflict solved by hand th
 7. **Generated projects and PR #333:** nothing reaches a project before a release, and `main` (`ea455381`) holds no change of this stage. A lane works only where the owner names it. No session touched [#333](https://github.com/wimdotgg/groundwork/pull/333); it waits for [#426](https://github.com/wimdotgg/groundwork/issues/426) and [#389](https://github.com/wimdotgg/groundwork/issues/389).
 
 **Owner time:** clicks do not fall for a protected PR and an Epic, and the waiting grows for a protected PR that is behind; a release needs one click instead of two. What falls away is the session that had to wait and merge. **The owner decided** that Stage 6A may close anyway: "right, A" ([comment](https://github.com/wimdotgg/groundwork-drill/issues/147#issuecomment-8180600275)). **Tests:** full suite, 3,403 of 3,403. **Known limits:** Gate cannot pass a PR without a net change ([192](https://github.com/wimdotgg/groundwork-drill/pull/192), refused twice), so a sync after a revert on `main` stays open; an open Dependabot group PR hides major updates of actions, here that is [#333](https://github.com/wimdotgg/groundwork/pull/333), for #389; GitHub starts no workflow for a PR in conflict; the scheduled sweep comes hours late. **Next task:** [#419](https://github.com/wimdotgg/groundwork/issues/419), after #609 and #615. [#389](https://github.com/wimdotgg/groundwork/issues/389) follows the steps in `docs/setup.md`, "Sweep lanes, one at a time". **Release:** none affected; no setting, ruleset or lane of `groundwork` was changed.
+
+## [[GAP 419-6: UTC time of this entry, ending in Z]]: stage 6A closing
+
+[[GAP 419-7: the outcome in one sentence, after the sitting]] This entry belongs to S6A-C [#419](https://github.com/wimdotgg/groundwork/issues/419), PR [#637](https://github.com/wimdotgg/groundwork/pull/637). [#343](https://github.com/wimdotgg/groundwork/issues/343) closes after it merges.
+
+### Tasks
+
+Tests are named in the Evidence table of each PR.
+
+| Issue | PR | Squash | Check on the final head |
+|---|---|---|---|
+| [#410](https://github.com/wimdotgg/groundwork/issues/410) | [#498](https://github.com/wimdotgg/groundwork/pull/498) | `82b7aabd` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51868674422/job/160360624712) |
+| [#411](https://github.com/wimdotgg/groundwork/issues/411) | [#539](https://github.com/wimdotgg/groundwork/pull/539) | `ea3b0cab` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51886931137/job/160419436191) |
+| [#412](https://github.com/wimdotgg/groundwork/issues/412) | [#521](https://github.com/wimdotgg/groundwork/pull/521) | `45dff2b2` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51876242592/job/160384928514) |
+| [#413](https://github.com/wimdotgg/groundwork/issues/413) | [#531](https://github.com/wimdotgg/groundwork/pull/531) | `c51dd3a0` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51882866180/job/160406339297) |
+| [#414](https://github.com/wimdotgg/groundwork/issues/414) | [#561](https://github.com/wimdotgg/groundwork/pull/561) | `16fbf263` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51914743671/job/160508186360) |
+| [#415](https://github.com/wimdotgg/groundwork/issues/415) | [#589](https://github.com/wimdotgg/groundwork/pull/589) | `623aad49` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51961061803/job/160654444152) |
+| [#418](https://github.com/wimdotgg/groundwork/issues/418) | [#483](https://github.com/wimdotgg/groundwork/pull/483) | `06f1491c` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51838484981/job/160263779842) |
+| [#489](https://github.com/wimdotgg/groundwork/issues/489) | [#522](https://github.com/wimdotgg/groundwork/pull/522) | `16eaee50` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51875553342/job/160382875187) |
+| [#491](https://github.com/wimdotgg/groundwork/issues/491) | [#518](https://github.com/wimdotgg/groundwork/pull/518) | `ff96d87c` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51873806732/job/160377107971) |
+| [#493](https://github.com/wimdotgg/groundwork/issues/493) | [#514](https://github.com/wimdotgg/groundwork/pull/514) | `27823c85` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51872299155/job/160372283330) |
+| [#494](https://github.com/wimdotgg/groundwork/issues/494) | [#524](https://github.com/wimdotgg/groundwork/pull/524) | `add0efbf` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51877904726/job/160390302113) |
+| [#495](https://github.com/wimdotgg/groundwork/issues/495) | [#511](https://github.com/wimdotgg/groundwork/pull/511) | `bb00b5e2` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51870271498/job/160365743953) |
+| [#537](https://github.com/wimdotgg/groundwork/issues/537) | [#557](https://github.com/wimdotgg/groundwork/pull/557) | `d6640317` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51912935051/job/160502392222) |
+| [#540](https://github.com/wimdotgg/groundwork/issues/540) | [#545](https://github.com/wimdotgg/groundwork/pull/545) | `4e566b65` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51889748799/job/160428348883) |
+| [#550](https://github.com/wimdotgg/groundwork/issues/550) | [#568](https://github.com/wimdotgg/groundwork/pull/568) | `af413ba4` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51918221033/job/160519175240) |
+| [#551](https://github.com/wimdotgg/groundwork/issues/551) | [#562](https://github.com/wimdotgg/groundwork/pull/562) | `f2147956` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51915899740/job/160511814178) |
+| [#552](https://github.com/wimdotgg/groundwork/issues/552) | [#583](https://github.com/wimdotgg/groundwork/pull/583) | `f42efcd2` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51941177635/job/160592046494) |
+| [#558](https://github.com/wimdotgg/groundwork/issues/558) | [#574](https://github.com/wimdotgg/groundwork/pull/574) | `d623ebe3` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51920354480/job/160526236198) |
+| [#563](https://github.com/wimdotgg/groundwork/issues/563) | [#580](https://github.com/wimdotgg/groundwork/pull/580) | `cfa27b4d` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51924955868/job/160540869812) |
+| [#566](https://github.com/wimdotgg/groundwork/issues/566) | [#581](https://github.com/wimdotgg/groundwork/pull/581) | `4334c5ed` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51924547149/job/160539558003) |
+| [#573](https://github.com/wimdotgg/groundwork/issues/573) | [#577](https://github.com/wimdotgg/groundwork/pull/577) | `60c90b0d` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51922771304/job/160534128447) |
+| [#576](https://github.com/wimdotgg/groundwork/issues/576) | [#585](https://github.com/wimdotgg/groundwork/pull/585) | `7764cdee` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51945062623/job/160604234023) |
+| [#409](https://github.com/wimdotgg/groundwork/issues/409) | [#631](https://github.com/wimdotgg/groundwork/pull/631) | `bf2d7821` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/52329549763/job/161845199802) |
+| [#416](https://github.com/wimdotgg/groundwork/issues/416) | [#624](https://github.com/wimdotgg/groundwork/pull/624) | `5a5989ba` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/52305855131/job/161764281258) |
+| [#604](https://github.com/wimdotgg/groundwork/issues/604) | [#626](https://github.com/wimdotgg/groundwork/pull/626) | `f232b83a` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/52315203257/job/161795960336) |
+| [#605](https://github.com/wimdotgg/groundwork/issues/605) | [#628](https://github.com/wimdotgg/groundwork/pull/628) | `dbcf0546` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/52324972731/job/161829456261) |
+| [#609](https://github.com/wimdotgg/groundwork/issues/609) | [#633](https://github.com/wimdotgg/groundwork/pull/633) | `81061693` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/52339087263/job/161877792522) |
+| [#615](https://github.com/wimdotgg/groundwork/issues/615) | [#635](https://github.com/wimdotgg/groundwork/pull/635) | `0eb997bf` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/52342399965/job/161889256547) |
+| [#620](https://github.com/wimdotgg/groundwork/issues/620) | [#632](https://github.com/wimdotgg/groundwork/pull/632) | `0ee94c7a` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/52332858002/job/161856470738) |
+
+[[GAP 419-10: whether all are closed as completed, read back, with the time]]. [#594](https://github.com/wimdotgg/groundwork/issues/594) hangs under #343 for want of a place and belongs to stage 5; #620 hangs under #346. **Stage 5 (AC10):** [#342](https://github.com/wimdotgg/groundwork/issues/342) is closed as completed since 2026-12-29T10:02:05Z. The [entry above](#2026-12-29t0930z-stage-5-closing) answers all seven with yes, or says that nothing is reached. Answers 2 to 4 rest on its lane drills without a link of their own: skipped with a reason in [this run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52359124852), beside [a second](https://github.com/wimdotgg/groundwork-drill/actions/runs/52359468453); causes and next steps in [186](https://github.com/wimdotgg/groundwork-drill/pull/186) and [182](https://github.com/wimdotgg/groundwork-drill/pull/182); merges by the App in [188](https://github.com/wimdotgg/groundwork-drill/pull/188) and [175](https://github.com/wimdotgg/groundwork-drill/pull/175). **Final run:** [[GAP 419-11: commit, tests passed of total, files, skipped]].
+
+### Log entries of the tasks
+
+Only the PR of #409 has one. [Its text](https://github.com/wimdotgg/groundwork/pull/631) in short: spec 14.5 is the contract of Look, install, baseline, pick-up and On, and `docs/adopt.md` its guide; a trusted author's PR from before the adoption keeps its branch name, and every other rule holds; Look knows the jobs of Gate's own workflows by their lines, so a real deploy stays a blocker, also inside a changed copy of our files. On that day `gw drill` was not built yet; #609 and #615 followed.
+
+### Early Look (AC1)
+
+The [record](conversion/look.md) of [#411](https://github.com/wimdotgg/groundwork/issues/411) names the reviewed script commit `1daeefd516e2e758c7c35ad099009224076a1b20`, the [comment review from another session](https://github.com/wimdotgg/groundwork/pull/511#pullrequestreview-6511786595) before the first read, two reports with the same SHA-256, and equal snapshots of the target before and after. Secret names were refused with 403, so none was read or published.
+
+### Evidence from the tests (AC2)
+
+| Criterion | Where |
+|---|---|
+| Native type first, configured label second, in all readers | `issue-model.test.mjs` "#412 AC1: a native type wins for all five, and a mapped label gives all five without one"; `next.test.mjs` "#412 AC5: label-mapped types rank like native ones"; `claim.test.mjs`, `pr-metadata.test.mjs` "#413 AC1" |
+| Baselined issues untouched; a picked-up issue without an Epic is standalone and keeps its parent | `next.test.mjs` "#414 AC2: a baselined issue is offered by no path, until it alone is picked up" and "a picked-up issue with a parent and no Epic is offered"; `issue-format.test.mjs` "#414 AC5"; `issue-model.test.mjs` "#537 AC3, AC4, AC5"; `pick-up.test.mjs` "#566 AC3, AC4"; `adoption.test.mjs` "#573 AC1" |
+| `keep`, `merge`, `add-beside`; a moved head refuses; branches of open PRs stay | `install-tree.test.mjs` "AC2 keep", "AC2 add-beside", "#558 AC1 merge"; `install-preview.test.mjs` "#563 AC2"; `install-write.test.mjs` "#415 AC1 a moved head and a missing decision file refuse before the first write"; `pr-metadata.test.mjs` "#409: a trusted PR from before the adoption keeps its branch name, and every other rule stays" |
+| On keeps the fixed rules | `on.test.mjs` "#416 AC1", "#416 AC2 the way back holds only the names of this run with the prefix"; `drill.test.mjs` "#605 a refused merge is for want of Gate only when it names Gate or expects every check of main"; `drill-merges.test.mjs` "#609 the drill passes over five runs", "#419 a finished drill does not say passed once a branch ruleset of On may be bypassed" |
+
+### Fresh repository (AC3, AC4, AC9)
+
+A copy of `epic/334`, as first planned, cannot show this: the install refuses a repository that holds groundwork, and `gw on` refuses one without `adoption.json`. So the proof uses a small public project without groundwork. It has what trips a real one: a ruleset of its own that requires its check `test`, a pull request template of its own, a format test over all files, a rule for the text of pull requests, and a check that ran only for pull requests into `main`.
+
+| Point | Result |
+|---|---|
+| Repository, visibility, account, commit of the kit | [[GAP 419-18: from the runbook, steps 0 and 1]] |
+| Look twice before the install: verdict, SHA-256, each unreadable field with the owner's check | [[GAP 419-19: steps 2 and 4.8, visits 1.6 and 2.3]] |
+| Install: PR, files, one decision of each kind, refusal after a moved head, old issues and the open PR unchanged | [[GAP 419-20: steps 3 and 4]] |
+| The project's own checks: red on the install commit, green after the second one; Gate passes a PR into `epic/E` | [[GAP 419-42: runs of both commits and of the plan PR, steps 3.4, 3.5 and 5.1; the merge of that PR, step 6.7]] |
+| The project's own template stays, and `claim` still opens a complete PR | [[GAP 419-43: link of that PR, step 6.7]] |
+| Real test in `checks.required`; `Check` runs and is not required; checked release path | [[GAP 419-21: steps 4.1 and 6.8]] |
+| Look twice on `wimdotgg/groundwork-drill`, which holds groundwork's own control files: verdict and why | [[GAP 419-22: step 0.4; expected BLOCKED, only by the live rulesets that have the names of ours]] |
+| Import of the rulesets, read back | [[GAP 419-23: visit 2.4 and step 5.3]] |
+| Forbidden merge, forbidden tag, missing signal, forged Gate, squash texts, clean-up | [[GAP 419-24: output and PR links of the drill, step 6; whether GitHub answered "2 of 2 required status checks are expected"]] |
+| No admin App and no admin environment | [[GAP 419-25: step 6.6]] |
+| App token through `OWNER/REPO`; public Apps or the fallback | [[GAP 419-26: steps 0.3 and 1.2]] |
+| Keeper environment refuses a branch other than `main` | [[GAP 419-27: run link, step 4.4]] |
+| First task of the "Project setup" Epic: `next` before, `next` after the owner's approval, `claim` | [[GAP 419-28: three outputs, steps 5.2 and 6.7]] |
+| `issue-format` and `plan-lint` on a personal account ([#504](https://github.com/wimdotgg/groundwork/issues/504)) | [[GAP 419-29: three run links with the label read-back after each issue-format run, step 4.5]] |
+| Way back: `groundwork-main` Disabled and Active again, `project-main` active all the time and named by neither command | [[GAP 419-30: step 5.4]] |
+| `wianvdm/winzelle-projects` before and after | [[GAP 419-31: comparison, steps 0.5 and 8.1]] |
+
+The repository stays until [#434](https://github.com/wimdotgg/groundwork/issues/434) has used it; the owner then deletes it and the key made for it.
+
+### Stage 6B re-check (AC8)
+
+[[GAP 419-32: each open task of #344 against the current epic: Touches, blockers, estimate, what was corrected; exit code and time of plan-lint 334]]
+
+### Seven invariant answers
+
+1. **Traceability:** [[GAP 419-33: answer and link]]
+2. **Current checks:** [[GAP 419-34: answer and link]]
+3. **Actionable blocks:** [[GAP 419-35: answer; name every refusal met in the fresh repository whose NEXT led nowhere]]
+4. **One merge authority:** [[GAP 419-36: answer for groundwork and for the fresh repository]]
+5. **Approvals, permissions and rulesets:** [[GAP 419-37: answer; the two Apps are public since this stage, or the account has a pair of its own, by GAP 419-3]]
+6. **Restoration:** [[GAP 419-38: reverts of the stage in a throwaway clone, with the tree]]
+7. **Generated projects and PR #333:** [[GAP 419-39: answer]]
+
+**The owner decided on 2026-12-29** that this stage may close although their clicks do not fall and the waiting grows for a protected PR: "right, A" ([comment](https://github.com/wimdotgg/groundwork-drill/issues/147#issuecomment-8180600275)). **Next task:** [#426](https://github.com/wimdotgg/groundwork/issues/426). Stage 6C stays locked until `wianvdm/winzelle-projects#129` is closed. **Owner steps:** [[GAP 419-40: what is left]]. **Release:** none affected; [[GAP 419-41: newest release and open release PR, read back]].
