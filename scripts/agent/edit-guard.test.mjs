@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -9,6 +9,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const source = fileURLToPath(new URL('./edit-guard.mjs', import.meta.url));
 const session = 'session.test-1';
 const HOOK_TIMEOUT_MS = 15000;
+// Read, not imported: before Node 24.2 an import runs the guard.
+const GIT_BUDGET_MS = Number(readFileSync(source, 'utf8').match(/^const GIT_BUDGET_MS = (\d+);$/m)[1]);
+const SLOW_GIT_MS = 3000;
+// Only a hang takes this long: the slowest whole test seen on a busy computer took 80 s for 22 checks.
+const HANG_MS = 120000;
+// The guard counts its limit on performance.now(). A clock that stands still this far back keeps real seconds from using it up.
+const UNUSED_LIMIT = -HANG_MS;
+const USED_UP_LIMIT = GIT_BUDGET_MS - 1;
+const clockStandsAt = (milliseconds) => ['--import', `data:text/javascript,performance.now=()=>${milliseconds}`];
 const copyGuard = (root) => {
   const script = join(root, 'scripts', 'agent', 'edit-guard.mjs');
   mkdirSync(dirname(script), { recursive: true });
@@ -41,14 +50,15 @@ function invoke(repo, changes = {}, options = {}) {
   const input = { session_id: session, cwd: repo.root, tool_name: 'Edit', tool_input: { file_path: repo.file }, ...changes };
   const env = { ...childEnv(options.path), ...options.env };
   if (options.unsetSetup) delete env.GROUNDWORK_SETUP_STATE_FILE;
-  return spawnSync(process.execPath, [repo.script], { input: options.raw ?? JSON.stringify(input), encoding: 'utf8', timeout: HOOK_TIMEOUT_MS, env });
+  return spawnSync(process.execPath, [...clockStandsAt(UNUSED_LIMIT), repo.script],
+    { input: options.raw ?? JSON.stringify(input), encoding: 'utf8', timeout: HANG_MS, env });
 }
-function invokeWithGit(repo, fakeGit, changes = {}) {
+function invokeWithGit(repo, fakeGit, changes = {}, clock = UNUSED_LIMIT) {
   const code = `import { main, runGit } from ${JSON.stringify(pathToFileURL(repo.script).href)}; await main({ runGit: ${fakeGit} });`;
   const input = { session_id: session, cwd: repo.root, tool_name: 'Edit', tool_input: { file_path: repo.file }, ...changes };
-  const options = { encoding: 'utf8', timeout: HOOK_TIMEOUT_MS, env: childEnv() };
+  const options = { encoding: 'utf8', timeout: HANG_MS, env: childEnv() };
   return new Promise((resolvePromise) => {
-    const child = execFile(process.execPath, ['--input-type=module', '--eval', code], options,
+    const child = execFile(process.execPath, [...clockStandsAt(clock), '--input-type=module', '--eval', code], options,
       (error, stdout, stderr) => resolvePromise({ status: error ? error.code : 0, stdout, stderr }));
     child.stdin.end(JSON.stringify(input));
   });
@@ -228,22 +238,21 @@ test('fail open warnings cover bad input, missing file_path, missing git and inj
   ]) {
     const code = `import { main } from ${JSON.stringify(url)}; await main({ runGit: async () => { throw ${expression}; } });`;
     const input = JSON.stringify({ session_id: session, cwd: repo.root, tool_name: 'Edit', tool_input: { file_path: repo.file } });
-    const result = spawnSync(process.execPath, ['--input-type=module', '--eval', code], { input, encoding: 'utf8', timeout: HOOK_TIMEOUT_MS, env: childEnv() });
+    const result = spawnSync(process.execPath, ['--input-type=module', '--eval', code], { input, encoding: 'utf8', timeout: HANG_MS, env: childEnv() });
     failOpen(result, problem);
   }
 });
 test('a slow Git call is still judged and an endless one warns before the hook times out', async (t) => {
   const repo = fixture(t);
   const slowGit = `(directory, args) => runGit(directory, args.includes('--show-toplevel')
-    ? ['-c', 'alias.wait=!sleep 3 && git ' + args.join(' '), 'wait'] : args)`;
+    ? ['-c', 'alias.wait=!sleep ${SLOW_GIT_MS / 1000} && git ' + args.join(' '), 'wait'] : args)`;
   // Runs outside the fixture: the sleep outlives the killed Git and would block removing the folder on Windows.
-  const endlessGit = `async () => runGit((await import('node:os')).tmpdir(), ['-c', 'alias.wait=!sleep 30', 'wait'])`;
-  const start = performance.now();
-  const endless = invokeWithGit(repo, endlessGit).then((result) => ({ result, elapsed: performance.now() - start }));
-  const [slow, { result, elapsed }] = await Promise.all([invokeWithGit(repo, slowGit), endless]);
+  // It ends before a full limit does, so a guard that ignores the time already used gives another answer.
+  const lateGit = `async () => runGit((await import('node:os')).tmpdir(), ['-c', 'alias.wait=!sleep 8', 'wait'])`;
+  const [slow, late] = await Promise.all([invokeWithGit(repo, slowGit), invokeWithGit(repo, lateGit, {}, USED_UP_LIMIT)]);
   assert.equal(denied(slow, 'main'), denied(invoke(repo), 'main'));
-  failOpen(result, 'Git timed out');
-  assert.ok(elapsed < HOOK_TIMEOUT_MS, `${elapsed} ms`);
+  failOpen(late, 'Git timed out');
+  assert.ok(SLOW_GIT_MS < GIT_BUDGET_MS && GIT_BUDGET_MS < HOOK_TIMEOUT_MS, `${GIT_BUDGET_MS} ms`);
 });
 test('a failed branch call neither blocks a file outside any repository nor hides the repository error', async (t) => {
   const repo = fixture(t);
