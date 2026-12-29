@@ -99,9 +99,12 @@ async function findCloser(context, issue) {
 }
 
 // A comment without its text or author could be the keeper's own, and a second one would follow. The author is null for a removed account.
+// The id is written to, so the comment has to name this issue.
 async function findNotice(context, issue) {
   const comments = await context.client.paginate(pathOf(context, 'issues/{number}/comments', { number: issue }));
-  const isComment = (comment) => typeof comment?.body === 'string' && isNullOr(comment.user, (user) => isText(user?.login));
+  const home = pathOf(context, 'issues/{number}', { number: issue }).toLowerCase();
+  const isComment = (comment) => Number.isSafeInteger(comment?.id) && comment.id > 0 && isText(comment.issue_url) && comment.issue_url.toLowerCase().endsWith(home)
+    && typeof comment.body === 'string' && isNullOr(comment.user, (user) => isText(user?.login));
   if (!isList(comments, isComment)) throw new Error(`the comments of issue #${issue} are malformed`);
   return comments.findLast(({ user, body }) => sameLogin(user?.login, context.keeper) && hasMarker(body, NOTICE));
 }
@@ -141,7 +144,7 @@ async function closeLeftover(context, number, { leftover, isMerged, notice }) {
   const reason = isMerged ? 'completed' : 'not_planned';
   await context.writer.request('PATCH', pathOf(context, 'issues/{number}', { number: leftover }), { body: { state: 'closed', state_reason: reason } });
   const closed = await get(context, 'issues/{number}', { number: leftover });
-  if (closed?.state !== 'closed' || closed.state_reason !== reason) throw new Error(`GitHub does not show issue #${leftover} as closed with the reason ${reason}`);
+  if (closed?.number !== leftover || closed.state !== 'closed' || closed.state_reason !== reason) throw new Error(`GitHub does not show issue #${leftover} as closed with the reason ${reason}`);
   return `closed its issue #${leftover}`;
 }
 
