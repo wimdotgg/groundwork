@@ -7,33 +7,54 @@
 ## Live runbook
 
 Before step 1, all of this holds:
-- #426 is closed, the sync to `epic/334` is merged, and only the PR of #389 is open into `epic/334`: `W gh pr list --base epic/334 --state open`.
+- #426 is closed and its sync to `epic/334` is merged. Until the PR of #389 has merged, it is the only one open into `epic/334`: `W gh pr list --base epic/334 --state open`.
 - [#564](https://github.com/wimdotgg/groundwork/issues/564) is on `main`; the repairs #570, #571, #572, #575, #588 and #600 landed with #426.
-- The keeper App has Checks read and write (#401), and environment `main` allows only branch `main` and holds `KEEPER_APP_KEY` and `KEEPER_APP_CLIENT_ID` (#401). The owner creates it in the first visit of #401, before `GATE_MODE`: GitHub creates a missing one without protection as soon as a job names it.
-- Every PR that was open when #426 landed got one update from its base: `W gh pr update-branch N`. Before that it starts no signal. For Dependabot's #333 the owner comments `@dependabot rebase` in step 2 instead.
+- The keeper App has Checks read and write, and environment `main` allows only branch `main` and holds `KEEPER_APP_KEY` and `KEEPER_APP_CLIENT_ID` (#401). It exists before `GATE_MODE`: GitHub creates a missing one without protection as soon as a job names it.
+- Every PR that was open when #426 landed got one update from its base: `W gh pr update-branch N`. Before that it starts no signal. That holds for Dependabot's [#333](https://github.com/wimdotgg/groundwork/pull/333) too: Gate recomputes a clean update and leaves its commit out when it asks whose PR it is (#570).
+- [#613](https://github.com/wimdotgg/groundwork/issues/613) has an open, ready PR to `main` with a second-agent review. It lacks only the owner's approval, `shadow` judges it first, and it is the first merge to `main` on Gate alone.
+- [#599](https://github.com/wimdotgg/groundwork/issues/599), or a small docs Chore in its place, has a ready, reviewed PR to `main` without a protected path. It stays open until step 5.
+- One more harmless PR to `main` without a protected path is ready and reviewed: [#651](https://github.com/wimdotgg/groundwork/pull/651) of [#650](https://github.com/wimdotgg/groundwork/issues/650), one test file. It is the one PR that is armed before the rules change (D-151, D-195).
 
 | Step | Who | Do | Go on when | Way back |
 |---|---|---|---|---|
-| 1. Shadow | Owner | [Repository variables](https://github.com/wimdotgg/groundwork/settings/variables/actions): new `GATE_MODE` = `shadow` | | Delete `GATE_MODE` |
-| | Agent | `W gh workflow run gate-sweep.yml --ref main`. For each PR reported as missing, run the command it prints, then sweep again | Every job green, one `Gate (shadow)` per open PR, no merge, label, update or close | |
-| 2. Active | Owner | Same page: `GATE_MODE` = `active`. On [#333](https://github.com/wimdotgg/groundwork/pull/333): comment `@dependabot rebase` | | Delete `GATE_MODE`; the old rules were never changed |
-| | Agent | `W gh pr checks PR` for the PR of #389 and for #333 | The PR of #389 has a passing `Gate (epic)`, #333 has a posted `Gate`, both from the keeper App. A refusal that only lacks reviews is a verdict | |
-| 3. Rules | Agent | Save both live rulesets (`W gh api repos/wimdotgg/groundwork/rulesets/ID`). `W node scripts/admin/request.mjs check --repo groundwork` | | Nothing to undo: `check` only reads |
-| | Owner | Approve that `check` run. It needs an approval too, because every `admin-run` runs in the environment `admin` | The report names only the changes of this switch | Reject the run |
+| 1. Shadow | Owner | [Repository variables](https://github.com/wimdotgg/groundwork/settings/variables/actions): new `GATE_MODE` = `shadow`, in the visit of the landing, after the merge | | Delete `GATE_MODE` |
+| | Agent | `W gh workflow run gate-sweep.yml --ref main`; never wait for the schedule. For each PR reported as missing, run the command it prints, then sweep again | Every job green, `drift` and `post` with the App's key; one `Gate (shadow)` per open PR; no merge, label, update or close. The step environment in the log of `choose` shows `GATE_SWEEP_LANES` empty | |
+| | Agent | Read back four verdicts by App ID 5796650 (the title says `passed` or `refused`, the conclusion is always `neutral`): `main` refused, only for the owner's approval: #613; `main` passed: #599; `epic/*` refused, for missing evidence: the draft PR of #389; `epic/*` passed: the same PR when it is complete | All four exist and are right. If a PR for one is missing, make it; without all four no step 2 | |
+| 2. Active | Owner | Same page: `GATE_MODE` = `active` | | Delete `GATE_MODE`; the old rules were never changed |
+| | Agent | A sweep by hand (about 2 minutes), then `W gh pr checks PR` for the PRs of #389, #613, #599 and #650 | The PR of #389 has a passing `Gate (epic)`, that of #613 a posted `Gate` that lacks only the owner's approval, all from App ID 5796650. #599 and #650 have a passing `Gate`. The apply itself asks for less: one pass of either check among the 30 newest PRs makes it write both rulesets | |
+| 3. Rules | Agent | Nothing is armed or queued: `W gh pr list --state open --json number,title,autoMergeRequest,mergeStateStatus`, then `W gh pr merge N --disable-auto` for each armed PR. Then arm #651 alone, blocked by an old check only: its `Gate` has passed; `W gh run rerun RUN` and at once `W gh run cancel RUN` for its newest `pr-metadata` run; only when it reads `BLOCKED`, `W gh pr merge PR --auto --squash`. Save both live rulesets (`W gh api repos/wimdotgg/groundwork/rulesets/ID`). `W node scripts/admin/request.mjs check --repo groundwork` | | Nothing to undo: `check` only reads |
+| | Owner | Approve that `check` run. Every `admin-run` runs in the environment `admin` | Its log holds the whole table (group "admin-run summary"); the agent reads it. Red, with only the changes of this switch | Reject the run |
 | | Agent | `W node scripts/admin/request.mjs apply-settings --repo groundwork --ref LANDING_SHA` (the squash commit of #426) | | Below, "After the rules" |
-| | Owner | Approve that `apply-settings` run | The run is green | Before the approval: reject the run |
-| | Agent | Read back: `Gate` alone on `main`, `Gate (epic)` alone on `epic/*`, both from App ID 5796650; the Actions policy for `protected-labels`, merge commits and the queue as in the files; `require_extra_approval_for_unattributed_changes` is `true` on both | Every field matches | |
-| | Agent | Merge the PR of #389 into `epic/334` with the chained command in `AGENTS.md` | It merges on `Gate (epic)` alone | |
-| 4. `main` | Agent | #333: every commit is Dependabot's and all five updates are minor or patch. Another session posts a comment review | | |
-| | Owner | Approve the head of #333 | `Gate` passes on that head | |
-| | Agent | `W gh pr merge 333 --auto --squash` | It merges on Gate alone. If any condition fails: record why, then take a small standalone Chore through the same three rows (review, the owner's approval only on protected paths, enqueue) | |
-| 5. Bypass | Owner | Read the bypass list of [every ruleset](https://github.com/wimdotgg/groundwork/settings/rules) to the agent | Recorded | |
-| 6. Lanes | Owner | [Environment `main`](https://github.com/wimdotgg/groundwork/settings/environments): `GATE_SWEEP_LANES` (read by the code of #594 and the stage 5 tasks after it), one lane more after each clean run | One clean run per lane, or the lane is named as off with the reason | Take the lane out |
+| | Owner | Approve that `apply-settings` run | The run is green. It ends with `check`: green means that every row matches, the bypass list of each ruleset included | Before the approval: reject the run |
+| | Agent | Read back: `Gate` alone on `main`, `Gate (epic)` alone on `epic/*`, both from App ID 5796650; `main` strict and without a merge queue; `require_extra_approval_for_unattributed_changes` is `true` on both. Read the armed #651 for ten minutes: does GitHub start the merge? Record it and leave it armed. A full sweep; close the issue "Settings drift" when only `unreadable` rows are left, with the link of the green `check` | Every field matches | |
+| | Agent | Merge the PR of #389 into `epic/334`: `W gh pr merge PR --squash --match-head-commit SHA`. Without `release`: the task stays open until step 5 is recorded | It merges on `Gate (epic)` alone | |
+| 4. `main` | Owner | Approve the head of #613 | `Gate` passes on that head | A wrong verdict on #613 (refused although all is right, or passed before the approval): "After the rules", at once. No exception, no bypass, no disabled ruleset |
+| | Agent | `W gh pr merge PR --auto --squash`, then the sync into `epic/334` | It merges on `Gate` alone; the sync merges on `Gate (epic)` | |
+| 5. Lanes | Owner | Approve #333, or the PR that replaced it; another session has reviewed it, and no comment of the owner is needed. Then [environment `main`](https://github.com/wimdotgg/groundwork/settings/environments): `GATE_SWEEP_LANES` = `merge`, then one lane more after each clean run: `update`, `sync`, `dependency`. `release` waits for #427 | One clean run per lane, or the lane is named as off with the reason | Take the lane out |
+| | Agent | After each change `W gh workflow run gate-sweep.yml --ref main`, unless a finished `gate` has started one. Before `merge` is named: `W gh pr update-branch` for #599. The armed #651, if GitHub has not merged it in step 3, stays behind until `update` is named. An approved PR that is behind is updated and judged again before it merges: 6 min 38 s in the drill. A PR in conflict starts no workflow itself: when no other event brings a sweep, start one | `act` did only what the named lanes allow. With `dependency` on, #333 merges on Gate with both reviews | |
+
+**No merge queue with results of the App.** The file for `main` has no queue (#598), and `apply-settings` writes a ruleset in one request, so Gate becomes required in the same moment in which the queue goes. A queue that waits for the App never exists here.
+
+**What the apply changes.** It sends every declared setting again and writes the rulesets last, `epic-branches` before `main`. Four rows differ from the live state: `required_status_checks` of `epic-branches`, the same of `main` (with strict freshness), the `merge_queue` of `main`, which goes, and the Actions policy `protected-labels-events`, which is new. Any other row in `check`: stop and ask. The agent App cannot read 37 more rows; the admin App reads them in `check`, before the owner approves the apply. The apply writes 27 of these 37 again. It never writes the other ten: the state of CodeQL's default setup, `DEPLOY_ENABLED` (this repository deploys nothing), the names of the secrets and variables in `admin` and `main` (6), and the two rows for undeclared teams and variables. If the run is approved before Gate has passed a PR in `active`, it keeps the old checks and says so; then approve a second one.
+
+**The way back from each step.** It never needs a result of Gate.
+
+| When | What the owner does | Time | Open PRs meanwhile |
+|---|---|---|---|
+| Before the apply | Delete `GATE_MODE` | 1 minute | Nothing changes: the old checks decided all along |
+| The `check` run or the apply run waits | Reject the run | 1 minute | Nothing changes |
+| The apply stopped red | Nothing yet. The agent reads both rulesets: on the old checks, repair and send it again; one or both on Gate, take the next row | 5 minutes | The rulesets are the last step, so most faults leave the old checks in force |
+| After the apply, Gate answers wrongly | Approve the run of item 1 below, then item 2 | about 5 minutes | A PR whose old checks are green is free again at once, if it is up to date with its base. Armed PRs are disarmed first |
+| After the apply, no result of Gate comes | A result is missing for 30 minutes and one sweep by hand brings none: the same run. A broken key of the keeper does not stop it, because it uses the admin App | about 35 minutes | Nothing merges until then, and nothing wrong merges |
+| GitHub Actions is down, or that run fails | Item 4 below, by hand. While Actions is down no old check runs either: only a PR with green old checks on its head can merge | about 10 minutes | They wait |
+| GitHub itself is down | Nothing. Wait, then one sweep by hand | | They wait; nothing is lost |
+
+**Never as administrator.** The ruleset `main` lets organization admins merge a PR past the rules, and GitHub offers the owner that on the PR page. Nobody uses it, not for a wrong refusal and not for a hurry: the merge would skip Gate, the old checks and the second review at once. `epic/*` has no such bypass, and the agent App has none on either.
 
 **After the rules**, the way back is one approval and needs no result of Gate and no pull request:
 1. Agent: `W node scripts/admin/request.mjs apply-settings --repo groundwork --ref LANDING_SHA --args '{"requiredChecks":"old"}'`. Owner: approve the run.
-2. Owner: empty `GATE_SWEEP_LANES`, then delete `GATE_MODE`.
-3. Agent: read both rulesets back (the old three checks, App ID 15368, every other field as before) and link a run of each old job on an open PR.
+2. Owner: delete `GATE_SWEEP_LANES`, then `GATE_MODE`.
+3. Agent: read both rulesets back (the old three checks, App ID 15368, every other field as in the files: `main` stays strict and gets no merge queue back) and link a run of each old job on an open PR.
 4. If that run fails, the owner sets the required checks of `main` and `epic-branches` by hand to `Check`, `PR metadata` and `pr-size`, source GitHub Actions. Never require a name without its App: any workflow could post it. Then step 3.
 
 A ruleset imported by hand never replaces one of the same name: GitHub refuses it ("Name must be unique"). Rename the live one, import, read back, then delete the renamed one; no branch is without rules in between. **Drift warning:** while the renamed one stands, both decide, and `W node scripts/admin/request.mjs check --repo groundwork` lists it as `extra`. The way back never deletes it, a normal `apply-settings` does. Delete it by hand, then run that `check` again (the owner approves the run). An auto-merge armed while a rule blocked it does not start when the rule goes: `gh pr merge PR --disable-auto`, then arm it again. A PR that stays blocked although its newest `Gate` passed: seen in the drill only, and it belongs to the stand-in, see "Blocked after a pass" below. If it happens here, where the keeper App posts, that explanation is wrong: take the way back above.
@@ -51,13 +72,31 @@ A broken Gate refuses or stays silent on PRs that follow the rules, and a rerun 
 5. **One ruleset off.** After a review by another session and the owner's approval: owner, [Rules](https://github.com/wimdotgg/groundwork/settings/rules), the affected ruleset only (`main` or `epic-branches`), **Enforcement status -> Disabled**, save.
 6. **Repair.** Merge that one PR and nothing else.
 7. **On again.** Owner: the same page, **Active**. Agent: read the ruleset back and compare every field with its file.
-8. **Drill again.** Owner: empty `GATE_SWEEP_LANES`, then enable `gate-sweep`. Agent: repeat the drill below that covers the fault, for a fault of the sweep one run of it. It fails: the owner disables the sweep again, and you go back to step 4. It passes: the owner adds the lanes again as in step 6 of the live runbook.
+8. **Drill again.** Owner: delete `GATE_SWEEP_LANES`, then enable `gate-sweep`. Agent: repeat the drill below that covers the fault, for a fault of the sweep one run of it. It fails: the owner disables the sweep again, and you go back to step 4. It passes: the owner adds the lanes again as in step 5 of the live runbook.
 9. **Record.** The time from step 5 to the end of step 8 counts as **not On**. Put gap, repair PR, read-back and result into the table here, into `docs/overhaul/log.md` and into `## Decisions` of #334.
 10. **Go on.** `W node scripts/agent/next.mjs`; resume or claim what it names, or report why nothing is ready.
 
 | Issue | PR | Ruleset | Off at | Active and read back at | Drill repeated | Not On |
 |---|---|---|---|---|---|---|
 | none so far | | | | | | |
+
+## Live record
+
+[#389](https://github.com/wimdotgg/groundwork/issues/389), its PR and this table hold steps 1 to 3. Steps 4 and 5 come after that merge: they stand in comments on #389 and in the entry of stage 6B in the [log](log.md).
+
+| Reading | Time (UTC) | Observed |
+|---|---|---|
+| Condition of #389: each new result of the App counts | 12-27 | Steps 8.17 and 8.18 of the [stage 5 probes](probes/stage-5.md), every result as planned |
+| Shadow | 12-29 17:06 to 17:08 | [Run](https://github.com/wimdotgg/groundwork/actions/runs/52570981936), every job green: #333, #645, #647 and #648 judged, `GATE_SWEEP_LANES` empty, `act` skipped. The three `post` jobs wrote with the App's key; #648 already had its result |
+| Four right verdicts in `shadow` | 12-29 17:00 to 17:15, the last one open | All from App ID 5796650. `main`: #613 (PR #647) [refused](https://github.com/wimdotgg/groundwork/runs/162666548465), #599 (PR #648) [passed](https://github.com/wimdotgg/groundwork/runs/162658769753). `epic/*`: draft PR #649 [refused](https://github.com/wimdotgg/groundwork/runs/162668552596), no evidence for AC1 to AC8 and `scripts` still running; its pass: open |
+| Active, the old checks decide | open | Open: filled in after step 2 |
+| Armed or queued PRs before the switch | open | Open: filled in after step 2 |
+| The armed PR after the rules changed | open | Open: filled in after the apply |
+| Rulesets before | 12-29 17:18 | `main` 27449099: the old three checks (App ID 15368), not strict, a merge queue. `epic-branches` 30325801: the same three checks, strict. Every other field that an agent can read is as in the files, `require_extra_approval_for_unattributed_changes` is `true` on both. Read again right before the apply |
+| `check` before | open | Open. Expected, from the drift report, the files since the [last green check](https://github.com/wimdotgg/groundwork/actions/runs/45047718564) and a dry run of the apply code with every write held back: 4 rows, named under "What the apply changes" |
+| `apply-settings` | open | Open: filled in after the apply |
+| Rulesets after | open | Open: filled in after the apply |
+| Way back | tests of [#564](https://github.com/wimdotgg/groundwork/issues/564), not run live | Open: filled in after the apply: runs of `Check`, `PR metadata` and `pr-size` on an open PR |
 
 ## Drill record
 
