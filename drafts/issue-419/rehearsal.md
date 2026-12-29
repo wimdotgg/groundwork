@@ -50,5 +50,5 @@ ok   a failed step names groundwork-main for Disabled and leaves project-main on
 - `next` and the plan of the Epic: only the project's side, `test` for `epic/*`, was run.
 - After the install only the format test of the project ran on the red commit. Its whole test command would also start 67 test files of groundwork, which takes minutes.
 
-## The full suite on the same tree, `4093ca0d9a5c`
-3,405 of 3,405, none skipped: two groups (1,719 and 1,675) and the edit guard alone (11).
+## Again on 2026-12-29 with D-181, tree `f7fac93760ec`
+All 38 checks pass, exit 0. Full suite on the same tree: 3,408 of 3,408, none skipped: two groups (1,684 and 1,713) and the edit guard alone (11).

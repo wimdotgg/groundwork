@@ -1,0 +1,114 @@
+Exact edits for #427, from #419 (D-181), first from #408 (D-168). They only record earlier tasks. Old and new text for the tip after the merge of #419; each old text stands exactly once there.
+docs/spec.md is in Touches of #427. Apply with ../../issue-419/tools/apply-edits.mjs CHECKOUT THIS_FILE, before or after the edits that #427 got from #408.
+@@ docs/spec.md [423 2.5]
+`settings.json` `teamAccess` is `[]`, so `apply-settings`
+====
+`settings.json` has no `teamAccess`, so `apply-settings`
+@@end
+@@ docs/spec.md [layout install]
+apply-settings.mjs create-issue-types.mjs admin-run.mjs
+    stubs/ verify
+====
+apply-settings.mjs create-issue-types.mjs admin-run.mjs gate-rules.mjs
+    install-tree.mjs install-merge.mjs install-preview.mjs install-write.mjs   [control] the additive install (13.1)
+    on.mjs live-rules.mjs drill.mjs drill-merges.mjs   [control] `gw on` and `gw drill` (14.5)
+    stubs/ verify
+@@end
+@@ docs/spec.md [537 4.3]
+(the test reads form `label:` lines with a regex, no YAML parser).
+====
+(the test reads form `label:` lines with a regex, no YAML parser). It does not check an issue of the adoption baseline (13.1, `lib/adoption.mjs`).
+@@end
+@@ docs/spec.md [504 8.4 issue-format]
+| `issue-format.yml` | `issues`: opened, edited, reopened, typed, untyped |
+====
+| `issue-format.yml` | `issues`: opened, edited, reopened, typed, untyped, labeled, unlabeled; label events on a native type, and those of `needs-format`, are ignored |
+@@end
+@@ docs/spec.md [504 8.4 plan-lint]
+| `issues`: opened, edited, labeled, typed, filtered to type Epic by a job `if`; `workflow_dispatch` with input `epic` |
+====
+| `issues`: opened, edited, labeled, typed, filtered by a job `if` to type Epic, or to an issue without a native type that has a label, where it ends without a post when that is no Epic; `workflow_dispatch` with input `epic` |
+@@end
+@@ docs/spec.md [423 10]
+It is `[]` now (2.5); an empty
+====
+`groundwork` leaves it out (2.5); an empty
+@@end
+@@ docs/spec.md [504 13 plan-lint]
+| epic number, `--post` or `--close` (not both), `--json` | Planning lint
+====
+| epic number, `--post` or `--close` (not both), `--skip-non-epic` (not with `--close`): a non-Epic exits 0 and posts nothing, `--json` | Planning lint
+@@end
+@@ docs/spec.md [551 13 kit-update values]
+or `config.json` values the project changed. Exit 0 updated
+====
+or `config.json` values the project changed, or a path on the project's list of kept files (13.1). Exit 0 updated
+@@end
+@@ docs/spec.md [424 551 13 kit-update json]
+`--json`: `{ ok, tag, changed[], skipped[] }` or `{ ok: false, reason }`. Refuses before any write: a tag
+====
+`--json`: `{ ok, tag, changed[], skipped[], notices[] }` (no `notices` when already on the tag), with `kept[]` only when the update would have touched a kept file (those paths also stand in `skipped[]`), or `{ ok: false, reason }`. Refuses before any write: a list of kept files it cannot read or use, a tag
+@@end
+@@ docs/spec.md [551 13.1 kit paths]
+- Kit paths copied from the tag's tree, overwriting: `.github/ISSUE_TEMPLATE/`,
+====
+- Kit paths copied from the tag's tree, overwriting, except a path on the project's list of kept files: `.github/ISSUE_TEMPLATE/`,
+@@end
+@@ docs/spec.md [551 13.1 ci]
+it is overwritten, so a project's edits to it are lost.
+====
+it is overwritten, so a project's edits to it are lost unless the project keeps the file.
+- Before any write it refuses, listing every conflict, when a planned write hits a directory or link, an untracked file that is not the kit's, a project's own file under a new kit name, or edits Git hides. Untracked removals are deleted after the commit and only with the kit's content; anything else stays. The result of an update has `notices[]`; a project that is on that tag already gets none. groundwork's own config keys are never added.
+- `.github/groundwork/kept-files.json` (`{ "schemaVersion": 1, "kept": [paths] }`), written by the installer, names the files a project keeps as its own. An update neither writes nor deletes them and gives them no new pins; letter case does not count. The list is read from the project's default branch on GitHub, so a PR cannot un-keep a file without the owner. No list means none. A malformed list, one that names `kit-version.txt`, `config.json` or itself, one that GitHub does not show although the checkout holds it, and a repository the token cannot read refuse before any write.
+@@end
+@@ docs/spec.md [551 13.1 never touched]
+`.github/groundwork/` (but `templates/`,
+====
+`.github/groundwork/` with `kept-files.json` (but `templates/`,
+@@end
+@@ docs/spec.md [551 13.1 exports]
+`rewritePins({ text, org, controlRepo, tag, tagSha }) -> string` (pure) and `main({ argv, ... })`; test seams are the lane's choice.
+====
+`rewritePins({ text, org, controlRepo, tag, tagSha }) -> string` (pure), `auditPlan` and `commitPlan` for the installer, and `main({ argv, ... })`; test seams are the lane's choice.
+
+The additive install (`scripts/groundwork/install-*.mjs`, `[control]`):
+- `planInstall({ kit, kitTexts, target, decisions }) -> { entries, table, leftOut, kept }` (`install-tree.mjs`): the additive install as data, or every problem at once (`InstallPlanError`). Each collision needs `keep`, `merge` or `add-beside`; with the last, ours goes to `.groundwork/groundwork/<path>`. `merge` works for `.gitignore`, `.github/CODEOWNERS`, `AGENTS.md` and `CLAUDE.md` and keeps the project's bytes. In the first two our lines stand above theirs, so their rules win; in the last two ours stand between `<!-- groundwork:begin -->` and `<!-- groundwork:end -->`. Never added: `LICENSE`, `.gitattributes` to a project without one, a second readme, the retired files, and, in a project with a release file or a `v*` tag, all release files.
+- `installCollisions(options) -> [{ path, state, allowed }]` (`install-tree.mjs`): every path that needs a decision with the words that are possible; none means that theirs has to move first. A file of theirs with our path, letter case and extension aside, is a collision. `collisionsOf(written, entries)` (`scripts/look-tree.mjs`) is the one collision rule of Look and the installer.
+- `foreignOwners({ codeowners, paths, owner }) -> [{ path, line, number }]` (`install-merge.mjs`): the files that somebody other than the owner, or nobody, would approve. Where GitHub documents no answer for a wildcard, the stricter reading counts.
+- `previewInstall({ target, clone, issue, labels }, { client, root, now }) -> { text, plan, baseline, title, body, labels, pin }` (`install-preview.mjs`): GET requests and git reads only; the first run returns `text` alone. A rerun lists the issues opened since the baseline; an older issue that the decision file lacks refuses.
+- `readInstall({ clone, root, client }, preview) -> install` (`install-write.mjs`): reads everything the commit needs and refuses when the local `issue/N` holds something else. `commitInstall(install) -> sha`: the one commit of the agent App on `issue/N` of the clone, made in the worktree `.git/groundwork-install` and compared with the plan; a commit that differs is rolled back. A leftover folder or worktree there refuses and stays, unless `issue/N` is checked out in it: that one a stopped run left, and the next run replaces it.
+- `writeInstall({ target, clone, issue, labels }, { client, root, now }) -> { text }` (`install-write.mjs`): goes on from the local commit or the pushed branch of a stopped run. Any other content on `issue/N`, or a closed PR, refuses. Known limit: a branch `issue/N` that somebody creates at the pinned head between the read and the push is moved forward.
+@@end
+@@ docs/spec.md [423 13.1 Limits]
+ *   prChangedLines: number, prFiles: number, tasksPerWorker: number, activeWorkers: number,
+ *   draftLeaseMinutes: number, claimWithoutPrMinutes: number, reviewRounds: number,
+ *   sameFailureAttempts: number, ciReruns: number, stateLines: number, journalLines: number, resumeLines: number }} Limits */
+====
+ *   prChangedLines: number, prFiles: number, tasksPerWorker: number, draftLeaseMinutes: number,
+ *   claimWithoutPrMinutes: number, stateLines: number, journalLines: number, resumeLines: number }} Limits */
+@@end
+@@ docs/spec.md [422 13.1 compareStates]
+or an object whose values are all empty or off. Zero is not off. Pure. |
+====
+or an object whose values are all empty or off. Zero is not off. A rule or conditions row is `differ` when live holds an undeclared value at any depth that is not empty or off, except `ruleset_id`, `ruleset_source` and `ruleset_source_type` on the rule itself. A leaf under a parent that is null, not an object, or absent at the top of the response is `unreadable`, unless its result is `deferred`. Pure. |
+@@end
+@@ docs/spec.md [501 13.1 test-integrity]
+any file with additions whose patch GitHub omits (except removed files). Comment lines
+====
+any file with additions, or a `testGlobs` or `thresholdGlobs` file with deletions, whose patch GitHub omits (except removed files). Comment lines
+@@end
+@@ docs/spec.md [504 13.1 issue-format]
+| `issue-format` | `issues`: opened, edited, reopened, typed, untyped |
+====
+| `issue-format` | `issues`: opened, edited, reopened, typed, untyped, labeled, unlabeled |
+@@end
+@@ docs/spec.md [537 6.3 baseline]
+Takeover candidates (6.4) rank before fresh tasks. Order after that:
+====
+Issues of the adoption baseline are left out, and the last line gives their count. Takeover candidates (6.4) rank before fresh tasks. Order after that:
+@@end
+@@ docs/spec.md [537 4.1 standalone]
+A standalone task is a parentless Feature, Bug, Chore or Spike with no sub-issues and exactly one of `size:S` or `size:M`, without `size:L`.
+====
+A standalone task is a parentless Feature, Bug, Chore or Spike with no sub-issues and exactly one of `size:S` or `size:M`, without `size:L`. An issue picked up from the adoption baseline counts as standalone when no Epic is above it, and keeps its parent (13.1, `lib/adoption.mjs`).
+@@end

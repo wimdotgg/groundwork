@@ -1,4 +1,4 @@
-> Done on 2026-12-28 by `p426-1`: the port is `../issue-426/613/` (151 lines, 4 files).
+> Done: the port is `../issue-426/613/`, built again by `p405-1` on 2026-12-29 (245 lines, 4 files).
 
 # What this changes for the drafts of #613 (7a, 7b)
 

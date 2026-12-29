@@ -1,13 +1,13 @@
 # Handoff of epic #334, 2026-12-29
 
-For the next coordinating session, on this computer or another. It replaces nothing on GitHub: live GitHub and the code win, then #334, then this file, then `RESUME.md`, then handovers and READMEs. Times are UTC. State read at 2026-12-29T03:40Z.
+For the next coordinating session, on this computer or another. It replaces nothing on GitHub: live GitHub and the code win, then #334, then this file, then `RESUME.md`, then handovers and READMEs. Times are UTC. State read at 2026-12-29T05:12Z.
 
 ## 1. In one minute
 
 - groundwork is rebuilt on the branch `epic/334` (`0eb997bf`). `main` (`ea455381`, `v0.11.1`) is unchanged until the landing #426. 130 of 144 planned tasks are done; stages 0 to 4B are closed.
 - **The owner stopped new work on 2026-12-27 at about 20:52Z and resumed it on 2026-12-28 at about 08:57Z (D-162).** Their login needs a new yes each time; none is open.
-- Claimed: #408, draft PR #634, session `p408-1`, since 16:38Z. The owner's first visit was done at 17:42Z; two are left. The lanes `release`, `update` and `sync` are proven live in the drill repository; `merge` and `dependency` come with visit 2. The papers of #419 are ready. On 2026-12-28 #401 merged at 12:08Z, all its probes passed; #404 at 12:28Z, #598 at 13:01Z, #601 at 13:28Z, #416 at 13:36Z, #590 at 14:02Z, #604 at 14:29Z, #405 at 14:40Z, #406 at 15:11Z, #605 at 15:23Z, #425 at 15:35Z, #409 at 15:49Z, #620 at 16:29Z, then #609 (81061693) and #615 (0eb997bf).
-- **All of On and its drill is merged; live it is not proven until #419.** Up to the landing two code drafts are left: #408, on its own branch, and the two patches of #419, the second of which needs one conflict solved on the newest head of that branch (`trees.md`). #636, two repairs of the inbox, left #408 for its size limit and is a Bug on `main` after the landing (D-180). After #408 and #419 the way to `main` is free: #426, #389 with #613, #427. The papers for these (four visits, D-172), those of stage 6D (D-171) and the draft of #599 (D-173) are reviewed. From here the work is claims one after another, and sittings of the owner.
+- Claimed: #408, draft PR #634, session `p408-1`, since 16:38Z. The owner's first visit was done at 17:42Z; two are left. The lanes `release`, `update` and `sync` are proven live in the drill repository; `merge` and `dependency` come with visit 2. The papers and patches of #419 are ready. On 2026-12-28 #401 merged at 12:08Z, all its probes passed; #404 at 12:28Z, #598 at 13:01Z, #601 at 13:28Z, #416 at 13:36Z, #590 at 14:02Z, #604 at 14:29Z, #405 at 14:40Z, #406 at 15:11Z, #605 at 15:23Z, #425 at 15:35Z, #409 at 15:49Z, #620 at 16:29Z, then #609 (81061693) and #615 (0eb997bf).
+- **All of On and its drill is merged; live it is not proven until #419.** Up to the landing two code drafts are left: #408, on its own branch, and the two patches of #419, which apply on the newest head of that branch (`trees.md`). #636, two repairs of the inbox, left #408 for its size limit and is a Bug on `main` after the landing (D-180). After #408 and #419 the way to `main` is free: #426, #389 with #613, #427. The papers for these (four visits, D-172), those of stage 6D (D-171) and the draft of #599 (D-173) are reviewed. From here the work is claims one after another, and sittings of the owner.
 
 ## 2. How to resume
 
@@ -23,13 +23,13 @@ For the next coordinating session, on this computer or another. It replaces noth
 
 ## 3. First steps after "resume", in this order
 
-Every decision up to D-180 stands in #334 and in `shared/decisions-for-the-owner-2.md`. D-181 is given and comes with the next batch; the next free number is D-182.
+Every decision up to D-181 stands in #334 and in `shared/decisions-for-the-owner-2.md`; the next free number is D-182.
 
 Done since the owner resumed: the answer on the late sweep (a finished run of Gate starts it, D-167); the place and the issue of the task on `claim` (#620, D-163, with #437 moved into #436); the drafts of `s5-3`, `p405-1`, `p406-1`, `p409-1`, `p416-1` and `p425-1` rebuilt as one row, with their issue texts on GitHub; the papers of `p408-1` and `p419-1`, with theirs; the answer of `p416-1` on #615 (D-170), in the drafts of #609 and #615; visit 3 and the merge of #401; the merges of #404, #598, #601, #416, #590, #604, #405, #406, #605, #425, #409, #620, #609 and #615; the draft of #599 (D-173); the new place of #409 before #408, with links and texts (D-174); the papers of `p426-1` (landing to release, D-172) and `p434-1` (stage 6D, D-171), with their issue texts and links.
 
-1. **#408 (`p408-1`) is claimed.** Visit 1 is done, and the rows of "Settings drift" are decided (D-175). Its visit 2 is expected on 2026-12-29 at about 09:00Z (11:00 SAST), if Dependabot has offered a major update by then: 24 clicks at a computer. Ask the owner for it, and in the same message, for the same sitting but as a question of its own with its own yes, for visit 1 of #419, 24 clicks (D-178; `issue-419/sitting.md`): an agent does it, or they are walked through it (D-155). The file `project-main.json` is in the Downloads of the owner. Visit 3 of #408 counts for one UTC day.
-2. **After #408:** CLAIM 419 for `p419-1`, restarted clean. Its patches hold AC11 (D-176) and AC12 (D-177); one conflict in `docs/spec.md` and the three edits of `issue-419/edits-for-419.txt` (D-180) are left to do; the rest of its sitting runs on the head of `issue/419`, because `epic/334` gets AC11 only with its merge. Then #426 and the order in #334.
-3. **#599** has its draft in `issue-599/`. Its claim is right after the landing; GitHub blocks it by #426 until then. #636 (`issue-636/`) comes later: after the switch in #389 and after #613, before #427 (`issue-426/order.md`).
+1. **#408 (`p408-1`) is claimed.** Visit 1 is done, and the rows of "Settings drift" are decided (D-175). Its visit 2 is expected on 2026-12-29 at about 09:00Z (11:00 SAST), if Dependabot has offered the major update of `actions/labeler` by then: 24 clicks at a computer. Ask the owner for it, and in the same message, for the same sitting but as a question of its own with its own yes, for visit 1 of #419, 24 clicks (D-178; `issue-419/visit-1.md`): an agent does it, or they are walked through it (D-155). The file `project-main.json` is in the Downloads of the owner. Visit 3 of #408 counts for one UTC day.
+2. **After #408:** CLAIM 419 for `p419-1`, restarted clean. Its patches hold AC11 (D-176), AC12 (D-177) and AC13 (D-181): 359 lines in 20 files, so no file is free; the rest of its sitting runs on the head of `issue/419`, because `epic/334` gets AC11 only with its merge. Then #426 and the order in #334.
+3. **#599** has its draft in `issue-599/`. Its claim is right after the landing; GitHub blocks it by #426 until then. **#613** (`issue-426/613/`): before the owner is asked, another vendor reviews the live PR and reads its closing step whole. #636 (`issue-636/`) comes later: after the switch in #389 and after #613, which blocks it, and before #427 (`issue-426/order.md`).
 4. **Do not ask the owner about `winzelle-projects`** (Open question 5 in #334) before stage 6C is next and nothing else is left (D-164). Of stage 6D only #397 can go before it, and does (D-171, `order-6d/answer.md`).
 
 ## 4. What was done, 2026-12-26 to 2026-12-29
@@ -44,29 +44,29 @@ What came out of it:
 - **The sweep:** a scheduled run does happen, but only 3 in 17 planned hours (D-161). A PR beside a red check that does not decide reads `unstable`; #404 merges it (D-157). All five parts for PRs, landings and dependency updates (#404, #598, #601, #590, #405) are merged and switched off, and so is the lane for releases (#406).
 - **Papers:** the landing, the switch and the release (`issue-426/`, rebuilt on 2026-12-28 with a trial landing of all drafts and patches for #389, #427 and #613), stage 6D rehearsed with its guides (`stage-6d/`, order in `order-6d/`), stage 6C tried against the public project (`stage-6c/`), and the drafts of #408 and #419, rebuilt on 2026-12-28, #419 once more on the merged On.
 - **Live in the drill repository on 2026-12-28 (#408):** started by events only, the release App updated the approved release PR 173, the approval still counted, merged it, and published `v0.12.1` at 17:48Z. A full sweep refused three PRs, each for its own reason, and wrote the issue "Settings drift" (179). CodeQL read the refresh PR 177, 107 files: one alert, in a test, repaired in #408 (D-177).
-- **The lane `sync`, live there by events only:** the App opened PR 189 from `sync/110` at 21:51Z on 2026-12-28 and merged it at 21:55Z; the landing kept the owner's approval and its review. On 2026-12-29 a conflict made it stop with one comment on the landing and no PR, as planned.
+- **The lane `sync`, live there by events only:** the App opened PR 189 from `sync/110` at 21:51Z on 2026-12-28 and merged it at 21:55Z; the landing kept the owner's approval and its review. On 2026-12-29 a conflict made it stop with one comment on the landing and no PR, as planned. A sync that changed no file (PR 192) was refused by Gate and closed; #419 lets such a PR pass (D-181).
 - **`gw status` read a passed Gate as failed** for a check of a private App, because GraphQL does not name that App; repaired in #408 (D-179).
 - **The owner's login** was used by agents six times, each on the owner's order and each ended: visit 3 of #396 with one approval more, and of #401 visit 1, one approval more, visit 2 and visit 3, and visit 1 of #408 (D-152, D-154, the lines below D-155). The records say so.
 
 ## 5. Sessions
 
-T3 threads are titled `overseer:epic-334:<name>`; their ids stand in the local board. At 2026-12-29T03:40Z `p408-1` works on #408 and `rec-1` writes this batch; without a claim `p419-1` brings the patch of #419 up to date and `p405-1` that of #613. The others are idle. A settled thread wakes when it gets a message. **Delete no thread and no worktree.** Restart a session clean before each new task, never while it holds a claim.
+T3 threads are titled `overseer:epic-334:<name>`; their ids stand in the local board. At 2026-12-29T05:12Z `p408-1` works on #408 and `rec-1` writes this batch; the others are idle. A settled thread wakes when it gets a message. **Delete no thread and no worktree.** Restart a session clean before each new task, never while it holds a claim.
 
 | Name | Line | State | Its next task |
 |---|---|---|---|
 | `p401-1` | #401 | finished, merged | none |
 | `s5-3` | #404, #598, #601, #590 | finished, all four merged | none |
-| `p405-1` | #405, #613 | #405 is merged; works on the port of #613 | CLAIM 613 beside #389 |
+| `p405-1` | #405, #613 | #405 is merged; the port of #613 is ready, its last repair unread | CLAIM 613 beside #389 |
 | `p406-1` | #406 | finished, merged | none |
 | `p408-1` | #408 | holds the claim, PR #634; visit 1 of three is done, the lanes `release`, `update` and `sync` proven (D-175); it also wrote the draft of #636 | visit 2, the drills, visit 3; never restart it clean while it holds the claim |
 | `p409-1` | #409, #620 | finished, both merged | none |
 | `p416-1` | #416, #604, #605, #609, #615 | finished, all five merged; its handover is `issue-609/after-merge.md` | none |
-| `p419-1` | #419 | papers ready, reviewed and rehearsed; brings its patch up to date | visit 1 (D-178), then CLAIM 419 after #408 |
+| `p419-1` | #419 | papers and patches ready with D-181, reviewed and rehearsed | visit 1 (D-178), then CLAIM 419 after #408 |
 | `p425-1` | #425, #599 | #425 is merged; the draft of #599 is ready | CLAIM 599 right after #426 |
 | `p426-1` | #426, #389, #427, the port of #613 | finished; papers rebuilt, reviewed | CLAIM 426 after #419 |
 | `p428-1` | stage 6C | papers ready | #428 |
 | `p434-1` | stage 6D | finished: order, scripts and texts, reviewed | CLAIM 397 after #427 |
-| `rec-1` | writes #334, issue notes and this branch | wrote the first batch of 2026-12-29: #636, D-179, D-180, the edits that left #408 | when an order comes |
+| `rec-1` | writes #334, issue notes and this branch | wrote two batches on 2026-12-29: #636, D-179 to D-181, the edits that left #408 and #419, the ports of #419 and #613 | when an order comes |
 | `p396-1`, `s4b-11`, `p400-1`, `p-blocked` | #396, #399, #400, the blocked PRs | finished, nothing left | none |
 
 If a thread with a claim dies: its lease ends 4 hours after the last comment of the agent account on its PR. A new session, named by the coordinating session, then takes the task over with its own id (`claim N`, then `resume N`). It reads the `## State` of the PR and the draft folder.
@@ -93,6 +93,7 @@ PR 146 is merged, and PRs 136, 140 and 142, built to be refused, are closed. PR 
 - The drift report (#425) in `groundwork`: in the drill repository the workflow's own account wrote the issue, and its token could not read 32 rows. #389 shows it here.
 - `claim` in a project that keeps its own PR template (#620): #419 shows it.
 - All click counts of pages not walked yet are read, not clicked.
+- That GitHub merges a PR without a changed file (D-181): PR 192 of the drill was `MERGEABLE`, and only Gate held it. If GitHub refuses, the lane `sync` leaves one comment and stops at that head.
 - Of the drafts: the tests of the other merge orders. The merge of a landing by the sweep and the status 409 of a conflicting merge (#590), the lane `merge`, two sweeps at once, and a real Dependabot PR with workflow files: #408 shows them. GitHub's words for a forged Gate beside a missing check, and that a workflow `on: create` starts there (D-170): #419 shows both, with the other points of `issue-609/after-merge.md`. Whether GitHub gives the agent App the bypass field on a personal account (D-176, AC11 of #419): the sitting of #419. "N of N required status checks" against live GitHub with checks of a project's own: #428, and #419 with its extra ruleset.
 - No second vendor has read the results of phase 2, the last repairs in the papers of stage 6C (named in `stage-6c/README.md`), the last changes in `stage-6d/tools/440-tests.mjs`, the change of `stage-6c/tools/project-commit.mjs` for D-166, which has not run either, and changed numbers in the older papers of stage 6D. The claims read them. The repairs after round 3 in the guides of #438 and the conflict in `docs/adopt.md` were read by Kimi on 2026-12-28: pass, no findings.
 

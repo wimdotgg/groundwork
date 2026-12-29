@@ -1,12 +1,10 @@
-> For the session that sends this page, not for the owner. Decided since (D-178): visit 1 is asked for beside visit 2 of #408, before the claim of #419, as a page and a question of its own; visit 2 of #408 goes first, and a no to one does not stop the other. After visit 1 the agent waits for the merge of #408 and for its claim: say so in place of "about an hour" and of the last sentence of visit 1.
-
 # Try groundwork on a small new project of your own
 
 One new, nearly empty test repository on your personal account, `gw-fresh-419`. None of your real projects is touched, and nothing is deployed. Outside that repository only the two Apps change: they become public (1.1).
 
 | Visit | Where | Your time | Clicks | Then the agent works |
 |---|---|---|---|---|
-| 1 Prepare | **Computer**, because a file moves | 10 minutes | 24 | about an hour |
+| 1 Prepare, on its own page | **Computer**, because a file moves | 10 minutes | 24 | waits for #408, a day or two, then about an hour |
 | 2 Merge, key, rules | **Computer**, because files move | 10 minutes, a wait of about 30, then 10 more | 60 | about three hours, without you |
 | Clean up, not needed for the proof | Together with any later visit after #434 | 3 minutes | 9 | nothing |
 
@@ -20,51 +18,9 @@ Use the browser, not the GitHub app. Every pause is safe, also overnight and als
 
 **Stop and tell the agent** when a page shows something other than "You see", or when you cannot find a button. The address always says **gw-fresh-419**, except on the pages of the two Apps and your installations.
 
-**One question first: may the two Apps become public?**
-- **Yes (recommended):** anybody can then install them on repositories of their own, but gets no key and no access to yours, and you do step 1.1.
-- **No:** both stay private, you skip 1.1, and you make two Apps of your own for this account, with about 50 clicks more and their own keys to look after ("Two Apps of your own", at the end).
-
 ## Visit 1: prepare
 
-Before you start, the agent has put `project-main.json` into **Downloads**, folder **gw-fresh-419**.
-
-**1.1 Make the two Apps public.** (6 clicks)
-[Agent App, Advanced](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-agent/advanced) → Danger zone → **Make public** → confirm. The same for the [release App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release/advanced).
-You see: the button now says **Make private**.
-Undo: the same button. It works only while no other account has the App installed, so uninstall it there first.
-
-**1.2 Create the repository.** (3 clicks)
-[New repository](https://github.com/new?owner=wianvdm&name=gw-fresh-419&visibility=public) → switch **Add README** on → **Create repository**. No template, no license.
-You see: `wianvdm/gw-fresh-419`, Public, with one file.
-**Tell the agent "created".** It answers with the two links for 1.6. Go on meanwhile.
-Undo: delete the repository, as under "Clean up".
-
-**1.3 Switch the dependency graph on.** (2 clicks)
-[Advanced Security](https://github.com/wianvdm/gw-fresh-419/settings/security_analysis) → Dependency graph → **Enable**.
-You see: the button says **Disable**. If it says so from the start, leave it.
-Undo: that button.
-
-**1.4 Set how pull requests merge.** (4 clicks)
-[Settings](https://github.com/wianvdm/gw-fresh-419/settings) → Pull Requests: under **Allow squash merging** choose **Pull request title** as the default message, and tick **Allow auto-merge**.
-You see: after a reload both are still there.
-Undo: the first field back to **Default message**, the tick off.
-
-**1.5 Give the project a rule of its own.** (5 clicks)
-[Rules](https://github.com/wianvdm/gw-fresh-419/settings/rules) → **New ruleset** → **Import a ruleset** → double-click `project-main.json` → **Create**.
-You see before **Create**: name **project-main**, bypass list empty, one required check, **test**.
-You see after it: one ruleset, **Active**.
-Why: a real project has rules already. This shows that groundwork leaves them alone.
-**Starts by itself:** nothing merges into `main` any more unless the check `test` is green. The agent brings that check with its first pull request.
-Undo: open the ruleset → **Delete ruleset**.
-
-**1.6 Install both Apps, on this repository only.** (4 clicks)
-The agent's link for the [agent App](<LINK A>) → **Install**. The same with the link for the [release App](<LINK R>).
-You see before **Install**: your personal account, **Only select repositories**, and `gw-fresh-419` as the only one. If the page offers all repositories, choose **Only select repositories** and `gw-fresh-419` yourself.
-You see after it, for each App: the same one repository. This is also the check of the release App that Look asks you for.
-GitHub does not offer your personal account: stop here and tell the agent. The way round it is at the end of this page.
-Undo: [your installations](https://github.com/settings/installations) → the App → **Uninstall**.
-
-**Tell the agent: "visit 1 done".** It fills the repository with a small project and opens the install of groundwork.
+It has a page of its own, `visit-1.md`, with the question whether the two Apps become public. It comes beside visit 2 of #408, before the claim of #419 (D-178).
 
 ## Visit 2: merge, key, rules
 
@@ -143,14 +99,7 @@ If you think anybody saw the key, delete it at once, whatever visit you are in, 
 
 ## Two Apps of your own
 
-Only if you answered "No" to the question at the top, or if 1.6 does not offer your account. At the computer, about 25 minutes and 50 clicks more; do 1.2 to 1.5 first. The steps F1 to F4 take the place of 1.6.
-
-**F1. Agent App.** [New App](https://github.com/settings/apps/new) → name `wianvdm-gw-agent` → homepage `https://github.com/wianvdm` → Webhook: **Active** off → Repository permissions: Contents, Pull requests, Issues, Workflows and Actions **Read and write**, Commit statuses **Read-only** → "Only on this account" → **Create GitHub App**.
-**F2. Keeper App.** The same with the name `wianvdm-gw-keeper`, these permissions: Contents, Pull requests, Issues and Checks **Read and write**, Actions **Read-only**, and "**Any account**" at the end. The agent has to look up its number, and GitHub hides a private App from it.
-You see: both under [your Apps](https://github.com/settings/apps). GitHub gave one another address than its name: tell the agent.
-**F3. Install both:** on each App's page **Install App** → your account → **Only select repositories** → `gw-fresh-419` → **Install**.
-**F4. Key of the agent App.** On its page: **Credentials** → **Key pairs** → **New key**. Then, in a PowerShell window of your own, not in an agent session, the three lines of ["agent-key-store" in setup.md](https://github.com/wimdotgg/groundwork/blob/main/docs/setup.md#agent-key-store--wizard) with `wianvdm-gw-agent`, its App ID and its Client ID. Delete the downloaded file.
-Tell the agent: "own Apps ready", and the App ID of `wianvdm-gw-keeper` (not secret).
+Only if you made them in visit 1 (`visit-1.md`, F1 to F4).
 
 In 2.2 take the key from the page of `wianvdm-gw-keeper`, and its Client ID as the value of the variable. In 2.4 the bypass entry says **wianvdm-gw-keeper**.
 Clean-up later: delete both Apps on their **Advanced** pages, and the two files `wianvdm-gw-agent.*` in `%APPDATA%\groundwork`.

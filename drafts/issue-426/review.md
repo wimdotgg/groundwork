@@ -8,3 +8,5 @@ Reviewer: Kimi k3.1-pro, another vendor than the writer (Claude Opus). It read t
 | 2, only the repairs | **pass** | R1 to R5 settled, nothing new |
 
 Confirmed against the code in round 1: no owner reading of bypass lists, grants or environment is needed; an agent may update #333 when its Chore is linked first; Gate and a merge queue never meet on `main`; the way back brings the old checks, strict, without the queue; the verdicts in `shadow` can be read back. The port of #613 behaves like its draft.
+
+**The port of #613 of 2026-12-29 is newer than this review.** Kimi read it in four rounds, each a fail; every finding is repaired, and nobody has read the last repair. The review of the live PR does (`613/claim-notes.md`).

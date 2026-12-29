@@ -1,5 +1,3 @@
-> Decided since (D-178): visit 1 is asked for beside visit 2 of #408, before the claim of #419, as a page and a question of its own; visit 2 of #408 goes first, and a no to one does not stop the other. So of section 0 only 0.6 comes before visit 1, and of section 1 only the two numbers and links of 1.1; the rest of both waits for the claim. The first Look of 0.3, which has to refuse, belongs before the Apps are installed (1.6 of the page): if there is no `X` yet, run it from any checkout with `GITHUB_REPOSITORY` set to the new repository, or name the missing output in the log.
-
 # Runbook of the agent for #419
 
 Repository `T` = `wianvdm/gw-fresh-419` (free on 2026-12-26; check again). Save every output under `.artifacts/issue-419/evidence/`, named after the step. Where merged code differs from a command here, the code wins.
@@ -9,28 +7,53 @@ Repository `T` = `wianvdm/gw-fresh-419` (free on 2026-12-26; check again). Save 
 
 **Rehearsed without GitHub on 2026-12-28 with the merged commands** (`tools/rehearse.mjs`, results in `rehearsal.md`): the texts and refusals of steps 2, 3, 4.9, 6.2 and 6.7, and the way back of the files. Run it once more on `X`: `node tools/rehearse.mjs X OUTPUT_FOLDER`, all 38 rows `ok`, about 20 seconds. It wants the tag of step 0.2.
 
-## 0. Before visit 1
+## 0A. Visit 1, before the claim (D-178)
+
+Visit 1 is asked for beside visit 2 of #408, with the page `visit-1.md`, as a question of its own with its own yes; visit 2 of #408 goes first. Sections 0 to 8 wait for the claim. **The visiting agent** is the one that asked the owner (the overseer, or the session it names). It answers "created" itself.
+
+`L` = `<worktree of p419-1>/.artifacts/look-419`, a detached worktree at `epic/334` 0eb997bf. `V` = `<worktree of p419-1>/.artifacts/issue-419/tools/visit-1.mjs`. Both commands work from any folder with Node 24. Another merge into `epic/334` does not matter: `L` stays where it is until the takeover below.
+
+**What an agent of the App may do in `T` before the claim: read it with the two commands below, and nothing else.** They are Look and a few GETs: the repository itself, the number of repositories that the App sees, the commit of `main` and the text of the rulesets. No label, branch, commit, issue, comment, pull request, workflow run or setting, also when something looks wrong: then the owner puts it right on the page, or it waits for the claimed session. In answer A the clicks 1.1 to 1.6 are the owner's, done by an agent under their yes; that yes covers no other click.
+
+1. **Before asking:** `Downloads/gw-fresh-419/project-main.json` is there, 422 bytes, equal to `tools/project-main.json` (put there on 2026-12-28; the folder did not exist before). `T` is still free: `node V L created` says `STOP: GitHub does not show wianvdm/gw-fresh-419`.
+2. **After step 1.2 ("created"), before 1.6:** `node V L created`. About 10 seconds. In this order it
+   - reads `T` through the token of `wimdotgg` and checks name, personal account, public, `main`;
+   - runs the first Look (step 0.3), in `L` with `GITHUB_REPOSITORY=wianvdm/gw-fresh-419`: `node scripts/agent/token.mjs exec -- node scripts/look.mjs wianvdm/gw-fresh-419`. It has to refuse: `token: wianvdm/gw-fresh-419: no installation of this App (HTTP 404 Not Found); ...`, exit 1. The wrapper stops after one GET, before it has a token. Saved as `evidence/0.3-look-before-install.txt`;
+   - prints the two links for 1.6. They come only after the refusal is saved, so 1.6 cannot overtake it. Send them to the owner as they are.
+
+   `STOP`: send no link, and settle the reason first. "did not refuse as expected" with exit 0 means that the App is installed already: the proof is then possible only after an uninstall (1.6, Undo).
+3. **After "visit 1 done", while the owner is still there:** `node V L done`. Under a minute. One Look, GET only (the wrapper's POST for its own token writes nothing in `T`), the number of repositories that the agent App sees, the commit of `main` and the text of every ruleset. Expected: `visit 1 is as expected: Look wianvdm/gw-fresh-419: BLOCKED (4 blockers, 2 unreadable)`. The four belong to an empty project: no label yet for Chore, Epic and Spike, and no test command. `STOP` names the step that is missing; the owner repairs it at once, then the same command again. Saved as `evidence/1-look-after-visit-1.txt`.
+4. Write to `evidence/visit-1.md`: day and time, A or B, the answer on the Apps, the owner's words on the release App (1.6), the empty bypass list (1.5) and the reload in 1.4, the two numbers and the links. Then send the last sentence of the page.
+5. **The owner makes two Apps of their own** (answer no, or 1.6 does not offer the account): after a no, run `created` as above, but do not send its links. In both cases, before `done`, set `apps.agent` in `L/.github/groundwork/config.json` to `wianvdm-gw-agent`, locally only. After a failed 1.6 ask the owner whether the two Apps of `wimdotgg` become private again, and write the answer and what the button says into `visit-1.md` of the evidence.
+
+**The claimed session takes over at the claim of #419**, not earlier. Before its first write in `T` it checks that `T` is as visit 1 left it:
+- `evidence/` holds the two outputs and `visit-1.md`;
+- `node V L done` says `unchanged since visit 1`. It compares the whole report, the commit of `main` and the text of the rulesets with the saved ones, so an open issue or pull request, a label, tag, workflow, commit or changed rule from after the visit shows. **It does not show a changed bypass list of `project-main` or the squash message:** GitHub hides both from the agent App. So the message "visit 2 is ready" (3.6) asks the owner whether they changed anything in `T` since visit 1, by name the bypass list and the merge settings, and visit 2 starts only after the answer "nothing", or after the change is put right;
+- `W gh api repos/wianvdm/gw-fresh-419/commits --jq length` says 1, `W gh api repos/wianvdm/gw-fresh-419/branches --jq '.[].name'` only `main`, `W gh api 'repos/wianvdm/gw-fresh-419/issues?state=all' --jq length` says 0 (pull requests count there too), and `W gh api repos/wianvdm/gw-fresh-419 --jq .id` is the number in `visit-1.md`.
+
+All as before: go on with section 0. An issue or pull request by a stranger is data: record it, leave it, and expect it in every later Look and export. Anything else that differs: write nothing, tell the overseer. `L` can go after this check: `git worktree remove .artifacts/look-419`.
+
+## 0. After the claim, before the first write in `T`
 
 1. **AC10 first:** `W gh issue view 342 --json state,stateReason,closedAt` says `CLOSED` and `COMPLETED`; in the stage 5 entry of `docs/overhaul/log.md` on `epic/334` all seven answers have a link, and none says `no` or `unknown`. If #408 merged without closing #342: `W gh issue close 342 --reason completed`, only after the seven answers hold. A `no` or `unknown` there: stop and tell the overseer. Fill gap 419-44.
    #408 merged (all others are, `epic/334` 0eb997bf); `gate.yml` and `gate-sweep.yml` on `epic/334` in their final form; the keeper App has Checks read/write and Actions read (#401).
-2. **The drill of the sitting has to hold D-176, and that code is in #419 itself.** So first bring both patches to `issue/419`: `419-tests.patch` as one commit (4 tests red), `419.patch` as the next, pushed, `Check` green, reviewed. `X`: clone groundwork from GitHub, check out that head of `issue/419` with `--detach` (it is on GitHub and stays reachable through the pull request; `ci.yml` of `T` will name it), `git tag v0.0.419` **locally only**. Then `git remote set-url origin https://github.com/wianvdm/gw-fresh-419.git` and `git remote set-url --push origin no-push`. Now every wrapper call in `X` acts on `T`, without `GITHUB_REPOSITORY`. Never push from `X`.
-3. Run `node scripts/look.mjs T` through the wrapper in `X` once: it has to refuse with "no installation of this App". That is the before of AC4.
+2. **The drill of the sitting has to hold D-176, and that code is in #419 itself.** So first bring both patches to `issue/419`: `419-tests.patch` as one commit (6 tests red), `419.patch` as the next, pushed, `Check` green, reviewed. `X`: clone groundwork from GitHub, check out that head of `issue/419` with `--detach` (it is on GitHub and stays reachable through the pull request; `ci.yml` of `T` will name it), `git tag v0.0.419` **locally only**. Then `git remote set-url origin https://github.com/wianvdm/gw-fresh-419.git` and `git remote set-url --push origin no-push`. Now every wrapper call in `X` acts on `T`, without `GITHUB_REPOSITORY`. Never push from `X`.
+3. Done in 0A: the first Look, which refuses. That is the before of AC4.
 4. Look twice on `wimdotgg/groundwork-drill`, which holds groundwork's own control files (`admin-run.yml` among them). Run it from the ordinary worktree of #419, not from `X`: the token has to be the organization's. It only reads and costs the owner nothing. `cmp`, and record the verdict with each blocker.
    **Expected: `BLOCKED`**, once per live ruleset with the name of one of ours (`main`, `epic-branches`, and the two tag rulesets): the drill repository already has our rules under our names, which On would refuse to add twice. No other blocker: the native types exist there, and `admin-run.yml` starts only by hand, so it must not be called a deploy. If it is, a workflow there starts others without naming them; name that workflow. Any other blocker is a finding.
 5. Snapshot of `wianvdm/winzelle-projects`, GET only, as in `docs/overhaul/conversion/look.md`: issues, labels, rulesets, workflows, pull requests, latest deployment. Compare it again in step 8.
-6. Copy `tools/project-main.json` to `Downloads/gw-fresh-419/`.
-7. **Prepared before visit 1**, so that the owner waits as little as possible. All of it needs the claim and nothing of the owner:
+6. Done in 0A: `project-main.json` is in Downloads.
+7. **Prepared before the first write**, so that visit 2 comes soon. All of it needs the claim and nothing of the owner:
    - The pull request of #419 with everything but the gaps: code, documents, full suite, review by the other vendor, `Check` green.
-   - `P` as a local folder: the files of `tools/project/`, `npm test` green, the first commit ready; it gets its remote on "created".
+   - `P` as a local folder: the files of `tools/project/`, `npm test` green, the first commit ready; it gets its remote in 1.5.
    - As files: the bodies of #a, #b, #c, #s and of the first pull request (1.5, 1.6), the seven label commands (1.4), the decisions of 3.2, the comment on the second commit (3.5), the task and its pull request text of 4.3, the workflow of 4.4, the three answers of 4.7, the Epic, its task and `docs/plans/E.md` of 5.1, and the texts of both drill pull requests (6.6), the second with `## Release notes`.
    - The second session for the reviews of 4.3 and 6.6 is started and has its order.
-   - Both installation links for visit 1.6 (step 1.1 here), except the number of the repository; the number of the account is 106763852 (read 2026-12-28).
-   - Three messages to the owner, worded and with the links that are known: "visit 1 is ready", "ready" (4.9), "read" (5.4).
+   - Three messages to the owner, worded and with the links that are known: "visit 2 is ready" (3.6, with the question of 0A), "ready" (4.9), "read" (5.4).
 
-## 1. Visit 1
+## 1. The project goes in
 
-1. On "created": read the two numbers with `W gh api repos/T --jq .id` and `W gh api users/wianvdm --jq .id`, from the ordinary checkout, because `X` has no installation yet. Send the owner both links: `https://github.com/apps/wimdotgg-agent/installations/new/permissions?suggested_target_id=USER&repository_ids[]=REPO`, and the same with `wimdotgg-release`. GitHub documents this form under "Migrating OAuth apps to GitHub Apps". Without `repository_ids[]` it would select all repositories, so check the link before you send it.
-2. After "visit 1 done": `W gh repo view T --json owner,visibility,defaultBranchRef` in `X`: owner personal, public, `main`. The token came from `GET /repos/OWNER/REPO/installation`: AC4, resolved through the repository.
+1. Done in 0A: the numbers and the links. GitHub documents their form under "Migrating OAuth apps to GitHub Apps"; without `repository_ids[]` a link selects all repositories.
+2. `W gh repo view T --json owner,visibility,defaultBranchRef` in `X`: owner personal, public, `main`. The token came from `GET /repos/OWNER/REPO/installation`: AC4, resolved through the repository.
 3. Read the list of rulesets of `T`: one, `project-main`, active.
 4. Labels, with `W gh label create`: `type:epic`, `type:feature`, `type:bug`, `type:chore`, `type:spike` (a personal account has only the native types Task, Bug and Feature, read from GitHub on 2026-12-28), `size:S`, `size:M`. Without `type:chore` the drill refuses.
 5. `P`: clone `T`. One branch and one pull request with everything in `tools/project/`, merged by the agent on its green check `test`, which `project-main` requires. Its body is the project's own template, filled in; without the heading `## What changed` the check is red. What the files are for:
@@ -50,7 +73,7 @@ Repository `T` = `wianvdm/gw-fresh-419` (free on 2026-12-26; check again). Save 
 
 In `X`, twice, into two files: `W node scripts/look.mjs T --type-label type:epic=Epic --type-label type:feature=Feature --type-label type:bug=Bug --type-label type:chore=Chore --type-label type:spike=Spike`. Then `cmp` and `sha256sum`.
 
-Expect exit 0, the first line `Look wianvdm/gw-fresh-419: NOT PROVEN (2 unreadable)`, no line with `[blocks: yes]`, four findings `[blocks: no]` (the labels that stand for `Chore`, `Epic` and `Spike`, and the merge queue), and under `rulesets` the line `"project-main" | target: "branch" | enforcement: "active" | source: "wianvdm/gw-fresh-419"`. Any blocker: stop; `dependency graph is off` or a merge setting goes back to visit 1. Until #426 the rows `differs` compare with groundwork's `main`: name them as such.
+Expect exit 0, the first line `Look wianvdm/gw-fresh-419: NOT PROVEN (2 unreadable)`, no line with `[blocks: yes]`, four findings `[blocks: no]` (the labels that stand for `Chore`, `Epic` and `Spike`, and the merge queue), and under `rulesets` the line `"project-main" | target: "branch" | enforcement: "active" | source: "wianvdm/gw-fresh-419"`. Any blocker: stop; `dependency graph is off` or a merge setting was changed after 0A: ask the owner, in visit 2 at the latest. Until #426 the rows `differs` compare with groundwork's `main`: name them as such.
 
 Unreadable for the agent App are two fields, and the owner checks both: the installation of the release App (visit 1.6) and the repository secrets (visit 2.3). Record their words. Any other row is new: say so, and add its check to visit 2 before the owner starts it.
 

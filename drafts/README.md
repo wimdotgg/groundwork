@@ -19,8 +19,8 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `issue-636` | two repairs of the inbox, a Bug on `main` (D-180) | draft of 2026-12-28, taken out of #408; claimed after #613, before #427 |
 | `issue-408` | lane drills, closes stage 5 | claimed, PR #634, which wins; visit 1 of three is done, the lanes `release`, `update` and `sync` proven live; `p408-1` writes this folder |
 | `issue-609` | the drill of On: #609 and #615 | merged on 2026-12-28 (PR #633, #635), so its patches are history; `after-merge.md`, `drill-outputs.md` and `on-outputs.md` are current for the live runs of #419, #428 and #431 |
-| `issue-419` | evidence of On, closes stage 6A | two patches and the papers for two visits, rehearsed and reviewed; one conflict with the newest #408 is left (`trees.md`); `p419-1` writes this folder |
-| `issue-426` | landing, switch and release: #426, #389, #613, #427 | rebuilt on 2026-12-28 for four visits (D-172), reviewed; patches with marked gaps |
+| `issue-419` | evidence of On, closes stage 6A | two patches, with D-181 and on the newest #408, and the papers for two visits, rehearsed and reviewed; `p419-1` writes this folder |
+| `issue-426` | landing, switch and release: #426, #389, #613, #427 | rebuilt on 2026-12-28 for four visits (D-172), reviewed; patches with marked gaps; the port of #613 is of 2026-12-29, its last repair unread |
 | `stage-6c` | conversion of `winzelle-projects`: #428 to #431 | papers ready; the owner answers when the stage is next (D-164) |
 | `stage-6d` | clean-up: #397, #434, #436, #438, #440 | rehearsed up to #440, reviewed; scripts and texts are drafts with marked gaps; #397 goes before stage 6C (D-171) |
 | `order-6d` | why #397 goes first, and the issue texts for it | written to GitHub on 2026-12-28 |

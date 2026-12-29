@@ -1,0 +1,3 @@
+text changed: true
+live text {"main today":["Serves must name at least one epic criterion (E<n>)"],"after the landing, issue-format":[],"after the landing, claim and Gate, no Epic above":[]}
+with E6 {"main today":[],"after the landing, issue-format":[],"after the landing, claim and Gate, no Epic above":[]}

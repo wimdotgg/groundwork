@@ -2,8 +2,8 @@
 408-change issue-408/408-change.diff
 419-tests issue-419/419-tests.patch
 419 issue-419/419.patch
-599 issue-599/change.diff
-613-tests issue-426/613/613-tests.diff
-613-change issue-426/613/613-change.diff
+613-tests issue-426/613/613-tests.patch
+613-change issue-426/613/613-change.patch
 636-tests issue-636/tests.diff
 636-change issue-636/change.diff
+599 issue-599/change.diff

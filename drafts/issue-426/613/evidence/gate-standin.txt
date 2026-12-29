@@ -1,0 +1,55 @@
+shadow ready and reviewed, no approval of the owner
+       Gate (shadow) | neutral | refused
+active ready and reviewed, no approval of the owner
+       Gate | failure | refused
+       - approval-protected: No current owner approval for protected `scripts/gate/dependency-lane.mjs`.
+       - approval-protected: No current owner approval for protected `scripts/gate/lanes.mjs`.
+       - approval-protected: No current owner approval for protected `scripts/gate/lanes.test.mjs`.
+shadow the owner approved this head
+       Gate (shadow) | neutral | passed
+active the owner approved this head
+       Gate | success | passed
+shadow approved, then main moved and "Update branch" merged it
+       Gate (shadow) | neutral | passed
+active approved, then main moved and "Update branch" merged it
+       Gate | success | passed
+shadow approved, then one more commit
+       Gate (shadow) | neutral | refused
+active approved, then one more commit
+       Gate | failure | refused
+       - approval-protected: No current owner approval for protected `scripts/gate/dependency-lane.mjs`.
+       - approval-protected: No current owner approval for protected `scripts/gate/lanes.mjs`.
+       - approval-protected: No current owner approval for protected `scripts/gate/lanes.test.mjs`.
+       - review-stale: The newest agent review is not of the current head `23692fbc2cad22e83445fc373de4dc3738a4839a`.
+shadow approved, but nobody reviewed
+       Gate (shadow) | neutral | refused
+active approved, but nobody reviewed
+       Gate | failure | refused
+       - review-missing: No second-agent review on this PR.
+shadow approved, reviewed by the author's session
+       Gate (shadow) | neutral | refused
+active approved, reviewed by the author's session
+       Gate | failure | refused
+       - review-wrong-session: The newest agent review comes from the author session `author-session`.
+shadow approved, `## Serves` still empty
+       Gate (shadow) | neutral | passed
+active approved, `## Serves` still empty
+       Gate | success | passed
+shadow approved, but the issue still has needs-format
+       Gate (shadow) | neutral | refused
+active approved, but the issue still has needs-format
+       Gate | failure | refused
+       - issue-format: Issue #613 is marked needs-format.
+shadow approved, but a check failed
+       Gate (shadow) | neutral | refused
+active approved, but a check failed
+       Gate | failure | refused
+       - check-failed: Required check `verify / verify` ended `failure`.
+       - check-failed: Required check `scripts` ended `failure`.
+       - check-failed: Required check `settings-plan` ended `failure`.
+       - check-failed: Required check `security / actionlint` ended `failure`.
+       - check-failed: Required check `security / dependency-review` ended `failure`.
+       - check-failed: Required check `security / gitleaks` ended `failure`.
+       - check-failed: Required check `security / osv-scanner` ended `failure`.
+       - check-failed: Required check `security / zizmor` ended `failure`.
+size: 4 files, 245 changed lines

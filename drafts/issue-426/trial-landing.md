@@ -43,7 +43,7 @@ Unchanged: `ci.yml`, `pr-metadata.yml`, `protected-labels.yml`, `release-please.
 | 3 | `test-integrity` does not start on a label. `Check` stays red after the owner's labels until an agent reruns the failed jobs | Runbook 17 |
 | 4 | After the change of base only `gh pr ready` or a push starts `ci` with the scripts of `main` | Runbook 11: base first, ready second |
 | 5 | While `main` has a queue, the body of the squash is dropped: the release says only what the title says | Title fixed (D-146); #427 adds the update text to the release |
-| 6 | #613 has `needs-format` until an edit after the landing starts the new check | Claim of #613 |
+| 6 | #613 had `needs-format` for its empty `## Serves`; since 2026-12-29 it names `E6` | Claim of #613: look that the label is off |
 | 7 | `plan-lint 334` takes about 9 minutes | Runbook 2: start it early |
 | 8 | PRs open at the landing have no signal until their branch is updated once | `389/claim-notes.md` |
 

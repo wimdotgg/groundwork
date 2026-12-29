@@ -1,3 +1,31 @@
+diff --git a/scripts/gate/judge.test.mjs b/scripts/gate/judge.test.mjs
+index 7ebd03b..76de4f4 100644
+--- a/scripts/gate/judge.test.mjs
++++ b/scripts/gate/judge.test.mjs
+@@ -546,3 +546,23 @@ test('without our PR template an ordinary PR passes, and a landing with Release
+   assert.match(what, /\.github\/groundwork\/templates\/pull-request\.md/);
+   assert.match(next, /^Restore `\.github\/groundwork\/templates\/pull-request\.md` on the default branch through a PR of its own.*kit update.*Re-run Gate/);
+ });
++
++const commitAt = (sha, tree = BASE) => ok({ message: 'x', sha, tree: { sha: tree } });
++const emptied = (changes, world = mainRoutes) => ({ ...world(livePull({ changed_files: 0, ...changes })), ...mergeBase, [FILES]: ok([]),
++  [one(`git/commits/${HEAD}`)]: commitAt(HEAD), [one(`git/commits/${OTHER}`)]: commitAt(OTHER) });
++const DIFFERS = 'GitHub lists no changed file, although the tree of the head differs from the tree of its merge base: the changed files could not be read.';
++const UNPROVEN = 'GitHub lists no changed file, and whether the head has the same tree as its merge base could not be read.';
++
++test('#419 a PR that changes no file passes only when its tree is that of its merge base, and every other rule stands', async () => {
++  for (const routes of [emptied(), emptied({ base: { ref: 'epic/3', sha: BASE } }, childRoutes)]) assert.deepEqual(kinds(await judged(routes)), []);
++  const { failures } = await judged({ ...emptied(), [one(`git/commits/${OTHER}`)]: commitAt(OTHER, HEAD) });
++  assert.deepEqual(failures.map(({ kind, what }) => [kind, what]), [['size-unread', DIFFERS], ['integrity-unread', DIFFERS]]);
++  const broken = [HEAD, OTHER].flatMap((sha) => [undefined, ok({ message: 'x', sha }), commitAt(BASE)].map((answer) => ({ [one(`git/commits/${sha}`)]: answer })));
++  for (const change of [without(one(`compare/${BASE}...${HEAD}`)), ...broken]) {
++    const refused = await judged({ ...emptied(), ...change });
++    assert.ok(kinds(refused).includes('sameTree-unread'), String(kinds(refused)));
++    assert.equal(refused.failures.find(({ kind }) => kind === 'integrity-unread')?.what, UNPROVEN);
++  }
++  for (const [routes, kind] of [[{ ...emptied(), ...stale }, 'review-stale'], [{ ...emptied(), [JOBS]: jobs('completed', 'failure') }, 'check-failed'], [emptied({ title: 'feat: tidy notes' }), 'pr-title']]) assert.deepEqual(kinds(await judged(routes)), [kind]);
++  assert.match((await judged(emptied({ changed_files: 1 }))).failures.find(({ kind }) => kind === 'integrity-unread').what, /^The list of changed files is incomplete/);
++});
 diff --git a/scripts/gate/main.test.mjs b/scripts/gate/main.test.mjs
 index e4b1fb4..127a6cf 100644
 --- a/scripts/gate/main.test.mjs
@@ -22,8 +50,49 @@ index e4b1fb4..127a6cf 100644
  /** What stands inside the stop-commands block, and the lines after it. */
  function partsOf(log) {
    const [, token] = /^::stop-commands::(\S+)\n/.exec(log);
+diff --git a/scripts/gate/sync-lane.test.mjs b/scripts/gate/sync-lane.test.mjs
+index 2af565c..434c757 100644
+--- a/scripts/gate/sync-lane.test.mjs
++++ b/scripts/gate/sync-lane.test.mjs
+@@ -358,7 +358,8 @@ async function remoteWithSync(t) {
+   return { root, head: git('rev-parse HEAD') };
+ }
+ 
+-test('#590 AC4: Gate itself, without a stub, passes the sync PR that the lane opened for an Epic, and the next run merges it', async (t) => {
++/** The lane has opened its sync PR for an Epic, and `judge` judges it with Gate itself, without a stub. */
++async function openedSync(t) {
+   const { root, head } = await remoteWithSync(t);
+   const world = gitHub();
+   await sweep(world);
+@@ -378,6 +379,26 @@ test('#590 AC4: Gate itself, without a stub, passes the sync PR that the lane op
+   world.answer = (key) => (['GET issues/9/parent', 'GET git/ref/heads/issue/9'].includes(key) ? status(404) : answers[key] && gives(answers[key]));
+   const judge = (live, context) => (live.number === 3 ? { result: 'pass' } : judgePull({ ...context, repoUrl: `https://github.com/${OWN}`, config: { ...context.config, legacyEpics: [9] },
+     env: { ...context.env, GITHUB_SERVER_URL: root } }, { live, openPulls: context.openPulls }));
++  return { world, judge, opened, head, answers };
++}
++
++test('#590 AC4: Gate itself, without a stub, passes the sync PR that the lane opened for an Epic, and the next run merges it', async (t) => {
++  const { world, judge } = await openedSync(t);
+   const { code, log } = await sweep(world, { judge });
+   assert.deepEqual([code, written(world).at(-1)], [0, 'PUT pulls/17/merge'], log);
+ });
++
++test('#419 a sync PR that changes no file is merged when its tree is that of its merge base, and then the lane is done', async (t) => {
++  for (const [tree, expected] of [[ROOT, [...MADE, 'PUT pulls/17/merge']], [MAIN, MADE]]) {
++    const { world, judge, opened, head, answers } = await openedSync(t);
++    Object.assign(opened, { changed_files: 0, base: { ref: 'epic/9', sha: EPIC } });
++    Object.assign(answers, { 'GET pulls/17/files': [], [`GET compare/${EPIC}...${head}`]: { merge_base_commit: { sha: EPIC } },
++      [`GET git/commits/${EPIC}`]: { sha: EPIC, tree: { sha: ROOT } }, [`GET git/commits/${head}`]: { sha: head, tree: { sha: tree } } });
++    const { code, log } = await sweep(world, { judge });
++    assert.deepEqual([code, written(world)], [0, expected], log);
++    // GitHub moves the landing with its branch; this fake does not.
++    world.pulls[0].head.sha = world.refs['epic/9'];
++    for (let run = 0; run < 2; run += 1) await sweep(world, { judge });
++    assert.deepEqual(written(world), expected);
++  }
++});
 diff --git a/scripts/groundwork/drill-merges.test.mjs b/scripts/groundwork/drill-merges.test.mjs
-index 6512bb5..f322c7d 100644
+index 339b81b..36d1206 100644
 --- a/scripts/groundwork/drill-merges.test.mjs
 +++ b/scripts/groundwork/drill-merges.test.mjs
 @@ -17,6 +17,7 @@ const OWNER_DISABLES = /\n {2}way back: the owner sets "groundwork-main" to Disa

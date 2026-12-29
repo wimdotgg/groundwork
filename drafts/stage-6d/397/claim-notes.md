@@ -20,7 +20,7 @@ Integrity lines: `check-results.test.mjs`, `fixtures/check-results.json`, `fixtu
 
 ## Watch
 - Touches gains `scripts/gate/landing.mjs` and `landing.test.mjs`: Gate and `plan-lint --close` use one copy of the reason rule now. In `issue-texts.md`.
-- `inbox.mjs` holds `ACCEPT_STEP` only once #636 has merged and is synced (D-180: it left #408); it is not in the rehearsed tree. Both files are in Touches for it.
+- `inbox.mjs` holds `ACCEPT_STEP` only once #636 has merged and is synced (D-180: it left #408); it is not in the rehearsed tree. `inbox.mjs`, `status.test.mjs` and, since 2026-12-29, `inbox.test.mjs` are in Touches for it.
 - `plan-lint` loads Gate late, behind `requireGateFolder`, as `review-queue` does.
 - `plan-lint --close` is stricter now. On the live #334 all twelve not planned tasks still pass.
 - The setup skill still names the old checks (line 255); it goes whole with #434.

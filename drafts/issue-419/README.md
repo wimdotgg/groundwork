@@ -1,19 +1,22 @@
-> Decided since (D-178): visit 1 is asked for beside visit 2 of #408, before the claim of #419, as a page and a question of its own; visit 2 of #408 goes first, and a no to one does not stop the other. That answers "One visit less, if the overseer agrees" below. Before the claim nothing else happens in the new repository.
-
 # #419: evidence that groundwork installs and switches on in a new project
 
-State 2026-12-28, evening: rebuilt on the merged On (`epic/334` 0eb997bf) with the draft of #408, the repair of D-176 inside, rehearsed without GitHub with the merged commands, no claim. **Start with `claim-notes.md`.** The claim comes after #408; nothing else is missing.
+State 2026-12-29: rebuilt on `issue/408` 22ec921e with the repair of D-181 (Gate passes a PR that changes no file once GitHub proves it), rehearsed without GitHub with the merged commands, no claim. **Start with `claim-notes.md`.** The claim comes after #408; nothing else is missing.
 
 | File | For |
 |---|---|
 | `claim-notes.md` | order at the claim, Touches, for every criterion its proof and the step that gives it |
-| `sitting.md` | the owner's page: 2 visits, 84 clicks, and a clean-up of 9 that the proof does not need |
+| `visit-1.md` | the owner's page for visit 1, 24 clicks, with the question on the two Apps |
+| `sitting.md` | the owner's page for visit 2 and the rest; both visits 84 clicks, and a clean-up of 9 that the proof does not need |
 | `runbook.md` | the agent's steps around the visits |
-| `419-tests.patch` | the first commit: 4 tests red |
-| `419.patch` | the second: the drill reads the bypass again (D-176), Gate lists first what the owner has to answer (D-177), one hint of `gw`, four documents and one line of `AGENTS.md`, with the 19 spec edits from #408 (D-168) and the rule on names of D-165; 36 marked gaps |
+| `419-tests.patch` | the first commit: 6 tests red |
+| `419.patch` | the second: the drill reads the bypass again (D-176), Gate lists first what the owner has to answer (D-177), one hint of `gw`, four documents and one line of `AGENTS.md`, with the rule on names of D-165 and three spec edits from #408 (D-180), and Gate on a PR without a changed file (D-181); 36 marked gaps |
+| `../issue-426/427/edits-from-419.txt`, `tools/apply-edits.mjs` | the 19 spec edits of D-168, for #427, and the command that applies them |
+| `edits-for-419.txt` | the three spec edits from #408 (D-180) as old and new texts; they are in `419.patch`, so do not apply them again |
+| `issue-text-d181.md` | changed words of #419 and #427 for D-181, on GitHub since 2026-12-29; the live issues win |
 | `issue-text.md` | changed words of the live issue, old and new, for `rec-1` |
 | `rehearsal.md` | what was rehearsed, with the results |
 | `tools/project/`, `tools/project-main.json`, `tools/project-commit.mjs` | the small project, its own ruleset, and the second commit of the install; the sitting uses them as they are |
+| `tools/visit-1.mjs` | the agent's two commands in visit 1: the first Look with the links, and the check at the end |
 | `tools/rehearse.mjs` | the rehearsal, about 20 seconds |
 | `ac3-options.md`, `scratch/proof.mjs` | history: why a small project takes the place of the copy (D-142) |
 
@@ -39,7 +42,7 @@ State 2026-12-28, evening: rebuilt on the merged On (`epic/334` 0eb997bf) with t
 
 Fewer visits came from the order of spec 14.5: the key and `GATE_MODE` are needed only after the install, so they moved beside its merge, and the import follows in the same visit after a wait of about half an hour. The counts are read from the steps, nobody has clicked through them. A link, a button and a choice count as one each; typing into a field that the page has already selected does not. Counted as the page of #408 does, with every field, it is 89.
 
-**One visit less, if the overseer agrees:** visit 1 of #419 needs no merged code, only the name of the repository and one file. Joined with the last visit of #408, the owner comes once for both, and #419 keeps one visit of its own. It needs the word that these preparations may start before the claim.
+**One visit less (D-178):** visit 1 joins visit 2 of #408, before the claim, as a page and a question of its own. #419 keeps one visit of its own.
 
 | Step | Clicks before | Now | May an agent of the App do it? | Can a file or a joined step replace it? |
 |---|---|---|---|---|
@@ -60,7 +63,7 @@ Fewer visits came from the order of spec 14.5: the key and `GATE_MODE` are neede
 
 Walked through once more against the merged code on 2026-12-28: no click fell away. In answer A of the page an agent does all of them in the owner's browser but the key (2.2, from **New key** on) and GitHub's password prompts.
 
-The question whether the two Apps become public (D-127, recommended: yes) stands at the top of visit 1, with one sentence for each answer.
+The question whether the two Apps become public (D-127, recommended: yes) stands at the top of `visit-1.md`.
 
 ## Not proven, only the sitting can show it
 See the end of `claim-notes.md`.
