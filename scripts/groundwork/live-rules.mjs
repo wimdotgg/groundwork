@@ -37,9 +37,10 @@ async function requireMainRules({ client, base, keeperId }) {
 /** The refusals of an earlier run count only while the agent App cannot bypass the branch rulesets of On. */
 async function requireBound({ client, base, branchNames }, all) {
   for (const name of branchNames) {
-    const live = all.filter((ruleset) => ruleset.target === 'branch' && ruleset.name.toLowerCase() === name.toLowerCase());
+    const isNamed = (item) => isRuleset(item) && item.target === 'branch' && item.name.toLowerCase() === name.toLowerCase();
+    const live = all.filter(isNamed);
     const details = await Promise.all(live.map(({ id }) => client.request('GET', `${base}/rulesets/${id}`)));
-    const isBound = live.length > 0 && details.every(({ data }, index) => data?.id === live[index].id && data.enforcement === 'active' && data.current_user_can_bypass === 'never');
+    const isBound = live.length > 0 && details.every(({ data }, index) => isNamed(data) && data.id === live[index].id && data.enforcement === 'active' && data.current_user_can_bypass === 'never');
     if (!isBound) refuse(`it is not proven that ruleset ${name} binds the agent App`, `run this as the agent App with each --name that \`gw on\` got, set the ruleset to Active, take the App off its bypass list, or ${IMPORT_FIRST}`);
   }
 }
