@@ -15,7 +15,7 @@ AC1 runbook 1 · AC2 `git merge-base --is-ancestor origin/main HEAD`, PR view ·
 
 ## Gaps, only the landing shows them
 - CodeQL on the complete difference, and whether it starts on a change of base or on `ready`.
-- GitHub's file list above 20,000 changed lines (this one has 37,251).
+- GitHub's file list above 20,000 changed lines (this one has 37,282 with #419 at 18ea9662; count again after its merge).
 - **The four settings of `groundwork` (D-183):** the owner looks at them in step 2 of the page, before the approval, because no agent can read them (403, `administration=read`, tried on the alerts). This task changes none; a value that differs goes to the apply of #389, or to the owner as a question of its own.
 - The issue forms on GitHub itself. They parse as YAML (`../tools/forms.js`).
 - What `release-please` does with its PR after a revert.

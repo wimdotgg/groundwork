@@ -5,7 +5,7 @@ Two visits in the browser, not the GitHub app. Phone or computer.
 | Visit | Your time | Clicks | Starts when the agent writes |
 |---|---|---|---|
 | 1. The switch | about 30 minutes, most of it waiting | 15 | "the trial run gave the right answers, #613 is reviewed" |
-| 2. The helpers | about 25 minutes, most of it waiting | 13 | "the switch is recorded, PR `<333>` is reviewed" |
+| 2. The helpers, and one repair | about 25 minutes, most of it waiting, then a longer wait before the last step, 2.6 | 17 | "the switch is recorded, PR `<333>` is reviewed, and #638 is built and reviewed, or 2.6 comes on another day" |
 
 **You may stop after every step, also overnight;** each step says how it is then and how to go back. Go on only when the agent has answered. Visit 2 may follow visit 1 at once.
 Stop and tell the agent when a page shows something other than "You see".
@@ -68,6 +68,13 @@ You see: the value you typed. **Starts by itself:** the helpers you have named, 
 If the agent leaves a helper out because its test in the practice repository failed, take the value it sends. Never add `release` here.
 Undo: put the previous value back. All off: the bin beside `GATE_SWEEP_LANES` → confirm. A run that has already started may finish its one step.
 **If you stop after any of these steps:** the helpers you have named go on working, the others stay off.
+
+**2.6** A repair of groundwork's own tests (#638), so that they pass in every project. **Start when the agent writes "#638 is reviewed and up to date".** Its pull request can open only after 2.2, so this step may come a few hours after 2.5, or on another day, also from the phone.
+`<LINK PR 638/files>` → **Submit review** (top right) → **Approve** → **Submit review**.
+You see: "approved these changes".
+**Starts by itself:** Gate judges the PR again, and the helper `merge` merges it within minutes.
+Undo before the merge: **Submit review** → **Request changes**. After it: tell the agent "back"; it sends a PR that reverts it.
+**If you stop before this step:** the helpers go on working. Only the release has to wait for it.
 
 ## If something goes wrong
 

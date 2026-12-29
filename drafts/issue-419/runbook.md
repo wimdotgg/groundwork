@@ -1,6 +1,6 @@
 # Runbook of the agent for #419
 
-**State 2026-12-29T13:14Z: #419 is claimed and both visits are done, so sections 0A to 5 are history where they speak of a visit, a yes or a step of the owner.** An agent did those steps on the owner's words, the key too, by an exception for that one key. The drill (section 6) runs; the PR of #419 says what is left.
+**State 2026-12-29T13:56Z: #419 is claimed and both visits are done, so sections 0A to 5 are history where they speak of a visit, a yes or a step of the owner.** An agent did those steps on the owner's words, the key too, by an exception for that one key. Steps 1 to 5 of the drill (section 6) are proven live, and step 6 failed for a fault of the drill, which AC15 repairs (D-189); the PR of #419 says what is left.
 
 Repository `T` = `wianvdm/gw-fresh-419` (free on 2026-12-26; check again). Save every output under `.artifacts/issue-419/evidence/`, named after the step. Where merged code differs from a command here, the code wins.
 

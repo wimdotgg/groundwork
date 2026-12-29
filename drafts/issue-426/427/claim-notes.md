@@ -13,13 +13,13 @@ node --test --test-name-pattern "#578" scripts/owner/steps.test.mjs   # both rea
 - #389 closed, each lane on or off with a reason. #426, #613 and the syncs closed. #343 closed as completed.
 - `Log entry` texts: PRs of #425 and #389; that of #401 is in the patch. #421 to #424 and #488 are older than that rule and have none.
 - The text around each change: #408 and #419 edit `docs/setup.md` and `docs/adopt.md` first, #389 edits `cutover-gate.md`, to which the log links ("Live record").
-- **When the base has moved.** The log is the likely place: #419 still fills the last lines of its entry, which are the context of ours. Then: `git apply --reject --exclude=docs/overhaul/log.md 427.patch`, append `log-entry.md` to `docs/overhaul/log.md`, put rejected hunks in by hand. For the spec, the README and the two skills use the two lists of edits: `node ../../issue-419/tools/apply-edits.mjs CHECKOUT FILE` for `edits-for-427.txt` (21, from #408, D-180) and `edits-from-419.txt` (19, D-181), in any order.
+- **When the base has moved.** It has: on the head 18ea9662 of #419 the part in `docs/overhaul/log.md` no longer applies, the other six files do (2026-12-29). Rebuild the patch once #419 has merged, and put `edits-gw-hint.diff` into it: the hint of `gw` from #419 (D-189), 6 lines in `scripts/gw.mjs` and `scripts/groundwork/on.test.mjs`; it applies on `epic/334` e94cba8e and is not in the patch yet. #419 still fills the last lines of its entry, which are the context of ours. Then: `git apply --reject --exclude=docs/overhaul/log.md 427.patch`, append `log-entry.md` to `docs/overhaul/log.md`, put rejected hunks in by hand. For the spec, the README and the two skills use the two lists of edits: `node ../../issue-419/tools/apply-edits.mjs CHECKOUT FILE` for `edits-for-427.txt` (21, from #408, D-180) and `edits-from-419.txt` (19, D-181), in any order.
 - The list from #408 had 22 edits. One is done in #408 itself (the `sync/E` sentence of 7.1). "line 593 of the base" stands here in the short form: the long one from the worktree of #408 does not apply after #419, which adds a sentence to the same paragraph.
-- Tried on 2026-12-29: the patch also applies with the drafts of #613, #636 and #599 on the tree, without a conflict.
+- Tried on 2026-12-29: the patch also applies with the drafts of #613, #636 and #599 on the tree, and with #613, #636 and #638, without a conflict. #638 shares no file with it.
 - The two skills are protected paths; into `epic/334` that needs no approval.
 - The sentence of D-183 on a PR in conflict is in it: `docs/setup.md`, "Sweep lanes, one at a time".
 - Left alone, because later drafts repair them: `docs/spec.md` 9.6 ("Until #426 lands") and `docs/setup.md` ("live apply is #389") in #438, `AGENTS.md` 7.2 in #397 (`stage-6d/tools/397-guides.mjs`). They are wrong from the switch until then (D-184).
-- Blocked by #636 too: merged on `main` and synced before this work starts.
+- Blocked by #636 and #638 too: merged on `main` and synced before this work starts.
 - `docs/setup.md`, "Settings: who applies them": right only while the admin App stays until #436.
 - Nothing asks the owner about `winzelle-projects` (D-164). The text says only which route it will have and that nothing was changed there.
 

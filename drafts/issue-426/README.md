@@ -5,7 +5,7 @@ State 2026-12-29: papers read again on `epic/334` e94cba8e with the head e6ae535
 | | Before | Now |
 |---|---|---|
 | Owner's visits | 10 (#426 1, #389 7, #427 2) | **4** (#426 1, #389 2, #427 1) |
-| Clicks, counted from the pages, not tried on GitHub | 84 | **50** (14, 15, 13, 8) |
+| Clicks, counted from the pages, not tried on GitHub | 84 | **54** (14, 15, 17, 8) |
 
 How each click was tested, and what an agent does instead: `order.md`, "Every click, asked again".
 

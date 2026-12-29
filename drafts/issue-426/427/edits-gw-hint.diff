@@ -1,0 +1,27 @@
+diff --git a/scripts/groundwork/on.test.mjs b/scripts/groundwork/on.test.mjs
+index e74feea..7f4ee8e 100644
+--- a/scripts/groundwork/on.test.mjs
++++ b/scripts/groundwork/on.test.mjs
+@@ -268,6 +268,6 @@ test('#604 the command runs with a token for the target only, through the wrappe
+   assert.deepEqual([direct.code, direct.wrapped, readRuleset(shop, 'main').name], [0, [], 'groundwork-Our main'], direct.text);
+   assert.match((await invoke(['on', 'nobody'], { GH_TOKEN: 'secret-value', GITHUB_REPOSITORY: 'nobody' })).text, /^on refused\nthe target is not OWNER\/REPO/);
+   const absent = await invoke(argv, {}, 'token: a/b: no installation of this App (HTTP 404 Not Found); install it');
+-  assert.match(absent.text, /Apps are private to the organization .*#419/);
++  assert.match(absent.text, /A private App can only be installed on the account that owns it: .*"Existing repositories", step 1/);
+   assert.doesNotMatch((await invoke(argv, {}, 'token: a/b: no installation token (HTTP 403)')).text, /private/);
+ });
+diff --git a/scripts/gw.mjs b/scripts/gw.mjs
+index c6cd415..4941ffe 100644
+--- a/scripts/gw.mjs
++++ b/scripts/gw.mjs
+@@ -24,8 +24,8 @@ const ON_USAGE = 'usage: gw.mjs on OWNER/REPO [--name KIT=NAME]... [--create-lab
+ const DRILL_USAGE = 'usage: gw.mjs drill OWNER/REPO [--name KIT=NAME]...';
+ const GITHUB_API = /^(https:\/\/api\.github\.com\/*)?$/;
+ const NOT_INSTALLED = /^token: \S+: no installation of this App /;
+-const PRIVATE_APPS = "\nToday's Apps are private to the organization that owns them, so they can only be installed on that account."
+-  + ' For another account the owner has to decide first how the Apps get there (#419).';
++const PRIVATE_APPS = '\nInstall both Apps there. A private App can only be installed on the account that owns it:'
++  + ' for another account make both public or give it its own (docs/setup.md, "Existing repositories", step 1).';
+ const CHECK_USAGE = 'usage: gw.mjs check-issue --issue N [--type T]';
+ const SETUP = 'see docs/setup.md';
+ const ISSUE_URL = /https:\/\/github\.com\/\S+\/issues\/(\d+)/;

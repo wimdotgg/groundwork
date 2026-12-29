@@ -13,3 +13,4 @@ By p408-1, 2026-12-28 (D-180); the third repair by rec-1, 2026-12-29 (D-183). A 
 - **When** (confirmed on 2026-12-29; GitHub blocks it by #426 and #613): the PR opens after the switch in #389 and after the merge of #613 (`../issue-426/order.md`: until the switch only #599, #613 and #333 are open to `main`). #613 changes `docs/spec.md` too. After the merge `main` is synced into `epic/334`, once #389 has closed and before the work on #427 starts.
 - Both spec edits find their old text once on that base.
 - **Review:** Kimi read the third repair on 2026-12-29 together with the issue text. The first two were not reviewed as a patch of their own: the claim has all of it read by another vendor.
+- **#638** changes `scripts/human/inbox.test.mjs` too, in another place: any order (D-187).

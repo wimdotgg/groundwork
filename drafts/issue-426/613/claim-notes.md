@@ -51,6 +51,7 @@ Shown with the real `main.mjs` and `post.mjs` on an in-memory GitHub: live issue
 ## After the owner's approval
 1. `W gh pr merge PR --auto --squash --match-head-commit SHA`. No queue is left by then.
 2. `release 613 --merged`, then a sync into `epic/334` with a merge commit; it merges on `Gate (epic)`.
-3. `release-please` runs again and renews its PR. It stays unmerged.
+3. #638 changes `lanes.test.mjs` too and rests on this merge (`../../issue-638/change-after-613.diff`).
+4. `release-please` runs again and renews its PR. It stays unmerged.
 
 If Gate gives a wrong verdict after the switch (refused although everything is right, or passed before the approval): the way back of #389, at once. No exception, no bypass, no disabled ruleset.

@@ -1,15 +1,15 @@
-# Decisions made for you on epic #334 (D-43 to D-184, and D-186)
+# Decisions made for you on epic #334 (D-43 to D-189)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep finishes approved work: a full one starts by schedule or by hand, and a finished run of Gate starts a light one.
 - Nothing here was switched on in `groundwork`. One thing was added there: the environment `main` with the App's key, which nothing uses before the landing (D-154); the App's two new permissions reach `groundwork` too. An agent used your signed-in browser only on your own orders: for #396 (D-152), with two separate permissions for parts A and B and for part C of #401 (D-154), and for steps that you were asked about one by one (D-155): in the practice repository, in the small new project `gw-fresh-419`, and to make the two Apps public.
-- State on 2026-12-29T13:14Z: **the work runs again since 2026-12-28, about 08:57Z, on your word (D-162).** Gate's rules are merged into the epic's branch and switched off; on `main` nothing has changed. 131 of 144 tasks are done, and the stages up to 5 are closed. Your visits for #401, #408 and #419 are done, and an agent works on the rest of #419 alone. You have nothing to do now. Next for you is the landing (#426), after #419 and one more practice pull request with the security scan.
+- State on 2026-12-29T13:56Z: **the work runs again since 2026-12-28, about 08:57Z, on your word (D-162).** Gate's rules are merged into the epic's branch and switched off; on `main` nothing has changed. 131 of 144 tasks are done, and the stages up to 5 are closed. Your visits for #401, #408 and #419 are done, and an agent works on the rest of #419 alone. You have nothing to do now. Next for you is the landing (#426), after #419 and one more practice pull request with the security scan.
 
 ## Worth a second look
 
 - Accept a risk: D-46, D-52, D-65, D-72, D-74, D-80, D-84, D-95, D-99, D-105, D-106, D-119, D-120, D-125, D-133, D-134, D-136, D-144, D-157, D-158, D-171, D-173, D-177, D-182.
-- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146, D-148, D-149, D-153, D-155, D-160 to D-169, D-171, D-172, D-175, D-178.
+- Change how you will work: D-64, D-67, D-69, D-70, D-83, D-85, D-92, D-94, D-96, D-99, D-100, D-109, D-135, D-137, D-142, D-144, D-146, D-148, D-149, D-153, D-155, D-160 to D-169, D-171, D-172, D-175, D-178, D-187.
 - One review round more than the limit: D-57, D-63, D-82, D-95, D-103, D-116, D-126, D-175.
 
 ## Tasks cut into smaller ones
@@ -153,7 +153,7 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
   - One fault did not show in the drills: a pull request that is set to merge by itself and stays put when the rule that held it goes. #389 tries it with one harmless pull request.
   - At the landing (#426) somebody looks at four settings of `groundwork` itself, because they were not as planned in the practice repository: warnings about known holes, automatic security updates, the search for keys with its block, and whether workflows may approve pull requests. If one is wrong, you are asked.
   - A session that takes over work does not see the sweep's stop comment in its summary. That stays as it is for now and is on the list of open points.
-- D-184: the papers for the landing, the switch and the release were read again, now that the work before them has merged. Your visits stay four, with 50 clicks: 14 for the landing, 15 for the switch, 13 for the helpers, 8 for the release. Nobody has clicked them through yet. Four small choices:
+- D-184: the papers for the landing, the switch and the release were read again, now that the work before them has merged. Your visits stay four, with 50 clicks: 14 for the landing, 15 for the switch, 13 for the helpers, 8 for the release (since D-187 it is 54, with 17 for the helpers). Nobody has clicked them through yet. Four small choices:
   - To try the fault from D-183, one harmless pull request must wait only for an old check. An agent starts that check again and stops it at once. If the pull request is then not blocked, it is not set to merge by itself, and the coordinating session decides.
   - The links to the release stand in the closing comment of #427. Its log entry is written before the release exists and points there.
   - The whole change of #427 lies ready as one file. The lists of single corrections are kept only in case the documents change before.
@@ -162,6 +162,14 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
 - D-186: the trial of switching groundwork on in a project tries to make a release tag that is forbidden to agents. GitHub refuses, but it does not say which rule was the reason. The trial waited for that reason, so it could never have ended with "passed", in no project.
   - It now accepts the plain refusal, but only when three things are read from GitHub: the rule is on and holds for our agent App, the tag was not there before, and it is not there afterwards. That is what you accepted for #222. Its report says whether GitHub named the rule or the trial concluded it.
   - It is repaired in the draft of #419. You have nothing to do.
+- D-185: groundwork brings its own tests into every project. In the small new project 18 of them failed, because they looked at the settings, issues or files of that project and expected ours. So the check that runs them would be red in every project, for no fault of the project. The repair is a small task of its own (#638), after the landing and before the first release, so that no project gets the fault.
+- D-187: the draft of that repair is accepted. Only tests change, nothing that works in your projects.
+  - A new test installs groundwork into an invented project whose settings all differ from ours, and runs the installed tests there. So the same fault cannot come back unseen.
+  - Some checks make no sense in a project that has its own version of a file. Such a test then says that it checked nothing, so that nobody takes the green for a proof.
+  - **What you do:** approve its pull request, because it changes the tests that guard Gate. It is the last step of your second visit for the switch (#389, step 2.6), 4 clicks. The way from the landing to the release has 54 clicks now, still in four visits. If it is not ready in time, you do this step on another day.
+- D-188: what did not fit into that task becomes a second one, before your project `winzelle-projects` is converted. The most important part: Gate looks for the list of file owners in one place only, and stops in a project that keeps it in another. It is being drafted; you will be asked to approve it, and that is not in the 54 clicks.
+- D-189: when GitHub merges a pull request as one commit, it adds a line with the names of the authors by itself. The trial of switching groundwork on wanted the exact text and therefore failed at its last step, although every rule held. It now accepts these lines and nothing else.
+  - It is repaired in #419. To make room there, a hint of the command `gw` moved to #427. The hint says that our Apps are private, which is no longer true. It appears only when an App is not installed in a project, and the first release still has it. You have nothing to do.
 - D-128: a pull request that repairs the settings Gate itself reads is refused by Gate, because Gate cannot judge with broken settings. You then merge it by hand: with your bypass, or, in a project without one, by switching the rule off for that one pull request. A pull request into an unknown branch is refused for that reason alone.
 - D-134: four choices for the hourly sweep. A pull request from another repository never keeps `main` from being brought into a waiting epic. When a finished epic is in conflict with `main`, the sweep only writes a comment. When the sweep skips an update, it still brings `main` in; when it stops because something is wrong, it does not. One known limit: if somebody makes such an update by hand under the name of our release App and Gate lets it pass, your approval of that epic is lost and you approve once more. Nothing reaches `main` without you.
 - D-137: groundwork will tell you when the live settings no longer match the files on `main` (#425). Five choices belong to it:
@@ -306,4 +314,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-189; D-185, D-187 and D-188 belong to two repairs that come with the next list.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-190.
