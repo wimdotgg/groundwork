@@ -10,6 +10,15 @@
 | #438 | `git apply --index --3way 438/438-guides.diff` | `438/claim-notes.md` | 981, 6 |
 | #440 | `440`, `440-tests`, `440-guides` | `440/log-entry.md` | 756, 42, and the log and four parts of the overhaul |
 
+## Before the gate of #434: the small project needs a key again
+
+AC16 runs Look, On and the drill once more in `wianvdm/gw-fresh-419`. The key made for #419 and `GATE_MODE` in `gw-fresh-419` are deleted right after the merge of #419 (the owner's yes, until 2026-12-30, 18:00Z). So before the drill of AC16, with a new yes of the owner (D-155):
+
+1. A new key of the release App, about 9 clicks. The secret `KEEPER_APP_KEY` in the environment `main` there still holds the dead key and is **replaced**, not added. The steps are 2.2 of `../issue-419/sitting.md` without the environment and the variable. The key text is the owner's: the exception for the key of #419 was for that one key.
+2. `GATE_MODE` = `active` as a repository variable, 4 clicks (2.3 there). Until both are done Gate posts nothing there, and the imported rules let no pull request through.
+
+Expect the branch `epic/15`, left over from the drill of #419. After #434 the repository goes, with that branch, and the key made here: `../issue-419/sitting.md`, "Clean up, after #434".
+
 `tools/way-back.sh CLONE` tries the way back of #397 on `epic/*`; it needs the tags `row` and `s397b` (`build.sh`). The texts named as missing before are here now. What still misses is marked `[GAP ...]`; the corrections in `docs/overhaul/` parts 01 and 06 to 09 are named in #440 and not written.
 
 The first tests ran on older trees; the whole chain on `epic/334` b8f2ead1 with the row of 2026-12-28: 2,676 of 2,676.

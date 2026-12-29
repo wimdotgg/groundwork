@@ -1,5 +1,7 @@
 # Runbook of the agent for #419
 
+**State 2026-12-29T13:14Z: #419 is claimed and both visits are done, so sections 0A to 5 are history where they speak of a visit, a yes or a step of the owner.** An agent did those steps on the owner's words, the key too, by an exception for that one key. The drill (section 6) runs; the PR of #419 says what is left.
+
 Repository `T` = `wianvdm/gw-fresh-419` (free on 2026-12-26; check again). Save every output under `.artifacts/issue-419/evidence/`, named after the step. Where merged code differs from a command here, the code wins.
 
 `X` = the scratch checkout of groundwork from step 0. `P` = the clone of `T`. `W` = `node scripts/agent/token.mjs exec --`, typed in full. `tools/` = `drafts/issue-419/tools/`, whose files the sitting uses as they are.
@@ -186,7 +188,7 @@ Prepare the revert of the install pull request as a branch in `P` at the merge c
 1. `winzelle-projects` again, compare with step 0.5.
 2. AC8: list the open sub-issues of #344 (`W gh api repos/wimdotgg/groundwork/issues/344/sub_issues`). For each: do the files in Touches exist on the current `epic/334`, are the blockers right, does the estimate still hold. Correct the issue text through `W gh issue edit N --body-file FILE` with a dated note, links with `--add-blocked-by` and `--remove-blocked-by`. Then `W node scripts/agent/plan-lint.mjs 334 --json` in the background (10 to 15 minutes); it has to exit 0. Save list, changes and output for the log.
 3. Fill the gaps of `419.patch` from the evidence; then the checks of `claim-notes.md`. After `X` was made only documents may have changed: the diff of `scripts` and `.github` between the commit of `X` and `issue/419` holds nothing but what `epic/334` brought in. Otherwise run the drill once more from a new `X`.
-4. Delete `X`, `P` and `Downloads/gw-fresh-419`. `T` stays until #434 has used it (its AC16); its clean-up goes into any later visit.
+4. Delete `X`, `P` and `Downloads/gw-fresh-419`. After the merge of #419: delete the new key of the release App by its whole fingerprint, never the two older ones, and `GATE_MODE` in `T` (the owner's yes, until 2026-12-30, 18:00Z). `T` stays until #434 has used it (its AC16), with the left-over branch `epic/15`; #434 needs a new key. The rest of the clean-up goes into any visit after #434.
 
 ## With two Apps of the owner's own
 

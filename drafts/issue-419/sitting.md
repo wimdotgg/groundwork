@@ -91,11 +91,15 @@ Undo before the merge: the same button → **Request changes**.
 
 The repository then stays as it is: #434 uses it once more.
 
+## Clean up, right after #419
+
+An agent does it after the merge of #419, not before, on your yes of 2026-12-29, until 2026-12-30, 18:00Z: it deletes the key from 2.2 on the page of the release App, by its fingerprint and never one of the two older keys, and the variable `GATE_MODE` in `gw-fresh-419`. The secret `KEEPER_APP_KEY` stays there with a dead key until #434 replaces it.
+
 ## Clean up, after #434
 
 Any time, best together with another visit. (9 clicks)
-**The repository:** [Settings](https://github.com/wianvdm/gw-fresh-419/settings) → Danger Zone → **Delete this repository** → follow the two questions → type the name → **Delete**. The address must say **gw-fresh-419**.
-**The key:** [release App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release) → **Credentials** → **Key pairs** → **Delete** the key from 2.2, by its fingerprint. The others stay: `groundwork` works with them.
+**The repository:** [Settings](https://github.com/wianvdm/gw-fresh-419/settings) → Danger Zone → **Delete this repository** → follow the two questions → type the name → **Delete**. The address must say **gw-fresh-419**. Its left-over branch `epic/15` goes with it.
+**The key:** [release App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release) → **Credentials** → **Key pairs** → **Delete** the key made for #434, by its fingerprint. The one from 2.2 is gone already. The others stay: `groundwork` works with them.
 
 If you think anybody saw the key, delete it at once, whatever visit you are in, and tell the agent.
 
