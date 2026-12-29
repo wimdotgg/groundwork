@@ -14,3 +14,4 @@ By p408-1, 2026-12-28 (D-180); the third repair by rec-1, 2026-12-29 (D-183). A 
 - Both spec edits find their old text once on that base.
 - **Review:** Kimi read the third repair on 2026-12-29 together with the issue text. The first two were not reviewed as a patch of their own: the claim has all of it read by another vendor.
 - **#638** changes `scripts/human/inbox.test.mjs` too, in another place: any order (D-187).
+- **#639** changes `scripts/human/inbox.mjs`, its test and `docs/spec.md` too; the patches of both apply in any order (tried on 61f544e7). Both change the row of `human/inbox.mjs` in section 13 of `docs/spec.md`: the two edits here still fit after `docs.diff` of #639, but `docs.diff` does not apply after them.

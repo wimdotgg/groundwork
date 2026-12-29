@@ -1,12 +1,13 @@
 # #419: evidence that groundwork installs and switches on in a new project
 
-State 2026-12-29T13:56Z: **claimed by `p419-1`, PR #637, which wins over the patches here.** Visit 1 is done: both Apps are public and installed on `gw-fresh-419` alone. Visit 2 is done too, on 2026-12-29 in two parts, 12:33Z and 12:54Z, by an agent on the owner's words; its page `visit-2.md` lies in the worktree of `p419-1` and replaces visit 2 in `sitting.md`. Steps 1 to 5 of the drill are proven live; step 6 failed for a fault of the drill, which AC15 repairs (D-189). AC14 is new (D-186) and is not in the patches here. What is cleaned up when: the two clean-up parts of `sitting.md`. The patches were built on `issue/408` 22ec921e with the repair of D-181 and rehearsed without GitHub. **Start with `claim-notes.md`.**
+**#419 has merged on 2026-12-29 at 14:36Z (PR #637, 61f544e7), so this folder is history.** `gw drill` said "passed" in `gw-fresh-419` at 14:10Z. The key made for it and `GATE_MODE` there are deleted. The merged code and the entry of stage 6A in `docs/overhaul/log.md` win over the patches here, which hold neither AC14 nor AC15. Still of use, for #428 and #434: `sitting.md`, `visit-2.md`, `runbook.md` and `tools/`.
 
 | File | For |
 |---|---|
 | `claim-notes.md` | order at the claim, Touches, for every criterion its proof and the step that gives it |
 | `visit-1.md` | the owner's page for visit 1, 24 clicks: done on 2026-12-29, with the labels that GitHub showed |
-| `sitting.md` | the owner's page for visit 2 and the rest; both visits 84 clicks, and a clean-up of 9 that the proof does not need |
+| `visit-2.md` | the page of visit 2 as it was used, in two parts, 60 clicks: done on 2026-12-29; it replaces visit 2 in `sitting.md` |
+| `sitting.md` | the older page for visit 2, and the clean-up after #434; both visits 84 clicks, and a clean-up of 9 that the proof does not need |
 | `runbook.md` | the agent's steps around the visits |
 | `419-tests.patch` | the first commit: 6 tests red |
 | `419.patch` | the second: the drill reads the bypass again (D-176), Gate lists first what the owner has to answer (D-177), one hint of `gw`, four documents and one line of `AGENTS.md`, with the rule on names of D-165 and three spec edits from #408 (D-180), and Gate on a PR without a changed file (D-181); 36 marked gaps |
@@ -17,7 +18,9 @@ State 2026-12-29T13:56Z: **claimed by `p419-1`, PR #637, which wins over the pat
 | `rehearsal.md` | what was rehearsed, with the results |
 | `tools/project/`, `tools/project-main.json`, `tools/project-commit.mjs` | the small project, its own ruleset, and the second commit of the install; the sitting uses them as they are |
 | `tools/visit-1.mjs` | the agent's two commands in visit 1: the first Look with the links, and the check at the end |
-| `tools/rehearse.mjs` | the rehearsal, about 20 seconds |
+| `tools/rehearse.mjs` | the rehearsal, about 20 seconds, in the version that ran for the sitting |
+| `tools/snapshot.mjs` | reads a repository into one file, to compare before and after; it only reads. The file holds issue texts: never save one of a real project here |
+| `tools/read-rules.mjs` | compares each live ruleset with its import file; it only reads |
 | `ac3-options.md`, `scratch/proof.mjs` | history: why a small project takes the place of the copy (D-142) |
 
 

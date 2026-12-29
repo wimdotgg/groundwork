@@ -85,7 +85,7 @@ After the merge, tried in a scratch clone:
 1. Tell every session: **no sync into `epic/334`**. A synced revert removes all 222 files there.
 2. If #613 or another PR on `main` came later and touches the same files, revert that one first.
 3. A standalone Chore for `main`, `claim`, `W git revert --no-edit LANDING_SHA`, so that the bot is author and committer; read both back before the push. Proof: `git diff --stat ea455381 HEAD` is empty (with later merges: only their files).
-4. Title `revert: ...`. Both owner labels are needed (37,282 lines with #419 at 18ea9662, count again after its merge; and `test-integrity` counts every deleted test file), then the rerun of step 17, a review by another session, the owner's approval, the queue.
+4. Title `revert: ...`. Both owner labels are needed (37,280 lines on 61f544e7, count again after #640; and `test-integrity` counts every deleted test file), then the rerun of step 17, a review by another session, the owner's approval, the queue.
 5. The release PR stays unmerged. After the revert its entry is wrong: ask the owner to leave it, and look at what `release-please` makes of it. Not tried.
 6. `GATE_MODE`: the owner deletes it first, if it is set. Live rules: nothing to undo before #389. After #389 the way back of `cutover-gate.md` comes **first**, because the reverted tree has no Gate that could answer.
 7. Landing again needs a revert of the revert on `main`, in a task of its own. Merging the synced `epic/334` again changes 0 files.

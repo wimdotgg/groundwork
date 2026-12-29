@@ -1,0 +1,606 @@
+diff --git a/scripts/agent/plan-lint.test.mjs b/scripts/agent/plan-lint.test.mjs
+index ff43571..c323b86 100644
+--- a/scripts/agent/plan-lint.test.mjs
++++ b/scripts/agent/plan-lint.test.mjs
+@@ -2,6 +2,7 @@ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { readFile } from 'node:fs/promises';
+ import { AdoptionError } from '../lib/adoption.mjs';
++import { isNotOurs } from '../lib/fixtures/checkout.mjs';
+ import { createFixtureClient } from '../lib/github.mjs';
+ import { fillTemplate, hasMarker } from '../lib/markdown.mjs';
+ import {
+@@ -601,7 +602,8 @@ test('#504 AC1: --skip-non-epic hides no other error, a run without it still ref
+   assert.throws(() => parseArguments(['75', '--close', '--skip-non-epic']), PlanLintError);
+ });
+ 
+-test('#504 AC1: plan-lint.yml also runs for a labelled issue without a native type, and skips only on issue events', async () => {
++test('#504 AC1: plan-lint.yml also runs for a labelled issue without a native type, and skips only on issue events', async (t) => {
++  if (isNotOurs(t, '.github/workflows/plan-lint.yml')) return;
+   const workflow = await readFile(new URL('../../.github/workflows/plan-lint.yml', import.meta.url), 'utf8');
+   assert.match(workflow, /types: \[opened, edited, labeled, typed\]/);
+   assert.match(workflow, /if: >-\s+github\.event_name == 'workflow_dispatch' \|\| github\.event\.issue\.type\.name == 'Epic'\s+\|\| \(!github\.event\.issue\.type && github\.event\.issue\.labels\[0\]\)\r?\n/);
+diff --git a/scripts/agent/review-queue.test.mjs b/scripts/agent/review-queue.test.mjs
+index 758b073..eb675d1 100644
+--- a/scripts/agent/review-queue.test.mjs
++++ b/scripts/agent/review-queue.test.mjs
+@@ -2,6 +2,7 @@ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { readFile } from 'node:fs/promises';
+ import { evaluateReview } from '../gate/review.mjs';
++import { isNotOurs } from '../lib/fixtures/checkout.mjs';
+ import { createFixtureClient } from '../lib/github.mjs';
+ import { formatOutput, isMinorOrPatchBump, parseCliArguments, reviewQueue } from './review-queue.mjs';
+ 
+@@ -378,8 +379,10 @@ test('AC5: a reviewed head leaves the queue and a new head returns to it', async
+   assert.equal(await listedAt(shaOf(7)), 0);
+ });
+ 
+-test('AC4, AC5: the reviewer skill states the rule that the queue applies', async () => {
+-  const skill = await readFile(new URL('../../.claude/skills/groundwork-reviewer/SKILL.md', import.meta.url), 'utf8');
++test('AC4, AC5: the reviewer skill states the rule that the queue applies', async (t) => {
++  const SKILL = '.claude/skills/groundwork-reviewer/SKILL.md';
++  if (isNotOurs(t, SKILL)) return;
++  const skill = await readFile(new URL(`../../${SKILL}`, import.meta.url), 'utf8');
+   for (const text of ['`Reviewer: MODEL/HARNESS · session SESSION_ID`', 'Release PRs never get a second-agent review', 'Read `headRefOid` again right before posting', 'only `enqueue #N` lines']) {
+     assert.ok(skill.includes(text), text);
+   }
+diff --git a/scripts/ci/deploy-record.test.mjs b/scripts/ci/deploy-record.test.mjs
+index 346ae83..43ca49d 100644
+--- a/scripts/ci/deploy-record.test.mjs
++++ b/scripts/ci/deploy-record.test.mjs
+@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
+ import path from 'node:path';
+ import { readFile } from 'node:fs/promises';
+ import { repoRoot } from '../lib/config.mjs';
++import { isKitFile, isNotOurs } from '../lib/fixtures/checkout.mjs';
+ import { createFixtureClient } from '../lib/github.mjs';
+ import { previousTag, renderRecord, upsertRecord, validateRecordInput, writeRecord } from './deploy-record.mjs';
+ 
+-const WORKFLOW_FILE = path.join(repoRoot(import.meta.url), '.github', 'workflows', 'deploy.yml');
++const WORKFLOW = '.github/workflows/deploy.yml';
+ const REPO = { owner: 'wimdotgg', repo: 'groundwork' };
+ const RUN_URL = 'https://github.com/wimdotgg/groundwork/actions/runs/42';
+ const release = (tag, flags = {}) => ({ tag_name: tag, draft: false, prerelease: false, ...flags });
+@@ -99,34 +100,39 @@ for (const [flag, bad] of [
+   });
+ }
+ 
+-const workflow = await readFile(WORKFLOW_FILE, 'utf8');
++const workflow = isKitFile(WORKFLOW) ? await readFile(path.join(repoRoot(import.meta.url), WORKFLOW), 'utf8') : '';
+ const lineOf = (text) => {
+   const index = workflow.split(/\r?\n/).findIndex((line) => line.includes(text));
+   assert.notEqual(index, -1, `deploy.yml has no line with ${text}`);
+   return index;
+ };
+ 
+-test('deploy.yml triggers on published releases and keeps the name deploy', () => {
++test('deploy.yml triggers on published releases and keeps the name deploy', (t) => {
++  if (isNotOurs(t, WORKFLOW)) return;
+   assert.match(workflow, /^name: deploy$/m);
+   assert.match(workflow, /^on:\n {2}release:\n {4}types: \[published\]$/m);
+ });
+ 
+-test('deploy.yml gates the job on DEPLOY_ENABLED, prereleases and the production environment', () => {
++test('deploy.yml gates the job on DEPLOY_ENABLED, prereleases and the production environment', (t) => {
++  if (isNotOurs(t, WORKFLOW)) return;
+   assert.match(workflow, /^ {4}if: vars\.DEPLOY_ENABLED == 'true' && !github\.event\.release\.prerelease$/m);
+   assert.match(workflow, /^ {4}environment: production$/m);
+ });
+ 
+-test('deploy.yml serializes on the production group and never cancels', () => {
++test('deploy.yml serializes on the production group and never cancels', (t) => {
++  if (isNotOurs(t, WORKFLOW)) return;
+   assert.match(workflow, /^concurrency:\n {2}group: production\n {2}cancel-in-progress: false$/m);
+ });
+ 
+-test('deploy.yml grants contents read by default and write only to the job', () => {
++test('deploy.yml grants contents read by default and write only to the job', (t) => {
++  if (isNotOurs(t, WORKFLOW)) return;
+   assert.match(workflow, /^permissions:\n {2}contents: read$/m);
+   assert.match(workflow, /^ {4}permissions:\n {6}contents: write$/m);
+   assert.equal(workflow.match(/contents: write/g).length, 1);
+ });
+ 
+-test('deploy.yml checks out without persisting credentials and pins every action to a SHA', () => {
++test('deploy.yml checks out without persisting credentials and pins every action to a SHA', (t) => {
++  if (isNotOurs(t, WORKFLOW)) return;
+   assert.match(workflow, /persist-credentials: false/);
+   const uses = workflow.match(/^\s*- uses: .+$/gm);
+   for (const line of uses) assert.match(line, /@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
+@@ -135,25 +141,29 @@ test('deploy.yml checks out without persisting credentials and pins every action
+ const steps = workflow.split(/\r?\n {6}- /).slice(1).map((step) => `- ${step}`);
+ const stepNamed = (name) => steps.find((step) => step.includes(`name: ${name}\n`));
+ 
+-test('deploy.yml gives GITHUB_TOKEN only to the previous-tag and record steps', () => {
++test('deploy.yml gives GITHUB_TOKEN only to the previous-tag and record steps', (t) => {
++  if (isNotOurs(t, WORKFLOW)) return;
+   const withToken = steps.filter((step) => step.includes('GITHUB_TOKEN')).map((step) => /name: (.+)/.exec(step)[1]);
+   assert.deepEqual(withToken, ['Find previous tag', 'Record deploy']);
+   assert.equal(workflow.match(/GITHUB_TOKEN/g).length, 2);
+ });
+ 
+-test('deploy.yml never expands an expression inside a run block', () => {
++test('deploy.yml never expands an expression inside a run block', (t) => {
++  if (isNotOurs(t, WORKFLOW)) return;
+   const runBlocks = steps.filter((step) => step.includes('run:')).map((step) => step.slice(step.indexOf('run:')));
+   assert.equal(runBlocks.length, 7);
+   for (const block of runBlocks) assert.doesNotMatch(block, /\$\{\{/);
+ });
+ 
+-test('deploy.yml runs Smoke only after a successful deploy and stops before deploy when previous-tag fails', () => {
++test('deploy.yml runs Smoke only after a successful deploy and stops before deploy when previous-tag fails', (t) => {
++  if (isNotOurs(t, WORKFLOW)) return;
+   assert.match(stepNamed('Smoke'), /if: steps\.deploy\.outcome == 'success'/);
+   assert.match(stepNamed('Find previous tag'), /previous=\$\(node scripts\/ci\/deploy-record\.mjs previous-tag "\$TAG"\)\n\s+echo "tag=\$previous"/);
+   assert.doesNotMatch(stepNamed('Find previous tag'), /continue-on-error|if:/);
+ });
+ 
+-test('deploy.yml runs deploy, smoke, rollback on failure, smoke again, then fails the job', () => {
++test('deploy.yml runs deploy, smoke, rollback on failure, smoke again, then fails the job', (t) => {
++  if (isNotOurs(t, WORKFLOW)) return;
+   const order = [
+     'run: ./scripts/deploy "$TAG"',
+     'run: ./scripts/smoke',
+diff --git a/scripts/gate/judge.mjs b/scripts/gate/judge.mjs
+index 6007293..9df0ffb 100644
+--- a/scripts/gate/judge.mjs
++++ b/scripts/gate/judge.mjs
+@@ -4,6 +4,7 @@ import path from 'node:path';
+ import * as prMetadata from '../ci/pr-metadata.mjs';
+ import * as prSize from '../ci/pr-size.mjs';
+ import * as testIntegrity from '../ci/test-integrity.mjs';
++import { readCodeowners } from '../lib/codeowners.mjs';
+ import { resolveActor } from '../lib/trust.mjs';
+ import { evaluateApprovals } from './approvals.mjs';
+ import { evaluateChecks } from './checks.mjs';
+@@ -66,7 +67,7 @@ async function readEpic(context, { facts, openPulls }) {
+ async function gatherFacts(context, { live, openPulls }) {
+   const { client, repo, root } = context;
+   const [codeowners, { value: template }] = await Promise.all([
+-    readFile(path.join(root, '.github', 'CODEOWNERS'), 'utf8'),
++    readCodeowners(root),
+     // Our copy, since a project may keep its own template at GitHub's path. Without it only the landing rule that needs it refuses.
+     attempt(() => readFile(path.join(root, '.github', 'groundwork', 'templates', 'pull-request.md'), 'utf8')),
+   ]);
+diff --git a/scripts/gate/workflows.test.mjs b/scripts/gate/workflows.test.mjs
+index d69154a..d786547 100644
+--- a/scripts/gate/workflows.test.mjs
++++ b/scripts/gate/workflows.test.mjs
+@@ -3,9 +3,15 @@ import { spawnSync } from 'node:child_process';
+ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+-import test from 'node:test';
++import nodeTest from 'node:test';
++import { isKitFile, isNotOurs } from '../lib/fixtures/checkout.mjs';
+ import { assertVoice } from './assert-voice.mjs';
+ 
++const FILES = ['gate-signal', 'gate', 'ci'].map((name) => `.github/workflows/${name}.yml`);
++// The three work together, so without one of ours there is nothing to check.
++const missing = FILES.find((file) => !isKitFile(file));
++const test = (title, check) => nodeTest(title, (t) => (missing && isNotOurs(t, missing) ? undefined : check(t)));
++
+ // No YAML parser here: comments and blank lines go, then a block is what is indented deeper than its key.
+ const read = (name) =>
+   readFileSync(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+@@ -21,8 +27,7 @@ function blockOf(text, header) {
+   return linesUnder(all.slice(all.indexOf(header) + 1), indentOf(header)).join('\n');
+ }
+ 
+-const SIGNAL = bare('gate-signal');
+-const GATE = bare('gate');
++const [SIGNAL, GATE] = missing ? ['', ''] : ['gate-signal', 'gate'].map(bare);
+ const entries = (text, header) => blockOf(text, header).split('\n').map((line) => line.trim());
+ const count = (text, part) => text.split(part).length - 1;
+ const jobNames = (text) => [...blockOf(text, 'jobs:').matchAll(/^ {2}([\w-]+):/gm)].map((match) => match[1]);
+diff --git a/scripts/human/inbox.mjs b/scripts/human/inbox.mjs
+index 06eabf3..75fbcd1 100644
+--- a/scripts/human/inbox.mjs
++++ b/scripts/human/inbox.mjs
+@@ -1,6 +1,6 @@
+-import { readFile } from 'node:fs/promises';
+ import path from 'node:path';
+ import { adoptionStateOf, loadAdoption } from '../lib/adoption.mjs';
++import { readCodeowners } from '../lib/codeowners.mjs';
+ import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.mjs';
+ import { loadConfig, repoRoot } from '../lib/config.mjs';
+ import { IssueTypeError, countedBody, deriveStatus, epicPlanOf, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
+@@ -23,7 +23,6 @@ const REPO_PATH = '/repos/{owner}/{repo}';
+ const UNREADABLE_STATUSES = [403, 404];
+ const APPROVED = 'APPROVED';
+ const USAGE = 'usage: inbox.mjs [--json]';
+-const CODEOWNERS_PATH = '.github/CODEOWNERS';
+ const ALERT_AUTHOR = 'github-actions[bot]';
+ const RELEASE_LABEL_PREFIX = 'autorelease:';
+ const APPROVAL_ENVIRONMENTS = ['production', 'admin'];
+@@ -250,7 +249,7 @@ function targetsDefaultBranch(pull) {
+ // GitHub reads CODEOWNERS from the base branch; this reads the working copy.
+ async function protectedPulls(context) {
+   const { openPulls, repoRef, root } = context;
+-  const patterns = parseProtectedPatterns(await readFile(path.join(root, CODEOWNERS_PATH), 'utf8'));
++  const patterns = parseProtectedPatterns(await readCodeowners(root));
+   const items = [];
+   for (const pull of await openPulls()) {
+     if (pull.draft || isReleasePull(pull) || !sameRepository(pull.head?.repo?.full_name, repoRef)) continue;
+diff --git a/scripts/kit-update.mjs b/scripts/kit-update.mjs
+index 8d2a852..68e8496 100644
+--- a/scripts/kit-update.mjs
++++ b/scripts/kit-update.mjs
+@@ -81,6 +81,8 @@ const GATE_CHECK = 'Gate';
+ const GATE_EPIC_CHECK = 'Gate (epic)';
+ const EPIC_RULESET_HELD = `${EPIC_RULESET_PATH}: not written, because it requires ${GATE_EPIC_CHECK} and this project's rulesets/main.json does not require Gate yet. When Gate has passed a pull request here, take rulesets/main.json from the control repository in a PR; the next update to a newer release then writes this file`;
+ const CODEOWNERS_PATH = '.github/CODEOWNERS';
++// Mirrors scripts/lib/codeowners.mjs. Not imported: a project's first update can run this script without it.
++const CODEOWNERS_PLACES = [CODEOWNERS_PATH, 'CODEOWNERS', 'docs/CODEOWNERS'];
+ const REGULAR_MODE = '100644';
+ const EXECUTABLE_MODE = '100755';
+ const USAGE = `usage: kit-update.mjs <vX.Y.Z> [${DELETIONS_FLAG}] [--json]`;
+@@ -443,13 +445,22 @@ function codeOwnerPatterns(content) {
+   return rules.map((rule) => rule.split(/\s+/)[0]);
+ }
+ 
++/** The CODEOWNERS that GitHub reads here, or our path when there is none: a new file there would switch off one in a later place. */
++async function findCodeowners(root) {
++  for (const place of CODEOWNERS_PLACES) {
++    if ((await inspectLocal(root, place)).state !== 'missing') return place;
++  }
++  return CODEOWNERS_PATH;
++}
++
+ /** The file is the project's own, so the update only names the patterns that are new in the kit. */
+ async function listMissingOwnerLines({ client, control, root, oldTree, newTree }) {
+   const readTag = async (tree) => codeOwnerPatterns(tree.has(CODEOWNERS_PATH) ? await readBlob(client, control, tree.get(CODEOWNERS_PATH)) : null);
+-  const known = [...await readTag(oldTree), ...codeOwnerPatterns(await readLocal(root, CODEOWNERS_PATH))];
++  const ownersPath = await findCodeowners(root);
++  const known = [...await readTag(oldTree), ...codeOwnerPatterns(await readLocal(root, ownersPath))];
+   const missing = (await readTag(newTree)).filter((pattern) => !known.includes(pattern));
+   if (missing.length === 0) return [];
+-  return [`${CODEOWNERS_PATH}: add a line with the owner for ${missing.join(', ')} in this pull request; the kit's tests and Gate expect them`];
++  return [`${ownersPath}: add a line with the owner for ${missing.join(', ')} in this pull request, unless a line there covers it; without one, changes to it do not wait for the owner's approval`];
+ }
+ 
+ /** Copies the tag's `ci.yml` with its local reusable-workflow references pinned, as `bootstrap` writes it (13.1). */
+diff --git a/scripts/lib/codeowners.mjs b/scripts/lib/codeowners.mjs
+new file mode 100644
+index 0000000..7292822
+--- /dev/null
++++ b/scripts/lib/codeowners.mjs
+@@ -0,0 +1,25 @@
++import { lstat, readFile } from 'node:fs/promises';
++import path from 'node:path';
++
++// GitHub uses the first of these that exists (GitHub Docs, About code owners).
++const PLACES = ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'];
++
++// lstat: a broken link is there as well, and must fail to be read instead of handing over to the next place.
++async function isThere(file) {
++  try {
++    await lstat(file);
++    return true;
++  } catch (error) {
++    if (error.code === 'ENOENT') return false;
++    throw error;
++  }
++}
++
++/** The text of the CODEOWNERS file that GitHub uses for the checkout in `root`. Throws when there is none or it cannot be read. */
++export async function readCodeowners(root) {
++  for (const place of PLACES) {
++    const file = path.join(root, place);
++    if (await isThere(file)) return readFile(file, 'utf8');
++  }
++  throw new Error('no CODEOWNERS in .github/, the root or docs/; ask the owner to add .github/CODEOWNERS to the default branch');
++}
+diff --git a/scripts/lib/config.test.mjs b/scripts/lib/config.test.mjs
+index 1108d16..5dc4ae1 100644
+--- a/scripts/lib/config.test.mjs
++++ b/scripts/lib/config.test.mjs
+@@ -1,11 +1,11 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+-import { existsSync } from 'node:fs';
+ import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+ import { tmpdir } from 'node:os';
+ import path from 'node:path';
+ import { pathToFileURL } from 'node:url';
+ import { CONFIG_DIR, ConfigError, loadConfig, loadHotspots, repoRoot, withoutGroundworkOnlyKeys } from './config.mjs';
++import { isProject } from './fixtures/checkout.mjs';
+ 
+ const realRoot = repoRoot(import.meta.url);
+ 
+@@ -322,8 +322,6 @@ const REQUIRED_CHECKS = [
+   'verify / verify', 'scripts', 'settings-plan', 'security / actionlint', 'security / dependency-review',
+   'security / gitleaks', 'security / osv-scanner', 'security / zizmor',
+ ];
+-// Projects run these tests on their own config, and only the control repo has scripts/groundwork/.
+-const isControlRepo = existsSync(path.join(realRoot, 'scripts', 'groundwork'));
+ 
+ async function loadFixture(extra) {
+   let loaded;
+@@ -403,8 +401,8 @@ test('#382: checks.required refuses padded names and the checks Gate replaces',
+   await assertRejectsValues('checks', replaced, /WHAT: .+, which Gate replaces\. WHY: .+ NEXT: fix checks\.required/);
+ });
+ 
+-test('#382 AC3, AC8: the control repo config holds groundwork\'s own Gate settings', async () => {
+-  if (!isControlRepo) return;
++test('#382 AC3, AC8: the control repo config holds groundwork\'s own Gate settings', async (t) => {
++  if (isProject(t)) return;
+   const raw = JSON.parse(await readFile(path.join(realRoot, '.github', 'groundwork', 'config.json'), 'utf8'));
+   const { checks, dependency } = await loadConfig({ root: realRoot });
+   assert.deepEqual(checks.required, REQUIRED_CHECKS);
+@@ -413,17 +411,17 @@ test('#382 AC3, AC8: the control repo config holds groundwork\'s own Gate settin
+   assert.equal(dependency.majorApproval, 'on');
+ });
+ 
+-test('#382: spec 7.2 names both Gate checks and the owner exception lines', async () => {
+-  if (!isControlRepo) return;
++test('#382: spec 7.2 names both Gate checks and the owner exception lines', async (t) => {
++  if (isProject(t)) return;
+   const spec = await readFile(path.join(realRoot, 'docs', 'spec.md'), 'utf8');
+   assert.ok(spec.includes('the check `Gate` for a pull request to `main` and for a merge group, `Gate (epic)` for a pull request to `epic/*`'));
+   assert.ok(spec.includes('`size-exception: LINES/FILES` and `integrity-exception: PATH`'));
+   assert.ok(spec.includes('a keeper `Gate (epic)` on `epic/*`'));
+ });
+ 
+-test('#382 AC2: CODEOWNERS gives scripts/gate/ to the repository owner', async () => {
++test('#382 AC2: CODEOWNERS gives scripts/gate/ to the repository owner', async (t) => {
+   // kit-update never copies CODEOWNERS to a project.
+-  if (!isControlRepo) return;
++  if (isProject(t)) return;
+   const text = await readFile(path.join(realRoot, '.github', 'CODEOWNERS'), 'utf8');
+   const { accounts } = await loadConfig({ root: realRoot });
+   const rule = text.split('\n').map((line) => line.trim().split(/\s+/)).find(([pattern]) => pattern === '/scripts/gate/');
+@@ -439,8 +437,8 @@ async function statusSection() {
+   return section.split(/^## /m)[0];
+ }
+ 
+-test('#402 AC1: AGENTS.md orders answered items, dead work and owner waits, with both notices', async () => {
+-  if (!isControlRepo) return;
++test('#402 AC1: AGENTS.md orders answered items, dead work and owner waits, with both notices', async (t) => {
++  if (isProject(t)) return;
+   const section = await statusSection();
+   assert.match(section, /prints notices, then answered items, dead work and owner waits, in that order/);
+   assert.match(section, /An answered question is not waiting/);
+@@ -476,8 +474,8 @@ test('#402 AC2: a refused value says WHAT, WHY and NEXT without claiming it deci
+   );
+ });
+ 
+-test('#402 AC3: locked tasks, unanswered questions and owner-only work are never stale', async () => {
+-  if (!isControlRepo) return;
++test('#402 AC3: locked tasks, unanswered questions and owner-only work are never stale', async (t) => {
++  if (isProject(t)) return;
+   const section = await statusSection();
+   const rule = section.split('\n').find((line) => line.startsWith('- Never stale'));
+   assert.match(rule ?? '', /locked future tasks/);
+@@ -493,16 +491,16 @@ test('#402 AC3: locked tasks, unanswered questions and owner-only work are never
+   );
+ });
+ 
+-test('#402 AC4: the size:S and size:M labels keep their names and the one-of rule', async () => {
+-  if (!isControlRepo) return;
++test('#402 AC4: the size:S and size:M labels keep their names and the one-of rule', async (t) => {
++  if (isProject(t)) return;
+   const { labels } = JSON.parse(await readRepoFile('.github', 'groundwork', 'labels.json'));
+   const sizes = labels.map((label) => label.name).filter((name) => name === 'size:S' || name === 'size:M');
+   assert.deepEqual(sizes, ['size:S', 'size:M']);
+   assert.match(await readRepoFile('AGENTS.md'), /exactly one of `size:S` or `size:M`/);
+ });
+ 
+-test('#402 AC5: the control repo config loads every limit, the agent account and the Gate keys', async () => {
+-  if (!isControlRepo) return;
++test('#402 AC5: the control repo config loads every limit, the agent account and the Gate keys', async (t) => {
++  if (isProject(t)) return;
+   const raw = JSON.parse(await readRepoFile('.github', 'groundwork', 'config.json'));
+   const config = await loadConfig({ root: realRoot });
+   assert.deepEqual(Object.keys(config.limits).sort(), Object.keys(fixtureConfig().limits).sort());
+@@ -519,8 +517,8 @@ test('#402 AC5: the control repo config loads every limit, the agent account and
+ const withLimits = (limits) => ({ limits: { ...fixtureConfig().limits, ...limits } });
+ const legacyLimits = (value) => Object.fromEntries(LEGACY_LIMIT_KEYS.map((key) => [key, value]));
+ 
+-test('#423 AC1: the control repo config holds only the retained limits and both active settings', async () => {
+-  if (!isControlRepo) return;
++test('#423 AC1: the control repo config holds only the retained limits and both active settings', async (t) => {
++  if (isProject(t)) return;
+   const raw = JSON.parse(await readRepoFile('.github', 'groundwork', 'config.json'));
+   assert.deepEqual(Object.keys(raw.limits).sort(), Object.keys(fixtureConfig().limits).sort());
+   assert.ok(Object.hasOwn(raw, 'staleHours'));
+@@ -565,8 +563,8 @@ test('#423 AC6: a valid sameFailureAttempts does not rescue an invalid failureAt
+   }, /failureAttempts must be an integer from 2 to 5/);
+ });
+ 
+-test('#402 AC6: every dead-work kind has a row with all five cells and a next step', async () => {
+-  if (!isControlRepo) return;
++test('#402 AC6: every dead-work kind has a row with all five cells and a next step', async (t) => {
++  if (isProject(t)) return;
+   const section = await statusSection();
+   assert.match(section, /Each row shows kind, age in hours, link, holder or evidence, and next step/);
+   const rows = section.split('\n')
+@@ -624,8 +622,8 @@ test('#412 AC2: a label written twice in the file is refused, also with a JSON e
+   });
+ });
+ 
+-test('#412 AC3: the control repo config demonstrates the type:* mapping', async () => {
+-  if (!isControlRepo) return;
++test('#412 AC3: the control repo config demonstrates the type:* mapping', async (t) => {
++  if (isProject(t)) return;
+   assert.deepEqual((await loadConfig({ root: realRoot })).issueTypeLabels, TYPE_LABELS);
+ });
+ 
+diff --git a/scripts/lib/fixtures/checkout.mjs b/scripts/lib/fixtures/checkout.mjs
+index bf67ac9..ba78d93 100644
+--- a/scripts/lib/fixtures/checkout.mjs
++++ b/scripts/lib/fixtures/checkout.mjs
+@@ -31,6 +31,20 @@ export async function importFrom(root, file) {
+   return import(pathToFileURL(path.join(root, file)).href);
+ }
+ 
++/** Whether the tests run in a project, where a check of groundwork's own files asserts nothing. Says so: a silent pass reads as a proof. */
++export function isProject(t) {
++  if (!existsSync(KIT_VERSION)) return false;
++  t.diagnostic("not checked here: this test is about groundwork's own files");
++  return true;
++}
++
++/** Whether a check of the file at this path asserts nothing, because the project has its own there or none. Says so. */
++export function isNotOurs(t, file) {
++  if (isKitFile(file)) return false;
++  t.diagnostic(`not checked here: ${file} is not the kit's`);
++  return true;
++}
++
+ /** Whether the file at this path is the one of the kit. A project can hold one of its own there; the install lists that in kept-files.json. */
+ export function isKitFile(file) {
+   if (!existsSync(KIT_VERSION)) return true;
+diff --git a/scripts/lib/settings.test.mjs b/scripts/lib/settings.test.mjs
+index 903298d..611229e 100644
+--- a/scripts/lib/settings.test.mjs
++++ b/scripts/lib/settings.test.mjs
+@@ -1,11 +1,11 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+-import { existsSync } from 'node:fs';
+ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+ import os from 'node:os';
+ import path from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ import { loadConfig } from './config.mjs';
++import { isProject } from './fixtures/checkout.mjs';
+ import { GitHubError, createFixtureClient } from './github.mjs';
+ import { evaluate as evaluateSettingsPlan } from '../ci/settings-plan.mjs';
+ import {
+@@ -21,8 +21,6 @@ const CONFIG = {
+   apps: { admin: 'wimdotgg-admin', release: 'wimdotgg-release' },
+   deploy: 'scripts',
+ };
+-// Projects run these tests on their own settings, and only the control repo has scripts/groundwork/.
+-const isControlRepo = existsSync(path.join(REAL_ROOT, 'scripts', 'groundwork'));
+ const SIGNALS = { kitInstalled: true, codeScanningConfigured: true, pass2Ran: true };
+ const BEFORE_PASS_2 = { kitInstalled: true, codeScanningConfigured: false, pass2Ran: false };
+ 
+@@ -1075,8 +1073,8 @@ test('#421 AC3 the real settings load with and without teamAccess matches the ra
+   }
+ });
+ 
+-test('#423 AC3: the control repo settings have no teamAccess key', async () => {
+-  if (!isControlRepo) return;
++test('#423 AC3: the control repo settings have no teamAccess key', async (t) => {
++  if (isProject(t)) return;
+   const settings = JSON.parse(await readFile(path.join(REAL_ROOT, '.github', 'groundwork', 'settings.json'), 'utf8'));
+   assert.equal(Object.hasOwn(settings, 'teamAccess'), false);
+ });
+diff --git a/scripts/lib/templates.test.mjs b/scripts/lib/templates.test.mjs
+index e9a4fdb..eeaccb8 100644
+--- a/scripts/lib/templates.test.mjs
++++ b/scripts/lib/templates.test.mjs
+@@ -2,6 +2,7 @@ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { readFileSync } from 'node:fs';
+ import { fileURLToPath } from 'node:url';
++import { isKitFile, isNotOurs } from './fixtures/checkout.mjs';
+ import {
+   fillTemplate, formFieldLabels, hasMarker, parseSections, parseStateSection, templatePlaceholders, templateSection,
+ } from './markdown.mjs';
+@@ -50,13 +51,15 @@ function exampleBody(type, serves) {
+ 
+ for (const type of ISSUE_TYPES) {
+   const file = type.toLowerCase();
+-  const form = readRepoFile(`.github/ISSUE_TEMPLATE/${file}.yml`);
++  const formPath = `.github/ISSUE_TEMPLATE/${file}.yml`;
++  const form = isKitFile(formPath) ? readRepoFile(formPath) : '';
+   const twin = readRepoFile(`.github/groundwork/templates/${file}.md`);
+ 
+-  test(`${type}: form labels, twin headings and REQUIRED_HEADINGS agree`, () => {
++  test(`${type}: form labels, twin headings and REQUIRED_HEADINGS agree`, (t) => {
+     const twinHeadings = parseSections(twin).sections.map((section) => section.name);
+-    assert.deepEqual(formFieldLabels(form), REQUIRED_HEADINGS[type]);
+     assert.deepEqual(twinHeadings, REQUIRED_HEADINGS[type]);
++    if (isNotOurs(t, formPath)) return;
++    assert.deepEqual(formFieldLabels(form), REQUIRED_HEADINGS[type]);
+   });
+ 
+   test(`${type}: twin with placeholders filled passes validateIssueBody`, () => {
+@@ -65,25 +68,25 @@ for (const type of ISSUE_TYPES) {
+   });
+ 
+   if (type === 'Epic') continue;
+-  const servesField = formServesField(form);
++  const servesField = form && formServesField(form);
+ 
+-  test(`${type}: Serves guidance is identical in the twin and form`, () => {
++  test(`${type}: Serves guidance is identical in the twin and form`, (t) => {
+     const sentences = [STANDALONE, CHILD, ...(type === 'Bug' ? [HOTFIX] : [])];
+     const placeholders = sentences.map((sentence) => `<${sentence}>`).join('\n');
+     assert.equal(templateSection(twin, 'Serves'), placeholders);
++    if (type !== 'Bug') assert.equal(twin.includes(HOTFIX), false);
++    if (isNotOurs(t, formPath)) return;
+     assert.ok(servesField.split('\n').includes(`      description: "${sentences.join(' ')}"`));
+-    if (type !== 'Bug') {
+-      assert.equal(twin.includes(HOTFIX), false);
+-      assert.equal(form.includes(HOTFIX), false);
+-    }
++    if (type !== 'Bug') assert.equal(form.includes(HOTFIX), false);
+   });
+ 
+-  test(`${type}: the serves form input is optional`, () => {
++  test(`${type}: the serves form input is optional`, (t) => {
++    if (isNotOurs(t, formPath)) return;
+     assert.match(servesField, /^    validations:\n      required: false$/m);
+   });
+ 
+-  test(`${type}: template surfaces omit owner-only label terms`, () => {
+-    for (const text of [twin, form]) {
++  test(`${type}: template surfaces omit owner-only label terms`, (t) => {
++    for (const text of isNotOurs(t, formPath) ? [twin] : [twin, form]) {
+       for (const term of ['accepted', 'priority:p0', 'size-exception']) {
+         assert.equal(text.includes(term), false, term);
+       }
+@@ -172,8 +175,10 @@ test('the checkpoint comment header and the State header use the same keys and t
+   assert.equal(state, '## State  (checkpoint 0 · 2026-11-20 10:00 · sonnet/claude-code · session w82-a1)');
+ });
+ 
+-test('the PR template embeds state-section.md and leaves only worker-owned placeholders after claim fills it', () => {
+-  const template = readRepoFile('.github/groundwork/templates/pull-request.md');
++test('the PR template embeds state-section.md and leaves only worker-owned placeholders after claim fills it', (t) => {
++  const templatePath = '.github/groundwork/templates/pull-request.md';
++  if (isNotOurs(t, templatePath)) return;
++  const template = readRepoFile(templatePath);
+   const stateTemplate = readTemplate('state-section');
+   assert.ok(template.includes(stateTemplate.trimEnd()));
+   const { text, unfilled } = fillTemplate(template, FILL_VALUES);
+diff --git a/scripts/look-files.mjs b/scripts/look-files.mjs
+index 5a80d7f..6214815 100644
+--- a/scripts/look-files.mjs
++++ b/scripts/look-files.mjs
+@@ -37,8 +37,10 @@ const GATE_LINE = new RegExp(`^\\s*(?:- )?(?:${[
+ const GATE_TOP = /^(?:\s|$|(?:name|on|permissions|concurrency|jobs):)/;
+ const INSTALLED = '.github/groundwork/config.json';
+ // The release lane is one long script, so a target's file is ours only when its whole text equals the kit's copy beside this code.
+-const KIT_LANE = new URL('../.github/workflows/release-sweep.yml', import.meta.url);
+-const KIT_LANE_TEXT = existsSync(KIT_LANE) ? readFileSync(KIT_LANE, 'utf8').replace(/\r\n?/g, '\n') : undefined;
++const KIT_LANE_PATH = '.github/workflows/release-sweep.yml';
++const KIT_LANE = new URL(`../${KIT_LANE_PATH}`, import.meta.url);
++const KEPT_FILES = new URL('../.github/groundwork/kept-files.json', import.meta.url);
++const KIT_LANE_TEXT = existsSync(KIT_LANE) && !isLaneKept() ? readFileSync(KIT_LANE, 'utf8').replace(/\r\n?/g, '\n') : undefined;
+ const TAG_ONLY_LINE = /^\s*(?:-\s|(?:tags|tags-ignore|paths|paths-ignore)\s*:)/;
+ // Only these end the `on:` block: any other unindented line may continue a quoted or flow value.
+ const NEXT_TOP_LEVEL_KEY = /^(?:name|run-name|permissions|env|defaults|concurrency|jobs)\s*:/;
+@@ -54,6 +56,18 @@ const indent = (line) => line.length - line.trimStart().length;
+ // A `#` after a space starts a comment unless a quoted string holds it, so the line is read from its start, string by string.
+ const withoutComment = (line) => line.replace(/^((?:[^'"#]|'[^']*'|"(?:\\.|[^"\\])*"|(?<=\S)#)*)(?<!\S)#.*/, '$1');
+ 
++// A project can keep a workflow of its own at the path of the lane; the install lists it.
++function isLaneKept() {
++  try {
++    const { kept } = JSON.parse(readFileSync(KEPT_FILES, 'utf8'));
++    // In any letter case, as kit-update reads the list.
++    return !Array.isArray(kept) || kept.some((file) => String(file).toLowerCase() === KIT_LANE_PATH);
++  } catch (error) {
++    // Without a list nothing was kept. A list that cannot be read proves nothing, so the file is judged like any other.
++    return error.code !== 'ENOENT';
++  }
++}
++
+ function cannotMatch(pattern, branch) {
+   // `!` negates or starts a tag such as `!!str`, and no branch has a space: neither proves anything.
+   if (/[!\s]/.test(pattern)) return false;

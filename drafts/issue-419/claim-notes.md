@@ -1,5 +1,7 @@
 # Claim notes for #419
 
+> **#419 has merged on 2026-12-29 at 14:36Z (PR #637, 61f544e7), so this folder is history.** `gw drill` said "passed" in `gw-fresh-419` at 14:10Z. The key made for it and `GATE_MODE` there are deleted. The sitting has answered most of what "Not proven" lists below; open are GitHub's merge of a PR without a changed file (D-181) and its exact words for a merge with a missing signal.
+
 **Base of both patches (D-181, 2026-12-29):** `issue/408` 22ec921e, which holds `epic/334` 0eb997bf. `git apply --index 419-tests.patch`, commit, then `git apply --index 419.patch`, commit. Trees: base `ccf1455871ee`, after the tests `05d1af250a79`, after the change `f7fac93760ec`. The patches from before are in commit 89cea8c2 of this branch. **Tried again on 2026-12-29** on the newer head 620f4c6c of `issue/408`, tree `fbf331151e3c`, which changes only `docs/overhaul/log.md`: both apply, trees `978137ef5b9d` and `5ad3f22bad80`. No test ran on these. **On the merged #408** (`epic/334` e94cba8e, tree `cb745571aea5`) the tests apply (`ebf00be6ca74`), and `419.patch` conflicts in `docs/overhaul/log.md` alone; with `git apply -3` everything else goes in. Keep both entries.
 
 ## Order at the claim

@@ -61,3 +61,12 @@ F1, F4 and F6 belong as three sentences in `docs/adopt.md`, best with #419: a pr
 - F16: some of our shipped tests fail inside the project, because they read files it keeps: list in `428/claim-notes.md`. No workflow of the project runs them.
 - F17: the drill leaves the branch `epic/<issue>`, which only the owner can delete, with `groundwork-epic-branches` disabled for that moment.
 - F18: on the same copy a second run of the drill would read the first run's records and pass without testing. The runbook removes the marker lines first.
+
+## Seen live in #419 (2026-12-29), in the small project `gw-fresh-419`
+
+| | Finding | Where it goes |
+|---|---|---|
+| L1 | A project's own rule for the text of pull requests turns Dependabot's PRs red too (PR 9 there). The second commit of the install lets through groundwork's two Apps only. Here the rule is `PR metadata`, and it is required on `main`: red, it holds an update that Gate has passed | `runbook.md` 1.5; #428 looks at a Dependabot PR on the copy, #429 asks the owner if it is red, #431 for #154 and #155 |
+| L2 | `gw on` lists `allow_rebase_merge` too under "merge settings to change by hand", when rebase merging is allowed, beside `allow_update_branch` and `delete_branch_on_merge`. `visits.md` 1.4 and 7.3 change none of the three; 7.3 says "Leave the rest" | `runbook.md` 4.3; #429 gives each a row for the owner |
+| L3 | One session cannot do both PRs of the drill while it holds another draft PR: `claim` refuses a second task | `runbook.md` 5.3; #428 and #431 plan a second session before they start |
+| L4 | 18 installed tests failed there. #638 and #639 repair that before the release, so no installed test is expected to fail here (D-185, D-190) | `428/claim-notes.md` |

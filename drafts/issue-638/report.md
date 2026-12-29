@@ -1,4 +1,4 @@
-> Report of the draft of #638, 2026-12-29. `logs/` and `work/` exist only in the worktree of `p409-1`. "The second issue" is D-188.
+> Report of the draft of #638, 2026-12-29. `logs/` and `work/` exist only in the worktree of `p409-1`. "The second issue" is #639 (D-188, D-190).
 
 # bug184: shipped tests read the project's own files
 

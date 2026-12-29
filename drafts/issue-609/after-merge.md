@@ -1,3 +1,5 @@
+> 2026-12-29: #419 has merged and gave most of the answers asked for below; they stand in the entry of stage 6A in `docs/overhaul/log.md`. The workflow `on: create` starts; GitHub's words for the forged Gate were "was not set by the expected GitHub app"; a squash gets `Co-authored-by` lines from GitHub, which the drill accepts now (D-189). Still open: point 4, GitHub's words where a Gate is missing.
+
 > Saved 2026-12-28 from the worktree of `p416-1`, for #419, #428 and #431. Its paths `out/...` are the files beside this one. Since then D-176: #419 lets the drill read the bypass again (its AC11), and corrects the texts named at the end.
 
 # Handover p416-1: #615 merged, the line of work #416, #604, #605, #609, #615 is done

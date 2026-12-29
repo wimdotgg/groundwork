@@ -14,6 +14,8 @@
 - The setup issue has to exist before the first run and to stay out of the list of old issues; the tool does that. An issue opened between the first run and the merge is on neither side: the preview names it under "issues opened since".
 - The owner's first small issue (Q7) has to exist before the first run.
 - From the merge until visit 9 the project's own check already passes over the agent App, and Gate is not required yet. The agent merges nothing in that time but the PR of runbook 4.1.
+- Dependabot's PRs stay under the project's own `PR metadata`: the second commit lets through groundwork's two Apps only, unless #429 decided otherwise (seen in #419).
+- Visit 7.3 changes three merge settings. If #429 decided on `allow_rebase_merge` or another one that `gw on` lists, it joins that step and the comparison after the merge.
 - Both Apps are the same as in groundwork: never use `GITHUB_REPOSITORY` in front of a command; work in `X`.
 
 ## Gaps

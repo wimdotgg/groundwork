@@ -5,7 +5,7 @@ Two visits in the browser, not the GitHub app. Phone or computer.
 | Visit | Your time | Clicks | Starts when the agent writes |
 |---|---|---|---|
 | 1. The switch | about 30 minutes, most of it waiting | 15 | "the trial run gave the right answers, #613 is reviewed" |
-| 2. The helpers, and one repair | about 25 minutes, most of it waiting, then a longer wait before the last step, 2.6 | 17 | "the switch is recorded, PR `<333>` is reviewed, and #638 is built and reviewed, or 2.6 comes on another day" |
+| 2. The helpers, and two repairs | about 25 minutes, most of it waiting; then a wait before 2.6 and one of about an hour before 2.7 | 21 | "the switch is recorded, PR `<333>` is reviewed, and #638 and #639 are built and reviewed, or 2.6 and 2.7 come on another day" |
 
 **You may stop after every step, also overnight;** each step says how it is then and how to go back. Go on only when the agent has answered. Visit 2 may follow visit 1 at once.
 Stop and tell the agent when a page shows something other than "You see".
@@ -73,6 +73,13 @@ Undo: put the previous value back. All off: the bin beside `GATE_SWEEP_LANES` �
 `<LINK PR 638/files>` → **Submit review** (top right) → **Approve** → **Submit review**.
 You see: "approved these changes".
 **Starts by itself:** Gate judges the PR again, and the helper `merge` merges it within minutes.
+Undo before the merge: **Submit review** → **Request changes**. After it: tell the agent "back"; it sends a PR that reverts it.
+**If you stop before this step:** the helpers go on working. Only the release has to wait for it.
+
+**2.7** A repair of Gate, the inbox and the update command (#639): a project may keep its list of file owners in any place where GitHub looks. **Start when the agent writes "#639 is reviewed and up to date".** Its pull request can open only when #638 has merged, so expect about an hour after 2.6, or do it on another day, also from the phone.
+`<LINK PR 639/files>` → **Submit review** (top right) → **Approve** → **Submit review**.
+You see: "approved these changes".
+**Starts by itself:** Gate judges the PR again, and the helper `merge` merges it within minutes. From then on the new Gate decides here too; this repository keeps its list in the usual place, so nothing changes for you.
 Undo before the merge: **Submit review** → **Request changes**. After it: tell the agent "back"; it sends a PR that reverts it.
 **If you stop before this step:** the helpers go on working. Only the release has to wait for it.
 

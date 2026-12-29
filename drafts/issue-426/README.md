@@ -1,11 +1,11 @@
 # #426, #389, #613, #427: the landing, the switch and the release
 
-State 2026-12-29: papers read again on `epic/334` e94cba8e with the head e6ae535f of #419 (PR #637), no claim. The issue texts are on GitHub since that day (D-184). **Start with `order.md`.** Of the tasks before #426 only #419 is open. What has to be read again when it has merged: `trial-landing.md`, last part.
+State 2026-12-29: #419 has merged, `epic/334` is 61f544e7, and `p426-1` has the order for the landing since 14:40Z, with #640 before it (D-191). The papers were read again before that, on e94cba8e with the head e6ae535f of #419 (D-184). **Start with `order.md`.** What has to be read again now: `trial-landing.md`, last part.
 
 | | Before | Now |
 |---|---|---|
 | Owner's visits | 10 (#426 1, #389 7, #427 2) | **4** (#426 1, #389 2, #427 1) |
-| Clicks, counted from the pages, not tried on GitHub | 84 | **54** (14, 15, 17, 8) |
+| Clicks, counted from the pages, not tried on GitHub | 84 | **58** (14, 15, 21, 8) |
 
 How each click was tested, and what an agent does instead: `order.md`, "Every click, asked again".
 

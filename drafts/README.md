@@ -18,9 +18,10 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `issue-599` | timing tests of the edit guard | draft of 2026-12-28, reviewed; claimed right after #426 |
 | `issue-636` | three repairs of the inbox, a Bug on `main` (D-180, D-183) | draft of 2026-12-29 on the merged #408; claimed after #613, before #427 |
 | `issue-638` | the installed tests pass in every project, a Bug on `main` (D-185, D-187) | draft of 2026-12-29, reviewed; built on #599 before visit 2 of #389, claimed when #599 has merged, before #427 |
+| `issue-639` | a project's own files are read as its own, the second Bug on `main` (D-188, D-190) | draft of 2026-12-29, reviewed; built on #638 before visit 2 of #389, claimed when #638 has merged, before #427 |
 | `issue-408` | lane drills, closed stage 5 | merged on 2026-12-29 (PR #634), history; `live-steps-389.md` is still of use for #389 |
-| `issue-609` | the drill of On: #609 and #615 | merged on 2026-12-28 (PR #633, #635), so its patches are history; `after-merge.md`, `drill-outputs.md` and `on-outputs.md` are current for the live runs of #419, #428 and #431 |
-| `issue-419` | evidence of On, closes stage 6A | claimed, PR #637, which wins; both visits are done, steps 1 to 5 of the drill are proven; `p419-1` writes this folder |
+| `issue-609` | the drill of On: #609 and #615 | merged on 2026-12-28 (PR #633, #635), so its patches are history; `after-merge.md`, `drill-outputs.md` and `on-outputs.md` are current for the live runs of #428, #431 and #434 |
+| `issue-419` | evidence of On, closed stage 6A | merged on 2026-12-29 (PR #637), history; `sitting.md`, `visit-2.md` and `tools/` are still of use for #428 and #434 |
 | `issue-426` | landing, switch and release: #426, #389, #613, #427 | read again on 2026-12-29 (D-184), reviewed; four visits; patches with marked gaps; the port of #613 is of 2026-12-29, its last repair unread |
 | `stage-6c` | conversion of `winzelle-projects`: #428 to #431 | papers ready; the owner answers when the stage is next (D-164) |
 | `stage-6d` | clean-up: #397, #434, #436, #438, #440 | rehearsed up to #440, reviewed; scripts and texts are drafts with marked gaps; #397 goes before stage 6C (D-171) |

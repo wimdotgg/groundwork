@@ -11,6 +11,8 @@
 4. The way back per row: runbook 7. Every approved change needs its line there.
 5. Release PR of the chosen App against Gate's own test (as in F3).
 
+6. Two rows more, from what #419 has shown (`../findings.md`, last part): the merge settings that `gw on` lists and that no row names yet (`allow_update_branch`, `allow_rebase_merge`, `delete_branch_on_merge`), change or leave each; and, if `PR metadata` was red on a Dependabot PR of the copy, whether the project's script lets Dependabot through as well.
+
 ## What is ready
 All 24 collisions with the possible words, two left-out files, 3 settings files, labels, rulesets: `decisions.md`. The preview for exactly this set: 201 files, twice the same.
 

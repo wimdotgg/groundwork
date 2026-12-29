@@ -227,7 +227,7 @@ try {
   const passed = await gw(['drill', 'acme/shop', ...NAMES], twoNames.client);
   save('6-drill-both-names.txt', passed.out + passed.err);
   check('`gw drill` with both --name: exit 0 and "passed"', passed.code === 0 && /^passed: /m.test(passed.out));
-  const moved = h.github({ ...h.DONE, rules: withOwn, answers: { 'GET rulesets': [200, RULESETS.map((r) => (r.id === 1 ? { ...r, name: 'groundwork-main-2' } : r))] } });
+  const moved = h.github({ ...h.DONE, rules: withOwn, answers: { 'GET rulesets': [200, RULESETS.map((r) => (r.id === 1 ? { ...r, name: 'groundwork-main-2' } : r))], 'GET rulesets/1': [200, { ...h.FIXED['GET rulesets/1'], name: 'groundwork-main-2' }] } });
   const [forgot, given] = [await gw(['drill', 'acme/shop'], moved.client), await gw(['drill', 'acme/shop', '--name', 'main=groundwork-main-2'], moved.client)];
   save('6-drill-refused.txt', forgot.err);
   check('a forgotten --name is refused before the first write, the right one passes', forgot.code === 1 && /^drill refused\n.*groundwork-main binds the agent App/.test(forgot.err) && given.code === 0 && moved.writes.length === 0);

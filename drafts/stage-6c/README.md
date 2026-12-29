@@ -2,7 +2,7 @@
 
 > Saved 2026-12-28. The texts of `issue-corrections.md` are written into #345 and #428 to #431, and as notes into #419, #604 and #615; the live issues win. Decided since (D-160): #615 was repaired before its claim and has merged, #419 gets a ruleset and a PR template of its own, and `claim` with a project's own PR template is #620, before #419 (D-163, D-166). The papers follow it since 2026-12-28: the project's template stays, its three questions go into groundwork's copy. `tools/project-commit.mjs` was changed for that and has not run since; `evidence/project-commit.diff` shows the older way. The questions in `decisions.md` are asked only when this stage is next and nothing else is left in the epic (D-164). Not saved, because they hold texts of the project's issues: `out/`, `cache/`, `src/`; `tools/corrections.mjs` reads `src/`, so it does not run from here.
 
-State 2026-12-27: papers ready, no claim. **Start with `findings.md`.** The stage waits for #426, #389, #427, #397 (D-171) and for `wianvdm/winzelle-projects#129`.
+State 2026-12-27: papers ready, no claim. **Start with `findings.md`.** Added 2026-12-29, seen live in #419: the last part of `findings.md`; the steps stand in `runbook.md` and in the notes of each task. The stage waits for #426, #389, #427, #397 (D-171) and for `wianvdm/winzelle-projects#129`.
 
 | File | For |
 |---|---|

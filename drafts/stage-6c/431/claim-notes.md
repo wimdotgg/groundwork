@@ -15,6 +15,9 @@
 6. Record: AC8 to AC13. Copy the `Log entry` texts of #428 to #430. `docs/adopt.md`: what really happened, and its limits. AC14 after the merge.
 
 ## Watch
+- **Sessions:** one session cannot do both PRs of the drill while it holds the draft of this task, so plan a second session for the second PR, and the review by another one (seen in #419).
+- `gw on` lists `allow_rebase_merge` too, if rebase merging is allowed: compare with the row of #429.
+- #154 and #155: a red `PR metadata` holds them although Gate has passed. What #429 decided counts.
 - A failed step may name the project's own rulesets. Disabled are only names that begin with `groundwork-`.
 - The project's people may go on working: name every change that is not ours, and claim no equality for it.
 - The gate in #434 wants one Epic, one release and one dependency update there. All three need rows 1d, 1e and Q2.

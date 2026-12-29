@@ -2,7 +2,7 @@
 
 # Claim notes for #428 (S6C-1: rehearsal)
 
-**Before the claim:** `wianvdm/winzelle-projects#129` closed (open on 2026-12-27, 21 of 21 sub-issues open). #427, #397 (D-171) and #615 closed; #344 closed as completed. F2 repaired in #615, seen to work in a project with checks of its own. Decisions recorded, at least provisionally.
+**Before the claim:** `wianvdm/winzelle-projects#129` closed (open on 2026-12-27, 21 of 21 sub-issues open). #427, #397 (D-171) and #615 closed; #344 closed as completed. F2 repaired in #615; in #419 the drill passed in a project with a check of its own. #638 and #639 are in the release of #427. Decisions recorded, at least provisionally.
 **Needs from before:** the release tag of #427 (the installer runs only at a tag); public Apps or the fallback from #419; `gw install`, `gw on`, `gw drill`, `gw pick-up` as merged.
 **Gives:** `docs/overhaul/conversion/rehearsal.md`, two proven ways back, the tested decision file.
 
@@ -10,6 +10,8 @@
 1. `plan-lint 334`, issue texts against merged code (AC2). Compare the kit with `findings.md`: run `tools/` again on the release tag, about 5 minutes. A different result comes first.
 2. Runbook 0, visit 1, runbook 1 to 7 (visits 2 and 3), run 2 (visits 4 and 5).
 3. Record, `Log entry` in the PR text (D-37), review by a second session, because it lands on `main`.
+
+**Seen live in #419** (`../findings.md`, last part): look at `PR metadata` on a Dependabot PR of the copy; record the merge settings that `gw on` lists, `allow_rebase_merge` among them; have a further session ready for the second PR of the drill.
 
 ## Proof per criterion
 | AC | From |
@@ -33,6 +35,8 @@
 - `[GAP 428-8: owner answers Q1 to Q9]`
 
 ## Shipped tests inside the project
+> Since 2026-12-29 the expected number of failing tests is **none**: #638 and #639 repair the causes below and are in the release (D-185, D-190). Run them once in the installed tree all the same; a failing file is a finding. Record every line "not checked here": there a test checked nothing, because the file is the project's own. The rest of this section is the state before that.
+
 2,603 tests ran in the final installed tree on 2026-12-27; 57 failed, in 11 files. Take the count again: since #620 the joined text stands in another file. No sign of a fault in the shipped scripts: the tests read files that the project owns. No workflow of the project runs them, because its own `ci.yml` stays.
 
 | File | Failing tests | Cause |
