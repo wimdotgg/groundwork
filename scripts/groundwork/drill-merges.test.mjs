@@ -17,6 +17,7 @@ const OWNER_DISABLES = /\n {2}way back: the owner sets "groundwork-main" to Disa
 const RULES = { main: [{ type: 'pull_request', ruleset_id: 1, parameters: { allowed_merge_methods: ['squash'] } }, { type: 'required_status_checks', ruleset_id: 1,
   parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'Gate', integration_id: KEEPER }] } }], 'epic/5': [{ type: 'deletion', ruleset_id: 3 }] };
 const TAGS = { id: 2, name: 'groundwork-release-tag-creation', target: 'tag', enforcement: 'active', current_user_can_bypass: 'never', conditions: { ref_name: { include: ['~ALL'], exclude: [] } }, rules: [{ type: 'creation' }] };
+const BRANCHES = [[1, 'main'], [3, 'epic-branches'], [5, 'issue-branches']].map(([id, kit]) => ({ id, name: `groundwork-${kit}`, target: 'branch', enforcement: 'active', current_user_can_bypass: 'never' }));
 const check = (title, summary = 'Gate', change = {}) => ({ id: 1, name: 'Gate', status: 'completed', conclusion: 'failure', app: { slug: 'wimdotgg-release' }, output: { title, summary }, ...change });
 const FORGED = { context: 'Gate', state: 'success', creator: { login: 'github-actions[bot]' } };
 const swept = (sha) => check('refused', `## Gate\n\nWHAT: Commit ${sha} has no Gate result and no run.\nWHY: It is missing.\nNEXT: Reopen it.`);
@@ -30,7 +31,7 @@ const pullOf = (number, issue, sha, change) => landed(number, issue, sha, { stat
 // What GitHub answers whatever the drill does.
 const FIXED = { 'POST graphql': { data: { viewer: { login: AGENT } } }, [`GET users/${AGENT}`]: { id: 1 }, 'GET apps/wimdotgg-release': { id: KEEPER },
   'GET issue-types': [{ name: 'Chore', is_enabled: true }], 'GET labels/size:S': { name: 'size:S' }, 'GET rulesets/2': TAGS,
-  'GET rulesets': [{ id: 1, name: 'groundwork-main', target: 'branch' }, TAGS, { id: 3, name: 'groundwork-epic-branches', target: 'branch' }, { id: 4, name: 'main', target: 'branch' }] };
+  ...Object.fromEntries(BRANCHES.map((ruleset) => [`GET rulesets/${ruleset.id}`, ruleset])), 'GET rulesets': [...BRANCHES, TAGS, { id: 4, name: 'main', target: 'branch' }] };
 
 /** Runs gw, and gives its exit code and what it wrote to stdout and to stderr. */
 async function gw(argv, options) {
@@ -124,6 +125,16 @@ async function at(number, change) {
   assert.match(text, /^not passed, missing: /m);
   return { step: stepOf(text, number), writes: world.writes, world };
 }
+
+test('#419 a finished drill does not say passed once a branch ruleset of On may be bypassed', async () => {
+  assert.match(await github(DONE).run(), /^passed: /m);
+  for (const [ruleset, bypass] of BRANCHES.flatMap((one) => [[one, 'always'], [one, undefined]])) {
+    const world = github({ ...DONE, answers: { [`GET rulesets/${ruleset.id}`]: [200, { ...ruleset, current_user_can_bypass: bypass }] } });
+    const text = await world.run();
+    assert.ok(text.startsWith(`drill refused\nit is not proven that ruleset ${ruleset.name} binds the agent App; `), text);
+    assert.deepEqual(world.writes, []);
+  }
+});
 
 test('#609 the drill passes over five runs, writes only what it names, and a rerun writes nothing', async () => {
   assert.match(readFileSync(`${root}docs/adopt.md`, 'utf8'), /leaves `GATE_SWEEP_LANES` unset until then/);

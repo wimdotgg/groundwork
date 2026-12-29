@@ -18,11 +18,12 @@ const MAIN_RULES = [{ type: 'pull_request', parameters: { allowed_merge_methods:
 const tagRuleset = (change = {}) => ({ id: 1, name: 'groundwork-release-tag-creation', target: 'tag', enforcement: 'active', current_user_can_bypass: 'never',
   conditions: { ref_name: { include: ['refs/tags/v*'], exclude: [] } }, rules: [{ type: 'creation' }], ...change });
 const LOCKED_TAGS = tagRuleset({ id: 2, name: 'groundwork-release-tag-immutability', rules: [{ type: 'deletion' }] });
+const BRANCHES = ['main', 'epic-branches', 'issue-branches'].map((kit, index) => ({ id: index + 10, name: `groundwork-${kit}`, target: 'branch', enforcement: 'active', current_user_can_bypass: 'never' }));
 const configFile = (issueTypeLabels) => ({ encoding: 'base64', content: Buffer.from(JSON.stringify({ issueTypeLabels })).toString('base64') });
 
 /** GitHub as far as the drill needs it. `answers` replaces one route, `writes` holds every request that is no read. */
 function github(change = {}) {
-  const world = { login: AGENT, rulesets: [tagRuleset(), LOCKED_TAGS], main: MAIN_RULES,
+  const world = { login: AGENT, rulesets: [tagRuleset(), LOCKED_TAGS, ...BRANCHES], main: MAIN_RULES,
     types: [{ name: 'Chore', is_enabled: true }], labels: ['size:S'], config: configFile({}),
     refs: { 'heads/main': MAIN }, issues: [], comments: [], answers: {}, writes: [], ...change };
   const found = (value) => (value === undefined ? [404, { message: 'Not Found' }] : [200, value]);
@@ -109,7 +110,7 @@ ${LATER}not passed, missing: ${MISSING_LATER}\n`);
   test('nothing is written with another token or before the rules are seen to hold', async () => {
     await refuses({ login: 'owner' }, /belongs to owner, not to wimdotgg-agent\[bot\]/);
     await refuses({ main: [] }, /main does not require Gate .*; import/);
-    await refuses({ rulesets: [] }, /it is not proven that the agent App cannot create .*; import/);
+    await refuses({ rulesets: BRANCHES }, /it is not proven that the agent App cannot create .*; import/);
   });
 
   test('a read that is denied or malformed refuses before any write', async () => {
@@ -202,7 +203,7 @@ ${LATER}not passed, missing: ${MISSING_LATER}\n`);
   });
 
   test('#605 only a ruleset with the prefix and a name of this run is named to Disabled, any other stays on', async () => {
-    const world = github({ letsTagsThrough: true, rulesets: [tagRuleset({ name: 'groundwork-old' }), LOCKED_TAGS, { ...LOCKED_TAGS, id: 3, name: 'shop "tags"' }] });
+    const world = github({ letsTagsThrough: true, rulesets: [tagRuleset({ name: 'groundwork-old' }), LOCKED_TAGS, { ...LOCKED_TAGS, id: 3, name: 'shop "tags"' }, ...BRANCHES] });
     const step = stepOf((await world.run()).text, 2);
     assert.match(step, /tag, for which "groundwork-release-tag-immutability" has to be Disabled for that moment and for which the project's own "shop \\"tags\\"" has to allow it\n/);
     assert.match(step, /\n {2}way back: the owner sets no ruleset to Disabled, repairs [^\n]*\n {2}not named, because [^\n]* another --name of gw on: "groundwork-old"$/);
