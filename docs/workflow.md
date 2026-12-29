@@ -92,7 +92,7 @@ Sections: planning [6.2](spec.md), worker loop [6.3](spec.md), PR contract [7](s
 
 Other PRs to `main` merge on a green Gate. Children into `epic/E` merge on green checks alone, with review threads resolved.
 
-**[GAP 408-3: what the sweep finishes without a session, and what it leaves to one. Source: the lane drills in the log entry of stage 5 and the results of A8 and A10 (#401).]**
+**Without a session,** once its lane is named, the sweep brings an approved green PR up to date and merges it, syncs and merges an approved landing, opens the Chore issue of a Dependabot PR and merges it, and publishes an approved release. **Left to a session or to you:** every review and approval, a conflict (one comment says `say: continue #N`), a red or missing check, an open review thread, and a full sweep by hand where no event starts one, for example for a PR in conflict.
 
 Gate, one check that will replace `Check`, `PR metadata` and `pr-size`, is built, was drilled in the drill repository ([#396](https://github.com/wimdotgg/groundwork/issues/396)) and is off here. It judges only when the repository variable `GATE_MODE` is `shadow` or `active`; in `shadow` it reports and can neither allow nor block a merge. No session sets that variable: you switch Gate on in [#389](https://github.com/wimdotgg/groundwork/issues/389), after the landing [#426](https://github.com/wimdotgg/groundwork/issues/426), along the [runbook](overhaul/cutover-gate.md). [#397](https://github.com/wimdotgg/groundwork/issues/397) then removes the three old jobs and the protected-label automation. The project's own checks stay: Gate reads their names from `checks.required` and passes only when each has passed.
 
