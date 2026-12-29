@@ -4,7 +4,7 @@
 
 | Task | Needs from before | Gives to the next |
 |---|---|---|
-| #426 landing | Every task before it closed: stages 5 and 6A, #620, #425. A practice PR with the final tree that passed CodeQL. No other PR open into `epic/334` | `LANDING_SHA`, the sync, `GATE_MODE` = `shadow` (the owner, in the same visit) |
+| #426 landing | Every task before it closed; on 2026-12-29 only #419 is open. A practice PR with the final tree that passed CodeQL. No other PR open into `epic/334` | `LANDING_SHA`, the sync, `GATE_MODE` = `shadow` (the owner, in the same visit) |
 | #389 switch, claimed right after the sync | In `shadow`, with the App's key: a right pass and a right refusal, for `main` and for `epic/*` (`389/claim-notes.md`, 3). The PR of #613 open and ready before that; #333 updated, linked and reviewed | Gate decides; its PR merges on `Gate (epic)`; the task stays open |
 | #613, another session | #426 merged. Claimed beside #389, ready before the clean sweep in `shadow` | The first merge to `main` on Gate alone, then a sync into `epic/334` |
 | #389, the rest | #613 merged | Lanes `merge`, `update`, `sync`, `dependency` on, or named as off; the task closes |
@@ -13,7 +13,7 @@
 
 **Release hold.** The merge of #426 opens a release PR by itself, and every later merge to `main` renews it. No rule stops the owner from merging it early; the page says so. It stays unmerged until #427 has merged.
 
-**PRs to `main` between #426 and the switch:** #599, or a small docs Chore in its place, gives the pass in `shadow` and stays open until visit 2; #613 and #333 stay open too. Nothing else.
+**PRs to `main` between #426 and the switch:** #599, or a small docs Chore in its place, gives the pass in `shadow`, and stays open until visit 2; #613 and #333 stay open too, and one small docs Chore is the armed PR of D-183. Nothing else.
 
 **PRs into `epic/334`** from the claim of #426 until #389 closes: only the sync after #426, the PR of #389, and after that one the sync after #613. The sync after #636 waits until #389 has closed.
 
@@ -21,13 +21,13 @@
 
 ## The merge queue
 
-groundwork's `main` has a merge queue today (read 2026-12-28), and keeps it through #426 and up to the switch. **It never meets a result of the release App:**
+groundwork's `main` has a merge queue today (read 2026-12-29), and keeps it through #426 and up to the switch. **It never meets a result of the release App:**
 - `rulesets/main.json` has no queue since #598, and wants branches up to date. `apply-settings` writes the whole ruleset in one PUT (`applyRulesets`), so Gate becomes required in the same moment in which the queue goes.
 - Before that moment the queue asks for the three old checks, whatever Gate posts. #426 goes through it, and nothing has to after that.
 - The way back (`{"requiredChecks":"old"}`) replaces only the checks: `main` stays strict and gets no queue back.
 - Each lane that writes to `main` refuses to work while a queue is there (`readRules` in `lanes.mjs`).
 
-So #389 needs nobody to test a queue, and the open point in the epic falls away. What follows for it: no PR may be armed or queued when the apply runs, and from then on every PR has to be up to date before it merges.
+So #389 needs nobody to test a queue, and the open point in the epic falls away. What follows for it: no PR may be queued or armed when the apply runs, but the docs PR of D-183, which an old check blocks; and from then on every PR has to be up to date before it merges.
 **Only the live step shows:** that GitHub takes the queue out with that PUT. The `check` at the end of the same run fails if a `merge_queue` rule is left (`extra`), so a wrong answer cannot pass unseen. The drill imported its queue-free `main` instead.
 
 ## Visits and clicks
@@ -36,16 +36,23 @@ Counted from the pages, not clicked through. Opening a link counts as one.
 
 | Before | Clicks | Now | Clicks |
 |---|---|---|---|
-| Landing | 15 | Landing, and at its end `shadow` | 12 |
+| Landing | 15 | A look at two settings pages, the landing, `shadow` | 14 |
 | #613 and `shadow` | 10 | | |
 | `active` and a comment on #333 | 6 | The switch: `active`, two approvals, #613 | 15 |
 | The switch | 23 | | |
-| Helpers, four visits | 20 | The helpers in one visit, with #333 | 14 |
-| Release | 6 | The release: the lane, then the approval | 9 |
+| Helpers, four visits | 20 | The helpers in one visit, with #333 | 13 |
+| Release | 6 | The release: the lane, then the approval | 8 |
 | The lane `release` | 4 | | |
 | **10 visits** | **84** | **4 visits** | **50** |
 
 No safe stop is lost: every step waits for the agent's answer, and says how things stand if the owner stops there and how to go back. When the lane `release` stays off, the release takes 7 clicks and the owner merges by hand.
+
+**Who can do a click.** On the owner's word for the named steps (D-155) an agent can do all 50 in the browser of T3 Code that the owner has signed in to. Three things stay the owner's:
+- **The judgement** behind an approval or a label: the landing with its two labels, the apply run, #613, #333, the release. The question names it as theirs.
+- **GitHub's confirmation of identity** (password, passkey). It counts only in T3 Code's own browser, so it has to happen there.
+- **A change of a setting** that the reading in the landing finds: one question for each.
+
+Everything else in the runbooks an agent does with its own App. No agent App can set a label of the owner, approve for the owner, write a variable or read the settings of step 2 of the landing.
 
 ### Every click, asked again
 
@@ -62,6 +69,8 @@ No safe stop is lost: every step waits for the agent's answer, and says how thin
 | Compare the list of changes; read five bypass lists | Agent: `admin-run` prints the whole summary into its log. A green `check` has read every bypass list; the one of 2026-11-22 had 88 rows and 0 `unreadable` (`evidence/check-2026-11-22.txt`) | Off the page, kept under "If something goes wrong" |
 | Close "Settings drift" | Agent: the report looks only at whether the issue is closed. The green `check` has compared the `unreadable` rows | Off the page |
 | Approve #613, #333 | Owner only: `/scripts/gate/`, `/.github/` | Stay |
+| Read Dependabot alerts, security updates, secret and push protection, and whether workflows may approve | No agent App: 403, `administration=read` (tried 2026-12-29 on the alerts). The admin App reads all of them in `check`, first in visit 1 of the switch, and the apply sets them | New in the landing visit, two pages, before the approval (D-183); no condition of it |
+| Open the environment `main` from the list | The direct link saves a click: `settings/environments/32310914723/edit` | Off the page |
 | Merge the release PR | The lane `release`, once named; agents never merge a release PR | Off the page |
 
 **Joined:** `shadow` with the landing, after its merge, so AC7 of #426 holds. `active` with the switch. The four helpers in one visit, still one after the other (D-168). The lane `release` with the approval of the release: the owner names it after #427 has merged, so the hold is kept, and the first real release proves the lane.

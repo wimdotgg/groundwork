@@ -1,5 +1,5 @@
 Exact edits for #427, from #419 (D-181), first from #408 (D-168). They only record earlier tasks. Old and new text for the tip after the merge of #419; each old text stands exactly once there.
-docs/spec.md is in Touches of #427. Apply with ../../issue-419/tools/apply-edits.mjs CHECKOUT THIS_FILE, before or after the edits that #427 got from #408.
+docs/spec.md is in Touches of #427. In 427.patch since 2026-12-29; kept for a moved base. Apply with ../../issue-419/tools/apply-edits.mjs CHECKOUT THIS_FILE, before or after the edits that #427 got from #408.
 @@ docs/spec.md [423 2.5]
 `settings.json` `teamAccess` is `[]`, so `apply-settings`
 ====

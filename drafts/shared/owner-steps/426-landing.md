@@ -1,25 +1,37 @@
 # The landing: put the new system on `main`
 
-One visit in the browser, phone or computer: about 5 minutes, then a wait of about 30 minutes, then 1 minute. You may stop after every step; step 4 can also be done another day.
+One visit in the browser, phone or computer: about 6 minutes, then a wait of about 30 minutes, then 1 minute. 14 clicks. You may stop after every step; step 5 can also be done another day.
 The old checks still decide afterwards. Stop and tell the agent when a page shows something other than "You see".
+GitHub may ask you to confirm who you are. If an agent does the clicks for you, do that in the browser inside T3 Code: a confirmation in your own Chrome or Edge does not count there.
 
-**Start** when the agent writes "review done, the four proofs are in the PR". It has read the App's permissions, the protected place `main` and the switches itself; you check none of them.
+**Start** when the agent writes "review done, the four proofs are in the PR". It has read the App's permissions, the protected place `main` and the rules itself; you check none of them.
 
 **1** Open the PR: `<LINK P>`. Read **What you approve** at the top: workflows, checks, local rules, settings, tests. In the second agent's review, find the line with the result of `test-integrity` on the complete text.
 You see: "0 problems". No such line, or a problem in it: stop here, set no label.
 
-**2** **Labels** → tick **size-exception** and **integrity-exception** → close the list.
-Why two: the PR is far over the size limit, and GitHub leaves out the text of very large changes, so one check cannot read them.
+**2** Look at two pages and change nothing. Press no **Save**, **Enable** or **Disable**. No agent can read these settings, and in the practice repository four of them were wrong.
+
+| Page | You should see |
+|---|---|
+| [Security](https://github.com/wimdotgg/groundwork/settings/security_analysis) | **Dependabot alerts** on. **Dependabot security updates** on. **Secret Protection** and **Push protection** on |
+| [Actions](https://github.com/wimdotgg/groundwork/settings/actions), part **Workflow permissions** | Read only. **Allow GitHub Actions to create and approve pull requests** has no tick |
+
+Tell the agent "all right", or name each line that differs. On 2026-11-22 a check run found all of them right.
+**Starts by itself:** nothing. Undo: nothing was changed.
+**If a line differs,** go on all the same, and do not repair it now: the switch (`389-switch-on.md`, step 1.3) sets all of them as in the table. If you want it sooner, the agent asks you about each one separately, after the landing, with what it changes and how to undo it.
+
+**3** **Labels** → tick **size-exception** and **integrity-exception** → close the list.
+Why two: the PR is far over the size limit (about 37,000 lines in 222 files), and GitHub leaves out the text of very large changes, so one check cannot read them.
 You see: both labels. **Check** stays red until the agent has started it again.
 **Starts by itself:** only the size check, again.
 Undo: untick them.
 
-**3** `<LINK P/files>` → **Submit review** (top right) → **Approve** → **Submit review**.
+**4** `<LINK P/files>` → **Submit review** (top right) → **Approve** → **Submit review**.
 You see: "approved these changes". The agent merges when everything is green, about 30 minutes later.
 **Starts by itself after the merge:** a release PR appears. Leave it alone until the agent writes "release may go".
 Undo before the merge: **Submit review** → **Request changes**. After it: tell the agent "back". It sends you one PR that takes everything out again; it needs the same two labels and your approval.
 
-**4** When the agent writes "landed, Gate is off": [Repository variables](https://github.com/wimdotgg/groundwork/settings/variables/actions) → **New repository variable** → name `GATE_MODE` → value `shadow` → **Add variable**.
+**5** When the agent writes "landed, Gate is off": [Repository variables](https://github.com/wimdotgg/groundwork/settings/variables/actions) → **New repository variable** → name `GATE_MODE` → value `shadow` → **Add variable**.
 You see first: no `GATE_MODE` in the list. If it is there, stop. Afterwards: `GATE_MODE` with `shadow`.
 **Starts by itself:** Gate judges open pull requests and writes only a check named `Gate (shadow)`. It blocks nothing and merges nothing. The agent starts the first full run by hand.
 Undo: delete `GATE_MODE`.

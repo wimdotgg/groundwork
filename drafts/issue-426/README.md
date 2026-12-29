@@ -1,27 +1,27 @@
 # #426, #389, #613, #427: the landing, the switch and the release
 
-State 2026-12-28: papers complete on the final tree of the drafts, no claim, nothing written to GitHub. **Start with `order.md`.** The claim of #426 comes after #419, #425 and #620. #401 has merged (2e2e7e17) and is in the final tree.
+State 2026-12-29: papers read again on `epic/334` e94cba8e with the head e6ae535f of #419 (PR #637), no claim. The issue texts are on GitHub since that day (D-184). **Start with `order.md`.** Of the tasks before #426 only #419 is open. What has to be read again when it has merged: `trial-landing.md`, last part.
 
 | | Before | Now |
 |---|---|---|
 | Owner's visits | 10 (#426 1, #389 7, #427 2) | **4** (#426 1, #389 2, #427 1) |
-| Clicks, counted from the pages, not tried on GitHub | 84 | **50** (12, 15, 14, 9) |
+| Clicks, counted from the pages, not tried on GitHub | 84 | **50** (14, 15, 13, 8) |
 
 How each click was tested, and what an agent does instead: `order.md`, "Every click, asked again".
 
 | File | For |
 |---|---|
 | `order.md` | what each task needs and gives, the merge queue, visits and clicks |
-| `trial-landing.md` | the trial of 2026-12-28: checks, what starts at the merge, findings, the way back |
+| `trial-landing.md` | the trial of 2026-12-29: what would refuse the landing today, the owner's files, the text of the squash, checks, what starts at the merge, findings, the way back |
 | `426/` | `runbook.md` of the agent, notes for the claim |
-| `389/` | `389.patch`: runbook and live record in `cutover-gate.md`, 17 marks; `edits-for-389.txt`, three edits of the README from #408 (D-180); notes for the claim, step by step |
+| `389/` | `389.patch`: runbook and live record in `cutover-gate.md`, 19 marks, and the README; `edits-for-389.txt`, the three edits of the README alone (D-180); notes for the claim, step by step |
 | `613/` | the port of 2026-12-29 as two patches, 245 lines; notes for the claim; `closing-step.md`, the list for the review of the live PR; the text of the PR; `evidence/` |
-| `427/` | `427.patch`: `docs/setup.md`, `docs/adopt.md`, the log entry, 29 marks; `edits-for-427.txt`, 21 edits from #408 (D-180), and `edits-from-419.txt`, 19 from #419 (D-181); `release-text.md`; notes for the claim |
-| `tools/`, `evidence/` | read-only checks and their output; `final-tree.sh` builds the tree the patches apply to |
+| `427/` | `427.patch`: the whole PR, 229 lines in 7 files, 29 marks. For a moved base also its parts: `log-entry.md`, `edits-for-427.txt` (21 from #408, D-180), `edits-from-419.txt` (19, D-181); `release-text.md`; notes for the claim |
+| `tools/`, `evidence/` | read-only checks and their output; `final-tree.sh` builds the landing and the trees of the patches |
 | `../shared/owner-steps/426-landing.md`, `389-switch-on.md`, `427-release.md` | the pages for the owner |
 | `review.md` | the review by another vendor |
 
-- The issues win over these papers. The changes of 2026-12-28 (D-172) are in the issues; old and new texts: `issue-texts.md`.
-- The patches rest on drafts that have not merged. At each claim: apply with `-3`, compare, and have the difference read by another vendor.
+- The issues win over these papers. The changes are in the issues: those of 2026-12-28 (D-172) in `issue-texts.md`, those of 2026-12-29 (D-184) in `issue-texts-2026-12-29.md`.
+- The patches rest on the draft PR of #419. At each claim: apply, compare, and have the difference read by another vendor.
 - Gone since the version of 2026-12-26: `401-block.md` (visit 1 of #401 is done), `426/issue-text.md` and `427/issue-text.md` (posted), and the evidence of that trial. All in commit 877ce55e.
 - Nothing here asks the owner about `winzelle-projects` (D-164).

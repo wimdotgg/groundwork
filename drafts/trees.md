@@ -1,6 +1,6 @@
 # The drafts that are left: #419, #613, #636 and #599, with every tree
 
-State 2026-12-29T10:23Z. Base: `epic/334` e94cba8e, tree `cb745571aea5`, which holds the merged #408. Paths are from `drafts/`; each patch goes in with `git apply --index <patch>`. Every patch was tried from these files on 2026-12-29.
+State 2026-12-29T11:08Z. Base: `epic/334` e94cba8e, tree `cb745571aea5`, which holds the merged #408. Paths are from `drafts/`; each patch goes in with `git apply --index <patch>`. Every patch was tried from these files on 2026-12-29.
 
 | # | Task | Patches | Tree after the tests | Tree after the change | Applies |
 |---|---|---|---|---|---|
@@ -12,5 +12,5 @@ State 2026-12-29T10:23Z. Base: `epic/334` e94cba8e, tree `cb745571aea5`, which h
 **Tests:** the full suite passed on the base, 3,403 of 3,403 (PR #634). On the older head 22ec921e of `issue/408` it passed with #419, 3,408 of 3,408, and with #419 and #613, 3,410 of 3,410. For #636 only `scripts/human/*.test.mjs` ran, 75 of 75. Each claim runs the full suite on its own.
 
 - **#613:** 245 lines in 4 files. With the tests alone 5 of 37 are red in `lanes.test.mjs`. The last repair is reviewed on the live PR (`issue-426/613/claim-notes.md`).
-- **#389 and #427** rest on the end of an older row. On the base `389.patch` applies; `427.patch` does not, in `docs/overhaul/log.md` and `docs/setup.md`, which its claim solves. Beside them lie exact edits in no patch: `edits-for-389.txt` (3) and `edits-for-427.txt` (21) from #408 (D-180), `edits-from-419.txt` (19) from #419 (D-181). All of them fit on the base.
+- **#389 and #427** rest on the head e6ae535f of #419, tree `cbb385410876`: with `389.patch` `74a234bdb6d0`, with `427.patch` on that `216a6e44138f`; the full suite passed there, 3,408 of 3,408, on a tree that differs in two lines of `docs/overhaul/cutover-gate.md`. On the base alone `389.patch` applies; `427.patch` does not, in `docs/overhaul/log.md` and `docs/spec.md`, because the entry and the sentences of #419 are not there yet. All exact edits are in the two patches; the lists beside them are for a moved base (D-184).
 - The texts of stage 6D rest on the end of the older row: `stage-6d/README.md`; they were not tried again here.

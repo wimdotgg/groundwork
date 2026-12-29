@@ -1,0 +1,14 @@
+Trial of the landing, 2026-12-29, 10:05Z to 10:54Z, scratch clone, Node 24.22.1, Windows
+base main ea4553817f56, epic/334 e94cba8e7d52, #419 at e6ae535f932a (draft PR #637)
+squash of #419's head on main           cbb385410876   = tree of that head; 222 files, +36,115 -1,136
+revert of the squash                    fd16577c2b58   = tree of main today
+#389 patch on e6ae535f                  74a234bdb6d0   2 files, 69 changed lines
+#427 patch on that                      216a6e44138f   7 files, +178 -51
+#427 also on the drafts of #613, #636 (with its third repair) and #599, from drafts/334 85997fb0: no conflict, no test run there
+#333 (78a32fb7) merged into the landing: no conflict (git merge-tree)
+
+Full suite, all 94 test files: 1720 of 1720 and 1677 of 1677 side by side, then agent/edit-guard.test.mjs alone 11 of 11.
+Together 3,408 of 3,408, none skipped. It ran on tree e58e853ae7d5. The final tree 216a6e44138f differs in two lines of
+docs/overhaul/cutover-gate.md, repaired after the review; no test reads that file.
+gitleaks 8.30.1 on the squash: no leaks found
+trial-checks.txt: each set of scripts needed a repeat, because GitHub timed out while the suite was running.

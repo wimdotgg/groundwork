@@ -1,35 +1,35 @@
 # Handoff of epic #334, 2026-12-29
 
-For the next coordinating session, on this computer or another. It replaces nothing on GitHub: live GitHub and the code win, then #334, then this file, then `RESUME.md`, then handovers and READMEs. Times are UTC. State read at 2026-12-29T10:23Z.
+For the next coordinating session, on this computer or another. It replaces nothing on GitHub: live GitHub and the code win, then #334, then this file, then `RESUME.md`, then handovers and READMEs. Times are UTC. State read at 2026-12-29T11:08Z.
 
 ## 1. In one minute
 
 - groundwork is rebuilt on the branch `epic/334` (`e94cba8e`). `main` (`ea455381`, `v0.11.1`) is unchanged until the landing #426. 131 of 144 planned tasks are done; stages 0 to 5 are closed.
-- **The owner stopped new work on 2026-12-27 at about 20:52Z and resumed it on 2026-12-28 at about 08:57Z (D-162).** Their login needs a new yes each time; none is open.
-- Claimed: #419, draft PR #637, session `p419-1`, since 2026-12-29, 10:06Z. Its visit 1 is done: both Apps are public, and `gw-fresh-419` stands ready. Visit 2 comes next.
+- **The owner stopped new work on 2026-12-27 at about 20:52Z and resumed it on 2026-12-28 at about 08:57Z (D-162).** Their login needs a new yes each time; one is open: part 1 of visit 2 of #419, until 18:00Z on 2026-12-29.
+- Claimed: #419, draft PR #637, session `p419-1`, since 2026-12-29, 10:06Z. Its visit 1 is done: both Apps are public, and installed on `gw-fresh-419` alone. Visit 2 is asked in two parts: part 1 has the owner's yes since about 10:53Z and is half done: the install PR 8 is merged there and the environment `main` stands; the key, the owner's own step, waits for them, and `GATE_MODE` follows; part 2 (rulesets, approval of the plan) is asked later.
 - #408 merged on 2026-12-29 at 10:01Z (PR #634) and closed stage 5: all five lanes are proven live in the drill repository and off again. The merges of 2026-12-28 stand in section 4.
-- **All of On and its drill is merged; live it is not proven until #419.** That is the last task before the landing. After it the way to `main` is free: #426, #389 with #613, #427. The papers for these (four visits, D-172), those of stage 6D (D-171) and the draft of #599 (D-173) are reviewed; `p426-1` compares its papers with the merged #408. #636, three repairs of the inbox, is a Bug on `main` after the landing (D-180, D-183). From here the work is claims one after another, and sittings of the owner.
+- **All of On and its drill is merged; live it is not proven until #419.** That is the last task before the landing. After it the way to `main` is free: #426, #389 with #613, #427. The papers for these (four visits with 50 clicks: 14, 15, 13 and 8), read again on the merged #408 with the draft of #419 (D-184), those of stage 6D (D-171) and the draft of #599 (D-173) are reviewed. #636, three repairs of the inbox, is a Bug on `main` after the landing (D-180, D-183). From here the work is claims one after another, and sittings of the owner.
 
 ## 2. How to resume
 
 **Work has been resumed.** The coordinating session is the same as before; its thread watches the others every 30 minutes. This section is for the case that it is lost.
 
-**On this computer.** Open a session in the main checkout and send `/overseer --resume epic-334`. The new session reads "Where things stand" in #334, this file, and the section "Resume point" in `.artifacts/epic-334/overseer/decisions.md` of the main checkout. That file is not on GitHub; it holds the thread ids, the recipe for restarting a thread and every decision of the board (ADR-75 to ADR-165). It rebinds the board to itself (`board.mjs rebind`), tells the old coordinating thread that it has the role, and switches on a watch of its own every 30 minutes.
+**On this computer.** Open a session in the main checkout and send `/overseer --resume epic-334`. The new session reads "Where things stand" in #334, this file, and the section "Resume point" in `.artifacts/epic-334/overseer/decisions.md` of the main checkout. That file is not on GitHub; it holds the thread ids, the recipe for restarting a thread and every decision of the board (ADR-75 to ADR-167). It rebinds the board to itself (`board.mjs rebind`), tells the old coordinating thread that it has the role, and switches on a watch of its own every 30 minutes.
 
 **The owner's standing words for the way of working** (they hold until the epic closes): fast mode for `overseer` and `orchestrate`; every message that starts a session begins with `$orchestrate default fast`, with `$loop delivery` per task; at most 4 claimed tasks, one that only waits for the owner does not count; the coordinating session grants, the sessions claim; a start message is the order, without ACK and GO (D-139); a task that only waits for the owner is never cancelled (D-140); tests, reviews and checks are never skipped, and a reviewer is from another vendor than the writer; all decisions within the epic's limits are the coordinating session's, each recorded (entry of 2026-12-25 in Decisions); plain words to the owner, what they have to do first.
 
-**The owner's login (D-155):** ask before every use, for exactly named steps, with the choices "an agent does it in your signed-in browser" or "I walk you through it". No yes is open. Only the coordinating session asks.
+**The owner's login (D-155):** ask before every use, for exactly named steps, with the choices "an agent does it in your signed-in browser" or "I walk you through it". One yes is open, for part 1 of visit 2 of #419 (section 1). Only the coordinating session asks.
 
 **On another computer:** #334, this file, `shared/how-to-work.md`, then one handover per line of work. Start new sessions; the T3 threads do not exist there. #419 can be taken over when its lease has ended (4 hours after the last comment of the agent account on PR #637).
 
 ## 3. First steps after "resume", in this order
 
-Every decision up to D-183 stands in #334 and in `shared/decisions-for-the-owner-2.md`; the next free number is D-184.
+Every decision up to D-184 stands in #334 and in `shared/decisions-for-the-owner-2.md`; D-185 belongs to a Bug that is being drafted (`shared/open-points.md`); the next free number is D-186.
 
 Done since the owner resumed: the answer on the late sweep (a finished run of Gate starts it, D-167); the place and the issue of the task on `claim` (#620, D-163, with #437 moved into #436); the drafts of `s5-3`, `p405-1`, `p406-1`, `p409-1`, `p416-1` and `p425-1` rebuilt as one row, with their issue texts on GitHub; the papers of `p408-1` and `p419-1`, with theirs; the answer of `p416-1` on #615 (D-170), in the drafts of #609 and #615; visit 3 and the merge of #401; the merges of #404, #598, #601, #416, #590, #604, #405, #406, #605, #425, #409, #620, #609, #615 and #408; the draft of #599 (D-173); the new place of #409 before #408, with links and texts (D-174); the papers of `p426-1` (landing to release, D-172) and `p434-1` (stage 6D, D-171), with their issue texts and links.
 
-1. **#419 (`p419-1`) is claimed.** It holds AC11 (D-176), AC12 (D-177) and AC13 (D-181): 359 lines in 20 files before its gaps are filled, so no file is free. When it reports "visit 2 ready", ask the owner: about 60 clicks at a computer by a first estimate, by an agent or walked through (D-155; `issue-419/sitting.md`). The sitting runs on the head of `issue/419`, because `epic/334` gets AC11 only with its merge.
-2. **After #419:** CLAIM 426 for `p426-1`, then the order in #334. Before the landing look at four settings of `groundwork` itself (D-183, note in #426).
+1. **#419 (`p419-1`) is claimed.** It holds AC11 (D-176), AC12 (D-177) and AC13 (D-181): 360 lines in 20 files before its gaps are filled, so no file is free. Kimi has passed it in round 2. Part 1 of visit 2 is half done and waits for the key, the owner's own step. After the key and about 40 minutes of the agent it reports "ready": ask the owner for part 2 with the files, the link and the head (D-155). The page, `visit-2.md`, lies in the worktree of `p419-1` and replaces visit 2 in `issue-419/sitting.md`. The sitting runs on the head of `issue/419`, because `epic/334` gets AC11 only with its merge.
+2. **After #419:** CLAIM 426 for `p426-1`, then the order in #334. When #419 has merged, `p426-1` reads the numbers and the log part of `427.patch` again, and a practice PR with the final tree goes through CodeQL. The look at four settings of `groundwork` itself (D-183) is step 2 of the owner's page; no agent can read them. Then the Bug D-185, before #427.
 3. **#599** has its draft in `issue-599/`. Its claim is right after the landing; GitHub blocks it by #426 until then. **#613** (`issue-426/613/`): before the owner is asked, another vendor reviews the live PR and reads its closing step whole. #636 (`issue-636/`) comes later: after the switch in #389 and after #613, which blocks it, and before #427 (`issue-426/order.md`).
 4. **Do not ask the owner about `winzelle-projects`** (Open question 5 in #334) before stage 6C is next and nothing else is left (D-164). Of stage 6D only #397 can go before it, and does (D-171, `order-6d/answer.md`).
 
@@ -43,7 +43,7 @@ What came out of it:
 - **Fault 2, cause found and shown on purpose (D-156):** a check made with the workflow token sits in the run of another workflow and stops counting when that workflow runs again on the commit. The release App has one place per head, and its result keeps counting: 5 of 5 on an Epic branch, 1 of 1 on `main`. `shared/blocked-prs.md`.
 - **#401 with the release App as keeper:** it updates and merges approved PRs with the old approval and review, also when they change a workflow, and needs no Workflows permission. It cannot update a landing directly; after a clean `sync/E` it merges one the same way. An approved release PR that is behind reads `BEHIND`; the App updates and merges it, and the real `release-please.yml` published and tagged `v0.12.0`. Tags cannot be moved or forged. A reusable workflow pinned by SHA runs on three systems. A token that only reads cannot see 33 settings fields.
 - **The sweep:** a scheduled run does happen, but only 3 in 17 planned hours (D-161). A PR beside a red check that does not decide reads `unstable`; #404 merges it (D-157). All five parts for PRs, landings and dependency updates (#404, #598, #601, #590, #405) are merged and switched off, and so is the lane for releases (#406).
-- **Papers:** the landing, the switch and the release (`issue-426/`, rebuilt on 2026-12-28 with a trial landing of all drafts and patches for #389, #427 and #613), stage 6D rehearsed with its guides (`stage-6d/`, order in `order-6d/`), stage 6C tried against the public project (`stage-6c/`), and the drafts of #408 and #419, rebuilt on 2026-12-28, #419 once more on the merged On.
+- **Papers:** the landing, the switch and the release (`issue-426/`, read again on 2026-12-29 with a new trial landing, and patches for #389, #427 and #613), stage 6D rehearsed with its guides (`stage-6d/`, order in `order-6d/`), stage 6C tried against the public project (`stage-6c/`), and the drafts of #408 and #419, rebuilt on 2026-12-28, #419 once more on the merged On.
 - **Live in the drill repository on 2026-12-28 and 2026-12-29 (#408):** all five lanes, started by events: `merge` and `update` for standalone PRs, `sync` with a landing, `dependency` up to a major update in a workflow file, `release` with `v0.12.1` and `v0.13.0`. The owner decided that stage 6A may close although the clicks do not fall (D-182). On 2026-12-28 the release App updated the approved release PR 173, the approval still counted, merged it, and published `v0.12.1` at 17:48Z. A full sweep refused three PRs, each for its own reason, and wrote the issue "Settings drift" (179). CodeQL read the refresh PR 177, 107 files: one alert, in a test, repaired in #408 (D-177).
 - **The lane `sync`, live there by events only:** the App opened PR 189 from `sync/110` at 21:51Z on 2026-12-28 and merged it at 21:55Z; the landing kept the owner's approval and its review. On 2026-12-29 a conflict made it stop with one comment on the landing and no PR, as planned. A sync that changed no file (PR 192) was refused by Gate and closed; #419 lets such a PR pass (D-181).
 - **`gw status` read a passed Gate as failed** for a check of a private App, because GraphQL does not name that App; repaired in #408 (D-179).
@@ -51,7 +51,7 @@ What came out of it:
 
 ## 5. Sessions
 
-T3 threads are titled `overseer:epic-334:<name>`; their ids stand in the local board. At 2026-12-29T10:23Z `p419-1` works on #419, `p426-1` on its papers without a claim, and `rec-1` writes this batch; the others are idle. A settled thread wakes when it gets a message. **Delete no thread and no worktree.** Restart a session clean before each new task, never while it holds a claim.
+T3 threads are titled `overseer:epic-334:<name>`; their ids stand in the local board. At 2026-12-29T11:08Z `p419-1` works on #419, `p409-1` drafts a Bug (D-185) without a claim, and `rec-1` writes this batch; the others are idle. A settled thread wakes when it gets a message. **Delete no thread and no worktree.** Restart a session clean before each new task, never while it holds a claim.
 
 | Name | Line | State | Its next task |
 |---|---|---|---|
@@ -60,14 +60,14 @@ T3 threads are titled `overseer:epic-334:<name>`; their ids stand in the local b
 | `p405-1` | #405, #613 | #405 is merged; the port of #613 is ready, its last repair unread | CLAIM 613 beside #389 |
 | `p406-1` | #406 | finished, merged | none |
 | `p408-1` | #408 | finished, merged | none |
-| `p409-1` | #409, #620 | finished, both merged | none |
+| `p409-1` | #409, #620 | both merged; drafts the Bug D-185 | its claim, after #426 and before #427 |
 | `p416-1` | #416, #604, #605, #609, #615 | finished, all five merged; its handover is `issue-609/after-merge.md` | none |
-| `p419-1` | #419 | holds the claim, PR #637; visit 1 is done | visit 2, the gaps, the merge; never restart it clean while it holds the claim |
+| `p419-1` | #419 | holds the claim, PR #637; part 1 of visit 2 waits for the owner's key | the key, part 2, the drill, the gaps, the merge; never restart it clean while it holds the claim |
 | `p425-1` | #425, #599 | #425 is merged; the draft of #599 is ready | CLAIM 599 right after #426 |
-| `p426-1` | #426, #389, #427 | compares its papers with the merged #408, without a claim | CLAIM 426 after #419 |
+| `p426-1` | #426, #389, #427 | papers read again on 2026-12-29, reviewed (D-184) | CLAIM 426 after #419 |
 | `p428-1` | stage 6C | papers ready | #428 |
 | `p434-1` | stage 6D | finished: order, scripts and texts, reviewed | CLAIM 397 after #427 |
-| `rec-1` | writes #334, issue notes and this branch | wrote three batches on 2026-12-29, the last with the merge of #408, D-182 and D-183 | when an order comes |
+| `rec-1` | writes #334, issue notes and this branch | wrote four batches on 2026-12-29, the last with the papers of the landing and D-184 | when an order comes |
 | `p396-1`, `s4b-11`, `p400-1`, `p-blocked` | #396, #399, #400, the blocked PRs | finished, nothing left | none |
 
 If a thread with a claim dies: its lease ends 4 hours after the last comment of the agent account on its PR. A new session, named by the coordinating session, then takes the task over with its own id (`claim N`, then `resume N`). It reads the `## State` of the PR and the draft folder.
@@ -78,7 +78,7 @@ If a thread with a claim dies: its lease ends 4 hours after the last comment of 
 
 No PR is open. Open issues: Epics 2, 35, 109 and 110; 147, which the owner has answered; 179 "Settings drift", whose rows are all decided and which the owner may close. An open group PR of Dependabot hides major updates of actions.
 
-`wianvdm/gw-fresh-419` is the small project of #419: public, one README, the ruleset `project-main`, and both Apps installed. Nobody but `p419-1` touches it.
+`wianvdm/gw-fresh-419` is the small project of #419: public, a small project with the install of groundwork merged since 2026-12-29 (its PR 8), the environment `main`, its own ruleset `project-main`, and both Apps installed. The rulesets of groundwork come with part 2 of visit 2. Nobody but `p419-1` touches it.
 
 ## 7. Not proven yet
 
@@ -90,6 +90,7 @@ No PR is open. Open issues: Epics 2, 35, 109 and 110; 147, which the owner has a
 - That the admin App's token can read what the `check` run before the switch needs; it can only work in public repositories, and a refusal stops the switch before anything changes (#389).
 - 10.5 of #401: a tag forged through GitHub Actions is refused, but GitHub names no rule.
 - An armed PR whose auto-merge does not start after a rule is taken away (D-151): the drill of #408 did not show it, so #389 arms one harmless PR.
+- That a rerun of `pr-metadata`, cancelled at once, leaves the docs PR of #389 blocked by an old check alone (D-184). If it does not read `BLOCKED`, it is not armed and the coordinating session decides.
 - The way back of #389 through `apply-settings` with the old checks: tested in code, never run live. The drill walked it by import.
 - CodeQL on the whole difference: it was quiet on the 107 files of the refresh of the drill repository. The full list of alerts is closed to the agent App, so #426 can still show some in code that the drill repository already had.
 - Stage 6C: only Look ran live. Install, On and pick-up ran on recorded answers and a stand-in; the import, live Gate, the drill and a release were not tried.

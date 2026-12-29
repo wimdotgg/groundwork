@@ -1,6 +1,6 @@
 # #419: evidence that groundwork installs and switches on in a new project
 
-State 2026-12-29, 10:06Z: **claimed by `p419-1`, PR #637, which wins over the patches here.** Visit 1 is done: both Apps are public and installed on `gw-fresh-419` alone. The patches were built on `issue/408` 22ec921e with the repair of D-181 and rehearsed without GitHub. **Start with `claim-notes.md`.**
+State 2026-12-29, 10:06Z: **claimed by `p419-1`, PR #637, which wins over the patches here.** Visit 1 is done: both Apps are public and installed on `gw-fresh-419` alone. Visit 2 is asked in two parts, part 1 since about 10:53Z of that day; its page `visit-2.md` lies in the worktree of `p419-1` and replaces visit 2 in `sitting.md`. The patches were built on `issue/408` 22ec921e with the repair of D-181 and rehearsed without GitHub. **Start with `claim-notes.md`.**
 
 | File | For |
 |---|---|

@@ -29,6 +29,7 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 | The briefing of `scripts/agent/resume.mjs` does not name the stop comment of the sweep on a PR, so a session that takes over has to read the comments itself. Found in the drills of #408 (D-179, D-183) | none |
 | The sweep writes `Closes #N` back into the text of a Dependabot PR only when the PR is ready. On a draft whose text Dependabot has rewritten the line stays away until the PR is ready again; the inbox no longer trips over it with #636 (D-183) | none, harmless |
 | GitHub starts no workflow for a PR in conflict, so the lane's comment on it waits for the next full sweep (D-183) | #389 starts one by hand, #427 writes it into `docs/setup.md` |
+| 18 of groundwork's installed tests read the project's own `config.json` and `adoption.json`, so `Check` is red in every project that installs it. Found by #419 in `gw-fresh-419`, where `Check` is not required | a standalone Bug on `main` (D-185), drafted by `p409-1`, after #426 and before #427; its issue comes next |
 
 ## Texts and steps that are still owed
 

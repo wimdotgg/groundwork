@@ -1,4 +1,4 @@
-Exact edits for #427, from #408 (D-180). 43 changed lines. Old and new text for the tip after the merge of #408; each old text stands exactly once there.
+Exact edits for #427, from #408 (D-180). 21 edits, 43 changed lines. Each old text stands exactly once on the head of #419 (e6ae535f) and after the edits from #419.
 Touches to add: docs/spec.md, README.md, .claude/skills/groundwork-triage/SKILL.md, .claude/skills/groundwork-reviewer/SKILL.md. The two skills are protected paths.
 Claim notes: records of #394, #412, #415, #423, #503, #552, #571, #575 and #600 and the words of the skills, taken out of #408 for room (D-180). None is wrong about a rule on the day it was moved.
 @@ .claude/skills/groundwork-reviewer/SKILL.md [line 52 of the base]
