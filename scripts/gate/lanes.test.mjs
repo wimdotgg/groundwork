@@ -8,6 +8,7 @@ import { evaluateApprovals } from './approvals.mjs';
 import { assertVoice } from './assert-voice.mjs';
 import fixtures from '../ci/fixtures/gate.json' with { type: 'json' };
 import { evaluateChecks } from './checks.mjs';
+import { issueFor } from './dependency-lane.mjs';
 import { run } from './lanes.mjs';
 
 const config = await loadConfig({ root: fileURLToPath(new URL('../../', import.meta.url)) });
@@ -16,7 +17,7 @@ const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: OWN, GITHUB_TOKEN: 'rea
   GATE_SWEEP_LANES: 'update, merge' };
 const sha = (number) => String(number).padStart(40, '0');
 const [MAIN, MERGED, UPDATED] = [sha(900), sha(800), sha(700)];
-const CLOSED = /^keeper (PUT pulls\/\d+\/(merge|update-branch)|POST issues|PATCH pulls\/\d+|POST issues\/\d+\/comments|PATCH issues\/comments\/\d+)$/;
+const CLOSED = /^keeper (PUT pulls\/\d+\/(merge|update-branch)|POST issues|PATCH (pulls|issues)\/\d+|POST issues\/\d+\/comments|PATCH issues\/comments\/\d+)$/;
 const [CURRENT, BEHIND] = [{ behind: 0 }, { behind: 2, mergeable_state: 'behind' }];
 const rule = (change, checks = [{ context: 'Gate', integration_id: APP }]) => ({ type: 'required_status_checks',
   parameters: { strict_required_status_checks_policy: true, required_status_checks: checks, ...change } });
@@ -29,6 +30,7 @@ const trailer = (type) => `---\nupdated-dependencies:\n- dependency-name: foo\n 
 const ownCommit = ({ head }, message = trailer('minor'), verified = true) => ({ sha: head.sha, author: BOT, commit: { message, verification: { verified } } });
 const status = (code) => () => Response.json({ message: 'no' }, { status: code });
 const gives = (data) => () => Response.json(data);
+const urlOf = (issue, repo = OWN) => `https://api.github.com/repos/${repo}/issues/${issue}`;
 const lost = () => { throw new Error('socket closed'); };
 
 /** GitHub over HTTP, below the real client. A write changes it, `after` spoils what the write left, and a route replaces one answer. */
@@ -39,18 +41,20 @@ function gitHub(pulls, { routes = {}, after = () => {}, issues = [] } = {}) {
   const reads = [[/^rules/, () => [rule()]], [/^pulls\?.*state=open/, () => pulls.filter(({ state }) => state === 'open')], [/^pulls\/(\d+)$/, at],
     [/^pulls\/\d+\/files/, () => [{ filename: 'docs/a.md', status: 'modified', additions: 1, deletions: 0 }]],
     [/^compare\/main\.\.\.(.+)/, (id) => ({ behind_by: at(id).behind })], [/^commits\/(\w+)\/check-runs/, (id) => ({ check_runs: checks(at(id)) })],
-    [/^issues\?creator=/, () => issues], [/^issues\/(\d+)$/, (id) => issues.find(({ number }) => String(number) === id)],
+    [/^issues\?creator=.*state=(\w+)/, (state) => issues.filter((each) => state === 'all' || each.state === state)], [/^issues\/(\d+)$/, (id) => issues.find(({ number }) => String(number) === id)],
     [/^pulls\/(\d+)\/commits/, (id) => at(id).commits ?? [ownCommit(at(id))]], [/^activity/, () => pulls.map((each) => ({ activity_type: 'push', actor: each.pusher ?? BOT, after: each.head.sha, timestamp: each.created_at }))],
-    [/^compare/, () => ({ behind_by: 0 })], [/^commits\/(\w+)$/, (id) => commits[id] ?? commit([sha(1)])], [/^issues\/(\d+)\/comments/, (id) => comments.filter(({ number }) => number === id)], [/^actions\/runs/, () => ({ workflow_runs: [] })], [/./, () => []],
+    [/^compare/, () => ({ behind_by: 0 })], [/^commits\/(\w+)$/, (id) => commits[id] ?? commit([sha(1)])], [/^issues\/(\d+)\/comments/, (id) => comments.filter(({ number }) => number === id)], [/^actions\/runs/, () => ({ workflow_runs: [] })],
+    [/^issues\/(\d+)\/timeline/, (id) => (issues.some(({ number }) => String(number) === id) ? [{ event: 'labeled', actor: KEEPER }] : [])], [/./, () => []],
   ];
   const writes = [[/^issues$/, (_id, body) => issues[issues.push({ number: 50 + issues.length, state: 'open', user: KEEPER, ...body, type: { name: body.type } }) - 1]], [/^pulls\/(\d+)$/, (id, body) => Object.assign(at(id), body)],
+    [/^issues\/(\d+)$/, (id, body) => Object.assign(issues.find(({ number }) => String(number) === id), body)],
   [/^pulls\/(\d+)\/merge/, (id, body) => {
     Object.assign(at(id), { state: 'closed', merged: true, merge_commit_sha: MERGED });
     commits[MERGED] = commit([MAIN], [body.commit_title, body.commit_message, 'Co-authored-by: A <a@b.c>'].filter(Boolean).join('\n\n'));
   }], [/^pulls\/(\d+)\/update-branch/, (id) => {
     commits[UPDATED] = commit([at(id).head.sha, MAIN]);
     Object.assign(at(id), { ...CURRENT, gate: null, head: { ...at(id).head, sha: UPDATED } });
-  }], [/^issues\/(\d+)\/comments/, (number, body) => comments.push({ id: 5, number, user: KEEPER, ...body })], [/^issues\/comments/, (_id, body) => Object.assign(comments[0], body)]];
+  }], [/^issues\/(\d+)\/comments/, (number, body) => comments.push({ id: 5, number, issue_url: urlOf(number), user: KEEPER, ...body })], [/^issues\/comments/, (_id, body) => Object.assign(comments[0], body)]];
   const fetchImpl = async (url, { method, headers, body: text }) => {
     const name = decodeURIComponent(url.split(`/repos/${OWN}/`)[1]).replace(/([?&])per_page=100&?/, '$1').replace(/[?&]$/, '');
     const [key, body] = [`${method} ${name}`, text && JSON.parse(text)];
@@ -71,7 +75,7 @@ async function start(name, world, { judge = () => ({ result: 'pass' }), ...extra
   const code = await run(name, { env: { ...env, ...extra }, stdout: (text) => { log += text; }, appendFile: async (_file, text) => { output += text; }, wait: async () => world.wait(),
     createClient: (options) => createClient({ ...options, fetchImpl: world.fetchImpl }), evaluators: { judgePull: async (_context, { live }) => judge(live) } });
   for (const { token, key } of world.writes()) assert.match(`${token} ${key}`, CLOSED);
-  for (const { body } of world.comments) assertVoice({ kind: 'lane-stop', body, ...STOP.exec(body)?.groups });
+  for (const { body } of world.comments.filter((each) => each.body.includes('<!-- groundwork:gate-lanes -->'))) assertVoice({ kind: 'lane-stop', body, ...STOP.exec(body)?.groups });
   return { code, log, steps: /^steps=(.*)\n$/.exec(output)?.[1] };
 }
 const actOn = (world, steps, extra) => start('act', world, { STEPS: steps, KEEPER_TOKEN: 'keeper', ...extra });
@@ -464,7 +468,7 @@ test('#405 AC5: a lost or refused write ends red without a comment, and the next
     const world = gitHub([update(3)], spoil ? { after: ({ key: done }) => { if (done === key && !world.isLost) { world.isLost = true; lost(); } } } : { routes: { [key]: status(403) } });
     const { code, log } = await sweep(world, LANE);
     assert.equal(code, 1);
-    assert.match(lineOf(log, 3).at(-1), /not linked to its issue/);
+    assert.match(lineOf(log, 3).at(-1), /the step for its issue failed/);
     delete world.routes[key];
     await sweep(world, LANE);
     assert.deepEqual([world.comments, world.issues.length, world.pulls[0].body], [[], 1, LINKED.body]);
@@ -524,4 +528,138 @@ test('#405 AC7: only `dependency` acts on an update, and it takes no other PR', 
     await sweep(world, { GATE_SWEEP_LANES });
     assert.deepEqual(written(world), expected);
   }
+});
+
+test('#405: the issue of a closed update is closed with its reason and once, and never when somebody else touched it', async () => {
+  const [comment, close, timeline] = ['POST issues/50/comments', 'PATCH issues/50', 'GET issues/50/timeline'];
+  const world = (change = {}, issue = {}, options = {}) => gitHub([update(3, { ...LINKED, state: 'closed', merged: false, ...change })],
+    { issues: [chore(50, { ...issueFor(3, 'minor', config), type: { name: 'Chore' }, ...issue })], ...options });
+  const events = (...list) => ({ routes: { [timeline]: gives(list) } });
+  const own = { event: 'labeled', actor: KEEPER };
+  for (const [merged, text, reason] of [[false, 'closed without a merge', 'not_planned'], [true, 'merged', 'completed']]) {
+    const done = world({ merged }, {}, events(own, { event: 'cross-referenced', actor: BOT }, { event: 'mentioned', actor: BOT }, { event: 'subscribed', actor: BOT }));
+    for (let runs = 0; runs < 2; runs += 1) assert.equal((await sweep(done, LANE)).code, 0);
+    assert.deepEqual([written(done), done.writes()[1].body], [[comment, close], { state: 'closed', state_reason: reason }]);
+    assert.match(done.comments[0].body, new RegExp(`PR #3 was ${text}\\.`));
+  }
+  const acts = ['commented', 'labeled', 'unlabeled', 'assigned', 'reopened', 'renamed', 'milestoned', 'parent_issue_added', 'referenced'].map((event) => [{}, {}, events(own, { event, actor: { login: config.accounts.agent } })]);
+  for (const input of [...acts, [{}, {}, events({ event: 'commented', user: { login: 'stranger' } })], [{}, {}, events({ event: 'labeled' })], [{}, {}, { routes: { [timeline]: lost } }],
+    [{}, { title: 'x' }], ...['more', '  \n'].map((added) => [{}, { body: `${issueFor(3, 'minor', config).body}${added}` }]), [{}, { user: BOT }], [{ state: 'open', gate: null }]]) {
+    const kept = world(...input);
+    const { code, log } = await sweep(kept, LANE);
+    assert.deepEqual([code, written(kept)], [0, []], JSON.stringify(input));
+    assert.equal(log.includes('issue #50 stays open: PR #3 is closed, but somebody else'), !input[0].state && !input[1].user && input[2]?.routes[timeline] !== lost, log);
+  }
+  // A lost answer of a write that took effect: one comment and a closed issue after the next run.
+  for (const key of [comment, close]) {
+    const shaky = world({}, {}, { after: ({ key: done }) => { if (done === key && !shaky.isLost) { shaky.isLost = true; lost(); } } });
+    assert.equal((await sweep(shaky, LANE)).code, 1);
+    assert.equal((await sweep(shaky, LANE)).code, 0);
+    assert.deepEqual([written(shaky), shaky.comments.length, shaky.issues[0].state], [[comment, close], 1, 'closed']);
+  }
+  // Whoever opened it, an open PR that closes the issue keeps it open.
+  for (const [body, writes] of [['Closes #50', []], ['Closes #51, closes wimdotgg/Groundwork#50', []], ['Closes other/groundwork#50', [comment, close]], ['See #50', [comment, close]]]) {
+    const next = pull(4, { body, gate: null });
+    const [shown, sudden] = [gitHub([...world().pulls, next], { issues: world().issues }), world()];
+    const { log } = await sweep(shown, LANE);
+    assert.deepEqual([written(shown), log.includes('issue #50 stays open: the open PR #4 closes it')], [writes, writes.length === 0]);
+    await sweep(sudden, { ...LANE, between: ({ pulls }) => pulls.push(next) });
+    assert.deepEqual(written(sudden), writes);
+  }
+  // A read that fails before the write, and a lane that is off.
+  for (const key of [timeline, 'GET pulls?state=open', 'GET pulls/3', 'GET issues?creator=wimdotgg-release[bot]&state=open']) {
+    const unread = world();
+    await sweep(unread, { ...LANE, between: ({ routes }) => Object.assign(routes, { [key]: lost }) });
+    assert.deepEqual([unread.calls.some((call) => call.key === key), written(unread)], [true, []], key);
+  }
+  for (const GATE_SWEEP_LANES of [undefined, '', 'dependencies', 'merge, update, sync']) {
+    const off = world();
+    await sweep(off, { GATE_SWEEP_LANES });
+    assert.deepEqual(written(off), []);
+  }
+  // A comment that was written before the closing failed is not written again, and an act between the two jobs stops the second.
+  const broken = world({}, {}, { routes: { [close]: status(502) } });
+  assert.equal((await sweep(broken, LANE)).code, 1);
+  delete broken.routes[close];
+  await sweep(broken, LANE);
+  assert.deepEqual(written(broken), [comment, close, close]);
+  const late = world();
+  await sweep(late, { ...LANE, between: ({ routes }) => Object.assign(routes, { [timeline]: gives([{ event: 'assigned', actor: BOT }]) }) });
+  assert.deepEqual(written(late), []);
+});
+
+test('#613: whatever moves or cannot be understood, before choose, before act or while the comment is written, closes no issue', async () => {
+  const closed = update(3, { ...LINKED, state: 'closed', merged: false });
+  const issue = chore(50, { ...issueFor(3, 'minor', config), type: { name: 'Chore' } });
+  const [list, pr, open, timeline, comments] = ['GET issues?creator=wimdotgg-release[bot]&state=open', 'GET pulls/3', 'GET pulls?state=open', 'GET issues/50/timeline', 'GET issues/50/comments'];
+  const [next, own, labeled] = [{ number: 4, head: { sha: sha(4) }, body: null }, { id: 5, issue_url: urlOf(50), user: KEEPER, body: 'x\n\n<!-- groundwork:dependency-closed -->\n' }, { event: 'labeled', actor: KEEPER }];
+  const [CHOOSE, ACT, COMMENT] = ['before choose', 'before act', 'during the comment'];
+  const always = (key, answers) => answers.map((data) => [key, data, [CHOOSE, ACT, COMMENT]]);
+  const rows = [
+    // The issue: edited, closed by somebody, malformed.
+    ...always(list, [...[{ title: 'x' }, { body: `${issue.body}more` }, { body: `${issue.body}  \n` }, { user: BOT }, { user: undefined }, { number: '50' }, { number: 0 }, { state: undefined }, { state: 5 }, { state: 'closed' },
+      { body: null }, { body: undefined }, { title: 5 }, { pull_request: {} }].map((change) => [{ ...issue, ...change }]), [], {},
+      [issue, {}], [issue, null], [issue, { ...issue, number: 51, user: undefined }]]),
+    // Its PR: open again, malformed, another one, and merged after all.
+    ...always(pr, [{ state: 'open', body: null }, { merged: undefined }, { merged: 'false' }, { state: 'gone' }, { head: { ...closed.head, sha: undefined } }, { number: 9 }, { base: {} }, { draft: undefined }].map((change) => ({ ...closed, ...change }))),
+    [pr, { ...closed, merged: true }, [ACT, COMMENT]],
+    // The open PRs: one that closes the issue, one that cannot be read. choose needs a list for itself.
+    ...always(open, [[{ ...next, body: 'Closes #50' }], [{ ...next, body: undefined }], [{ ...next, body: 5 }]]), [open, {}, [ACT, COMMENT]],
+    // The timeline: an act by somebody else, and what is no timeline.
+    ...always(timeline, [[labeled, { event: 'assigned', actor: BOT }], [], {}, [null], [{ actor: KEEPER }], [{ event: 5, actor: KEEPER }], [{ event: 'commented' }], [{ event: 'commented', actor: null }]]),
+    // What the digest of the step reads of the PR. Between the writes it is not read again.
+    ...[{}, [null]].map((files) => ['GET pulls/3/files', files, [CHOOSE, ACT]]),
+    // The comments: unreadable or of another issue, and after the write missing or with another text.
+    ...always(comments, [[{ ...own, body: undefined }], [{ ...own, body: 5 }], [{ ...own, user: undefined }], [{ ...own, user: {} }], [null], {},
+      ...[{ id: undefined }, { id: '5' }, { id: 0 }, { issue_url: undefined }, { issue_url: urlOf(51) }, { issue_url: urlOf(50, 'other/groundwork') }].map((change) => [{ ...own, ...change }])]), [comments, [], [COMMENT]], [comments, [own], [COMMENT]],
+  ];
+  const run = async (key, data, moment) => {
+    const spoil = (world) => { world.routes[key] = gives(data); };
+    const world = gitHub([closed], { issues: [{ ...issue }], routes: { 'GET issues/0/timeline': gives([labeled]) }, after: ({ key: done, world: now }) => moment === COMMENT && done === 'POST issues/50/comments' && spoil(now) });
+    if (moment === CHOOSE) spoil(world);
+    const { code } = await sweep(world, { ...LANE, between: moment === ACT ? spoil : undefined });
+    return [code, ...written(world)];
+  };
+  // The sound world closes the issue, so no row passes for a wrong reason.
+  for (const moment of [CHOOSE, ACT, COMMENT]) assert.deepEqual(await run(open, [next], moment), [0, 'POST issues/50/comments', 'PATCH issues/50'], moment);
+  for (const [key, data, moments] of rows) {
+    for (const moment of moments) assert.deepEqual(await run(key, data, moment), moment === COMMENT ? [1, 'POST issues/50/comments'] : [0], `${key} ${JSON.stringify(data)} ${moment}`);
+  }
+});
+
+test('#613: an entry of the issue list that is not understood stops only this step, with one line, and the next sweep closes', async () => {
+  const list = 'GET issues?creator=wimdotgg-release[bot]&state=open';
+  const issue = chore(50, issueFor(3, 'minor', config));
+  const world = gitHub([pull(4), update(3, { ...LINKED, state: 'closed', merged: false })], { issues: [issue], routes: { [list]: gives([issue, {}]) } });
+  const lanes = { GATE_SWEEP_LANES: 'merge, dependency' };
+  const { code, log } = await sweep(world, lanes);
+  assert.deepEqual([code, written(world)], [0, ['PUT pulls/4/merge']]);
+  assert.equal(log.split('\n').filter((line) => line.includes('no leftover issue is closed') && line.includes('the list of open issues is malformed')).length, 1, log);
+  delete world.routes[list];
+  assert.equal((await sweep(world, lanes)).code, 0);
+  assert.deepEqual(written(world).slice(1), ['POST issues/50/comments', 'PATCH issues/50']);
+});
+
+test('#613: a closing that GitHub shows otherwise ends red, and a merge during the comment is told right by the next run', async () => {
+  const [change, close] = ['PATCH issues/comments/5', 'PATCH issues/50'];
+  const world = (after) => gitHub([update(3, { ...LINKED, state: 'closed', merged: false })], { issues: [chore(50, issueFor(3, 'minor', config))], after });
+  for (const spoiled of [{ state_reason: 'completed' }, { state_reason: undefined }, { state: 'open' }]) {
+    assert.equal((await sweep(world(({ key, world: { issues } }) => key === close && Object.assign(issues[0], spoiled)), LANE)).code, 1, JSON.stringify(spoiled));
+  }
+  // The answer that shows the closing has to be the one for this issue, whatever the write itself answered.
+  for (const shown of [{ number: 51, state: 'closed', state_reason: 'not_planned' }, { state: 'closed', state_reason: 'not_planned' }, null, { number: 50, state: 'open', state_reason: null }]) {
+    const unsure = world();
+    unsure.routes['GET issues/50'] = gives(shown);
+    const { code, log } = await sweep(unsure, LANE);
+    assert.deepEqual([code, written(unsure), log.includes('closed its issue')], [1, ['POST issues/50/comments', close], false], JSON.stringify(shown));
+  }
+  // An edit of the comment that took no effect.
+  const stale = world();
+  stale.comments.push({ id: 5, number: '50', issue_url: urlOf(50), user: KEEPER, body: 'x\n\n<!-- groundwork:dependency-closed -->\n' });
+  stale.routes[change] = gives({});
+  assert.deepEqual([(await sweep(stale, LANE)).code, written(stale)], [1, [change]]);
+  const late = world(({ key, world: { pulls } }) => key === 'POST issues/50/comments' && Object.assign(pulls[0], { merged: true }));
+  assert.deepEqual([(await sweep(late, LANE)).code, (await sweep(late, LANE)).code, written(late)], [1, 0, ['POST issues/50/comments', change, close]]);
+  assert.match(late.comments[0].body, /PR #3 was merged\./);
+  assert.equal(late.issues[0].state_reason, 'completed');
 });
