@@ -1,9 +1,16 @@
 # #427: at the claim
 
+> **`427.patch` is the older form** (2026-12-29, built on 61f544e7, before #643). Tried on the landed tree 924562f8: six files apply, three do not.
+> - **Falls away, done in #643 before the landing (D-192):** the hint of `gw` in `scripts/gw.mjs` and `scripts/groundwork/on.test.mjs`; the permission Actions read for the release App (LEAD-1), which was to join this task and stands in `docs/setup.md` already; the hunk in `docs/setup.md` that takes out "Until #426 lands". Without these it has about 225 lines in 7 files.
+> - **To do, once, after the sync that brings #639:** port `docs/setup.md` and `docs/spec.md`, and put in the sentence on the CODEOWNERS lines in the words of D-190; the patch has other words, `release-text.md` the right ones.
+> - To apply the rest: `git apply --index --exclude=docs/setup.md --exclude=scripts/gw.mjs --exclude=scripts/groundwork/on.test.mjs 427.patch`.
+>
+> Where the text below speaks of 229 lines, of e6ae535f or of a patch that is being rebuilt, this note wins.
+
 `427.patch` is the whole PR on the head e6ae535f of #419 (PR #637) with `389.patch`: 229 changed lines in 7 files (178 added, 51 removed), 29 marked gaps (`[[GAP 427-N]]`; 4 and 11 are not used). It holds the 21 edits from #408 and the 19 from #419 too. `release-text.md` has the part for the release. The owner's page: `../../shared/owner-steps/427-release.md`, one visit.
 
 ```sh
-git apply --index 427.patch      # does not apply: see "When the base has moved"
+git apply --index 427.patch      # does not apply as a whole: see the note on top
 git grep -n "GAP 427"            # must be empty before ready
 node --test scripts/owner/setup.test.mjs
 node --test --test-name-pattern "#578" scripts/owner/steps.test.mjs   # both read docs/setup.md
@@ -19,7 +26,7 @@ node --test --test-name-pattern "#578" scripts/owner/steps.test.mjs   # both rea
 - **The CODEOWNERS lines (D-190).** `427.patch` says "or the kit's own tests fail", and so did `release-text.md` until 2026-12-29. #638 makes that false. Both have to say: "An update never changes `CODEOWNERS`. Add the lines it prints on the same branch, unless a line there covers those paths; without one, changes to them do not wait for your approval." The rebuilt patch has it, or the claim puts it in.
 - The two skills are protected paths; into `epic/334` that needs no approval.
 - The sentence of D-183 on a PR in conflict is in it: `docs/setup.md`, "Sweep lanes, one at a time".
-- Left alone, because later drafts repair them: `docs/spec.md` 9.6 ("Until #426 lands") and `docs/setup.md` ("live apply is #389") in #438, `AGENTS.md` 7.2 in #397 (`stage-6d/tools/397-guides.mjs`). They are wrong from the switch until then (D-184).
+- Left alone, because later drafts repair them: `docs/spec.md` 9.6 ("live apply is #389"; the sentence "Until #426 lands" is gone since #643) in #438, `AGENTS.md` 7.2 in #397 (`stage-6d/tools/397-guides.mjs`). They are wrong from the switch until then (D-184).
 - Blocked by #636, #638 and #639 too: merged on `main` and synced before this work starts.
 - `docs/setup.md`, "Settings: who applies them": right only while the admin App stays until #436.
 - Nothing asks the owner about `winzelle-projects` (D-164). The text says only which route it will have and that nothing was changed there.

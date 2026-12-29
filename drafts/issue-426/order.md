@@ -1,12 +1,14 @@
 # Order: #426, #389, #613, #427
 
+> **2026-12-29, 16:30Z: #426 has landed** (PR #642), is synced (PR #646), and `GATE_MODE` is `shadow`. Its row and its visit are done; three visits with 44 clicks are left. One more PR to `main` joins: #650, the fixed action versions in a test (D-194). It takes the place of the docs PR of D-183: the session of #389 arms it before the switch (D-195), and it merges after the switch, before #333. A pass of Gate can be out of date for a short time: a known limit, the switch does not wait for it (D-196).
+
 > 2026-12-29, D-187 and D-190: two Bugs join. #638 is blocked by #599, which merges in step 2.2, so its approval is step 2.6; #639 is blocked by #638, so its approval is step 2.7, the last of visit 2: 21 clicks instead of 13.
 
 > 2026-12-28, D-172: #613 moves behind the switch and becomes its first proof on `main`. The issues and links say so since that day (`issue-texts.md`).
 
 | Task | Needs from before | Gives to the next |
 |---|---|---|
-| #426 landing | Every task before it closed; on 2026-12-29 only #640 is open (D-191). A practice PR with the final tree that passed CodeQL. No other PR open into `epic/334` | `LANDING_SHA`, the sync, `GATE_MODE` = `shadow` (the owner, in the same visit) |
+| #426 landing, **done** | Every task before it closed. A practice PR with the final tree that passed CodeQL. No other PR open into `epic/334` | `LANDING_SHA`, the sync, `GATE_MODE` = `shadow` (the owner, in the same visit) |
 | #389 switch, claimed right after the sync | In `shadow`, with the App's key: a right pass and a right refusal, for `main` and for `epic/*` (`389/claim-notes.md`, 3). The PR of #613 open and ready before that; #333 updated, linked and reviewed | Gate decides; its PR merges on `Gate (epic)`; the task stays open |
 | #613, another session | #426 merged. Claimed beside #389, ready before the clean sweep in `shadow` | The first merge to `main` on Gate alone, then a sync into `epic/334` |
 | #389, the rest | #613 merged | Lanes `merge`, `update`, `sync`, `dependency` on, or named as off; the task closes |
@@ -17,7 +19,7 @@
 
 **Release hold.** The merge of #426 opens a release PR by itself, and every later merge to `main` renews it. No rule stops the owner from merging it early; the page says so. It stays unmerged until #427 has merged.
 
-**PRs to `main` between #426 and the switch:** #599, or a small docs Chore in its place, gives the pass in `shadow`, and stays open until visit 2; #613 and #333 stay open too, and one small docs Chore is the armed PR of D-183. Nothing else.
+**PRs to `main` between #426 and the switch:** #599, or a small docs Chore in its place, gives the pass in `shadow`, and stays open until visit 2; #613 and #333 stay open too, and #650 is the armed PR of D-183 (D-195). Nothing else, and nobody touches the release PR #645.
 
 **PRs into `epic/334`** from the claim of #426 until #389 closes: only the sync after #426, the PR of #389, and after that one the sync after #613. The sync after #636, #638 and #639 waits until #389 has closed.
 
@@ -31,7 +33,7 @@ groundwork's `main` has a merge queue today (read 2026-12-29), and keeps it thro
 - The way back (`{"requiredChecks":"old"}`) replaces only the checks: `main` stays strict and gets no queue back.
 - Each lane that writes to `main` refuses to work while a queue is there (`readRules` in `lanes.mjs`).
 
-So #389 needs nobody to test a queue, and the open point in the epic falls away. What follows for it: no PR may be queued or armed when the apply runs, but the docs PR of D-183, which an old check blocks; and from then on every PR has to be up to date before it merges.
+So #389 needs nobody to test a queue, and the open point in the epic falls away. What follows for it: no PR may be queued or armed when the apply runs, but the PR of #650 (D-183, D-195), which an old check blocks; and from then on every PR has to be up to date before it merges.
 **Only the live step shows:** that GitHub takes the queue out with that PUT. The `check` at the end of the same run fails if a `merge_queue` rule is left (`extra`), so a wrong answer cannot pass unseen. The drill imported its queue-free `main` instead.
 
 ## Visits and clicks
@@ -78,4 +80,4 @@ Everything else in the runbooks an agent does with its own App. No agent App can
 | Merge the release PR | The lane `release`, once named; agents never merge a release PR | Off the page |
 
 **Joined:** `shadow` with the landing, after its merge, so AC7 of #426 holds. `active` with the switch. The four helpers in one visit, still one after the other (D-168). The lane `release` with the approval of the release: the owner names it after #427 has merged, so the hold is kept, and the first real release proves the lane.
-**Not joined:** the landing and the switch, because a clean trial run and the review of #613 lie between them. The helpers and the release, because #427 has to merge in between. The approval of #638 with that of #613: #638 waits for #599, which merges only in visit 2. The approval of #639 with that of #638: it rests on the merged #638. The approval of #639 with the release: #427 waits for #639, and that visit comes after the merge of #427.
+**Not joined:** the landing and the switch, because the clean trial run lies between them, with the right pass for `epic/*` that is still to come. The helpers and the release, because #427 has to merge in between. The approval of #638 with that of #613: #638 waits for #599, which merges only in visit 2. The approval of #639 with that of #638: it rests on the merged #638. The approval of #639 with the release: #427 waits for #639, and that visit comes after the merge of #427.

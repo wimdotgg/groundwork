@@ -1,6 +1,6 @@
 # #599: the timing tests of the edit guard
 
-State 2026-12-28: draft ready and reviewed by Kimi, no claim. **Start with `claim-notes.md`.** Waits for #426 and is claimed right after it (D-172, D-173).
+State 2026-12-29: **claimed by `p425-1`, PR #648, ready and passed by Kimi; the PR wins over the files here.** 16 of 16 loaded runs, suite 3,411 of 3,411. It stays open and unarmed until the lane `merge` takes it in visit 2 of #389 (D-172, D-173).
 
 - **Patch:** `change.diff`, one file, +22/-13, `git apply --index`. It also applies on `epic/334` 0abd0f29: tree `daa049bae5df`.
 - **At the claim** repeat 16 of the 20 loaded runs beside two groups of the test suite, as AC3 is worded; the draft ran those 16 beside four busy loops.

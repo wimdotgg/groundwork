@@ -1,5 +1,7 @@
 # #426: the agent's runbook
 
+> **Done on 2026-12-29: #426 landed at 16:30:32Z (PR #642, 9fde843e). `result.md` holds the result and what differed.** Kept for the last landing #440 and for the way back. The lines marked "Seen" were added after the landing.
+
 > Read again 2026-12-29 on `epic/334` e94cba8e with the head of #419 (`../trial-landing.md`). `epic/334` holds everything but #419.
 
 `W` = `node scripts/agent/token.mjs exec --`, always written out in full in the shell. `P` = the PR of `issue/426`. `S` = your session id. Run it from the root of a worktree on `issue/426`. First copy the folder `tools` of these papers to `.artifacts/issue-426/tools` there. `bun` is needed for one of them.
@@ -12,6 +14,7 @@
 3. #399 is in the tree (it is since 2026-12-27; prove it again): `git grep -n -e "workflows/gate.yml" -e "allow-deletions" origin/epic/334 -- scripts/kit-update.mjs` finds both, and #399 is closed as completed. One of them missing: stop. `scripts/gate/` alone proves nothing.
 4. Tell every session: until #389 closes, only the sync after #426, the PR of #389 and the sync after #613 merge into `epic/334`.
 5. **Practice PR.** In `wimdotgg/groundwork-drill`, as PRs 76, 84 and 177 did (177 was refused by CodeQL for one test line, repaired in both places): a Chore issue, a branch, the tree of `epic/334` with the drill's own files kept, a PR to `main`. Wait for `CodeQL`, both `Analyze` jobs and `Check`. That `main` has no merge queue and asks for Gate; the PR needs no Gate, because it never merges. It is a proof, not a change: close it with its issue afterwards, unmerged, so it costs the owner nothing. It shows only alerts in its own diff (finding 1). An alert: repair it through a task into `epic/334`, then start again at 1. Never dismiss one.
+   Seen: the drill's `main` descends from groundwork's, so a branch with one commit on groundwork's old `main` shows the whole landing there. Files that conflict need a second PR. CodeQL shows no alert in a file whose text GitHub leaves out: run it locally over the complete tree too.
 
 ## B. Claim and dry run
 
@@ -32,8 +35,10 @@
 
 11. `W gh pr edit P --base main`, then `W gh pr ready P`. This order: only `ready` or a push starts `ci` after the change of base.
 12. Read on the head: `PR metadata` green; `pr-size` red (label missing); `test-integrity` red only for files whose patch is missing; every other job of `ci` green; **`CodeQL` reported and green**. Not known: whether CodeQL starts on a change of base. If no run appears within 10 minutes, push one empty commit to `issue/426` through the wrapper, before any review. `protected-labels` may end in `startup_failure`; it is not required (rules for threads).
+    Seen: a change of base and "ready" start no CodeQL; a push does. Push one empty commit before the review.
 13. Compare GitHub's file list with the local one: `W gh api "repos/wimdotgg/groundwork/pulls/P/files?per_page=100&page=N"` for each page against `git diff --numstat origin/main HEAD`. Record every file without a patch and every wrong count.
 14. **Second agent**, another session, by PR number. The review covers: `test-integrity` on complete patches with its result; the list of 13; `.github/` first, then checks, local rules, settings, tests; the body against `epic/334`; items 4, 10 and 11 of spec 7.1; odd closing words in title and body; the accepted risk of #355. First line: the Reviewer line. Every thread resolved.
+    Seen: the agent name in the Reviewer line may hold one slash only. Check with `review-queue`: the PR must no longer be listed.
 15. From here no push. A push voids the review and the owner's approval: back to 12.
 
 ## D. The owner, then the merge
@@ -56,6 +61,7 @@
 
     AC7 wants no setting changed at the merge.
 17. After the labels: find the `ci` run of the head, `W gh run rerun RUN --failed`. `test-integrity` and `Check` turn green. `pr-size` starts by itself.
+    Seen: two labels set in one second start two runs of `pr-metadata.yml`. The cancelled one has the higher number and keeps the PR `BLOCKED` although all checks look green: `W gh run rerun RUN`.
 18. Check once more: head unchanged since the review, approval on that head, both labels set by the owner, all five rulesets equal to step 9.
 19. `W gh pr merge P --auto --squash`. The queue runs the checks once more on the merged tree.
 
@@ -85,7 +91,7 @@ After the merge, tried in a scratch clone:
 1. Tell every session: **no sync into `epic/334`**. A synced revert removes all 222 files there.
 2. If #613 or another PR on `main` came later and touches the same files, revert that one first.
 3. A standalone Chore for `main`, `claim`, `W git revert --no-edit LANDING_SHA`, so that the bot is author and committer; read both back before the push. Proof: `git diff --stat ea455381 HEAD` is empty (with later merges: only their files).
-4. Title `revert: ...`. Both owner labels are needed (37,280 lines on 61f544e7, count again after #640; and `test-integrity` counts every deleted test file), then the rerun of step 17, a review by another session, the owner's approval, the queue.
+4. Title `revert: ...`. Both owner labels are needed (37,351 lines; and `test-integrity` counts every deleted test file), then the rerun of step 17, a review by another session, the owner's approval, the queue.
 5. The release PR stays unmerged. After the revert its entry is wrong: ask the owner to leave it, and look at what `release-please` makes of it. Not tried.
 6. `GATE_MODE`: the owner deletes it first, if it is set. Live rules: nothing to undo before #389. After #389 the way back of `cutover-gate.md` comes **first**, because the reverted tree has no Gate that could answer.
 7. Landing again needs a revert of the revert on `main`, in a task of its own. Merging the synced `epic/334` again changes 0 files.

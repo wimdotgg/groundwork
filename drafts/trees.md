@@ -1,19 +1,21 @@
-# The drafts that are left: #613, #599, #638, #639 and #636, with every tree
+# The drafts that are left: #638, #639 and #636, with every tree
 
-State 2026-12-29T15:11Z. Base: `epic/334` 61f544e7, tree `a4fd6bea13f9`, which holds the merged #408 and #419. Paths are from `drafts/`; each patch goes in with `git apply --index <patch>`, one row after the other. Tried from these files on 2026-12-29, only applied; no test ran on these trees. #640 comes before them all (D-191) and changes `scripts/ci/pr-metadata.test.mjs`, as #638 does, and `scripts/groundwork/drill-merges.test.mjs`: every tree below moves with its merge.
+State 2026-12-29T17:55Z. Base: `epic/334` 924562f8, tree `8e0e38007c85`, the same tree as `main` 9fde843e with the landing. Paths are from `drafts/`; each patch goes in with `git apply --index <patch>`, one row after the other. Tried on 2026-12-29, only applied; no test ran on these trees. The first three rows are PRs or become one: when they change, every tree below moves.
 
-| # | Task | Patches | Tree after the tests | Tree after the change |
+| # | Task | From | Tree after the tests | Tree after the change |
 |---|---|---|---|---|
-| 1 | #613, after #426 | `issue-426/613/`: `613-tests.patch`, `613-change.patch` | 3061809113ce | 4ee2a9bf3081 |
-| 2 | #599, after #426 | `issue-599/change.diff` | | b8daf5a486e0; on the base alone de0007c61b79 |
-| 3 | #638, after #426, #613 and #599 | `issue-638/`: `tests.diff`, `change-after-613.diff` | 1d210fe4eadf | 2429b943df4c |
-| 4 | #639, after #426 and #638 | `issue-639/`: `tests.diff`, `change.diff`, `docs.diff` | 623c6d53839b | 684a85a7e1db, with the documents 83b8fdbf55f7 |
-| 5 | #636, after #426 and #613 | `issue-636/`: `tests.diff`, `change.diff` | 02b0b3db98d7 | 125653064e9b; two edits of the spec in `edits-spec.txt` come on top |
+| 1 | #613, PR #647 | its head 79ee14b8 against 9fde843e | | 866b33ace20b |
+| 2 | #650 (D-194) | its draft of two lines; the PR of `p409-1` wins | | 48655b02d362 |
+| 3 | #599, PR #648 | `issue-599/change.diff`, the same change | | 3e3f7d0f3dfd |
+| 4 | #638, after #613 and #599 | `issue-638/`: `tests.diff`, `change-after-613.diff` | 421731b14fc1 | 581cf4fd0567 |
+| 5 | #639, after #638 | `issue-639/`: `tests.diff`, `change.diff`, `docs.diff` | 348e326492e7 | 0a8aecb1b588, with the documents e4105eebc696 |
+| 6 | #636, after #613 | `issue-636/`: `tests.diff`, `change.diff` | 70c2c3384cf9 | e3d42201a85e; three edits of the spec in `edits-spec.txt` come on top |
 
-Once those two edits are in the tree, `docs.diff` of #639 does not apply in `docs/spec.md`: both change the row of `human/inbox.mjs`. #636 may also come right after row 2 (33fb30dc7c6d, 167602fee6e9); #638 and #639 then give the same last tree, 125653064e9b. On the base alone it applies too (c3eeb985b6a2, a90f2d549919).
+Once those edits are in the tree, `docs.diff` of #639 does not apply in `docs/spec.md`: both change the row of `human/inbox.mjs`. The order may differ: #636 may also come right after row 1 (2a35be308622, 37d69b91fac4), and #638 then still applies.
 
-**Tests:** the full suite passed on the base, 3,403 of 3,403 (PR #634). On the older head 22ec921e of `issue/408` it passed with #419, 3,408 of 3,408, and with #419 and #613, 3,410 of 3,410. For #636 only `scripts/human/*.test.mjs` ran, 75 of 75. For #638, on the head e6ae535f of #419 with #613 and #636, 3,419 of 3,419, without #599. For #639, on that tree with #638: no failure (`issue-639/checks.md`). #419 passed with 3,409 of 3,409 on its last code. Each claim runs the full suite on its own.
+**Tests:** the full suite passed on the head of the landing, which has this tree, 3,411 of 3,411; on #648 3,411 of 3,411, on Windows and on Linux; on #647 3,415 of 3,415 at e983c44d. #636, #638 and #639 were tested on older trees only: 75 of 75 in `scripts/human/`, 3,419 of 3,419 with #613 and #636, and `issue-639/checks.md`. Each claim runs the full suite on its own.
 
-- **#613:** 245 lines in 4 files. With the tests alone 5 of 37 are red in `lanes.test.mjs`. The last repair is reviewed on the live PR (`issue-426/613/claim-notes.md`).
-- **#389 and #427** rest on the head e6ae535f of #419, tree `cbb385410876`: with `389.patch` `74a234bdb6d0`, with `427.patch` on that `216a6e44138f`; the full suite passed there, 3,408 of 3,408, on a tree that differs in two lines of `docs/overhaul/cutover-gate.md`. On 61f544e7 `389.patch` applies, tree `cbebf9c4f203`; of `427.patch` the log entry does not, the other six files do. `p426-1` rebuilds it on 61f544e7. On a tree with #639 its parts in `docs/setup.md` and `docs/spec.md` do not apply either: one more port after that sync.
-- The texts of stage 6D rest on the end of the older row: `stage-6d/README.md`; they were not tried again here.
+- **#389:** `389.patch` applies on the base, tree `2cd1f4e6f240`; its PR #649 wins.
+- **#427:** `427.patch` is the older form. On the base with `389.patch` six files apply, tree `093a752e7d09`; `docs/setup.md`, `scripts/gw.mjs` and `scripts/groundwork/on.test.mjs` do not, and the last two fall away (`issue-426/427/claim-notes.md`).
+- The trees before the landing, on 61f544e7, are in commit 3e688a8f of this branch.
+- The texts of stage 6D rest on the end of an older row: `stage-6d/README.md`; they were not tried again here.

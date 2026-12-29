@@ -1,5 +1,5 @@
 diff --git a/.claude/skills/groundwork-reviewer/SKILL.md b/.claude/skills/groundwork-reviewer/SKILL.md
-index 5bdac7f..b533872 100644
+index 5bdac7f1..b5338720 100644
 --- a/.claude/skills/groundwork-reviewer/SKILL.md
 +++ b/.claude/skills/groundwork-reviewer/SKILL.md
 @@ -49,4 +49,4 @@ The worker resolves each thread after fixing or answering it. Do not hold the PR
@@ -9,7 +9,7 @@ index 5bdac7f..b533872 100644
 -Review first, once its checks are green: a Dependabot PR needs a second-agent review like any other (steps 2 to 4; it has no linked issue, so check the version change and its release notes). Then run the queue again and enqueue only `enqueue #N` lines: `node scripts/agent/token.mjs exec -- gh pr merge N --auto --squash`. They are reviewed minor and patch bumps with green checks on the current head that are not queued yet. A line whose reason names `.github/` waits until the owner has approved the current head. A major needs its Chore issue and the owner's decision: review it, do not enqueue it.
 +Review first, once its checks are green: a Dependabot PR needs a second-agent review like any other (steps 2 to 4; its linked Chore issue names only the PR and its class, so check the version change and its release notes). Then run the queue again and enqueue only `enqueue #N` lines: `node scripts/agent/token.mjs exec -- gh pr merge N --auto --squash`. They are reviewed minor and patch bumps with green checks on the current head that are not queued yet. A line whose reason names `.github/` waits until the owner has approved the current head. A major needs its Chore issue and the owner's decision: review it, do not enqueue it.
 diff --git a/.claude/skills/groundwork-triage/SKILL.md b/.claude/skills/groundwork-triage/SKILL.md
-index 0cfcf61..25845b1 100644
+index 0cfcf61d..25845b1a 100644
 --- a/.claude/skills/groundwork-triage/SKILL.md
 +++ b/.claude/skills/groundwork-triage/SKILL.md
 @@ -28,7 +28,7 @@ Pace: at most 5 issue creations and 10 comments per minute. No polling loops.
@@ -39,7 +39,7 @@ index 0cfcf61..25845b1 100644
  ### Ask for information
  
 diff --git a/README.md b/README.md
-index 37ee3c9..cf11ec0 100644
+index 29103da7..2a11e37b 100644
 --- a/README.md
 +++ b/README.md
 @@ -29,7 +29,7 @@ node scripts/agent/token.mjs exec -- node scripts/admin/request.mjs bootstrap --
@@ -52,7 +52,7 @@ index 37ee3c9..cf11ec0 100644
  To see what waits, run `node scripts/agent/token.mjs exec -- node scripts/gw.mjs status` (`--json` for scripts). It only reads: notices first, then answered questions, dead work and owner waits. Exit 1 with `github-unreachable` means the report is incomplete.
  
 diff --git a/docs/adopt.md b/docs/adopt.md
-index bf3974b..7674194 100644
+index 1be0f95b..da891dde 100644
 --- a/docs/adopt.md
 +++ b/docs/adopt.md
 @@ -102,6 +102,13 @@ Every run prints which of the six steps are proven and what comes next. Rerun it
@@ -70,13 +70,13 @@ index bf3974b..7674194 100644
  
  Bootstrap can turn a repository that already holds code and history into a groundwork project in place, instead of creating a new one (owner decision Q4 C in the onboarding epic). It never does so by default: you opt in per run. The contract is spec 14.4; the pass 1 steps around it are spec 14.2. This guide assumes `<org>` is set up and has a release tag ([setup.md](setup.md) Part 1). Placeholders follow setup.md: `<org>`, `<owner>` (your login, `accounts.owner` in `config.json`), `<repo>` the repository to adopt.
 diff --git a/docs/overhaul/log.md b/docs/overhaul/log.md
-index 3943c6b..c2f61f7 100644
+index df44fc8d..cb9b6adc 100644
 --- a/docs/overhaul/log.md
 +++ b/docs/overhaul/log.md
-@@ -658,3 +658,86 @@ The repository stays until [#434](https://github.com/wimdotgg/groundwork/issues/
- 7. **Generated projects and PR #333:** [[GAP 419-39: answer]]
+@@ -650,3 +650,86 @@ Read 2026-12-29T13:15Z against `18ea966`: [#426](https://github.com/wimdotgg/gro
+ 7. **Generated projects and PR #333:** nothing reaches a project before a release, and `main` (`ea455381`) holds no change of this stage. The fresh repository took a kit from this branch, on purpose. No session touched [#333](https://github.com/wimdotgg/groundwork/pull/333), nor Dependabot's PR 9 in the fresh repository
  
- **The owner decided on 2026-12-29** that this stage may close although their clicks do not fall and the waiting grows for a protected PR: "right, A" ([comment](https://github.com/wimdotgg/groundwork-drill/issues/147#issuecomment-8180600275)). **Next task:** [#426](https://github.com/wimdotgg/groundwork/issues/426). Stage 6C stays locked until `wianvdm/winzelle-projects#129` is closed. **Owner steps:** [[GAP 419-40: what is left]]. **Release:** none affected; [[GAP 419-41: newest release and open release PR, read back]].
+ **The owner decided on 2026-12-29** that this stage may close although their clicks do not fall and the waiting grows for a protected PR: "right, A" ([comment](https://github.com/wimdotgg/groundwork-drill/issues/147#issuecomment-8180600275)). **Next task:** [#426](https://github.com/wimdotgg/groundwork/issues/426). Stage 6C stays locked until `wianvdm/winzelle-projects#129` is closed. **Owner steps:** none for this entry. After the merge an agent deletes the new key and `GATE_MODE` on the owner's word; #434 needs a key again. The repository, with `epic/15`, goes after #434. **Release:** none affected; the newest release is v0.11.1 of 2026-12-02, and no release PR is open.
 +
 +## [[GAP 427-2: UTC time of this entry, ending in Z]]: stage 6B closing
 +
@@ -161,7 +161,7 @@ index 3943c6b..c2f61f7 100644
 +
 +**Release may go.** The release PR has waited since the landing. When this PR has merged, the owner names the lane `release` and approves the release PR; the App merges it. #427 closes with the links of PR, tag and release. **Next task:** [[GAP 427-30: what follows, read from the table in #334]]. **Not proven:** an update of a real project from `v0.11.1` (stage 6C); [[GAP 427-29: what else is left from the live record]].
 diff --git a/docs/setup.md b/docs/setup.md
-index ec02685..cf0a08a 100644
+index 0d802773..c6d1552a 100644
 --- a/docs/setup.md
 +++ b/docs/setup.md
 @@ -195,8 +195,6 @@ Import `.github/groundwork/rulesets/epic-branches.json` yourself or let `apply-s
@@ -226,7 +226,7 @@ index ec02685..cf0a08a 100644
 +A project's first update runs its old `kit-update.mjs`. Up to `v0.11.1` that version can delete or overwrite a project's ignored files at kit paths, adds groundwork's own `legacyEpics` and `checks` to `config.json`, and skips `rulesets/epic-branches.json` and `scripts/gate/`, without which `review-queue` does not start.
 +
 +1. Copy `scripts/kit-update.mjs` from the new tag and commit it on the issue branch first. Then run the update.
-+2. An update never changes `.github/CODEOWNERS`. Add the lines it prints on the same branch, or the kit's own tests fail.
++2. An update never changes `.github/CODEOWNERS`. Add the lines it prints on the same branch: without them a change to those files may need no approval of the owner.
 +3. Gate arrives switched off, and rulesets that require it stay back until Gate has passed a pull request in the project: "Gate in a project" in `docs/setup.md`.
  
  While the project's `rulesets/main.json` does not require `Gate`, `kit-update` does not write an `epic-branches.json` that requires `Gate (epic)`; it lists the file as skipped. When Gate has passed a PR in the project, take `rulesets/main.json` from the control repository in a PR. The next update to a newer release then writes `epic-branches.json`.
@@ -263,7 +263,7 @@ index ec02685..cf0a08a 100644
  
  A repository that already has work in it goes through Look, install and On: [adopt.md](adopt.md), contract in spec 14.5. Part 1 comes first. The numbered steps of Part 2 do not apply to it, kit updates do, and `apply-settings` must never run on it: it deletes every label and repository ruleset that the kit does not declare.
 diff --git a/docs/spec.md b/docs/spec.md
-index 7e793d6..d428587 100644
+index ea2f93bb..2f60a631 100644
 --- a/docs/spec.md
 +++ b/docs/spec.md
 @@ -96,7 +96,7 @@ The create call (the target repo does not exist yet, so the token cannot name it
@@ -528,3 +528,30 @@ index 7e793d6..d428587 100644
  | Draft lease | 4 hours (`draftLeaseMinutes: 240`) since the last agent comment on the PR | `next`, `claim` |
  | Claim ref without a PR | 15 minutes | `next`, `claim` |
  | Review rounds | 3 | `AGENTS.md`, reviewer |
+diff --git a/scripts/groundwork/on.test.mjs b/scripts/groundwork/on.test.mjs
+index e74feea7..7f4ee8ee 100644
+--- a/scripts/groundwork/on.test.mjs
++++ b/scripts/groundwork/on.test.mjs
+@@ -268,6 +268,6 @@ test('#604 the command runs with a token for the target only, through the wrappe
+   assert.deepEqual([direct.code, direct.wrapped, readRuleset(shop, 'main').name], [0, [], 'groundwork-Our main'], direct.text);
+   assert.match((await invoke(['on', 'nobody'], { GH_TOKEN: 'secret-value', GITHUB_REPOSITORY: 'nobody' })).text, /^on refused\nthe target is not OWNER\/REPO/);
+   const absent = await invoke(argv, {}, 'token: a/b: no installation of this App (HTTP 404 Not Found); install it');
+-  assert.match(absent.text, /Apps are private to the organization .*#419/);
++  assert.match(absent.text, /A private App can only be installed on the account that owns it: .*"Existing repositories", step 1/);
+   assert.doesNotMatch((await invoke(argv, {}, 'token: a/b: no installation token (HTTP 403)')).text, /private/);
+ });
+diff --git a/scripts/gw.mjs b/scripts/gw.mjs
+index c6cd4151..4941ffe7 100644
+--- a/scripts/gw.mjs
++++ b/scripts/gw.mjs
+@@ -24,8 +24,8 @@ const ON_USAGE = 'usage: gw.mjs on OWNER/REPO [--name KIT=NAME]... [--create-lab
+ const DRILL_USAGE = 'usage: gw.mjs drill OWNER/REPO [--name KIT=NAME]...';
+ const GITHUB_API = /^(https:\/\/api\.github\.com\/*)?$/;
+ const NOT_INSTALLED = /^token: \S+: no installation of this App /;
+-const PRIVATE_APPS = "\nToday's Apps are private to the organization that owns them, so they can only be installed on that account."
+-  + ' For another account the owner has to decide first how the Apps get there (#419).';
++const PRIVATE_APPS = '\nInstall both Apps there. A private App can only be installed on the account that owns it:'
++  + ' for another account make both public or give it its own (docs/setup.md, "Existing repositories", step 1).';
+ const CHECK_USAGE = 'usage: gw.mjs check-issue --issue N [--type T]';
+ const SETUP = 'see docs/setup.md';
+ const ISSUE_URL = /https:\/\/github\.com\/\S+\/issues\/(\d+)/;

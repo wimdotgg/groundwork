@@ -1,8 +1,12 @@
 # #613: at the claim
 
-**First, before the owner is asked for anything:** another vendor reviews the live PR and reads the closing step whole (`findLeftover` and `closeLeftover` in `dependency-lane.mjs`), with `closing-step.md` as the list to refute. The visit does not begin before that review has passed. Four rounds on the draft ended in FAIL; every finding is repaired, and **the last repair is read by nobody yet**: `isOpenIssue`, `readIssues` and `isOwn`, which refuse the whole list of issues when one entry cannot be understood. The same review can be the second agent's review that Gate asks for: another session, with the `Reviewer:` line first, on the head that the owner approves.
+> **Claimed since 2026-12-29 by `p405-1`, PR #647: the PR wins over this file and the patches here.** A fifth round, by Kimi on the live PR, failed on a read-back after the last write. It is repaired since, and Gemini passed the whole closing step on 79ee14b8 (D-193).
+
+**The review is done:** Gemini read the whole closing step of the live PR (`findLeftover` and `closeLeftover` in `dependency-lane.mjs`) on 79ee14b8 and passed it (checkpoint of 2026-12-29, 17:09Z). Left is the owner's approval in visit 1 of #389.
 
 **When:** after the sync of #426, beside #389, by another session (a session holds one draft PR). Its merge is the first one to `main` on Gate alone, in visit 1 of #389. So: PR ready, reviewed by another session, no open thread, green, up to date with `main`, and only the owner's approval missing, before the clean sweep in `shadow` (D-172).
+
+**The two patches here are out of date: the branch `issue/613` counts** (head 79ee14b8, 266 lines). `closing-step.md` and `table.md`, one row for every request, are those of that head. The rest of this file speaks of the port before the claim.
 
 **Patches:** `613-tests.patch`, then `613-change.patch`, each with `git apply --index`. They take the place of the port of 2026-12-28 (151 lines), which is in commit 89cea8c2 of this branch. 245 changed lines, 4 files (230 added, 15 removed), exactly the Touches.
 

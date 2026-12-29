@@ -1,5 +1,7 @@
 # #638, installed tests on fixtures: at the claim
 
+> 2026-12-29: the landing #426 is on `main` (9fde843e), so it blocks this no longer. #650 (D-194) changes two lines of `scripts/look-files.test.mjs` first; the patches here apply after it too (tried on 924562f8, only applied).
+
 By p409-1, 2026-12-29 (D-185, D-187). A standalone Bug on `main`, `size:M`, after #426, #599 and #613, before #427. Title: `fix(tests): installed tests pass whatever the project's own settings are`. Protected paths, so the owner approves the PR.
 
 **When:** #599 merges in step 2.2 of visit 2 of #389, and `claim 638` works only after that. The approval is step 2.6 of that visit; #639 follows it in 2.7 (`../shared/owner-steps/389-switch-on.md`). So before the visit starts, in a scratch checkout of `main` with the patch of #599: build the change, run the suite and the guard, have it reviewed. After 2.2: claim, push, PR, checks, the review by another session. **Bring the PR up to date with `main` before the owner is asked,** also after #333 has merged in 2.5. After the merge `main` is synced into `epic/334`, once #389 has closed and before the work on #427.

@@ -11,8 +11,10 @@ Two visits in the browser, not the GitHub app. Phone or computer.
 Stop and tell the agent when a page shows something other than "You see".
 GitHub may ask you to confirm who you are. If an agent does the clicks for you, do that in the browser inside T3 Code: a confirmation in your own Chrome or Edge does not count there.
 
-Done before: the trial run (`GATE_MODE` = `shadow`, in the visit of the landing). With the App's key it has given a right "passed" and a right "refused", both for `main` and for an Epic.
+Done before: the trial run (`GATE_MODE` = `shadow`, in the visit of the landing). Before visit 1 starts it has to give, with the App's key, a right "passed" and a right "refused", both for `main` and for an Epic. On 2026-12-29 the two for `main` and the "refused" for an Epic were there.
 Tested before, in the practice repository: Gate alone decides merges, and each new result of the App counts (#396, #401), and each of the helpers did its work there (#408).
+
+> 2026-12-29: the landing is done and the trial run is on. This visit comes on 2026-12-30 at the earliest, when the coordinating session asks.
 
 ## Visit 1: the switch
 
@@ -32,9 +34,9 @@ You see: the run ends red. Red is right here: it means "something differs". It c
 **1.3** The switch: `<LINK APPLY RUN>` → compare: **Op** `apply-settings`; **Target** `wimdotgg/groundwork`; **Ref** `<LANDING_SHA>`; **Args** `{}`. One differs: do not approve, tell the agent. Then → **Review deployments** → tick **admin** → **Approve and deploy**.
 You see: a green run after about 5 minutes. From now on Gate decides.
 **Starts by itself:** GitHub refuses a merge without Gate's yes. Nothing else merges by itself yet.
-One small pull request for the documents, `<LINK DOCS PR>`, is left waiting on purpose, to see whether GitHub merges it by itself once the rules change. Both answers are fine.
+One small pull request, a repair of one test (`<LINK PR 650>`), is left waiting on purpose, to see whether GitHub merges it by itself once the rules change. Both answers are fine.
 Undo: tell the agent "back". It sends a second run with the same entries, but **Args** holds `"requiredChecks":"old"`. Approve it, and the old checks decide again.
-**If you stop here:** Gate decides. PRs merge when a session merges them, not by themselves; only the small one of the documents may.
+**If you stop here:** Gate decides. PRs merge when a session merges them, not by themselves; only that small repair may.
 **Wait** for "the new rules are right", a few minutes. The agent has read every field, the bypass lists too.
 
 **1.4** The first merge under Gate, a small clean-up for Gate itself: `<LINK PR 613/files>` → **Submit review** (top right) → **Approve** → **Submit review**.

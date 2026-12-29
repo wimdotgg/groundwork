@@ -24,7 +24,7 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 | Long texts are slow in `scripts/gate/visibility.mjs`: about 3 seconds for a PR text, up to about 45 for 3,000 very long file names, only on the PR that holds them. Repair: count a line over 10,000 characters as hidden (D-125) | with the next change to that file |
 | `scripts/owner/steps.test.mjs` takes 7 to 8 minutes and sets the length of every full suite | none |
 | (Old; see `HANDOFF.md`, section 6.) Gate judged Dependabot's PR 1 in the practice repository rightly: that repository lacks the label `dependencies`, which an agent creates at the reseed (D-121) | #396 |
-| Until #426 the repository check compares files with `main`, but rulesets and labels with its own checkout | #415 pins one version for both |
+| Settled by the landing on 2026-12-29: until then the repository check compared files with the old `main`, but rulesets and labels with its own checkout | #415 pins one version for both |
 | `readGateResult` in `scripts/gate/gate-result.mjs` checks the title and summary of a check run, but not whether its `status` and `conclusion` are well-formed, and it skips an empty list that stands in place of a check run. The drill of On (#605, #609, #615, all merged) refuses such answers in its own reads | whoever next changes the sweep or the inbox |
 | The briefing of `scripts/agent/resume.mjs` does not name the stop comment of the sweep on a PR, so a session that takes over has to read the comments itself. Found in the drills of #408 (D-179, D-183) | none |
 | The sweep writes `Closes #N` back into the text of a Dependabot PR only when the PR is ready. On a draft whose text Dependabot has rewritten the line stays away until the PR is ready again; the inbox no longer trips over it with #636 (D-183) | none, harmless |
@@ -34,6 +34,10 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 | A project with no `CODEOWNERS` in any of the three places: Gate refuses every PR there with a text that says what to add, and the installed tests of `gate/main`, `gw` and `human/status` fail. `gw on` does not look for the file | none; named as out of scope in #639 |
 | `kept-files.json` with a path in another letter case: a test helper of #638 compares by letter case, so a test may fail there; Look and `kit-update` ignore the case | none, the install writes the exact paths |
 | Not proven by #419: that GitHub merges a PR without a changed file (AC13), and GitHub's exact words for a merge with a missing signal, which `gw drill` does not print | the first such sync; #428 saves the words |
+| In a PR of about 20,000 changed lines or more GitHub sends files without text and with 0 changed lines (46 and 44 of 222 in #642): `test-integrity` names only those with lines and passes the changed ones with 0 lines without a word, and `pr-size` counts too few (28,869 instead of 37,351). | none; the last landing #440 compares the list and runs the check on the complete text |
+| The sweep cannot read an update in full when its branch name was used again after the owner approved it (#320); the issue of that update stays open and holds up every later closing until a person closes it. Known limit of #613. | none |
+| Not known: whether a closed PR can be merged for good or only for a short time, and whether closing takes the arming off; so disarm with `gh pr merge N --disable-auto`, and turn a PR to draft to stop it. | being tried in the drill repository (D-196) |
+| A pass of Gate can be out of date: about a minute after an event of the PR, until the next full sweep after a change of the issue, of its Epic or of a required check outside `ci` (D-196). Seen on #648, run 52569246388: GitHub's list of runs was some seconds behind. In theory a list that also leaves out a red run after its end lets a wrong pass stand until the next full sweep | #636 writes it into the spec; an `issues` trigger for Gate would close the longest window, not designed |
 
 ## Texts and steps that are still owed
 
@@ -44,7 +48,7 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 - #427 and its release notes: copy the new update script first (D-83), the new CODEOWNERS lines (#399), and the ruleset hold-back (#564, #578).
 - #428 AC6: a pick-up also sets type and size when they are missing. Check.
 - #334: decisions from D-89 on, D-85 corrected by D-95. Check: #334 was being updated at the same time as this file.
-- `apply-settings` must not run on `groundwork` before #426: `main` does not declare `epic-branches`, so the run would delete the live ruleset.
+- `apply-settings` runs on `groundwork` only in visit 1 of #389, as the switch. The older reason, that `main` did not declare `epic-branches`, is gone since the landing.
 - #389: the bypass lists are read in the log of the green `check`, not by the owner (D-172); `require_extra_approval_for_unattributed_changes` is declared since #370 and read back live there.
 
 > **Old; see `HANDOFF.md`, section 6**, and section 7 for what is not proven.

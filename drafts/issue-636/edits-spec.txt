@@ -8,3 +8,13 @@ any other error exits 1. Titles from untrusted authors are fenced. |
 ====
 any other error exits 1. `by` says who takes the step of an Epic plan; `gw status` leaves out the steps of an agent. The issue that the sweep opened for a dependency update is no untrusted report while an open Dependabot PR closes it, or closes no issue and is the PR that its marker names. Titles from untrusted authors are fenced. |
 @@end
+@@ docs/spec.md [7.2, after the paragraph "Sweep."]
+or an event lost in an outage. In `shadow` the sweep writes the neutral check and the one comment, nothing else.
+====
+or an event lost in an outage. In `shadow` the sweep writes the neutral check and the one comment, nothing else.
+
+**A pass can be out of date.** It stands until the next judgement has posted: about a minute after an event of the PR, and until the next full sweep after a change of its issue, of its Epic or of a required check outside `ci`, because none of these starts Gate. GitHub and a session merge on the posted check; the lane `merge` judges again. A new commit has no pass, because a check belongs to its commit. So:
+- To stop a PR at once, turn it back to draft. Closing it is not enough. An approval, an exception or `accepted` taken back counts for Gate only from the next judgement.
+- After "ready" or an edit, a session merges or arms only when `ci` on the head has completed and Gate has judged after that.
+- After a change of an issue or Epic with a green PR, start a full sweep by hand.
+@@end

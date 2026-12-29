@@ -65,3 +65,7 @@ node tools/check-issue-edits.mjs issue-edits.txt DIR    # DIR/N.json from `gh is
 A step writes nothing when one place no longer fits, and names each place (exit 1). Exit 2: it is done, and the lines it lists still name what is gone. "Left out, because #409 is not merged here" is no error.
 
 `397-a`, `397-b`, `436-config`, `436-dead-code`, `440` and `440-tests` also change code and tests. They are drafts: at the claim they need the failing test first, a review and the full suite. Written since then: the texts, the gate record, and `plan-lint --close` on `gate/visibility.mjs` (D-59).
+
+## Before the owner is asked for the last landing (#440)
+
+Added 2026-12-29, from #426. Before the owner is asked, compare GitHub's list of files with `git diff --numstat` and run `test-integrity` on the complete text locally; a green check does not cover the files that GitHub sends without text. Gate refuses such files unless a comparison of the content proves no change, so plan the exceptions. In #642 46 of 222 files came without text, 44 of them with 0 changed lines. What else to take over: the note of that day in #440, and `../issue-426/426/result.md`.
