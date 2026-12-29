@@ -522,26 +522,26 @@ The `Log entry` texts of these PRs, #406 written here:
 | Item | Result |
 |---|---|
 | A8 sweep, A10 keeper release | Both passed: [record](probes/stage-5.md) |
-| Exports of the rulesets and labels before the first write | [GAP 408-14: links] |
-| Settings check, drift and its repair | [GAP 408-14] |
-| Read-back after the import | [GAP 408-15: queue, strict updates, merge methods, `Gate` and its App, protected paths] |
+| Exports of the rulesets and labels before the first write | [Exports](https://github.com/wimdotgg/groundwork/issues/408#issuecomment-8173348894), read 2026-12-28T16:38:48Z |
+| Settings check, drift and its repair | All four rulesets and the merge options equal the files, so no import. The first full sweep opened "Settings drift": 21 rows differ or are missing, 32 unreadable; [every row is decided](https://github.com/wimdotgg/groundwork/issues/408#issuecomment-8173348894) (ADR-157) |
+| Read-back after the refresh | No merge queue, strict updates, squash and merge commits, `Gate` required from App 5796650; `CODEOWNERS` on the drill's `main` is blob `3e832bdd`, as on `epic/334`. [GAP 408-15: `issue-branches` after visit 2, `updated_at` at the end] |
 
 ### Lane drills
 
-Repository `wimdotgg/groundwork-drill`, one lane with a ready PR at a time (D-168). Runbook: [GAP 408-25: links to the comments on #408].
+Repository `wimdotgg/groundwork-drill`, one lane with a ready PR at a time (D-168). Runbook: [comment on #408](https://github.com/wimdotgg/groundwork/issues/408#issuecomment-8158110202).
 
 | Drill | Lane | PRs and runs | Result |
 |---|---|---|---|
-| Behind-base update, armed and unarmed | `update` | [GAP 408-16] | [GAP 408-16] |
-| Conflict of a standalone PR | `update` | [GAP 408-16] | [GAP 408-16] |
+| Behind-base update, armed and unarmed | `update` | [184](https://github.com/wimdotgg/groundwork-drill/pull/184), [185](https://github.com/wimdotgg/groundwork-drill/pull/185); [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52356379803), [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52357053569) | Armed: updated 18:19Z, merged by GitHub 18:21:37Z. Unarmed: waited its turn, updated 18:23Z, left open while `merge` was off. Both started by `workflow_run` |
+| Conflict of a standalone PR | `update` | [182](https://github.com/wimdotgg/groundwork-drill/pull/182); [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52355312601), [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52362233721) | One comment, head untouched. After a merge commit by its session and a new review it was updated like any other |
 | Standalone merge, armed and unarmed (B12) | `merge` | [GAP 408-16] | [GAP 408-16] |
-| Refused: red, unapproved, stale review, draft | `merge` | [GAP 408-16] | [GAP 408-16] |
-| Epic: clean `sync/E`, landing, conflict | `sync`, `merge` | [GAP 408-16] | [GAP 408-16] |
-| Release: patch and Epic | `release` | [GAP 408-17] | [GAP 408-17] |
+| Refused: red, unapproved, stale review, draft | `merge` | [152](https://github.com/wimdotgg/groundwork-drill/pull/152), [154](https://github.com/wimdotgg/groundwork-drill/pull/154), [156](https://github.com/wimdotgg/groundwork-drill/pull/156), [170](https://github.com/wimdotgg/groundwork-drill/pull/170); [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52359124852), beside [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52359468453) | Each skipped with its own reason, no head changed. A full and a light sweep side by side: both ended, none was cancelled. [GAP 408-16: again with `merge` on] |
+| Epic: clean `sync/E`, landing, conflict | `sync`, `merge` | [175](https://github.com/wimdotgg/groundwork-drill/pull/175), [189](https://github.com/wimdotgg/groundwork-drill/pull/189), [187](https://github.com/wimdotgg/groundwork-drill/pull/187); [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52392968236), [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52438676320) | Sync opened 21:51Z and merged 21:55:48Z by the App; one run between them declined, because the facts had moved. The owner's approval and the review still count on the new head. Conflict: one comment, no branch, no PR. [GAP 408-16: sync by hand, landing] |
+| Release: patch and Epic | `release` | [173](https://github.com/wimdotgg/groundwork-drill/pull/173), [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52350592541), [v0.12.1](https://github.com/wimdotgg/groundwork-drill/releases/tag/v0.12.1) | Patch: approved 17:40:42Z, updated 17:45Z, merged 17:47:51Z, published 17:48:23Z, all by the release App. [GAP 408-17: Epic release] |
 | Dependency: minor or patch, major, linked issue once | `dependency` | [GAP 408-18] | [GAP 408-18] |
-| Missing signal; every lane off | none | [GAP 408-16] | [GAP 408-16] |
-| Secret in the older of two commits of a first push (C12) | none | [GAP 408-19] | [GAP 408-19] |
-| `gw status`: five kinds, answered item, outage, sweep down | none | [GAP 408-20] | [GAP 408-20] |
+| Missing signal; every lane off | none | [186](https://github.com/wimdotgg/groundwork-drill/pull/186), [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52359124852) | A failing `Gate` names the removed `gate-signal.yml` and how to restore it. [GAP 408-16: every lane off] |
+| Secret in the older of two commits of a first push (C12) | none | [run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52345589290) | `before` is 40 zeroes; gitleaks names the older commit `1a8a3e35` and prints no value |
+| `gw status`: five kinds, answered item, outage, sweep down | none | [170](https://github.com/wimdotgg/groundwork-drill/pull/170), [172](https://github.com/wimdotgg/groundwork-drill/issues/172), [154](https://github.com/wimdotgg/groundwork-drill/pull/154), [171](https://github.com/wimdotgg/groundwork-drill/pull/171), [175](https://github.com/wimdotgg/groundwork-drill/pull/175) | All five kinds with age and next step on 2026-12-28 at 21:51Z. At 21:46Z the green child read as failed, because GraphQL hides a private App: repaired here (D-179). Outage: `github-unreachable`, exit 1. `sweep-down` with the clock moved 24 hours ahead. [GAP 408-20: answered item] |
 
 Not drilled: [GAP 408-21].
 
