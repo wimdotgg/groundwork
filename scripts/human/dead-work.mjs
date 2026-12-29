@@ -141,7 +141,8 @@ function greenState({ number, task, session, headRefOid }) {
 }
 
 function readyState(pull, { problems, unread, isGreen }, context) {
-  if (problems.length > 0) return leaseExpired(pull, context) ? brokenState(pull, [...problems, ...unread]) : null;
+  if (problems.length + unread.length > 0 && !leaseExpired(pull, context)) return null;
+  if (problems.length > 0) return brokenState(pull, [...problems, ...unread]);
   if (unread.length > 0) return { kind: 'stalled-pr', evidence: [pull.session, ...unread].join('; '), next: unreadStep(pull.number) };
   return isGreen && EPIC_BRANCH.test(pull.baseRefName) ? greenState(pull) : null;
 }

@@ -97,22 +97,19 @@ test('#408: REST names the App that GraphQL hides, and what it cannot name is un
   const required = [{ context: 'Check', integration_id: 7 }];
   const [denied, hidden] = [{ status: 403, data: {} }, [hiddenCheck('SUCCESS')]];
   const cases = [
-    ['our App', hidden, postedBy(7), [[], [], true], 1],
-    ['our App with a red result', [hiddenCheck('FAILURE')], postedBy(7), [['failed checks: Check'], [], false], 1],
-    ['a foreign App', hidden, postedBy(8), [['failed checks: Check'], [], false], 1],
-    ['REST names no App either', hidden, postedBy(null), [[], ['could not read who posted: Check'], false], 1],
+    ['our App', hidden, postedBy(7), [[], [], true], 1], ['our App with a red result', [hiddenCheck('FAILURE')], postedBy(7), [['failed checks: Check'], [], false], 1],
+    ['a foreign App', hidden, postedBy(8), [['failed checks: Check'], [], false], 1], ['REST names no App either', hidden, postedBy(null), [[], ['could not read who posted: Check'], false], 1],
     ['REST may not be read', hidden, denied, [[], ['could not read who posted: Check'], false], 1],
     ['an unnamed run newer than ours', [check('SUCCESS'), hiddenCheck('SUCCESS', { databaseId: 2 })], denied, [[], ['could not read who posted: Check'], false], 1],
     ['an unnamed run older than ours', [check('SUCCESS', { databaseId: 2 }), hiddenCheck('FAILURE')], denied, [[], [], true], 1],
-    ['a named App', [check('SUCCESS')], denied, [[], [], true], 0],
-    ['a hidden App on a check that no rule compares', [check('SUCCESS'), hiddenCheck('FAILURE', { name: 'x' })], denied, [[], [], true], 0],
+    ['a named App', [check('SUCCESS')], denied, [[], [], true], 0], ['a hidden App on a check that no rule compares', [check('SUCCESS'), hiddenCheck('FAILURE', { name: 'x' })], denied, [[], [], true], 0],
   ];
   for (const [name, checks, answer, expected, requests] of cases) {
     const { client, calls } = fixture({ routes: { [checkRunsOf(13)]: answer } });
     const details = { p13: checked(checks) };
     const apps = await hiddenApps(pull(13, 'issue/13'), details, { client, repoRef, required });
-    const { problems, unread, isGreen } = judge(13, details, { required, isStrict: true, apps });
-    assert.deepEqual([[problems, unread, isGreen], calls.length], [expected, requests], name);
+    const verdict = judge(13, details, { required, isStrict: true, apps });
+    assert.deepEqual([[verdict.problems, verdict.unread, verdict.isGreen], calls.length], [expected, requests], name);
   }
 });
 
