@@ -61,7 +61,7 @@ describe('live rules of On', () => {
     for (const branches of [[], ...loose.map((change) => [branchRuleset(change)]), [branchRuleset(), branchRuleset({ id: 11, current_user_can_bypass: 'always' })]])
       await assert.rejects(check({ branches }), refused, JSON.stringify(branches));
     const route = `GET ${BASE}/rulesets/10`;
-    for (const data of [null, {}, [branchRuleset()], branchRuleset({ id: 9 })]) await assert.rejects(check({ answers: { [route]: ok(data) } }), refused);
+    for (const data of [null, {}, [branchRuleset()], ...[{ id: 9 }, { target: 'tag' }, { target: undefined }, { name: 'main' }, { name: 7 }].map(branchRuleset)]) await assert.rejects(check({ answers: { [route]: ok(data) } }), refused);
     await assert.rejects(check({ answers: { [route]: { status: 403, data: { message: 'no' } } } }), { name: 'GitHubError', status: 403 });
   });
 
