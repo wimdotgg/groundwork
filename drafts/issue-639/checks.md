@@ -1,5 +1,7 @@
 # #639: trees, tests and review, 2026-12-29
 
+> Everything below is about the patches in commit 01ba68d9 of this branch. The patches here are newer: built and reviewed on 2026-12-29 on `main` 9fde843e with #613, #650 and #599 (`claim-notes.md`, `../trees.md`).
+
 Base of the patches: e6ae535f (head of #637) with #613, #636 and #638, the first Bug (D-185): tree 9cc2db875536. Every order applies with `git apply --index`.
 
 | Order | Tree |

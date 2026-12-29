@@ -1,3 +1,5 @@
+> The report is about the patches in commit 01ba68d9 of this branch. The patches here are newer: built and reviewed on 2026-12-29 on `main` 9fde843e with #613, #650 and #599 (`claim-notes.md`, `../trees.md`). `checkout.mjs` and the two helpers came to #638.
+
 > Report of the draft of #639, 2026-12-29. `logs/`, `work/` and `bug184/` exist only in the worktree of `p409-1`. "The first Bug" is #638; `#NNN` is #639.
 
 # #639: a project's own files are taken for groundwork's

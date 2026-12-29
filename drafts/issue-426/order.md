@@ -1,5 +1,7 @@
 # Order: #426, #389, #613, #427
 
+> **2026-12-29, 19:21Z: visit 1 of #389 is done.** Gate decides alone since 19:06:50Z; the queue left `main` with the apply. #613 merged on it at 19:18:00Z (58698055), the PR of #389 at 19:21:24Z (6fcd89e3), and the sync after #613 is in (PR #654). #650, armed before the switch, did not start by itself and was merged by hand at 19:27:20Z (ec2cfdb8). Two visits with 29 clicks are left: visit 2 of #389 (21) and the release (8). #636 is claimed and is the PR for the lane `update`. **To `main` until visit 2 is over: only #599 and #636 by the lanes, and #333.** Where the text below speaks of the queue or of the time before the switch, this note wins.
+
 > **2026-12-29, 16:30Z: #426 has landed** (PR #642), is synced (PR #646), and `GATE_MODE` is `shadow`. Its row and its visit are done; three visits with 44 clicks are left. One more PR to `main` joins: #650, the fixed action versions in a test (D-194). It takes the place of the docs PR of D-183: the session of #389 arms it before the switch (D-195), and it merges after the switch, before #333. A pass of Gate can be out of date for a short time: a known limit, the switch does not wait for it (D-196).
 
 > 2026-12-29, D-187 and D-190: two Bugs join. #638 is blocked by #599, which merges in step 2.2, so its approval is step 2.6; #639 is blocked by #638, so its approval is step 2.7, the last of visit 2: 21 clicks instead of 13.

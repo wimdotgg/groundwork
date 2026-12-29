@@ -1,5 +1,5 @@
 diff --git a/scripts/agent/plan-lint.test.mjs b/scripts/agent/plan-lint.test.mjs
-index ff43571..c323b86 100644
+index ff43571a..c323b86d 100644
 --- a/scripts/agent/plan-lint.test.mjs
 +++ b/scripts/agent/plan-lint.test.mjs
 @@ -2,6 +2,7 @@ import { test } from 'node:test';
@@ -21,7 +21,7 @@ index ff43571..c323b86 100644
    assert.match(workflow, /types: \[opened, edited, labeled, typed\]/);
    assert.match(workflow, /if: >-\s+github\.event_name == 'workflow_dispatch' \|\| github\.event\.issue\.type\.name == 'Epic'\s+\|\| \(!github\.event\.issue\.type && github\.event\.issue\.labels\[0\]\)\r?\n/);
 diff --git a/scripts/agent/review-queue.test.mjs b/scripts/agent/review-queue.test.mjs
-index 758b073..eb675d1 100644
+index 758b073d..eb675d14 100644
 --- a/scripts/agent/review-queue.test.mjs
 +++ b/scripts/agent/review-queue.test.mjs
 @@ -2,6 +2,7 @@ import { test } from 'node:test';
@@ -46,7 +46,7 @@ index 758b073..eb675d1 100644
      assert.ok(skill.includes(text), text);
    }
 diff --git a/scripts/ci/deploy-record.test.mjs b/scripts/ci/deploy-record.test.mjs
-index 346ae83..43ca49d 100644
+index 346ae83a..43ca49df 100644
 --- a/scripts/ci/deploy-record.test.mjs
 +++ b/scripts/ci/deploy-record.test.mjs
 @@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
@@ -143,7 +143,7 @@ index 346ae83..43ca49d 100644
      'run: ./scripts/deploy "$TAG"',
      'run: ./scripts/smoke',
 diff --git a/scripts/gate/judge.mjs b/scripts/gate/judge.mjs
-index 6007293..9df0ffb 100644
+index 60072937..9df0ffb5 100644
 --- a/scripts/gate/judge.mjs
 +++ b/scripts/gate/judge.mjs
 @@ -4,6 +4,7 @@ import path from 'node:path';
@@ -164,7 +164,7 @@ index 6007293..9df0ffb 100644
      attempt(() => readFile(path.join(root, '.github', 'groundwork', 'templates', 'pull-request.md'), 'utf8')),
    ]);
 diff --git a/scripts/gate/workflows.test.mjs b/scripts/gate/workflows.test.mjs
-index d69154a..d786547 100644
+index d69154a9..b3838ba3 100644
 --- a/scripts/gate/workflows.test.mjs
 +++ b/scripts/gate/workflows.test.mjs
 @@ -3,9 +3,15 @@ import { spawnSync } from 'node:child_process';
@@ -178,8 +178,8 @@ index d69154a..d786547 100644
  
 +const FILES = ['gate-signal', 'gate', 'ci'].map((name) => `.github/workflows/${name}.yml`);
 +// The three work together, so without one of ours there is nothing to check.
-+const missing = FILES.find((file) => !isKitFile(file));
-+const test = (title, check) => nodeTest(title, (t) => (missing && isNotOurs(t, missing) ? undefined : check(t)));
++const areOurs = FILES.every(isKitFile);
++const test = (title, check) => nodeTest(title, (t) => (isNotOurs(t, ...FILES) ? undefined : check(t)));
 +
  // No YAML parser here: comments and blank lines go, then a block is what is indented deeper than its key.
  const read = (name) =>
@@ -190,12 +190,12 @@ index d69154a..d786547 100644
  
 -const SIGNAL = bare('gate-signal');
 -const GATE = bare('gate');
-+const [SIGNAL, GATE] = missing ? ['', ''] : ['gate-signal', 'gate'].map(bare);
++const [SIGNAL, GATE] = areOurs ? ['gate-signal', 'gate'].map(bare) : ['', ''];
  const entries = (text, header) => blockOf(text, header).split('\n').map((line) => line.trim());
  const count = (text, part) => text.split(part).length - 1;
  const jobNames = (text) => [...blockOf(text, 'jobs:').matchAll(/^ {2}([\w-]+):/gm)].map((match) => match[1]);
 diff --git a/scripts/human/inbox.mjs b/scripts/human/inbox.mjs
-index 06eabf3..75fbcd1 100644
+index 8ee4d621..dc070483 100644
 --- a/scripts/human/inbox.mjs
 +++ b/scripts/human/inbox.mjs
 @@ -1,6 +1,6 @@
@@ -214,7 +214,7 @@ index 06eabf3..75fbcd1 100644
  const ALERT_AUTHOR = 'github-actions[bot]';
  const RELEASE_LABEL_PREFIX = 'autorelease:';
  const APPROVAL_ENVIRONMENTS = ['production', 'admin'];
-@@ -250,7 +249,7 @@ function targetsDefaultBranch(pull) {
+@@ -238,7 +237,7 @@ function targetsDefaultBranch(pull) {
  // GitHub reads CODEOWNERS from the base branch; this reads the working copy.
  async function protectedPulls(context) {
    const { openPulls, repoRef, root } = context;
@@ -224,7 +224,7 @@ index 06eabf3..75fbcd1 100644
    for (const pull of await openPulls()) {
      if (pull.draft || isReleasePull(pull) || !sameRepository(pull.head?.repo?.full_name, repoRef)) continue;
 diff --git a/scripts/kit-update.mjs b/scripts/kit-update.mjs
-index 8d2a852..68e8496 100644
+index 8d2a852d..68e84964 100644
 --- a/scripts/kit-update.mjs
 +++ b/scripts/kit-update.mjs
 @@ -81,6 +81,8 @@ const GATE_CHECK = 'Gate';
@@ -263,7 +263,7 @@ index 8d2a852..68e8496 100644
  /** Copies the tag's `ci.yml` with its local reusable-workflow references pinned, as `bootstrap` writes it (13.1). */
 diff --git a/scripts/lib/codeowners.mjs b/scripts/lib/codeowners.mjs
 new file mode 100644
-index 0000000..7292822
+index 00000000..72928227
 --- /dev/null
 +++ b/scripts/lib/codeowners.mjs
 @@ -0,0 +1,25 @@
@@ -293,7 +293,7 @@ index 0000000..7292822
 +  throw new Error('no CODEOWNERS in .github/, the root or docs/; ask the owner to add .github/CODEOWNERS to the default branch');
 +}
 diff --git a/scripts/lib/config.test.mjs b/scripts/lib/config.test.mjs
-index 1108d16..5dc4ae1 100644
+index 1108d162..5dc4ae1a 100644
 --- a/scripts/lib/config.test.mjs
 +++ b/scripts/lib/config.test.mjs
 @@ -1,11 +1,11 @@
@@ -427,33 +427,8 @@ index 1108d16..5dc4ae1 100644
    assert.deepEqual((await loadConfig({ root: realRoot })).issueTypeLabels, TYPE_LABELS);
  });
  
-diff --git a/scripts/lib/fixtures/checkout.mjs b/scripts/lib/fixtures/checkout.mjs
-index bf67ac9..ba78d93 100644
---- a/scripts/lib/fixtures/checkout.mjs
-+++ b/scripts/lib/fixtures/checkout.mjs
-@@ -31,6 +31,20 @@ export async function importFrom(root, file) {
-   return import(pathToFileURL(path.join(root, file)).href);
- }
- 
-+/** Whether the tests run in a project, where a check of groundwork's own files asserts nothing. Says so: a silent pass reads as a proof. */
-+export function isProject(t) {
-+  if (!existsSync(KIT_VERSION)) return false;
-+  t.diagnostic("not checked here: this test is about groundwork's own files");
-+  return true;
-+}
-+
-+/** Whether a check of the file at this path asserts nothing, because the project has its own there or none. Says so. */
-+export function isNotOurs(t, file) {
-+  if (isKitFile(file)) return false;
-+  t.diagnostic(`not checked here: ${file} is not the kit's`);
-+  return true;
-+}
-+
- /** Whether the file at this path is the one of the kit. A project can hold one of its own there; the install lists that in kept-files.json. */
- export function isKitFile(file) {
-   if (!existsSync(KIT_VERSION)) return true;
 diff --git a/scripts/lib/settings.test.mjs b/scripts/lib/settings.test.mjs
-index 903298d..611229e 100644
+index 903298da..611229e0 100644
 --- a/scripts/lib/settings.test.mjs
 +++ b/scripts/lib/settings.test.mjs
 @@ -1,11 +1,11 @@
@@ -490,7 +465,7 @@ index 903298d..611229e 100644
    assert.equal(Object.hasOwn(settings, 'teamAccess'), false);
  });
 diff --git a/scripts/lib/templates.test.mjs b/scripts/lib/templates.test.mjs
-index e9a4fdb..eeaccb8 100644
+index e9a4fdb3..eeaccb8f 100644
 --- a/scripts/lib/templates.test.mjs
 +++ b/scripts/lib/templates.test.mjs
 @@ -2,6 +2,7 @@ import { test } from 'node:test';
@@ -569,7 +544,7 @@ index e9a4fdb..eeaccb8 100644
    assert.ok(template.includes(stateTemplate.trimEnd()));
    const { text, unfilled } = fillTemplate(template, FILL_VALUES);
 diff --git a/scripts/look-files.mjs b/scripts/look-files.mjs
-index 5a80d7f..6214815 100644
+index 5a80d7f2..6214815a 100644
 --- a/scripts/look-files.mjs
 +++ b/scripts/look-files.mjs
 @@ -37,8 +37,10 @@ const GATE_LINE = new RegExp(`^\\s*(?:- )?(?:${[

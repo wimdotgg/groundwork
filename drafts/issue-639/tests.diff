@@ -1,5 +1,5 @@
 diff --git a/scripts/gate/judge.test.mjs b/scripts/gate/judge.test.mjs
-index cc0fd08..878d52d 100644
+index cc0fd08d..33901ca9 100644
 --- a/scripts/gate/judge.test.mjs
 +++ b/scripts/gate/judge.test.mjs
 @@ -143,7 +143,7 @@ test('every fact that cannot be read is a refusal', async () => {
@@ -15,7 +15,7 @@ index cc0fd08..878d52d 100644
    return root;
  }
  
-+test('#NNN Gate reads the CODEOWNERS that GitHub reads, and refuses without one or when that one cannot be read', async (t) => {
++test('#639 Gate reads the CODEOWNERS that GitHub reads, and refuses without one or when that one cannot be read', async (t) => {
 +  const routes = { ...mainRoutes(), [FILES]: ok([file({ filename: 'src/a.js' })]) };
 +  const places = ['docs/CODEOWNERS', 'CODEOWNERS', '.github/CODEOWNERS'];
 +  const root = await ownTemplateRoot(t);
@@ -39,7 +39,7 @@ index cc0fd08..878d52d 100644
    const root = await ownTemplateRoot(t);
    const { pullRequest } = await claim.loadTemplates(root);
 diff --git a/scripts/groundwork/foreign-project.test.mjs b/scripts/groundwork/foreign-project.test.mjs
-index 245b9a8..c20a158 100644
+index fb402546..07b68017 100644
 --- a/scripts/groundwork/foreign-project.test.mjs
 +++ b/scripts/groundwork/foreign-project.test.mjs
 @@ -9,7 +9,7 @@ import { isDeepStrictEqual } from 'node:util';
@@ -102,7 +102,7 @@ index 245b9a8..c20a158 100644
    git(PROJECT, 'add', '-A');
    git(PROJECT, 'commit', '-qm', 'install');
 diff --git a/scripts/human/inbox.test.mjs b/scripts/human/inbox.test.mjs
-index a87eeb1..a839c0d 100644
+index acff04ef..0410e245 100644
 --- a/scripts/human/inbox.test.mjs
 +++ b/scripts/human/inbox.test.mjs
 @@ -1,4 +1,7 @@
@@ -117,7 +117,7 @@ index a87eeb1..a839c0d 100644
    assert.deepEqual(sectionOf(sections, 'protected-pulls').items.map((item) => item.title), ['#30 pull 30']);
  });
  
-+test('#NNN a project that keeps docs/CODEOWNERS gets its protected pull requests listed', async (t) => {
++test('#639 a project that keeps docs/CODEOWNERS gets its protected pull requests listed', async (t) => {
 +  const project = await mkdtemp(path.join(os.tmpdir(), 'gw-inbox-'));
 +  t.after(() => rm(project, { recursive: true, force: true }));
 +  await mkdir(path.join(project, 'docs'));
@@ -135,7 +135,7 @@ index a87eeb1..a839c0d 100644
    const childBase = { ref: 'epic/50', repo: { default_branch: 'main' } };
    const head = (ref) => ({ sha: `head-${ref}`, ref, repo: { full_name: 'wimdotgg/groundwork' } });
 diff --git a/scripts/kit-update.test.mjs b/scripts/kit-update.test.mjs
-index 582cbd3..829b7db 100644
+index 582cbd3a..b8f3d511 100644
 --- a/scripts/kit-update.test.mjs
 +++ b/scripts/kit-update.test.mjs
 @@ -1250,10 +1250,13 @@ test('#399 AC8 after an update with the updater of v0.11.1 each script that need
@@ -148,7 +148,7 @@ index 582cbd3..829b7db 100644
 -    assert.match(result.notices.join('\n'), /^\.github\/CODEOWNERS: add a line with the owner for \/scripts\/gate\/ in this pull request/);
 -    assert.equal(await readProject(project, file), own);
 -  });
-+  // #NNN: ours beside a file in another place would switch that one off, so the notice names the one that GitHub reads.
++  // #639: ours beside a file in another place would switch that one off, so the notice names the one that GitHub reads.
 +  for (const place of [file, 'CODEOWNERS', 'docs/CODEOWNERS']) {
 +    await withProject({ ...PROJECT_FILES, [place]: own }, {}, async (project) => {
 +      const tags = ['/old/ @owner\n', '/old/ @owner\n# note\n/scripts/gate/  @owner\n/scripts/agent/token* @owner\n'];
@@ -159,7 +159,7 @@ index 582cbd3..829b7db 100644
 +  }
  });
 diff --git a/scripts/look-files.test.mjs b/scripts/look-files.test.mjs
-index a30fa19..8259dc6 100644
+index ef969975..6856804f 100644
 --- a/scripts/look-files.test.mjs
 +++ b/scripts/look-files.test.mjs
 @@ -1,7 +1,9 @@
@@ -168,9 +168,9 @@ index a30fa19..8259dc6 100644
 +import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 +import path from 'node:path';
  import test from 'node:test';
--import { isKitFile } from './lib/fixtures/checkout.mjs';
+-import { isNotOurs } from './lib/fixtures/checkout.mjs';
 +import { pathToFileURL } from 'node:url';
-+import { fixtureCheckout, importFrom, isKitFile } from './lib/fixtures/checkout.mjs';
++import { fixtureCheckout, importFrom, isNotOurs } from './lib/fixtures/checkout.mjs';
  import { createFixtureClient } from './lib/github.mjs';
  import { inspectFiles } from './look-files.mjs';
  import { readOnly } from './look-read.mjs';
@@ -188,7 +188,7 @@ index a30fa19..8259dc6 100644
    assert.deepEqual(lines(await inspect({ [LANE]: lane, [OTHER]: real, [CHECK]: starter, [INSTALLED]: '{}' })), [deploy(OTHER), plain(), plain(LANE)]);
  });
 +
-+test('#NNN a release-sweep.yml that the project keeps as its own is not taken for the lane of groundwork', async () => {
++test('#639 a release-sweep.yml that the project keeps as its own is not taken for the lane of groundwork', async () => {
 +  const LANE = '.github/workflows/release-sweep.yml', KEPT = '.github/groundwork/kept-files.json', INSTALLED = '.github/groundwork/config.json', own = workflow('on: push');
 +  const root = await fixtureCheckout();
 +  mkdirSync(path.join(root, path.dirname(LANE)));

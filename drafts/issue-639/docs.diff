@@ -1,8 +1,8 @@
 diff --git a/docs/setup.md b/docs/setup.md
-index ec02685..a7620f6 100644
+index 951ed791..4aff79c4 100644
 --- a/docs/setup.md
 +++ b/docs/setup.md
-@@ -279,7 +279,7 @@ A project's first update to a release that ships `rulesets/epic-branches.json` r
+@@ -277,7 +277,7 @@ A project's first update to a release that ships `rulesets/epic-branches.json` r
  
  While the project's `rulesets/main.json` does not require `Gate`, `kit-update` does not write an `epic-branches.json` that requires `Gate (epic)`; it lists the file as skipped. When Gate has passed a PR in the project, take `rulesets/main.json` from the control repository in a PR. The next update to a newer release then writes `epic-branches.json`.
  
@@ -12,7 +12,7 @@ index ec02685..a7620f6 100644
  ## Gate in a project
  
 diff --git a/docs/spec.md b/docs/spec.md
-index e609aae..3621298 100644
+index ca5f6e77..7079f48a 100644
 --- a/docs/spec.md
 +++ b/docs/spec.md
 @@ -861,7 +861,7 @@ Consequence: a bad release tag cannot be moved or deleted by anyone, including y

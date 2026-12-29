@@ -1,3 +1,5 @@
+> The report is about the patches in commit 01ba68d9 of this branch. The patches here are newer: built and reviewed on 2026-12-29 on `main` 9fde843e with #613, #650 and #599 (`claim-notes.md`, `../trees.md`).
+
 > Report of the draft of #638, 2026-12-29. `logs/` and `work/` exist only in the worktree of `p409-1`. "The second issue" is #639 (D-188, D-190).
 
 # bug184: shipped tests read the project's own files

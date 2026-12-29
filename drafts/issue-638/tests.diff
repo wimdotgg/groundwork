@@ -1,9 +1,9 @@
 diff --git a/scripts/groundwork/foreign-project.test.mjs b/scripts/groundwork/foreign-project.test.mjs
 new file mode 100644
-index 0000000..245b9a8
+index 00000000..fb402546
 --- /dev/null
 +++ b/scripts/groundwork/foreign-project.test.mjs
-@@ -0,0 +1,104 @@
+@@ -0,0 +1,105 @@
 +import assert from 'node:assert/strict';
 +import { execFileSync, spawnSync } from 'node:child_process';
 +import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -87,11 +87,11 @@ index 0000000..245b9a8
 +
 +const SHIPPED_TESTS = installProject();
 +
-+test('#NNN the foreign config has another value than ours for every key', async () => {
++test('#638 the foreign config has another value than ours for every key', async () => {
 +  assert.deepEqual(unvaried(OURS, await loadConfig({ root: PROJECT })), ['schemaVersion']);
 +});
 +
-+test('#NNN every test that a project gets passes in a project with other settings, issues, code owners and releases', (t) => {
++test('#638 every test that a project gets passes in a project with other settings, issues, code owners and releases', (t) => {
 +  const files = SHIPPED_TESTS.filter((file) => !LEFT_OUT.includes(file));
 +  // Inherited, it would turn the runner below into a part of this test run.
 +  const { NODE_TEST_CONTEXT: _context, ...env } = process.env;
@@ -107,4 +107,5 @@ index 0000000..245b9a8
 +  const failed = [...output.matchAll(/^not ok .*(?:\n .*)*/gm)].map(([block]) => block);
 +  assert.deepEqual([failed, status], [[], 0], stderr || undefined);
 +  assert.notEqual(count, 0, 'no test ran');
++  assert.match(output, /^ *# not checked here: .*release-please\.yml/m, 'a check that asserts nothing says so');
 +});

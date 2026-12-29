@@ -1,5 +1,7 @@
 # #613: at the claim
 
+> **Merged on 2026-12-29 at 19:18:00Z, PR #647, 58698055: the first merge to `main` on Gate alone.** Everything below is history. Not proven live: the closing itself, until the lane `dependency` is on.
+
 > **Claimed since 2026-12-29 by `p405-1`, PR #647: the PR wins over this file and the patches here.** A fifth round, by Kimi on the live PR, failed on a read-back after the last write. It is repaired since, and Gemini passed the whole closing step on 79ee14b8 (D-193).
 
 **The review is done:** Gemini read the whole closing step of the live PR (`findLeftover` and `closeLeftover` in `dependency-lane.mjs`) on 79ee14b8 and passed it (checkpoint of 2026-12-29, 17:09Z). Left is the owner's approval in visit 1 of #389.

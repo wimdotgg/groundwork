@@ -1,5 +1,5 @@
 diff --git a/scripts/agent/checkpoint.test.mjs b/scripts/agent/checkpoint.test.mjs
-index 5e7564f..7459dd9 100644
+index 5e7564f9..7459dd98 100644
 --- a/scripts/agent/checkpoint.test.mjs
 +++ b/scripts/agent/checkpoint.test.mjs
 @@ -7,11 +7,13 @@ import { tmpdir } from 'node:os';
@@ -26,14 +26,14 @@ index 5e7564f..7459dd9 100644
  
  test('AC3: --auto takes the session from the hook stdin JSON', () => {
 diff --git a/scripts/agent/release.test.mjs b/scripts/agent/release.test.mjs
-index c879859..0a3cece 100644
+index c8798596..3f4a06b9 100644
 --- a/scripts/agent/release.test.mjs
 +++ b/scripts/agent/release.test.mjs
 @@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
  import { spawnSync } from 'node:child_process';
  import { readFile } from 'node:fs/promises';
  import { fileURLToPath } from 'node:url';
-+import { isKitFile } from '../lib/fixtures/checkout.mjs';
++import { isNotOurs } from '../lib/fixtures/checkout.mjs';
  import { createFixtureClient } from '../lib/github.mjs';
  import { IssueTypeError, deriveStatus, parseFooter } from '../lib/issue-model.mjs';
  import { hasMarker, hasMarkerLine } from '../lib/markdown.mjs';
@@ -42,8 +42,8 @@ index c879859..0a3cece 100644
  }
  
 -test('release workflow and settings keep child merges inert and permissions narrow', async () => {
-+test('release workflow keeps child merges inert and permissions narrow', async () => {
-+  if (!isKitFile('.github/workflows/release-please.yml')) return;
++test('release workflow keeps child merges inert and permissions narrow', async (t) => {
++  if (isNotOurs(t, '.github/workflows/release-please.yml')) return;
    const workflow = await readFile(new URL('../../.github/workflows/release-please.yml', import.meta.url), 'utf8');
    assert.match(workflow, /pull_request:\s+types: \[closed\]\s+branches: \[main\]/);
    assert.match(workflow, /github\.event\.pull_request\.merged &&\s+github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
@@ -58,19 +58,29 @@ index c879859..0a3cece 100644
    assert.equal(settings.repository.squash_merge_commit_title, 'PR_TITLE'); assert.equal(settings.repository.squash_merge_commit_message, 'BLANK');
    const tags = JSON.parse(await readFile(new URL('../../.github/groundwork/rulesets/release-tag-creation.json', import.meta.url), 'utf8'));
 diff --git a/scripts/agent/token.test.mjs b/scripts/agent/token.test.mjs
-index 3ccbf28..f25d3da 100644
+index 3ccbf288..0f4db0d0 100644
 --- a/scripts/agent/token.test.mjs
 +++ b/scripts/agent/token.test.mjs
-@@ -191,6 +191,8 @@ test('resolveRepository: no origin or no git is one line with the next action',
+@@ -7,6 +7,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+ import { tmpdir } from 'node:os';
+ import path from 'node:path';
+ import { fileURLToPath, pathToFileURL } from 'node:url';
++import { isProject } from '../lib/fixtures/checkout.mjs';
+ import { createFixtureClient } from '../lib/github.mjs';
+ import * as tokenModule from './token.mjs';
+ import {
+@@ -190,7 +191,9 @@ test('resolveRepository: no origin or no git is one line with the next action',
+   });
  });
  
- test('CODEOWNERS protects the token wrapper', async () => {
-+  // A project decides its CODEOWNERS itself, and only a project has kit-version.txt.
-+  if (existsSync(path.join(ROOT, '.github/groundwork/kit-version.txt'))) return;
+-test('CODEOWNERS protects the token wrapper', async () => {
++test('CODEOWNERS protects the token wrapper', async (t) => {
++  // A project decides its CODEOWNERS itself.
++  if (isProject(t)) return;
    assert.match(await readFile(path.join(ROOT, '.github/CODEOWNERS'), 'utf8'), /^\/scripts\/agent\/token\* +@\S+\r?$/m);
  });
  
-@@ -328,7 +330,7 @@ test('the wrapper takes origin and the setup hint from its own checkout, not the
+@@ -328,7 +331,7 @@ test('the wrapper takes origin and the setup hint from its own checkout, not the
      for (const file of ['scripts/agent/token.mjs', 'scripts/lib/github.mjs', 'scripts/lib/config.mjs']) {
        await writeFile(path.join(root, file), await readFile(path.join(ROOT, file)));
      }
@@ -80,14 +90,14 @@ index 3ccbf28..f25d3da 100644
      git(root, 'remote', 'add', 'origin', 'git@github.com:fixture-org/fixture-repo.git');
      const script = path.join(root, 'scripts/agent/token.mjs');
 diff --git a/scripts/ci/failure-alert.test.mjs b/scripts/ci/failure-alert.test.mjs
-index 0578216..f3fd317 100644
+index 0578216d..f6b57a25 100644
 --- a/scripts/ci/failure-alert.test.mjs
 +++ b/scripts/ci/failure-alert.test.mjs
 @@ -1,6 +1,7 @@
  import { test } from 'node:test';
  import assert from 'node:assert/strict';
  import { readFile } from 'node:fs/promises';
-+import { isKitFile } from '../lib/fixtures/checkout.mjs';
++import { isNotOurs } from '../lib/fixtures/checkout.mjs';
  import { createFixtureClient } from '../lib/github.mjs';
  import { collect, evaluate } from './failure-alert.mjs';
  
@@ -96,51 +106,58 @@ index 0578216..f3fd317 100644
  // The pull_request success rule in evaluate holds only while the closed run carries just the notifier job.
  const RELEASE_WORKFLOW_URL = new URL('../../.github/workflows/release-please.yml', import.meta.url);
 +// A project with its own releases does not get ours.
-+const isOurs = isKitFile('.github/workflows/release-please.yml');
++const isLeftOut = (t) => isNotOurs(t, '.github/workflows/release-please.yml');
  const NOTIFIER_JOB = 'dispatch-on-main';
  const RELEASE_JOB = 'release-please';
  const DISPATCH_ONLY_TERM = "github.event_name == 'workflow_dispatch'";
-@@ -151,6 +154,7 @@ function assertNotifierRunsOnPullRequest(workflowText) {
+@@ -150,7 +153,8 @@ function assertNotifierRunsOnPullRequest(workflowText) {
+   if (!workflowTriggers(workflowText).includes(NOTIFIER_RUN_EVENT)) throw new Error(`release-please.yml on: does not trigger on ${NOTIFIER_RUN_EVENT}`);
  }
  
- test('release-please.yml: the release job runs only on workflow_dispatch and only the notifier can run on pull_request', async () => {
-+  if (!isOurs) return;
+-test('release-please.yml: the release job runs only on workflow_dispatch and only the notifier can run on pull_request', async () => {
++test('release-please.yml: the release job runs only on workflow_dispatch and only the notifier can run on pull_request', async (t) => {
++  if (isLeftOut(t)) return;
    const conditions = jobConditions(await readFile(RELEASE_WORKFLOW_URL, 'utf8'));
    assert.ok(conditions.has(NOTIFIER_JOB), `no ${NOTIFIER_JOB} job`);
    assert.ok(runsOnlyOnDispatch(conditions.get(RELEASE_JOB) ?? ''), `${RELEASE_JOB} job can run on an event other than workflow_dispatch`);
-@@ -159,6 +163,7 @@ test('release-please.yml: the release job runs only on workflow_dispatch and onl
+@@ -158,7 +162,8 @@ test('release-please.yml: the release job runs only on workflow_dispatch and onl
+   assert.deepEqual(otherJobs, [], 'jobs besides the notifier that can run on pull_request');
  });
  
- test('release-please.yml: dispatch-on-main runs only on pull_request and the workflow triggers on pull_request', async () => {
-+  if (!isOurs) return;
+-test('release-please.yml: dispatch-on-main runs only on pull_request and the workflow triggers on pull_request', async () => {
++test('release-please.yml: dispatch-on-main runs only on pull_request and the workflow triggers on pull_request', async (t) => {
++  if (isLeftOut(t)) return;
    const workflowText = await readFile(RELEASE_WORKFLOW_URL, 'utf8');
    assert.doesNotThrow(() => assertNotifierRunsOnPullRequest(workflowText));
  });
-@@ -232,6 +237,7 @@ function replaceOnce(text, pattern, replacement) {
+@@ -231,14 +236,16 @@ function replaceOnce(text, pattern, replacement) {
+ }
  
  for (const mutation of NOTIFIER_MUTATIONS) {
-   test(`release-please.yml mutation rejected: ${mutation.name}`, async () => {
-+    if (!isOurs) return;
+-  test(`release-please.yml mutation rejected: ${mutation.name}`, async () => {
++  test(`release-please.yml mutation rejected: ${mutation.name}`, async (t) => {
++    if (isLeftOut(t)) return;
      const workflowText = await readFile(RELEASE_WORKFLOW_URL, 'utf8');
      const mutated = replaceOnce(workflowText, mutation.pattern, mutation.replacement);
      assert.throws(() => assertNotifierRunsOnPullRequest(mutated), mutation.rejection);
-@@ -239,6 +245,7 @@ for (const mutation of NOTIFIER_MUTATIONS) {
+   });
  }
  
- test('release-please.yml mutation rejected: an if under a top-level key after jobs cannot stand in for the last job', async () => {
-+  if (!isOurs) return;
+-test('release-please.yml mutation rejected: an if under a top-level key after jobs cannot stand in for the last job', async () => {
++test('release-please.yml mutation rejected: an if under a top-level key after jobs cannot stand in for the last job', async (t) => {
++  if (isLeftOut(t)) return;
    const workflowText = await readFile(RELEASE_WORKFLOW_URL, 'utf8');
    const releaseOnPush = replaceOnce(workflowText, /github\.event_name == 'workflow_dispatch'/, "github.event_name == 'push'");
    const mutated = `${releaseOnPush}env:\n    if: github.event_name == 'workflow_dispatch'\n`;
 diff --git a/scripts/ci/issue-format.test.mjs b/scripts/ci/issue-format.test.mjs
-index 88a4901..04e42e7 100644
+index 88a49016..a57e1050 100644
 --- a/scripts/ci/issue-format.test.mjs
 +++ b/scripts/ci/issue-format.test.mjs
 @@ -4,15 +4,15 @@ import assert from 'node:assert/strict';
  import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
  import os from 'node:os';
  import path from 'node:path';
-+import { isKitFile } from '../lib/fixtures/checkout.mjs';
++import { isNotOurs } from '../lib/fixtures/checkout.mjs';
  import { createFixtureClient } from '../lib/github.mjs';
 -import { loadConfig, repoRoot } from '../lib/config.mjs';
 +import { loadConfig } from '../lib/config.mjs';
@@ -156,16 +173,18 @@ index 88a4901..04e42e7 100644
  const REPO = { owner: 'wimdotgg', repo: 'groundwork' };
  const INLINE_CONTENT = {
    Outcome: 'o', Scope: 's', Touches: 't', 'Acceptance criteria': '- [ ] AC1 done',
-@@ -140,6 +140,7 @@ test('#504 AC4: a native type makes the same call on opened as before', async ()
+@@ -139,7 +139,8 @@ test('#504 AC4: a native type makes the same call on opened as before', async ()
+   assert.deepEqual([actions, calls], [CLEARED, [COMMENTS_ROUTE]]);
  });
  
- test('#504 AC2: issue-format.yml runs on label changes, and ignored label events leave the shared group', async () => {
-+  if (!isKitFile('.github/workflows/issue-format.yml')) return;
+-test('#504 AC2: issue-format.yml runs on label changes, and ignored label events leave the shared group', async () => {
++test('#504 AC2: issue-format.yml runs on label changes, and ignored label events leave the shared group', async (t) => {
++  if (isNotOurs(t, '.github/workflows/issue-format.yml')) return;
    const workflow = await readFile(new URL('../../.github/workflows/issue-format.yml', import.meta.url), 'utf8');
    assert.match(workflow, /types: \[opened, edited, reopened, typed, untyped, labeled, unlabeled\]/);
    assert.match(workflow, /if: >-\s+!github\.event\.label \|\| \(!github\.event\.issue\.type && github\.event\.label\.name != 'needs-format'\)\r?\n/);
 diff --git a/scripts/ci/pr-metadata.test.mjs b/scripts/ci/pr-metadata.test.mjs
-index bec0feb..c840a16 100644
+index 90a91c8f..53c7bc9c 100644
 --- a/scripts/ci/pr-metadata.test.mjs
 +++ b/scripts/ci/pr-metadata.test.mjs
 @@ -7,12 +7,13 @@ import os from 'node:os';
@@ -185,7 +204,7 @@ index bec0feb..c840a16 100644
  const cases = JSON.parse(await readFile(new URL('./fixtures/pr-metadata.json', import.meta.url), 'utf8'));
  const config = { ...await loadConfig({ root: configRoot }), legacyEpics: [3] };
 diff --git a/scripts/ci/pr-size.test.mjs b/scripts/ci/pr-size.test.mjs
-index d90d95b..43cc122 100644
+index d90d95b1..43cc122d 100644
 --- a/scripts/ci/pr-size.test.mjs
 +++ b/scripts/ci/pr-size.test.mjs
 @@ -7,11 +7,12 @@ import os from 'node:os';
@@ -204,7 +223,7 @@ index d90d95b..43cc122 100644
  const cases = JSON.parse(await readFile(new URL('./fixtures/pr-size.json', import.meta.url), 'utf8'));
  const baseConfig = { ...await loadConfig({ root: configRoot }), legacyEpics: [3] };
 diff --git a/scripts/gate/judge.test.mjs b/scripts/gate/judge.test.mjs
-index 76de4f4..cc0fd08 100644
+index 76de4f47..cc0fd08d 100644
 --- a/scripts/gate/judge.test.mjs
 +++ b/scripts/gate/judge.test.mjs
 @@ -4,9 +4,9 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -228,10 +247,10 @@ index 76de4f4..cc0fd08 100644
  const [REPO, AGENT] = ['wimdotgg/groundwork', 'wimdotgg-agent[bot]'];
  const [HEAD, OTHER, BASE] = ['a', 'b', 'c'].map((digit) => digit.repeat(40));
 diff --git a/scripts/gate/lanes.test.mjs b/scripts/gate/lanes.test.mjs
-index e33e6a7..1b2bb7e 100644
+index 0ce264ea..9be156b8 100644
 --- a/scripts/gate/lanes.test.mjs
 +++ b/scripts/gate/lanes.test.mjs
-@@ -1,16 +1,17 @@
+@@ -1,7 +1,7 @@
  import assert from 'node:assert/strict';
  import { test } from 'node:test';
 -import { fileURLToPath } from 'node:url';
@@ -240,9 +259,10 @@ index e33e6a7..1b2bb7e 100644
  import { createClient } from '../lib/github.mjs';
  import { validateTaskBody } from '../lib/issue-model.mjs';
  import { evaluateApprovals } from './approvals.mjs';
- import { assertVoice } from './assert-voice.mjs';
+@@ -9,9 +9,10 @@ import { assertVoice } from './assert-voice.mjs';
  import fixtures from '../ci/fixtures/gate.json' with { type: 'json' };
  import { evaluateChecks } from './checks.mjs';
+ import { issueFor } from './dependency-lane.mjs';
 -import { run } from './lanes.mjs';
  
 -const config = await loadConfig({ root: fileURLToPath(new URL('../../', import.meta.url)) });
@@ -253,7 +273,7 @@ index e33e6a7..1b2bb7e 100644
  const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: OWN, GITHUB_TOKEN: 'read', GITHUB_OUTPUT: 'output', GATE_MODE: 'active',
    GATE_SWEEP_LANES: 'update, merge' };
 diff --git a/scripts/gate/requirements.test.mjs b/scripts/gate/requirements.test.mjs
-index 7b74f69..fa69587 100644
+index 7b74f69b..fa69587b 100644
 --- a/scripts/gate/requirements.test.mjs
 +++ b/scripts/gate/requirements.test.mjs
 @@ -7,8 +7,8 @@ import { evaluateIntegrity, evaluateSize } from './limits.mjs';
@@ -277,14 +297,14 @@ index 7b74f69..fa69587 100644
    const fixed = ['.github/workflows/ci.yml', '.groundwork/x', 'docs/plans/3.md', 'AGENTS.md', 'sub/AGENTS.md', 'docs/CODEOWNERS', '.GitHub/x'];
    for (const path of fixed) assert.ok(isProtected(path, { codeowners: '' }), path);
 diff --git a/scripts/gate/sweep.test.mjs b/scripts/gate/sweep.test.mjs
-index bb7ee38..5389638 100644
+index bb7ee385..4dd40079 100644
 --- a/scripts/gate/sweep.test.mjs
 +++ b/scripts/gate/sweep.test.mjs
 @@ -4,17 +4,17 @@ import { existsSync, readFileSync } from 'node:fs';
  import { test } from 'node:test';
  import { fileURLToPath } from 'node:url';
  import { loadConfig } from '../lib/config.mjs';
-+import { fixtureCheckout, importFrom, isKitFile } from '../lib/fixtures/checkout.mjs';
++import { fixtureCheckout, importFrom, isKitFile, isNotOurs } from '../lib/fixtures/checkout.mjs';
  import { createClient } from '../lib/github.mjs';
  import { addMarker } from '../lib/markdown.mjs';
  import { compareStates, loadDesiredState } from '../lib/settings.mjs';
@@ -302,44 +322,49 @@ index bb7ee38..5389638 100644
  const { pulls: PULLS, answers } = JSON.parse(textOf('scripts/ci/fixtures/gate-sweep.json'));
  const REPO = '/repos/wimdotgg/groundwork';
  const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'wimdotgg/groundwork', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '99', GITHUB_RUN_ATTEMPT: '1',
-@@ -290,7 +290,10 @@ test('an unset mode ends every command before any read, and an unknown mode or c
+@@ -290,7 +290,9 @@ test('an unset mode ends every command before any read, and an unknown mode or c
    await assert.rejects(run('merge', { env }), /one of plan, judge, post/);
  });
  
 -const [GATE, SWEEP, CALLED] = ['gate', 'gate-sweep', 'gate-sweep-pr'].map((name) => textOf(`.github/workflows/${name}.yml`));
 +const WORKFLOWS = ['gate', 'gate-sweep', 'gate-sweep-pr'].map((name) => `.github/workflows/${name}.yml`);
 +// A project can have a workflow of its own under one of these names.
-+const areOurs = WORKFLOWS.every(isKitFile);
-+const [GATE, SWEEP, CALLED] = areOurs ? WORKFLOWS.map(textOf) : [];
++const [GATE, SWEEP, CALLED] = WORKFLOWS.every(isKitFile) ? WORKFLOWS.map(textOf) : [];
  /** The lines below a header, down to the first line that is not indented deeper. */
  function below(text, header) {
    const lines = text.split(`\n${header}\n`)[1].split('\n');
-@@ -299,6 +302,7 @@ function below(text, header) {
+@@ -298,7 +300,8 @@ function below(text, header) {
+ }
  const entries = (text, header) => below(text, header).split('\n').map((line) => line.trim());
  
- test('the sweep starts hourly, by hand or after a run of Gate, on the default branch with a mode set, and shares the group of a judged event', () => {
-+  if (!areOurs) return;
+-test('the sweep starts hourly, by hand or after a run of Gate, on the default branch with a mode set, and shares the group of a judged event', () => {
++test('the sweep starts hourly, by hand or after a run of Gate, on the default branch with a mode set, and shares the group of a judged event', (t) => {
++  if (isNotOurs(t, ...WORKFLOWS)) return;
    const triggers = entries(SWEEP, 'on:').filter((line) => !line.startsWith('#')).map((line) => line.split(' #')[0]);
    assert.deepEqual(triggers, ['schedule:', "- cron: '17 * * * *'", 'workflow_dispatch:', 'workflow_run:', 'workflows: [gate]', 'types: [completed]']);
    const [plan, sweep] = ['  plan:', '  sweep:'].map((header) => below(SWEEP, header));
-@@ -312,6 +316,7 @@ test('the sweep starts hourly, by hand or after a run of Gate, on the default br
+@@ -311,7 +314,8 @@ test('the sweep starts hourly, by hand or after a run of Gate, on the default br
+   assert.deepEqual(entries(sweep, '    permissions:'), [...new Set(['  judge:', '  post:'].flatMap((job) => entries(below(CALLED, job), '    permissions:')))]);
  });
  
- test('of plan and sweep only post can use the keeper key: the caller passes that one secret by name', () => {
-+  if (!areOurs) return;
+-test('of plan and sweep only post can use the keeper key: the caller passes that one secret by name', () => {
++test('of plan and sweep only post can use the keeper key: the caller passes that one secret by name', (t) => {
++  if (isNotOurs(t, ...WORKFLOWS)) return;
    const passed = 'KEEPER_APP_KEY: ${{ secrets.KEEPER_APP_KEY }}';
    assert.deepEqual(entries(SWEEP, '    secrets:'), [passed]);
    for (const job of ['  plan:', '  sweep:']) assert.doesNotMatch(below(SWEEP, job).replace(passed, ''), /KEEPER|inherit|environment:|secrets\./);
-@@ -321,6 +326,7 @@ test('of plan and sweep only post can use the keeper key: the caller passes that
+@@ -320,7 +324,8 @@ test('of plan and sweep only post can use the keeper key: the caller passes that
+   for (const text of [SWEEP, CALLED]) assert.match(text, /^permissions: \{\}$/m);
  });
  
- test('judge and post are those of gate.yml apart from the listed replacements, and no expression stands in a run', () => {
-+  if (!areOurs) return;
+-test('judge and post are those of gate.yml apart from the listed replacements, and no expression stands in a run', () => {
++test('judge and post are those of gate.yml apart from the listed replacements, and no expression stands in a run', (t) => {
++  if (isNotOurs(t, ...WORKFLOWS)) return;
    const inputs = ['GATE_MODE: ${{ needs.mode.outputs.mode }}', 'GATE_MODE: ${{ inputs.mode }}\n          HEAD_SHA: ${{ inputs.head_sha }}'];
    const replacements = {
      '  judge:': [['actions: read\n', 'actions: read\n      checks: read\n'], [/ {4}needs: mode\n {4}if: .*\n/, ''], inputs, ['gate/main.mjs', 'gate/sweep.mjs judge']],
 diff --git a/scripts/gate/sync-lane.test.mjs b/scripts/gate/sync-lane.test.mjs
-index 434c757..55ceb44 100644
+index 434c757f..55ceb440 100644
 --- a/scripts/gate/sync-lane.test.mjs
 +++ b/scripts/gate/sync-lane.test.mjs
 @@ -4,15 +4,16 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -364,7 +389,7 @@ index 434c757..55ceb44 100644
  const sha = (number) => String(number).padStart(40, '0');
 diff --git a/scripts/groundwork/own-files.test.mjs b/scripts/groundwork/own-files.test.mjs
 new file mode 100644
-index 0000000..5166bb7
+index 00000000..80aacfaa
 --- /dev/null
 +++ b/scripts/groundwork/own-files.test.mjs
 @@ -0,0 +1,23 @@
@@ -384,7 +409,7 @@ index 0000000..5166bb7
 +  assert.deepEqual(refs, [base, base]);
 +});
 +
-+test('#NNN CODEOWNERS covers every path that the approval tests expect to be protected', async () => {
++test('#638 CODEOWNERS covers every path that the approval tests expect to be protected', async () => {
 +  const patterns = parseProtectedPatterns(await repoFile('CODEOWNERS'));
 +  for (const path of ['scripts/verify.sh', 'scripts/verify-x/a', 'scripts/ci/a.mjs', 'scripts/gate/main.mjs', 'scripts/agent/token.mjs', 'CLAUDE.md', 'version.txt']) {
 +    assert.ok(isProtectedPath(path, patterns), path);
@@ -392,7 +417,7 @@ index 0000000..5166bb7
 +  for (const path of ['scripts/agent/next.mjs', 'src/a.js']) assert.ok(!isProtectedPath(path, patterns), path);
 +});
 diff --git a/scripts/human/inbox.test.mjs b/scripts/human/inbox.test.mjs
-index 7184b59..acff04e 100644
+index 7184b593..acff04ef 100644
 --- a/scripts/human/inbox.test.mjs
 +++ b/scripts/human/inbox.test.mjs
 @@ -3,14 +3,13 @@ import { fileURLToPath } from 'node:url';
@@ -414,14 +439,14 @@ index 7184b59..acff04e 100644
  const BASE = '/repos/wimdotgg/groundwork';
  const HTML = 'https://github.com/wimdotgg/groundwork';
 diff --git a/scripts/lib/adoption.test.mjs b/scripts/lib/adoption.test.mjs
-index eec0660..c470941 100644
+index eec06603..33a97fb8 100644
 --- a/scripts/lib/adoption.test.mjs
 +++ b/scripts/lib/adoption.test.mjs
 @@ -4,8 +4,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
  import os from 'node:os';
  import path from 'node:path';
  import { ADOPTION_FILE, AdoptionError, PICKED_UP_MARKER, UNADOPTED, adoptionStateOf, hasPickUpMarker, isFromBeforeAdoption, loadAdoption, parseAdoption, readAdoption } from './adoption.mjs';
-+import { isKitFile } from './fixtures/checkout.mjs';
++import { isNotOurs } from './fixtures/checkout.mjs';
  import { createFixtureClient } from './github.mjs';
 -import { isProtectedPath, parseProtectedPatterns } from '../human/inbox.mjs';
  
@@ -433,7 +458,7 @@ index eec0660..c470941 100644
  
 -test('#537 AC2: the manifest is a protected path, and CI reads it from the base, never from a PR head', async () => {
 -  assert.ok(isProtectedPath(ADOPTION_FILE, parseProtectedPatterns(await repoFile('CODEOWNERS'))));
-+test('#537 AC2: CI reads the manifest from the base, never from a PR head', async () => {
++test('#537 AC2: CI reads the manifest from the base, never from a PR head', async (t) => {
    const refs = async (name) => (await repoFile(`workflows/${name}`)).split(/\r?\n/).map((line) => line.trim()).filter((line) => line.startsWith('ref:'));
 -  const base = 'ref: ${{ github.event.pull_request.base.sha || github.sha }}';
 -  assert.deepEqual(await refs('pr-metadata.yml'), [base, base]);
@@ -441,16 +466,16 @@ index eec0660..c470941 100644
    const branch = 'ref: ${{ github.event.repository.default_branch }}';
 -  assert.deepEqual(await refs('gate.yml'), [branch, branch]);
 +  const expected = Object.entries({ 'issue-format.yml': [], 'plan-lint.yml': [], 'gate.yml': [branch, branch] });
-+  for (const [name, lines] of expected.filter(([file]) => isKitFile(`.github/workflows/${file}`))) assert.deepEqual(await refs(name), lines, name);
++  for (const [name, lines] of expected.filter(([file]) => !isNotOurs(t, `.github/workflows/${file}`))) assert.deepEqual(await refs(name), lines, name);
  });
  
  test('#573 AC1: the marker counts only as the whole first line', () => {
 diff --git a/scripts/lib/fixtures/checkout.mjs b/scripts/lib/fixtures/checkout.mjs
 new file mode 100644
-index 0000000..bf67ac9
+index 00000000..194f692d
 --- /dev/null
 +++ b/scripts/lib/fixtures/checkout.mjs
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,55 @@
 +import { existsSync, readFileSync } from 'node:fs';
 +import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 +import os from 'node:os';
@@ -484,6 +509,21 @@ index 0000000..bf67ac9
 +  return import(pathToFileURL(path.join(root, file)).href);
 +}
 +
++/** Whether the tests run in a project, where a check of groundwork's own files asserts nothing. Says so: a silent pass reads as a proof. */
++export function isProject(t) {
++  if (!existsSync(KIT_VERSION)) return false;
++  t.diagnostic("not checked here: this test is about groundwork's own files");
++  return true;
++}
++
++/** Whether a check of these files asserts nothing, because the project has one of its own there or none. Says so. */
++export function isNotOurs(t, ...files) {
++  const others = files.filter((file) => !isKitFile(file));
++  if (others.length === 0) return false;
++  t.diagnostic(`not checked here: not the kit's: ${others.join(', ')}`);
++  return true;
++}
++
 +/** Whether the file at this path is the one of the kit. A project can hold one of its own there; the install lists that in kept-files.json. */
 +export function isKitFile(file) {
 +  if (!existsSync(KIT_VERSION)) return true;
@@ -493,7 +533,7 @@ index 0000000..bf67ac9
 +}
 diff --git a/scripts/lib/fixtures/config-root/.github/CODEOWNERS b/scripts/lib/fixtures/config-root/.github/CODEOWNERS
 new file mode 100644
-index 0000000..849c054
+index 00000000..849c054d
 --- /dev/null
 +++ b/scripts/lib/fixtures/config-root/.github/CODEOWNERS
 @@ -0,0 +1,10 @@
@@ -508,39 +548,46 @@ index 0000000..849c054
 +/CLAUDE.md              @wianvdm
 +/version.txt            @wianvdm
 diff --git a/scripts/look-files.test.mjs b/scripts/look-files.test.mjs
-index 9a6c1f8..a30fa19 100644
+index 3b3960eb..ef969975 100644
 --- a/scripts/look-files.test.mjs
 +++ b/scripts/look-files.test.mjs
 @@ -1,6 +1,7 @@
  import assert from 'node:assert/strict';
  import { existsSync, readFileSync } from 'node:fs';
  import test from 'node:test';
-+import { isKitFile } from './lib/fixtures/checkout.mjs';
++import { isNotOurs } from './lib/fixtures/checkout.mjs';
  import { createFixtureClient } from './lib/github.mjs';
  import { inspectFiles } from './look-files.mjs';
  import { readOnly } from './look-read.mjs';
-@@ -103,10 +104,13 @@ test('tag-only and direct-push releases block; release-please is compatible and
+@@ -102,11 +103,14 @@ test('tag-only and direct-push releases block; release-please is compatible and
+   assert.deepEqual(lines(await one(workflow('on: push', job('uses: googleapis/release-please-action@v4\n      - run: vercel --prod')))), [deploy()]);
  });
  
- test("the kit's own workflows raise no blocker, and its release-please workflow is compatible", async () => {
+-test("the kit's own workflows raise no blocker, and its release-please workflow is compatible", async () => {
 -  const files = ['failure-alert', 'release-please', 'deploy', 'admin-run'].map((name) => `.github/workflows/${name}.yml`);
++test("the kit's own workflows raise no blocker, and its release-please workflow is compatible", async (t) => {
 +  const paths = ['failure-alert', 'release-please', 'deploy', 'admin-run'].map((name) => `.github/workflows/${name}.yml`);
-+  const files = paths.filter(isKitFile);
++  const files = paths.filter((path) => !isNotOurs(t, path));
    const result = await inspect(Object.fromEntries(files.map((path) => [path, readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')])));
 -  assert.deepEqual(lines(result), [plain(files[0]), plain(files[1]), `note release-please workflow "${files[1]}" is compatible`]);
 -  assert.deepEqual(fields(result), [`deployment by workflow "${files[1]}"`]);
-+  const release = paths[1], named = paths.slice(0, 2).filter(isKitFile).map((path) => plain(path));
++  const release = paths[1], named = paths.slice(0, 2).filter((path) => files.includes(path)).map((path) => plain(path));
 +  if (!files.includes(release)) return assert.deepEqual([lines(result), fields(result)], [named, []]);
 +  assert.deepEqual(lines(result), [...named, `note release-please workflow "${release}" is compatible`]);
 +  assert.deepEqual(fields(result), [`deployment by workflow "${release}"`]);
    assert.match(result.unreadable[0].next, /does not deploy, and releases only through a checked pull request; Look keeps this line$/);
    assert.ok(result.findings.some(({ next }) => next === 'leave its release and tag steps as they are'));
  });
-@@ -254,6 +258,7 @@ test("#409: Gate's own jobs are no deploy, and any other job keeps its verdict,
+@@ -250,10 +254,11 @@ test('a deploy word stays a blocker with access, an environment or no top-level
+   }
+ });
+ 
+-test("#409: Gate's own jobs are no deploy, and any other job keeps its verdict, whatever the file is called", async () => {
++test("#409: Gate's own jobs are no deploy, and any other job keeps its verdict, whatever the file is called", async (t) => {
    const GATE = '.github/workflows/gate.yml', INSTALLED = '.github/groundwork/config.json';
    const text = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
    const paths = ['gate', 'gate-signal', 'gate-sweep', 'gate-sweep-pr'].map((name) => `.github/workflows/${name}.yml`);
-+  if (!paths.every(isKitFile)) return;
++  if (isNotOurs(t, ...paths)) return;
    const kit = Object.fromEntries(paths.map((path) => [path, text(path)]));
    const gateCode = (path) => `code that workflow "${path}" runs`;
    const usual = await inspect({ ...kit, [INSTALLED]: '{}' });
@@ -549,12 +596,12 @@ index 9a6c1f8..a30fa19 100644
    assert.deepEqual(lines(beside), [deploy(OTHER), plain(), plain(SWEEP)]);
    // The release lane is one long script, so only the kit's own text is ours. A kit without the file has none of these rows.
 -  if (!existsSync(new URL(`../${LANE}`, import.meta.url))) return;
-+  if (!isKitFile(LANE) || !existsSync(new URL(`../${LANE}`, import.meta.url))) return;
++  if (isNotOurs(t, LANE) || !existsSync(new URL(`../${LANE}`, import.meta.url))) return;
    const lane = text(LANE).replaceAll('\r\n', '\n'), MERGE = 'merge_method=squash --silent';
    const laned = (changed, files = { [INSTALLED]: '{}' }) => inspect({ [LANE]: changed, [OTHER]: starter, ...files }).then((result) => [lines(result), fields(result)]);
    for (const copy of [lane, lane.replaceAll('\n', '\r\n')]) assert.deepEqual(await laned(copy), [[plain(OTHER), plain(LANE)], []]);
 diff --git a/scripts/look-lists.test.mjs b/scripts/look-lists.test.mjs
-index 0ba96c8..6b39cec 100644
+index 0ba96c8d..6b39cec9 100644
 --- a/scripts/look-lists.test.mjs
 +++ b/scripts/look-lists.test.mjs
 @@ -1,5 +1,6 @@

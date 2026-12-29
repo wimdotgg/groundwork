@@ -37,6 +37,9 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 | In a PR of about 20,000 changed lines or more GitHub sends files without text and with 0 changed lines (46 and 44 of 222 in #642): `test-integrity` names only those with lines and passes the changed ones with 0 lines without a word, and `pr-size` counts too few (28,869 instead of 37,351). | none; the last landing #440 compares the list and runs the check on the complete text |
 | The sweep cannot read an update in full when its branch name was used again after the owner approved it (#320); the issue of that update stays open and holds up every later closing until a person closes it. Known limit of #613. | none |
 | Not known: whether a closed PR can be merged for good or only for a short time, and whether closing takes the arming off; so disarm with `gh pr merge N --disable-auto`, and turn a PR to draft to stop it. | being tried in the drill repository (D-196) |
+| An auto-merge that was armed while a rule blocks does not start when that rule goes: #651 was free from 19:07Z on 2026-12-29 and had not started at 19:17Z (D-151). Disarm it, then merge or arm again; the lane `merge` takes an armed PR too | none, a rule in `how-to-work.md` |
+| A full sweep can end as `cancelled` when a PR changes while it runs (seen on 2026-12-29) | none, no fault |
+| The way back of the switch has not been run live. Its reads were compared with the live rules, writes held back: two rulesets, the three old checks | #389, only if it is needed |
 | A pass of Gate can be out of date: about a minute after an event of the PR, until the next full sweep after a change of the issue, of its Epic or of a required check outside `ci` (D-196). Seen on #648, run 52569246388: GitHub's list of runs was some seconds behind. In theory a list that also leaves out a red run after its end lets a wrong pass stand until the next full sweep | #636 writes it into the spec; an `issues` trigger for Gate would close the longest window, not designed |
 
 ## Texts and steps that are still owed
@@ -48,8 +51,8 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 - #427 and its release notes: copy the new update script first (D-83), the new CODEOWNERS lines (#399), and the ruleset hold-back (#564, #578).
 - #428 AC6: a pick-up also sets type and size when they are missing. Check.
 - #334: decisions from D-89 on, D-85 corrected by D-95. Check: #334 was being updated at the same time as this file.
-- `apply-settings` runs on `groundwork` only in visit 1 of #389, as the switch. The older reason, that `main` did not declare `epic-branches`, is gone since the landing.
-- #389: the bypass lists are read in the log of the green `check`, not by the owner (D-172); `require_extra_approval_for_unattributed_changes` is declared since #370 and read back live there.
+- `apply-settings` runs on `groundwork` only in visit 1 of #389, as the switch, done on 2026-12-29; another run is the way back and needs the owner. The older reason, that `main` did not declare `epic-branches`, is gone since the landing.
+- #389: the bypass lists are read in the log of the green `check`, not by the owner (D-172); `require_extra_approval_for_unattributed_changes` is declared since #370 and was read back live there, `true` on `main` and `epic-branches`.
 
 > **Old; see `HANDOFF.md`, section 6**, and section 7 for what is not proven.
 
