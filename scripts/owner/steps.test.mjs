@@ -546,21 +546,39 @@ const SPEC_PERMISSIONS = {
   'app-release': ['Contents RW', 'Pull requests RW', 'Issues RW', 'Actions R', 'Metadata R'],
 };
 
+const RELEASE_LISTS = {
+  'docs/spec.md': /### 2\.3 [^\n]*\r?\n\r?\nRepository permissions: ([^.;]+);/,
+  'docs/setup.md': /app-release[^\n]*\r?\n[^#]*?Repository permissions\. Value: ([^.]+)\./,
+  '.claude/skills/groundwork-setup/SKILL.md': /name `<release>`; repository permissions ([^.]+)\./,
+};
+const readKit = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+const listed = (text, pattern) => (text.match(pattern)?.[1] ?? '').split(', ').toSorted();
+
+/** What the token steps with the key of the release App ask for, the highest level of each permission. */
+function askedPermissions(workflow) {
+  const steps = workflow.split(/^ {6}- /m).filter((step) => step.includes('actions/create-github-app-token@') && /(?:KEEPER|RELEASE)_APP_KEY/.test(step));
+  return steps.flatMap((step) => [...step.matchAll(/permission-(\S+): (read|write)/g)]
+    .map(([, name, level]) => `${name[0].toUpperCase()}${name.slice(1).replaceAll('-', ' ')} ${level === 'write' ? 'RW' : 'R'}`));
+}
+
 test('the setup texts give the release App exactly what the workflows ask for', () => {
-  const read = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
-  const levels = { read: 'R', write: 'RW' };
-  const asked = new Set();
-  for (const file of readdirSync(new URL('../../.github/workflows/', import.meta.url))) {
-    for (const [, inputs] of read(`.github/workflows/${file}`).matchAll(/vars\.(?:KEEPER|RELEASE)_APP_CLIENT_ID \}\}\r?\n((?: {10}.*\r?\n)+)/g)) {
-      for (const [, name, level] of inputs.matchAll(/permission-(\S+): (read|write)/g)) asked.add(`${name[0].toUpperCase()}${name.slice(1).replaceAll('-', ' ')} ${levels[level]}`);
+  const workflows = readdirSync(new URL('../../.github/workflows/', import.meta.url)).map((file) => readKit(`.github/workflows/${file}`));
+  const asked = new Set(workflows.flatMap(askedPermissions));
+  const needed = [...asked].filter((entry) => !asked.has(`${entry}W`));
+  const created = SPEC_PERMISSIONS['app-release'].toSorted();
+  // Metadata comes with every App, and Checks is added in the keeper step.
+  assert.deepEqual([...needed, 'Metadata R'].toSorted(), [...created, 'Checks RW'].toSorted());
+  for (const [file, pattern] of Object.entries(RELEASE_LISTS)) {
+    const text = readKit(file);
+    assert.deepEqual(listed(text, pattern), created, file);
+    const [found, list] = text.match(pattern);
+    for (const wrong of [list.replace(', Actions R', ''), `${list}, Administration RW`]) {
+      assert.notDeepEqual(listed(text.replace(found, () => found.replace(list, () => wrong)), pattern), created, `${file}: ${wrong}`);
     }
   }
-  const needed = [...asked].filter((entry) => !entry.endsWith(' R') || !asked.has(`${entry}W`));
-  const created = SPEC_PERMISSIONS['app-release'];
-  assert.deepEqual(needed.toSorted(), [...created.filter((entry) => entry !== 'Metadata R'), 'Checks RW'].toSorted());
-  const list = created.join(', ');
-  for (const file of ['docs/spec.md', 'docs/setup.md', '.claude/skills/groundwork-setup/SKILL.md']) assert.ok(read(file).includes(list), file);
-  assert.match(read('docs/setup.md'), /Keeper permission[^\n]*\r?\n[^\n]*Checks: Read and write\. Actions: Read-only\./);
+  assert.match(readKit('docs/setup.md'), /Keeper permission[^\n]*\r?\n[^\n]*Value: Checks: Read and write\. Actions: Read-only\. Leave the others\./);
+  const step = `      - uses: actions/create-github-app-token@x\n        with:\n          permission-actions: read\n          private-key: \${{ secrets.KEEPER_APP_KEY }}\n          permission-pull-requests: write\n`;
+  assert.deepEqual(askedPermissions(step), ['Actions R', 'Pull requests RW'], 'the order of the inputs does not matter');
 });
 
 test('AC2 each App step opens the new-App page for the org, prints every spec permission, then the install page', async () => {
@@ -571,6 +589,8 @@ test('AC2 each App step opens the new-App page for the org, prints every spec pe
     assert.deepEqual(io.opened, ['https://github.com/organizations/acme/settings/apps/new', `https://github.com/organizations/acme/settings/apps/${slug}/installations`]);
     const text = io.output.join('\n');
     for (const permission of [...permissions, `GitHub App name: ${slug}`, 'Only on this account', 'All repositories']) assert.ok(text.includes(permission), `${id}: ${permission}`);
+    const shown = text.match(/Repository permissions: (.+)\n +Organization permissions: (.+)/).slice(1).join(', ').split(', ').filter((entry) => entry !== 'none');
+    assert.deepEqual(shown.toSorted(), permissions.toSorted(), `${id}: one too many or too few`);
     if (id !== 'app-admin') assert.match(text, /Organization permissions: none/);
   }
   const declined = fakeIo({ answers: ['n'] });
