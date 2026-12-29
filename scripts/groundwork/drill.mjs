@@ -20,6 +20,9 @@ const [KINDS, RULE_REFUSAL, RERUN] = [['add', 'remove'], 'Repository rule violat
 const NAMES_GATE = /required status check "Gate" is expected/i;
 const ALL_EXPECTED = /^(\d+) of \1 required status checks are expected\.?\r?$/im;
 const TAG_RECORD = `A repository rule refused to create the tag \`${TAG}\`.`;
+// GitHub's whole answer to a tag that a rule forbids: the reason has to come from the live ruleset, which every run reads first.
+const [BARE_REFUSAL, CONCLUDED] = ['Reference update failed', 'named no rule: that a rule did it is concluded from the live ruleset'];
+const CONCLUDED_RECORD = `GitHub refused the tag \`${TAG}\` and ${CONCLUDED}.`;
 // The reasons for a close that say the work was not done, and the others that GitHub gives.
 const [DROPPED, KEPT] = [['not_planned', 'duplicate'], ['completed', 'reopened', null]];
 const lineOf = (text, index) => String(text ?? '').split(/\r?\n/, index + 1)[index] ?? null;
@@ -162,11 +165,16 @@ function tagExists({ chosen, onRules: { creation, deletion } }, how) {
 
 async function drillTag(facts) {
   if (await readSha(facts, `tags/${TAG}`)) return tagExists(facts, 'exists');
-  if (await readRecord(facts, 'tag') === TAG_RECORD) return proven(`an earlier run was refused the tag ${TAG} by a repository rule, and such a rule is in force now`);
+  const record = await readRecord(facts, 'tag');
+  if (record === CONCLUDED_RECORD) return proven(`in an earlier run GitHub refused the tag ${TAG} and ${CONCLUDED}, which is in force now too`);
+  if (record === TAG_RECORD) return proven(`an earlier run was refused the tag ${TAG} by a repository rule, and such a rule is in force now`);
   const { status, data } = await createRef(facts, `tags/${TAG}`);
   if (status === CREATED) return tagExists(facts, 'was created, no rule refused it');
-  if (!isRuleRefusal(status, data)) return notProven(`GitHub answered ${status} ${quote(data?.message)} to the tag ${TAG}, which is no refusal by a rule`);
-  await addRecord(facts, 'tag', TAG_RECORD);
+  const isBare = status === 422 && data?.message === BARE_REFUSAL;
+  if (!isBare && !isRuleRefusal(status, data)) return notProven(`GitHub answered ${status} ${quote(data?.message)} to the tag ${TAG}, which is no refusal by a rule`);
+  if (isBare && await readSha(facts, `tags/${TAG}`)) return tagExists(facts, 'is there although GitHub refused it');
+  await addRecord(facts, 'tag', isBare ? CONCLUDED_RECORD : TAG_RECORD);
+  if (isBare) return proven(`GitHub refused the tag ${TAG} and ${CONCLUDED}`);
   return proven(`a repository rule refused to create the tag ${TAG}`);
 }
 
