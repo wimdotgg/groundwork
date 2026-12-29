@@ -565,8 +565,6 @@ Not drilled: a real outage in the middle of a lane, a conflict solved by hand th
 
 ### Tasks
 
-Tests are named in the Evidence table of each PR.
-
 | Issue | PR | Squash | Check on the final head |
 |---|---|---|---|
 | [#410](https://github.com/wimdotgg/groundwork/issues/410) | [#498](https://github.com/wimdotgg/groundwork/pull/498) | `82b7aabd` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/51868674422/job/160360624712) |
@@ -599,11 +597,7 @@ Tests are named in the Evidence table of each PR.
 | [#615](https://github.com/wimdotgg/groundwork/issues/615) | [#635](https://github.com/wimdotgg/groundwork/pull/635) | `0eb997bf` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/52342399965/job/161889256547) |
 | [#620](https://github.com/wimdotgg/groundwork/issues/620) | [#632](https://github.com/wimdotgg/groundwork/pull/632) | `0ee94c7a` | [Check](https://github.com/wimdotgg/groundwork/actions/runs/52332858002/job/161856470738) |
 
-All 29 and #594 are closed as completed, read 2026-12-29T13:08Z. [#594](https://github.com/wimdotgg/groundwork/issues/594) hangs under #343 for want of a place and belongs to stage 5; #620 hangs under #346. **Stage 5 (AC10):** [#342](https://github.com/wimdotgg/groundwork/issues/342) is closed as completed since 2026-12-29T10:02:05Z. The [entry above](#2026-12-29t0930z-stage-5-closing) answers all seven with yes, or says that nothing is reached. Answers 2 to 4 rest on its lane drills without a link of their own: skipped with a reason in [this run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52359124852), beside [a second](https://github.com/wimdotgg/groundwork-drill/actions/runs/52359468453); causes and next steps in [186](https://github.com/wimdotgg/groundwork-drill/pull/186) and [182](https://github.com/wimdotgg/groundwork-drill/pull/182); merges by the App in [188](https://github.com/wimdotgg/groundwork-drill/pull/188) and [175](https://github.com/wimdotgg/groundwork-drill/pull/175). **Final run:** [[GAP 419-11: commit, tests passed of total, files, skipped]].
-
-### Log entries of the tasks
-
-Only the PR of #409 has one. [Its text](https://github.com/wimdotgg/groundwork/pull/631) in short: spec 14.5 is the contract of Look, install, baseline, pick-up and On, and `docs/adopt.md` its guide; a trusted author's PR from before the adoption keeps its branch name, and every other rule holds; Look knows the jobs of Gate's own workflows by their lines, so a real deploy stays a blocker, also inside a changed copy of our files. On that day `gw drill` was not built yet; #609 and #615 followed.
+All 29 and #594 are closed as completed, read 2026-12-29T13:08Z. [#594](https://github.com/wimdotgg/groundwork/issues/594) hangs under #343 for want of a place and belongs to stage 5; #620 hangs under #346. **Stage 5 (AC10):** [#342](https://github.com/wimdotgg/groundwork/issues/342) is closed as completed since 2026-12-29T10:02:05Z. The [entry above](#2026-12-29t0930z-stage-5-closing) answers all seven with yes, or says that nothing is reached. Answers 2 to 4 rest on its lane drills without a link of their own: skipped with a reason in [this run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52359124852), beside [a second](https://github.com/wimdotgg/groundwork-drill/actions/runs/52359468453); causes and next steps in [186](https://github.com/wimdotgg/groundwork-drill/pull/186) and [182](https://github.com/wimdotgg/groundwork-drill/pull/182); merges by the App in [188](https://github.com/wimdotgg/groundwork-drill/pull/188) and [175](https://github.com/wimdotgg/groundwork-drill/pull/175). **Final run:** [[GAP 419-11: commit, tests passed of total, files, skipped]]. Tests are named in the Evidence table of each PR. **Log entry:** only the PR of #409 has one. [Its text](https://github.com/wimdotgg/groundwork/pull/631) in short: spec 14.5 is the contract of Look, install, baseline, pick-up and On, and `docs/adopt.md` its guide; a trusted author's PR from before the adoption keeps its branch name, and every other rule holds; Look knows the jobs of Gate's own workflows by their lines, so a real deploy stays a blocker, also inside a changed copy of our files. On that day `gw drill` was not built yet; #609 and #615 followed.
 
 ### Early Look (AC1)
 
@@ -620,7 +614,7 @@ The [record](conversion/look.md) of [#411](https://github.com/wimdotgg/groundwor
 
 ### Fresh repository (AC3, AC4, AC9)
 
-A copy of `epic/334`, as first planned, cannot show this: the install refuses a repository that holds groundwork, and `gw on` refuses one without `adoption.json`. So the proof uses a small public project without groundwork. It has what trips a real one: a ruleset of its own that requires its check `test`, a pull request template of its own, a format test over all files, a rule for the text of pull requests, and a check that ran only for pull requests into `main`.
+A copy of `epic/334`, as first planned, cannot show this: the install refuses a repository that holds groundwork, and `gw on` refuses one without `adoption.json`. So the proof uses a small public project without groundwork. It has what trips a real one: a ruleset of its own that requires its check `test`, a pull request template of its own, a format test over all files, a rule for the text of pull requests, and a check that ran only for pull requests into `main`. The repository stays until [#434](https://github.com/wimdotgg/groundwork/issues/434) has used it; the owner then deletes it and the key made for it.
 
 | Point | Result |
 |---|---|
@@ -641,11 +635,9 @@ A copy of `epic/334`, as first planned, cannot show this: the install refuses a 
 | Way back: `groundwork-main` Disabled and Active again, `project-main` active all the time and named by neither command | 12:53:38Z, `groundwork-main` Disabled: the only rule left on `main` is the check `test` of `project-main`. 12:53:54Z: Active again, all six as before |
 | `wianvdm/winzelle-projects` before and after | Snapshots of 10:15Z and 13:08Z are byte-identical (SHA-256 `f2a878c0…`): issues, pull requests, labels, rulesets, workflows, tags, releases, environments, latest deployment |
 
-The repository stays until [#434](https://github.com/wimdotgg/groundwork/issues/434) has used it; the owner then deletes it and the key made for it.
-
 ### Stage 6B re-check (AC8)
 
-[[GAP 419-32: each open task of #344 against the current epic: Touches, blockers, estimate, what was corrected; exit code and time of plan-lint 334]]
+Read 2026-12-29T13:15Z against `18ea966`: [#426](https://github.com/wimdotgg/groundwork/issues/426), [#427](https://github.com/wimdotgg/groundwork/issues/427) and [#389](https://github.com/wimdotgg/groundwork/issues/389), the open tasks of [#344](https://github.com/wimdotgg/groundwork/issues/344). Every path in their Touches exists, their blocker links are right and their sizes fit. Six sentences were behind (lists of blockers in the text, a line number, a size); the coordinating session corrects them in the issues. The draft of #427 has to be rebuilt on this entry, and #427 gets one more blocker: the 18 tests under "Fresh repository", decision D-185. `plan-lint 334` at 13:16Z: 144 tasks, no failure, exit 0
 
 ### Seven invariant answers
 
@@ -655,6 +647,6 @@ The repository stays until [#434](https://github.com/wimdotgg/groundwork/issues/
 4. **One merge authority:** [[GAP 419-36: answer for groundwork and for the fresh repository]]
 5. **Approvals, permissions and rulesets:** [[GAP 419-37: answer; the two Apps are public since this stage, or the account has a pair of its own, by GAP 419-3]]
 6. **Restoration:** yes. In a throwaway clone the reverts of all 97 squashes from `e94cba8e` back to `06f1491c` ([#483](https://github.com/wimdotgg/groundwork/pull/483)), newest first, gave tree `19e12d22`, the tree before the stage; they include tasks of other stages. A revert of the install in the fresh repository gives its tree from before, `47b482fe`
-7. **Generated projects and PR #333:** [[GAP 419-39: answer]]
+7. **Generated projects and PR #333:** nothing reaches a project before a release, and `main` (`ea455381`) holds no change of this stage. The fresh repository took a kit from this branch, on purpose. No session touched [#333](https://github.com/wimdotgg/groundwork/pull/333), nor Dependabot's PR 9 in the fresh repository
 
 **The owner decided on 2026-12-29** that this stage may close although their clicks do not fall and the waiting grows for a protected PR: "right, A" ([comment](https://github.com/wimdotgg/groundwork-drill/issues/147#issuecomment-8180600275)). **Next task:** [#426](https://github.com/wimdotgg/groundwork/issues/426). Stage 6C stays locked until `wianvdm/winzelle-projects#129` is closed. **Owner steps:** [[GAP 419-40: what is left]]. **Release:** none affected; the newest release is v0.11.1 of 2026-12-02, and no release PR is open.
