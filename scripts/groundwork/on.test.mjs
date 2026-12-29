@@ -268,6 +268,6 @@ test('#604 the command runs with a token for the target only, through the wrappe
   assert.deepEqual([direct.code, direct.wrapped, readRuleset(shop, 'main').name], [0, [], 'groundwork-Our main'], direct.text);
   assert.match((await invoke(['on', 'nobody'], { GH_TOKEN: 'secret-value', GITHUB_REPOSITORY: 'nobody' })).text, /^on refused\nthe target is not OWNER\/REPO/);
   const absent = await invoke(argv, {}, 'token: a/b: no installation of this App (HTTP 404 Not Found); install it');
-  assert.match(absent.text, /A private App can only be installed on the account that owns it: .*"Existing repositories", step 1/);
+  assert.match(absent.text, /Apps are private to the organization .*#419/);
   assert.doesNotMatch((await invoke(argv, {}, 'token: a/b: no installation token (HTTP 403)')).text, /private/);
 });

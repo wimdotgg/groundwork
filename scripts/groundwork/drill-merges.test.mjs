@@ -112,7 +112,9 @@ function others(world) {
 }
 const MERGED = [landed(11, 5, READY), landed(12, 6, REMOVAL, { body: `## Release notes\r\n${NOTES}\r\n\r\n## State\nDone: x` })];
 const PASSED = { [READY]: [check('passed')], [REMOVAL]: [check('refused'), check('passed', 'Gate', { id: 2 })] };
-const COMMITS = { [READY]: { commit: { message: 'chore: x (#11)' }, files: [{ filename: FILE, status: 'added' }] },
+// GitHub adds these lines to a squash itself, and not always; gate/lanes.test.mjs allows for them too.
+const CO = 'Co-authored-by: a[bot] <1+a[bot]@users.noreply.github.com>\nCo-authored-by: B <b@c.d>';
+const COMMITS = { [READY]: { commit: { message: `chore: x (#11)\n\n${CO}` }, files: [{ filename: FILE, status: 'added' }] },
   [REMOVAL]: { commit: { message: `chore: x (#12)\n\n${NOTES}\n` }, files: [{ filename: FILE, status: 'removed' }] } };
 const { issues } = await (async () => { const world = github(); await world.run(); return world; })();
 const DONE = { issues, commits: COMMITS, refs: { 'heads/main': MAIN, [EPIC]: MAIN }, pulls: MERGED, checks: { ...PASSED, [SIGNAL]: [swept(SIGNAL)] },
@@ -360,7 +362,8 @@ test('#609 AC1, AC4 the drill merges, reviews and makes no PR of a worker, and t
 test('#609 AC3 a merged PR counts only alone, passed by Gate, with one file and the exact text', async () => {
   const text = (sha, message, files = COMMITS[sha].files) => ({ commits: { ...COMMITS, [sha]: { commit: { message }, files } } });
   const failures = [[/#11 is merged, but the text on main is `"chore: y \(#11\)"` and not `"chore: x \(#11\)"`/, text(READY, 'chore: y (#11)')],
-    [/the text on main is .*body/, text(READY, 'chore: x (#11)\n\nbody')], [/#12 is merged, but the text on main is `"chore: x \(#12\)"` and not .*Removed the file/, text(REMOVAL, 'chore: x (#12)')],
+    ...['body', `body\n\n${CO}`, `${CO}\nbody`, CO.replace('\n', '\nbody\n')].map((rest) => [/the text on main is .*body/, text(READY, `chore: x (#11)\n\n${rest}`)]),
+    [/the text on main is .*chore: y/, text(READY, `chore: y (#11)\n\n${CO}`)], [/the text on main is .*not .*Removed the file/, text(REMOVAL, `chore: x (#12)\n\n${CO}`)], [/#12 is merged, but the text on main is `"chore: x \(#12\)"` and not .*Removed the file/, text(REMOVAL, 'chore: x (#12)')],
     [/the list of files is `"added groundwork-drill\.txt, modified x"`/, text(READY, 'chore: x (#11)', [...COMMITS[READY].files, { filename: 'x', status: 'modified' }])],
     [/the list of files is `"added /, text(REMOVAL, COMMITS[REMOVAL].commit.message, COMMITS[READY].files)],
     [/the newest Gate result is `"refused"` and not `"passed"`/, { checks: { ...DONE.checks, [READY]: [check('passed'), check('refused', 'Gate', { id: 2 })] } }],

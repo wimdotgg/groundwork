@@ -24,8 +24,8 @@ const ON_USAGE = 'usage: gw.mjs on OWNER/REPO [--name KIT=NAME]... [--create-lab
 const DRILL_USAGE = 'usage: gw.mjs drill OWNER/REPO [--name KIT=NAME]...';
 const GITHUB_API = /^(https:\/\/api\.github\.com\/*)?$/;
 const NOT_INSTALLED = /^token: \S+: no installation of this App /;
-const PRIVATE_APPS = '\nInstall both Apps there. A private App can only be installed on the account that owns it:'
-  + ' for another account make both public or give it its own (docs/setup.md, "Existing repositories", step 1).';
+const PRIVATE_APPS = "\nToday's Apps are private to the organization that owns them, so they can only be installed on that account."
+  + ' For another account the owner has to decide first how the Apps get there (#419).';
 const CHECK_USAGE = 'usage: gw.mjs check-issue --issue N [--type T]';
 const SETUP = 'see docs/setup.md';
 const ISSUE_URL = /https:\/\/github\.com\/\S+\/issues\/(\d+)/;
