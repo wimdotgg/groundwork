@@ -25,6 +25,11 @@ Nobody asks the owner about `winzelle-projects` before stage 6C is next and noth
 ## Reading
 Read your handover file, the live issue, the draft folder, then the spec clauses the issue names. Do not read #334's comments, stage issues, closed tasks or old threads unless a decision needs them.
 
+## GitHub commands
+- Write the wrapper command in full every time: `node scripts/agent/token.mjs exec -- gh ...`. Never shorten it: no shell variable or alias in its place, nothing in front of it, not `timeout` either.
+- One GitHub command per call of the shell.
+- A refused short form refuses only the form: run the full form. A refusal of the full form refuses the action: report it, do not work around it.
+
 ## Claiming and drafting
 - At most 4 claimed tasks at a time in the repository. A task that only waits for the owner does not count. Claim when the overseer sends `CLAIM N`.
 - Without a claim, work in a scratch checkout of `origin/epic/334` under your own `.artifacts/`. Everything on GitHub needs the claim. The edit guard blocks tracked files before it.

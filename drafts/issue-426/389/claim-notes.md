@@ -4,6 +4,8 @@
 
 **Live, read 2026-12-28:** `main` (27449099) with the old three checks, not strict, a merge queue, CodeQL, code-owner review; `epic-branches` (30325801) with the same checks, strict. `require_extra_approval_for_unattributed_changes` is `true` on both. Environments `admin`, `main`, `release`. Nothing is armed. #333: one commit, `BLOCKED`, no conflict with the landing.
 
+**From #408 (D-180):** `edits-for-389.txt`, three exact edits of `README.md`, 6 lines, not in `389.patch`: the merge queue leaves the README with the switch. **A waiting group PR of Dependabot,** such as #333, hides major updates of actions, so it is dealt with first (seen in the drill repository on 2026-12-28).
+
 ## Order
 
 1. **Claim** when the sync of #426 has merged. `GATE_MODE` = `shadow` is set by then: step 4 of the landing page.

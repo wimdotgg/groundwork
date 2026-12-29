@@ -8,13 +8,14 @@
 | #389 switch, claimed right after the sync | In `shadow`, with the App's key: a right pass and a right refusal, for `main` and for `epic/*` (`389/claim-notes.md`, 3). The PR of #613 open and ready before that; #333 updated, linked and reviewed | Gate decides; its PR merges on `Gate (epic)`; the task stays open |
 | #613, another session | #426 merged. Claimed beside #389, ready before the clean sweep in `shadow` | The first merge to `main` on Gate alone, then a sync into `epic/334` |
 | #389, the rest | #613 merged | Lanes `merge`, `update`, `sync`, `dependency` on, or named as off; the task closes |
-| #427 closing | #389 closed, #613 synced | Its PR merges, "release may go", the owner names `release` and approves the release PR. After it comes #397, before stage 6C (D-171) |
+| #636, a Bug on `main` (D-180), another session | #389 has switched, #613 has merged. No protected path, so no approval of the owner | Merged and synced into `epic/334` before the work on #427, the sync after #389 has closed |
+| #427 closing | #389 closed, #613 and #636 synced | Its PR merges, "release may go", the owner names `release` and approves the release PR. After it comes #397, before stage 6C (D-171) |
 
 **Release hold.** The merge of #426 opens a release PR by itself, and every later merge to `main` renews it. No rule stops the owner from merging it early; the page says so. It stays unmerged until #427 has merged.
 
 **PRs to `main` between #426 and the switch:** #599, or a small docs Chore in its place, gives the pass in `shadow` and stays open until visit 2; #613 and #333 stay open too. Nothing else.
 
-**PRs into `epic/334`** from the claim of #426 until #389 closes: only the sync after #426, the PR of #389, and after that one the sync after #613.
+**PRs into `epic/334`** from the claim of #426 until #389 closes: only the sync after #426, the PR of #389, and after that one the sync after #613. The sync after #636 waits until #389 has closed.
 
 **A revert of the landing is never synced into `epic/334`:** it would take the product out there.
 

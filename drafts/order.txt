@@ -5,3 +5,5 @@
 599 issue-599/change.diff
 613-tests issue-426/613/613-tests.diff
 613-change issue-426/613/613-change.diff
+636-tests issue-636/tests.diff
+636-change issue-636/change.diff

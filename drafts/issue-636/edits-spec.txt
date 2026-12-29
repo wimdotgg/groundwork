@@ -1,0 +1,10 @@
+@@ docs/spec.md [13, row of human/inbox.mjs]
+items[{ title, url, detail? }]
+====
+items[{ title, url, detail?, by? }]
+@@end
+@@ docs/spec.md [13, row of human/inbox.mjs]
+any other error exits 1. Titles from untrusted authors are fenced. |
+====
+any other error exits 1. `by` says who takes the step of an Epic plan; `gw status` leaves out the steps of an agent. Titles from untrusted authors are fenced. |
+@@end

@@ -8,17 +8,18 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 
 ## Live folders
 
-| Folder | Task | State on 2026-12-28 |
+| Folder | Task | State on 2026-12-29 |
 |---|---|---|
-| `HANDOFF.md` | a file: the state of 2026-12-28 and the next steps | current |
+| `HANDOFF.md` | a file: the state of 2026-12-29 and the next steps | current |
 | `handover/` | one file per line of work | current |
 | `shared/` | rules, decisions, open points, owner steps | current, except the files its README calls history |
 | `trees.md`, `order.txt`, `row-differences.md`, `issue-texts.md`, `0-repair-gate-3.diff` | files, not folders | the row of the drafts that are left: order and trees, what the rebuilds of 2026-12-27 and 2026-12-28 changed, the issue texts that went with it, and the repair of Gate, merged with #396 |
 | `issue-401` | keeper probes | merged on 2026-12-28 (PR #616), history; raw results of the first two visits in `evidence/` |
 | `issue-599` | timing tests of the edit guard | draft of 2026-12-28, reviewed; claimed right after #426 |
-| `issue-408` | lane drills, closes stage 5 | claimed, PR #634, which wins; visit 1 of three is done, the release lane proven live; `p408-1` writes this folder |
+| `issue-636` | two repairs of the inbox, a Bug on `main` (D-180) | draft of 2026-12-28, taken out of #408; claimed after #613, before #427 |
+| `issue-408` | lane drills, closes stage 5 | claimed, PR #634, which wins; visit 1 of three is done, the lanes `release`, `update` and `sync` proven live; `p408-1` writes this folder |
 | `issue-609` | the drill of On: #609 and #615 | merged on 2026-12-28 (PR #633, #635), so its patches are history; `after-merge.md`, `drill-outputs.md` and `on-outputs.md` are current for the live runs of #419, #428 and #431 |
-| `issue-419` | evidence of On, closes stage 6A | ready for the claim after #408: two patches and the papers for two visits, rehearsed and reviewed; `p419-1` writes this folder |
+| `issue-419` | evidence of On, closes stage 6A | two patches and the papers for two visits, rehearsed and reviewed; one conflict with the newest #408 is left (`trees.md`); `p419-1` writes this folder |
 | `issue-426` | landing, switch and release: #426, #389, #613, #427 | rebuilt on 2026-12-28 for four visits (D-172), reviewed; patches with marked gaps |
 | `stage-6c` | conversion of `winzelle-projects`: #428 to #431 | papers ready; the owner answers when the stage is next (D-164) |
 | `stage-6d` | clean-up: #397, #434, #436, #438, #440 | rehearsed up to #440, reviewed; scripts and texts are drafts with marked gaps; #397 goes before stage 6C (D-171) |

@@ -1,10 +1,10 @@
-# Decisions made for you on epic #334 (D-43 to D-178)
+# Decisions made for you on epic #334 (D-43 to D-180)
 
 This continues the list D-1 to D-42 in `decisions-for-the-owner.md` beside it. The numbers only help to find a decision again. There is no D-66.
 
 - Words used: Gate is the new single merge check. The practice repository is `wimdotgg/groundwork-drill`. The repository check (Look) reads a project and changes nothing. The sweep finishes approved work: a full one starts by schedule or by hand, and a finished run of Gate starts a light one.
 - Nothing here was switched on in `groundwork`. One thing was added there: the environment `main` with the App's key, which nothing uses before the landing (D-154); the App's two new permissions reach `groundwork` too. An agent used your signed-in browser only on your own orders: for #396 (D-152), with two separate permissions for parts A and B and for part C of #401 (D-154), and for steps in the practice repository that you were asked about one by one (D-155).
-- State on 2026-12-28T18:02Z: **the work runs again since 2026-12-28, about 08:57Z, on your word (D-162).** Gate's rules are merged into the epic's branch and switched off; on `main` nothing has changed. 130 of 144 tasks are done, and the stages up to 4B are closed. Your three visits for #401 are done. Your first visit for #408 is done as well; two are left. You have nothing to do before you are asked. Next you get two questions in one message: visit 2 for #408 and visit 1 for #419 (D-178).
+- State on 2026-12-29T03:40Z: **the work runs again since 2026-12-28, about 08:57Z, on your word (D-162).** Gate's rules are merged into the epic's branch and switched off; on `main` nothing has changed. 130 of 144 tasks are done, and the stages up to 4B are closed. Your three visits for #401 are done. Your first visit for #408 is done as well; two are left. You have nothing to do before you are asked. Next you get two questions in one message, for one sitting at the computer: visit 2 for #408 and visit 1 for #419, 24 clicks each (D-178). It is expected on 2026-12-29 at about 11:00 your time.
 
 ## Worth a second look
 
@@ -133,6 +133,11 @@ Each cut has the same reason: the change did not fit into the limit of 400 lines
   - GitHub's security scan found one possible fault, in a test file. #408 repairs it; nothing is hidden or dismissed. The scan was quiet afterwards. It cannot rule out finds in older code at the landing (#426).
   - When Gate refuses for more than 50 reasons, it lists 50. The line that you had to write was among the ones left out. What only you can do now comes first in that list. It is in the draft of #419 and is in before the landing. Known limit: with more than 50 refusals about tests with long file names, not every name fits.
 - D-178: your visit 1 for #419, 24 clicks, comes together with visit 2 for #408, because both need a computer. So you sit down once less. They stay two pages and two questions: you may say yes to one and no to the other, and visit 2 for #408 goes first. Visit 1 for #419 begins with the question whether the two Apps become public (D-127, recommended: yes). After it nothing happens in the new repository until #408 has merged.
+- D-179: the overview of the work (`gw status`) showed a pull request that Gate had passed as failed. GitHub does not name a private App in one of its two interfaces, and the overview took that for a wrong App. Without the repair every waiting pull request would have looked broken once Gate is switched on. #408 repairs it and asks the other interface; what cannot be read is now called unread, not failed. Nothing changes in what you do.
+- D-180: with that repair #408 was larger than the limit of 400 lines, so parts of it moved on. Nothing was dropped.
+  - Two repairs of your inbox are a small task of their own now (#636), after the landing and before the release. You then no longer see plan steps that an agent has to take, and you do see an epic that waits only for your label `accepted`. It needs no approval from you.
+  - Corrections of documents went to the tasks that write those documents anyway: #427, #389 and #419.
+  - Not chosen: asking you for an exception for the size.
 - D-128: a pull request that repairs the settings Gate itself reads is refused by Gate, because Gate cannot judge with broken settings. You then merge it by hand: with your bypass, or, in a project without one, by switching the rule off for that one pull request. A pull request into an unknown branch is refused for that reason alone.
 - D-134: four choices for the hourly sweep. A pull request from another repository never keeps `main` from being brought into a waiting epic. When a finished epic is in conflict with `main`, the sweep only writes a comment. When the sweep skips an update, it still brings `main` in; when it stops because something is wrong, it does not. One known limit: if somebody makes such an update by hand under the name of our release App and Gate lets it pass, your approval of that epic is lost and you approve once more. Nothing reaches `main` without you.
 - D-137: groundwork will tell you when the live settings no longer match the files on `main` (#425). Five choices belong to it:
@@ -274,4 +279,4 @@ The numbers with ADR are choices about the way of working. Earlier ones are not 
 
 ## Open when the work was paused
 
-Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-179.
+Eight points waited for a decision. All eight are decided: D-106 and D-108 to D-110, and D-112. Continue the numbers at D-182; D-181 is given and comes with the next batch.

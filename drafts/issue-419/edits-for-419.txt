@@ -1,0 +1,22 @@
+Exact edits for #419, from #408 (D-180). 10 changed lines. Old and new text for the tip after the merge of #408; each old text stands exactly once there.
+Touches: docs/spec.md is there already.
+Claim notes: 10 lines, not 13: the row `Same failure` with `Stale work` stays in #408, because its words are spec text of #402 (AC8).
+@@ docs/spec.md [line 1213 of the base]
+| `GROUNDWORK_ONLY_KEYS`, `withoutGroundworkOnlyKeys(config)` | The Gate keys that are groundwork's own (`legacyEpics`, `checks`). Bootstrap, adoption and the owner wizard leave them out of another project's `config.json`. |
+====
+| `GROUNDWORK_ONLY_KEYS`, `withoutGroundworkOnlyKeys(config)` | The keys that are groundwork's own (`issueTypeLabels`, `legacyEpics`, `checks`). Bootstrap, adoption and the owner wizard leave them out of another project's `config.json`. |
+@@end
+@@ docs/spec.md [line 1264 of the base]
+ *   ancestors: Array<{ number: number, type: string|null, validLabels: string[], criterionIds?: string[] }>,   nearest first
+====
+ *   ancestors: Array<{ number: number, type: string|null, state: 'open'|'closed', validLabels: string[], criterionIds?: string[], baselined?: true }>,   nearest first
+ *   adoption?: 'baselined'|'picked-up', retainedAncestors?: IssueFacts['ancestors'],   the parent chain of a picked-up issue without an Epic
+ *   epicPlan?: { epic, approved, openPlanPr, next, reviewStep, sequence },   only when the nearest Epic is neither in `legacyEpics` nor baselined
+@@end
+@@ docs/spec.md [line 1282 of the base]
+| `loadIssueFacts(client, { owner, repo, number }, { config }) → Promise<IssueFacts>` | Reads the issue, its timeline (label validity), its parent chain (`GET .../issues/{n}/parent`, 404 ends the chain; a parent in another repository, or a 404 while the child has `parent_issue_url`, throws `GitHubError`), `blocked_by` dependencies, `git/ref/heads/issue/{n}` (404 = no branch), the issue PR (head `issue/{n}`, filtered on `head.ref`; the open one when it exists, else the newest by `created_at`; a PR whose head repository is not this one or is null is ignored), its merge-queue state (GraphQL `isInMergeQueue`), the newest PR comment by the agent account, the newest issue comment by the agent account with marker `claim`, and the ref head commit (`git/commits/{sha}`) for `claimCommitAt`. Throws `GitHubError`. |
+====
+| `isLegacyEpic(epic, config) → boolean`; `epicPlanOf(client, repoRef, epic, { config, plans? }) → Promise<EpicPlan\|null>` | `null` for an Epic in `legacyEpics`; one read per Epic while callers share `plans`. The read is `loadEpicPlan` in `lib/epic-plan.mjs`; `isOrderOnlyChange` and `planSequence` in `lib/plan-text.mjs` read the plan file. |
+| `adoptionStateOf(adoption, issue) → 'baselined'\|'picked-up'\|null` (`lib/adoption.mjs`) | The one rule over `.github/groundwork/adoption.json` (`schemaVersion`, `adoptedAt`, `issues`), which is written once, at the install. A listed issue that GitHub created no later than `adoptedAt` is left alone until the first line of its body is `<!-- groundwork:picked-up -->`. A picked-up issue without an Epic above it is standalone and keeps its parent; a baselined Epic approves nothing. CI reads the file from its trusted checkout, agent scripts from the default branch. Without the file nothing changes. When it is broken, Gate and `PR metadata` refuse every PR, scripts that select, label or comment do nothing, and the repair needs the owner. |
+| `loadIssueFacts(client, { owner, repo, number }, { config, plans?, adoption? }) → Promise<IssueFacts>` | Reads the issue, its timeline (label validity), its parent chain (`GET .../issues/{n}/parent`, 404 ends the chain; a parent in another repository, or a 404 while the child has `parent_issue_url`, throws `GitHubError`), `blocked_by` dependencies, `git/ref/heads/issue/{n}` (404 = no branch), the issue PR (head `issue/{n}`, filtered on `head.ref`; the open one when it exists, else the newest by `created_at`; a PR whose head repository is not this one or is null is ignored), its merge-queue state (GraphQL `isInMergeQueue`), the newest PR comment by the agent account, the newest issue comment by the agent account with marker `claim`, and the ref head commit (`git/commits/{sha}`) for `claimCommitAt`. Throws `GitHubError`. |
+@@end

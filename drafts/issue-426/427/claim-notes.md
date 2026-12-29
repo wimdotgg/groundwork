@@ -13,6 +13,8 @@ node --test --test-name-pattern "#578" scripts/owner/steps.test.mjs   # both rea
 - #389 closed, each lane on or off with a reason. #426, #613 and the syncs closed. #343 closed as completed.
 - `Log entry` texts: PRs of #425 and #389; that of #401 is in the patch. #421 to #424 and #488 are older than that rule and have none.
 - The text around each change: #408 and #419 edit `docs/setup.md` and `docs/adopt.md` first, #389 edits `cutover-gate.md`, to which the log links ("Live record").
+- **From #408 (D-180):** `edits-for-427.txt`, 22 exact edits, 45 lines, not in `427.patch`: `docs/spec.md`, `README.md`, the triage skill and the reviewer skill. The two skills are protected paths; into `epic/334` that needs no approval. #419 and #636 change the spec first, #389 the README.
+- Blocked by #636 too: merged on `main` and synced before this work starts.
 - `docs/setup.md`, "Settings: who applies them": right only while the admin App stays until #436.
 - Nothing asks the owner about `winzelle-projects` (D-164). The text says only which route it will have and that nothing was changed there.
 
