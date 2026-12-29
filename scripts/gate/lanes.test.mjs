@@ -598,10 +598,10 @@ test('#613: whatever moves or cannot be understood, before choose, before act or
   const rows = [
     // The issue: edited, closed by somebody, malformed.
     ...always(list, [...[{ title: 'x' }, { body: `${issue.body}more` }, { body: `${issue.body}  \n` }, { user: BOT }, { user: undefined }, { number: '50' }, { number: 0 }, { state: undefined }, { state: 5 }, { state: 'closed' },
-      { body: null }, { body: undefined }, { title: 5 }].map((change) => [{ ...issue, ...change }]), [], {},
+      { body: null }, { body: undefined }, { title: 5 }, { pull_request: {} }].map((change) => [{ ...issue, ...change }]), [], {},
       [issue, {}], [issue, null], [issue, { ...issue, number: 51, user: undefined }]]),
-    // Its PR: open again, malformed, and merged after all.
-    ...always(pr, [{ state: 'open', body: null }, { merged: undefined }, { merged: 'false' }, { state: 'gone' }, { head: { ...closed.head, sha: undefined } }].map((change) => ({ ...closed, ...change }))),
+    // Its PR: open again, malformed, another one, and merged after all.
+    ...always(pr, [{ state: 'open', body: null }, { merged: undefined }, { merged: 'false' }, { state: 'gone' }, { head: { ...closed.head, sha: undefined } }, { number: 9 }, { base: {} }, { draft: undefined }].map((change) => ({ ...closed, ...change }))),
     [pr, { ...closed, merged: true }, [ACT, COMMENT]],
     // The open PRs: one that closes the issue, one that cannot be read. choose needs a list for itself.
     ...always(open, [[{ ...next, body: 'Closes #50' }], [{ ...next, body: undefined }], [{ ...next, body: 5 }]]), [open, {}, [ACT, COMMENT]],
