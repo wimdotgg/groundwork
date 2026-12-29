@@ -2,7 +2,7 @@
 
 Three steps: **Look** reads and reports, **install** adds groundwork's files in one pull request, **On** makes the rules binding. What exists stays as it is unless you decide otherwise for that item. The contract is spec 14.5. Placeholders follow [setup.md](setup.md), whose Part 1 comes first; `<account>/<repo>` is the repository to adopt, in an organization or on a personal account. On any account other than the organization of Part 1 the Apps have to be public first, or the account needs a pair of its own ([setup.md](setup.md#existing-repositories), step 1).
 
-A repository counts as adopted only when the drill of On has passed. Look and the install enforce nothing; the rules bind from the import on, and the drill proves them. [[GAP 419-1: only after a passed sitting: "All three steps have run once from start to end, on a fresh personal repository", with date and link of the stage 6A entry in the log]]
+A repository counts as adopted only when the drill of On has passed. Look and the install enforce nothing; the rules bind from the import on, and the drill proves them. All three steps have run once from start to end, on a fresh personal repository, on 2026-12-29: [log](overhaul/log.md), "stage 6A closing".
 
 **Which projects still use the admin runner:** every project made by `bootstrap`, and every repository converted with `adopt: true` ([the older way](#the-older-way-bootstrap-with-adopt), which replaces rulesets and labels). They keep it until Stage 6D (#346). A repository adopted by the three steps here never needs it.
 
