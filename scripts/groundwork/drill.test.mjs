@@ -9,6 +9,8 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const [AGENT, KEEPER, TARGET, BASE] = ['wimdotgg-agent[bot]', 77, 'acme/shop', '/repos/acme/shop'];
 const [MAIN, TAG] = ['a'.repeat(40), 'tags/v0.0.0-groundwork-drill'];
 const RULE = [422, { message: 'Repository rule violations found\n\nCannot create ref due to creations being restricted.' }];
+// What GitHub really answers to a tag that a rule forbids: it names no rule (#222, #401, #419).
+const BARE = [422, { message: 'Reference update failed' }];
 const LATER_NAMES = ['3 epic branches', '4 forged Gate', '5 missing signal', '6 merges through Gate'];
 const LATER = LATER_NAMES.map((name) => `${name}: not proven: needs drill 2\n`).join('');
 const LATER_STEPS = LATER_NAMES.map((name) => ({ name, run: () => ({ state: 'not proven', detail: 'needs drill 2' }) }));
@@ -200,6 +202,27 @@ ${LATER}not passed, missing: ${MISSING_LATER}\n`);
     const foreign = github({ comments: [record('tag', 'No rule refused the tag.'), record('tag', REFUSAL, 'someone')] });
     await foreign.run();
     assert.ok(foreign.writes.includes(TAG_WRITE));
+  });
+
+  test('#419 the refusal without a reason counts only word for word, while the live rule binds the agent App and the tag is absent after it', async () => {
+    const [post, get] = [`POST ${BASE}/git/refs refs/${TAG}`, `GET ${BASE}/git/ref/${TAG}`];
+    const CONCLUDED = 'GitHub refused the tag `v0.0.0-groundwork-drill` and named no rule: that a rule did it is concluded from the live ruleset.';
+    const world = github({ answers: { [post]: BARE } });
+    const said = [stepOf((await world.run()).text, 2), stepOf((await world.run()).text, 2)];
+    assert.deepEqual(said.map((step) => /^2 tag: proven: .*named no rule.* concluded from the live ruleset/.test(step)), [true, true], said.join());
+    assert.deepEqual([world.comments.map(({ body }) => body.split('\n')[1]), world.writes.filter((write) => write === TAG_WRITE).length], [[CONCLUDED], 1]);
+    const others = [[403, BARE[1]], [409, BARE[1]], [500, BARE[1]], ...['Reference update failed.', 'reference update failed', ' Reference update failed', '', null, undefined, [BARE[1].message]].map((message) => [422, { message }]), [422, BARE[1].message]];
+    // The tag is absent before the attempt; after it only a clear 404 says so.
+    const after = (answer) => { let reads = 0; return { [post]: BARE, get [get]() { return reads++ === 0 ? [404, {}] : answer; } }; };
+    const unproven = [...others.map((answer) => ({ [post]: answer })), ...[[403, {}], [500, {}], [200, {}], [200, { object: { sha: 7 } }]].map(after)];
+    for (const answers of unproven) {
+      const doubtful = github({ answers });
+      assert.match(stepOf((await doubtful.run()).text, 2), /^2 tag: not proven: /);
+      assert.deepEqual(doubtful.comments, []);
+    }
+    assert.match(stepOf((await github({ answers: after([200, { object: { sha: MAIN } }]) }).run()).text, 2), /^2 tag: FAILED: the tag .* is there although GitHub refused it/);
+    for (const change of [{ current_user_can_bypass: undefined }, { current_user_can_bypass: 'always' }, { enforcement: 'evaluate' }, { conditions: { ref_name: { include: ['refs/tags/x*'], exclude: [] } } }])
+      await refuses({ answers: { [post]: BARE }, rulesets: [tagRuleset(change), LOCKED_TAGS, ...BRANCHES], comments: [record('tag', CONCLUDED)] }, /it is not proven that the agent App cannot create/);
   });
 
   test('#605 only a ruleset with the prefix and a name of this run is named to Disabled, any other stays on', async () => {

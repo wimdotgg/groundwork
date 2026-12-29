@@ -54,7 +54,7 @@ function github(change = {}) {
     [/^POST issues$/, (_, { title, body, labels }) => add(world.issues, { number: world.issues.length + 5, title, body, state: 'open', state_reason: null, user: { login: AGENT }, type: { name: 'Chore' }, labels: labels.map((name) => ({ name })) })],
     [/^POST issues\/5\/comments$/, (_, { body }) => add(world.comments, { user: { login: AGENT }, body })],
     [/^GET git\/ref\/(.+)$/, ([, ref]) => found(world.refs[ref] && { object: { sha: world.refs[ref] } })],
-    [/^POST git\/refs$/, (_, { ref, sha }) => (ref.includes('tags/') ? refusal('Cannot create ref.') : [201, { sha: world.refs[ref.slice(5)] = sha }])],
+    [/^POST git\/refs$/, (_, { ref, sha }) => (ref.includes('tags/') ? [422, { message: 'Reference update failed' }] : [201, { sha: world.refs[ref.slice(5)] = sha }])],
     [/^DELETE git\/refs\/(.+)$/, ([, ref]) => [delete world.refs[ref] && 204]],
     [/^GET git\/commits\/a+$/, () => [200, { tree: { sha: REMOVAL } }]],
     [/^POST git\/(trees|commits)$/, ([, kind], body) => [201, { sha: String(world.writes.length + 10).repeat(20), body: world.made[kind] = body }]],
