@@ -50,7 +50,7 @@ Before step 1, all of this holds:
 | GitHub itself is down | Nothing. Wait, then one sweep by hand | | They wait; nothing is lost |
 
 **An old pass counts until the next judgement** (D-196): about a minute after an event of the PR, until the next full sweep after a change of its issue or Epic. So:
-- To stop a PR at once, turn it back to draft or close it. Taking back an approval of an exception works only with the next judgement.
+- To stop a PR at once, turn it back to draft: `W gh pr ready PR --undo`. Closing it is not enough: in the drill GitHub refused a merge right after the change to draft, and merged the same PR 13 seconds after it was closed ([drill PR 215](https://github.com/wimdotgg/groundwork-drill/pull/215), 12-29 17:43 to 17:44). Taking back an approval of an exception works only with the next judgement.
 - A session merges or arms after "ready" or an edit only when `ci` on the head has completed and `Gate` was judged after that. A pass that is only newer than "ready" is not enough. In steps 2 to 4 this holds for the PRs of #389, #613, #599 and #650, before each is touched.
 - After a change of an issue or Epic with a green PR, start a full sweep by hand.
 
