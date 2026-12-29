@@ -1,12 +1,12 @@
 # groundwork
 
-A template and rules kit for GitHub. AI agents plan, build, review and merge work. Deterministic gates (CI checks, rulesets, a merge queue) decide what lands. One human owner sets the goals and approves the risky steps. Status: `0.x`.
+A template and rules kit for GitHub. AI agents plan, build, review and merge work. Deterministic gates (CI checks, rulesets) decide what lands. One human owner sets the goals and approves the risky steps. Status: `0.x`.
 
 ## Who it is for
 
 A solo owner directing AI agents on GitHub:
 
-- You work in a free GitHub organization with public repositories. Rulesets, the merge queue and CodeQL are free only there.
+- You work in a free GitHub organization with public repositories. Rulesets and CodeQL are free only there.
 - You want one issue per PR, agents that claim a task and hand it over, and gates that do not rely on an agent's word.
 - You run Node 24+ and Claude Code, on Windows, macOS or Linux. Other harnesses can follow [AGENTS.md](AGENTS.md) but lose the hooks and the client-side separation from your own GitHub login; only Windows has been run so far.
 
@@ -14,7 +14,7 @@ Built to run from any organization; only the `wimdotgg` instance has run it so f
 
 ## What you get
 
-A new project starts with the CI workflows, rulesets, labels and agent scripts already in place. Agents work through a fixed loop (`next`, `claim`, build, `checkpoint`, ready, merge). Epic children merge into `epic/E` on green checks; PRs to `main` use its merge queue. You step in to accept epics, answer `needs-decision` questions, approve admin runs, protected-path PRs and production deploys, and merge releases.
+A new project starts with the CI workflows, rulesets, labels and agent scripts already in place. Agents work through a fixed loop (`next`, `claim`, build, `checkpoint`, ready, merge). Epic children merge into `epic/E` on green checks; PRs to `main` merge on a green Gate, also without an open session where the sweep is on. You step in to approve Epic plans, answer `needs-decision` questions, approve admin runs, protected-path PRs and production deploys, and merge releases.
 
 ## Get started
 
