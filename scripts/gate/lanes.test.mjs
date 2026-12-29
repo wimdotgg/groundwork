@@ -46,7 +46,7 @@ function gitHub(pulls, { routes = {}, after = () => {}, issues = [] } = {}) {
   const writes = [[/^issues$/, (_id, body) => issues[issues.push({ number: 50 + issues.length, state: 'open', user: KEEPER, ...body, type: { name: body.type } }) - 1]], [/^pulls\/(\d+)$/, (id, body) => Object.assign(at(id), body)],
   [/^pulls\/(\d+)\/merge/, (id, body) => {
     Object.assign(at(id), { state: 'closed', merged: true, merge_commit_sha: MERGED });
-    commits[MERGED] = commit([MAIN], [body.commit_title, body.commit_message, 'Co-authored-by: A <a@b.c>'].filter(Boolean).join('\n\n')); // As in groundwork/drill-merges.test.mjs.
+    commits[MERGED] = commit([MAIN], [body.commit_title, body.commit_message, 'Co-authored-by: A <a@b.c>'].filter(Boolean).join('\n\n'));
   }], [/^pulls\/(\d+)\/update-branch/, (id) => {
     commits[UPDATED] = commit([at(id).head.sha, MAIN]);
     Object.assign(at(id), { ...CURRENT, gate: null, head: { ...at(id).head, sha: UPDATED } });
