@@ -57,7 +57,7 @@ export const APP_PAGES = {
   },
   'app-release': {
     role: 'release',
-    repository: ['Contents RW', 'Pull requests RW', 'Issues RW', 'Metadata R'],
+    repository: ['Contents RW', 'Pull requests RW', 'Issues RW', 'Actions R', 'Metadata R'],
     organization: [],
     key: 'admin-secrets sends it to the admin environment; keep the file after that, Gate needs it too',
   },

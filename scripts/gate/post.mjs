@@ -250,6 +250,7 @@ export async function postVerdict({ client, repo, config, verdict, trigger, log 
 }
 
 export async function run({ env, readFile = readFileDefault, createClient = createClientDefault, stdout = (text) => process.stdout.write(text) }) {
+  if (!MODES.includes(env.GATE_MODE)) throw new Error('GATE_MODE is neither shadow nor active, so nothing is posted');
   const { workflow_run: signal } = JSON.parse(await readFile(env.GITHUB_EVENT_PATH, 'utf8'));
   const runUrl = `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`;
   const trigger = { headSha: signal?.head_sha, event: signal?.event, judgeRunId: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT, runUrl, mode: env.GATE_MODE };

@@ -546,7 +546,7 @@ test('AC2 plan lists every failing and reported row of a foreign target from GET
   assert.deepEqual(facts.slice(0, 2), [`Adoption preflight against ${TAG}: 0 failing row(s)`, 'If the target is still foreign when apply runs, apply merges the kit into main at the target head']);
   const rows = ['target head: head-main', 'ok default branch: main', 'ok empty repository: no', 'ok archived: no', 'ok protected main: not set', 'ok collisions: none',
     'report rulesets the sync deletes: none', 'report labels the sync deletes: bug', 'report v* tags: v1.0.0', 'report environments: production', 'report open issues failing issue-format: 1', 'report license: LICENSE',
-    'report secrets: not read; check them in the browser', 'report merge settings: not read; pass 1 sets squash-only'];
+    'report secrets: not read; check them in the browser', 'report merge settings: not read; pass 1 sets the kit\'s'];
   assert.deepEqual(facts.slice(2), rows);
   assert.ok(calls.length > 0);
   assert.deepEqual(calls.filter((call) => !call.startsWith('GET ')), []);

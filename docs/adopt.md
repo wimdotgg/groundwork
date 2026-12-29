@@ -141,7 +141,7 @@ Failing rows (any one stops `apply`):
 | `protected main` | `main` is protected; the detail names the source: `set by a classic branch protection rule`, `set by a ruleset: <names>` or `set by a ruleset outside this repository` | section 5 |
 | `collisions` | a kit path exists with other content, a kit path or one of its folders exists in another case (`<path> differs only in case from a kit path`) or as another type (`<path> is a tree`, `<path> is a symlink`), or a root or `docs/` CODEOWNERS exists without `.github/CODEOWNERS` (`<path> would be shadowed by .github/CODEOWNERS, move it there`) | section 4 |
 
-Long lists in a row are cut at 120 characters to `and N more`, so a row is a hint, not the whole list. Reported rows, which never fail: `rulesets the sync deletes` (one uncut row per repository ruleset: name, enforcement, target; `none` when there is none), `labels the sync deletes`, `v* tags`, `environments`, `open issues failing issue-format`, `license`, `secrets` (`not read; check them in the browser`) and `merge settings` (`not read; pass 1 sets squash-only`). `apply` reruns the failing rows itself and stops with `adopt preflight failed: <row>: <detail>` on any of them.
+Long lists in a row are cut at 120 characters to `and N more`, so a row is a hint, not the whole list. Reported rows, which never fail: `rulesets the sync deletes` (one uncut row per repository ruleset: name, enforcement, target; `none` when there is none), `labels the sync deletes`, `v* tags`, `environments`, `open issues failing issue-format`, `license`, `secrets` (`not read; check them in the browser`) and `merge settings` (`not read; pass 1 sets the kit's`). `apply` reruns the failing rows itself and stops with `adopt preflight failed: <row>: <detail>` on any of them.
 
 ## 3. Default branch named `main`
 
@@ -179,15 +179,15 @@ Pass 1 applies the kit rulesets (`main`, `issue/*` branches, `v*` tag creation a
 - **Owner:** read the export before you approve and keep a copy outside the clone. A label that must survive goes into `.github/groundwork/labels.json` by PR after adoption; `apply-settings` recreates it, and the export says which issues and PRs to label again.
 - **Verify:** `.artifacts/adopt-<repo>/` holds the label list and one issue list and one PR list per deleted label before you approve; after apply, the summary shows `- labels (missing kit labels): N created`, then the full sync line and `- labels (final pass): ...`; https://github.com/<org>/<repo>/labels matches `labels.json`.
 
-## 7. Squash-only merges through a queue
+## 7. Squash-only merges on `main`
 
-Pass 1 sets squash merge only (merge commits and rebase merges off, auto-merge on) and the `main` ruleset adds the merge queue and squash as the only merge method, whatever the project used before. Branches merge by squash commit titled after the PR.
+Pass 1 turns rebase merges off and auto-merge on, whatever the project used before. Merge commits stay on, because an Epic branch takes `main` in by one (spec 7.1). The `main` ruleset takes squash as the only merge method and wants the branch up to date; there is no merge queue. A PR to `main` lands as one squash commit titled after the PR.
 
 Pass 1 changes more repository settings from `.github/groundwork/settings.json` (spec 10): wiki, projects and discussions off, branches deleted on merge, the default workflow token read-only, and actions pinned to a full commit SHA. The project's own workflows are kept and keep running under those settings: one that uses an action by tag (`actions/checkout@v4`) or writes with the default token fails until it pins SHAs or declares `permissions:`. The kit `ci.yml` security job (actionlint, zizmor) also scans them.
 
-- **Owner:** tell contributors; open PRs built for merge commits land as one squash commit each. Merges go through the queue: `gh pr merge <n> --auto --squash`. Export wiki pages and project boards you want to keep before the run.
+- **Owner:** tell contributors; open PRs built for merge commits land as one squash commit each. Arm a merge with `gh pr merge <n> --auto --squash`: GitHub merges once the branch is up to date and the checks have passed. Export wiki pages and project boards you want to keep before the run.
 - **Agent:** after adoption, a Chore pins the project's workflows to SHAs and adds `permissions:` where the security job flags them.
-- **Verify:** `check --repo <repo>` passes; a PR page offers only "Squash and merge" via "Merge when ready".
+- **Verify:** `check --repo <repo>` passes; the page of a PR to `main` offers only "Squash and merge".
 
 ## 8. Existing issues fail `issue-format`
 
