@@ -450,7 +450,7 @@ function tablePairs(text) {
 }
 
 function cleanUpdateText(text) {
-  return String(text ?? '').replace(/\r\n?/g, '\n').replace(LINK_SYNTAX, '$1').replace(HTML_TAG, ' ');
+  return String(text ?? '').replace(/\r\n?/g, '\n').replace(LINK_SYNTAX, '$1').split(HTML_TAG).join(' ');
 }
 
 function structuralUpdateType(title, body) {
@@ -684,7 +684,7 @@ function acceptanceCriteria(issue) {
 
 // Text that is left of a table cell once markup and invisible characters are gone.
 function visibleText(cell) {
-  return cell.replace(HTML_TAG, '').replace(HTML_ENTITY, '').replace(HIDDEN_CHARACTERS, '').trim();
+  return cell.split(HTML_TAG).join('').replace(HTML_ENTITY, '').replace(HIDDEN_CHARACTERS, '').trim();
 }
 
 function isSubstantiveEvidence(cell) {
@@ -847,7 +847,7 @@ function landingMessageErrors(pr) {
   if (/Release-As|BREAKING(?:-| )CHANGE/i.test(`${pr.title}\n${notes}`)) errors.push('Landing title or Release notes contains a release footer; remove Release-As and BREAKING CHANGE text. Use bullets like `- Added the lane board.`; declare a breaking change with `!` in the landing title, not in the notes');
   if (COMMIT_MARKERS.test(`${pr.title}\n${pr.body}`)) errors.push('Landing title or body contains commit override or nested-commit markers; remove them everywhere, comments included');
   const message = landingSquashMessage(pr);
-  const closingText = `${message.subject}\n${message.body}`.replace(/[`~]|<!--|-->/g, ' ').replace(/\s+/g, ' ').replace(/\bGH-(\d+)\b/gi, '#$1');
+  const closingText = `${message.subject}\n${message.body}`.replace(/[`~]|<!--|--!?>/g, ' ').replace(/\s+/g, ' ').replace(/\bGH-(\d+)\b/gi, '#$1');
   if (findClosingRefs(closingText).length > 0) errors.push('Landing title or Release notes contains a closing keyword; remove it so the squash on main cannot close the Epic or another issue');
   return errors;
 }
