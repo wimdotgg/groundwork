@@ -113,7 +113,7 @@ function others(world) {
 const MERGED = [landed(11, 5, READY), landed(12, 6, REMOVAL, { body: `## Release notes\r\n${NOTES}\r\n\r\n## State\nDone: x` })];
 const PASSED = { [READY]: [check('passed')], [REMOVAL]: [check('refused'), check('passed', 'Gate', { id: 2 })] };
 // GitHub adds these lines to a squash itself, and not always; gate/lanes.test.mjs allows for them too.
-const CO = 'Co-authored-by: a[bot] <1+a[bot]@users.noreply.github.com>\nCo-authored-by: B <b@c.d>';
+const CO = 'Co-authored-by: a[bot] <1+a[bot]@users.noreply.github.com>\nCo-authored-by: B\u2028C <b@c.d>';
 const COMMITS = { [READY]: { commit: { message: `chore: x (#11)\n\n${CO}` }, files: [{ filename: FILE, status: 'added' }] },
   [REMOVAL]: { commit: { message: `chore: x (#12)\n\n${NOTES}\n` }, files: [{ filename: FILE, status: 'removed' }] } };
 const { issues } = await (async () => { const world = github(); await world.run(); return world; })();
