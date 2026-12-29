@@ -469,6 +469,6 @@ export async function readAdoptionReport({ client, org, repo, kitLabels, empty, 
     { name: 'open issues failing issue-format', detail: String(unformatted.length) },
     { name: 'license', detail: licenseDetail(tree) },
     { name: 'secrets', detail: 'not read; check them in the browser' },
-    { name: 'merge settings', detail: 'not read; pass 1 sets squash-only' },
+    { name: 'merge settings', detail: 'not read; pass 1 sets the kit\'s' },
   ];
 }

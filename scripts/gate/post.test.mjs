@@ -217,6 +217,13 @@ test('a refusal of several PRs is not posted once all of them closed or moved, a
   assert.deepEqual(states(queued.checks), [done('Gate', 'failure')]);
 });
 
+test('the command reads and posts nothing without a known GATE_MODE, and the job is red', async () => {
+  const unused = () => assert.fail('nothing may be read or sent');
+  for (const GATE_MODE of [undefined, '', 'Active', 'off']) {
+    await assert.rejects(run({ env: { VERDICT: 'none', GATE_MODE, KEEPER_TOKEN: 'k', GITHUB_REPOSITORY: 'o/r' }, readFile: unused, createClient: unused }), /GATE_MODE is neither shadow nor active/);
+  }
+});
+
 test('the command posts with the keeper token and logs each refusal as text and annotation', async () => {
   const env = { VERDICT: JSON.stringify(make()), GATE_MODE: 'active', KEEPER_TOKEN: 'k', GITHUB_REPOSITORY: 'o/r',
     GITHUB_EVENT_PATH: 'event.json', GITHUB_RUN_ID: '99', GITHUB_RUN_ATTEMPT: '1', GITHUB_SERVER_URL: 'https://github.com' };

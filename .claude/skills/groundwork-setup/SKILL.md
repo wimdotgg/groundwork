@@ -224,7 +224,7 @@ URL: https://github.com/organizations/<org>/settings/apps/new. One action at a t
 ### `app-release` (browser)
 
 - URL: https://github.com/organizations/<org>/settings/apps/new
-- Same actions as `app-agent`, with name `<release>`; repository permissions Contents RW, Pull requests RW, Issues RW, Metadata R. Keep the `.pem` for `admin-secrets` and "Gate sweep: owner only"; note the App ID and client ID.
+- Same actions as `app-agent`, with name `<release>`; repository permissions Contents RW, Pull requests RW, Issues RW, Actions R, Metadata R. Keep the `.pem` for `admin-secrets` and "Gate sweep: owner only"; note the App ID and client ID.
 - Verify: the installations page lists it with "All repositories"; slug check below.
 
 ### Slug check after each App
