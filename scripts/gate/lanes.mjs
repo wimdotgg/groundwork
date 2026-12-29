@@ -10,7 +10,7 @@ import { loadConfig, repoRoot } from '../lib/config.mjs';
 import { apiPath, createClient as createClientDefault, repoFromEnv } from '../lib/github.mjs';
 import { addMarker } from '../lib/markdown.mjs';
 import { isTrustedAuthor, resolveActor, sameLogin } from '../lib/trust.mjs';
-import { CONFLICT_ADVICE, isDependabotPull, planIssue, readLink, writeIssue } from './dependency-lane.mjs';
+import { CONFLICT_ADVICE, findLeftover, isDependabotPull, planIssue, readLink, writeIssue } from './dependency-lane.mjs';
 import { isList, isSha, isText, isTime } from './facts.mjs';
 import { readGateResult } from './gate-result.mjs';
 import { createFailure, quote, renderFailure } from './guidance.mjs';
@@ -141,8 +141,8 @@ const PLANS = { sync: planSync, dependency: planIssue };
 async function digestOf(context, live) {
   const evidence = await readPullEvidence(context.client, context.repo, live);
   if (evidence.unread.length > 0) throw new Error(`${evidence.unread[0].fact}: ${evidence.unread[0].message}`);
-  const { state, head, base, title, body, draft, auto_merge: armed } = live;
-  const facts = [state, head.sha, head.ref, base.ref, title, body, draft, armed !== null, evidence, await readPosted(context, live)];
+  const { state, merged, head, base, title, body, draft, auto_merge: armed } = live;
+  const facts = [state, merged, head.sha, head.ref, base.ref, title, body, draft, armed !== null, evidence, await readPosted(context, live)];
   return createHash('sha256').update(JSON.stringify(facts)).digest('hex');
 }
 
@@ -160,6 +160,11 @@ async function prepare(context, found) {
   if (plan?.reason) return { reason: plan.reason };
   const step = { lane, number: live.number, headSha: live.head.sha, digest: await digestOf(context, live) };
   return { live, plan, step: lane === 'sync' ? { ...step, sync: await syncFacts(context, plan) } : step };
+}
+
+async function prepareLeftover(context, only) {
+  const found = await findLeftover(context, only);
+  return found && { ...found, step: { lane: 'dependency', number: found.live.number, headSha: found.live.head.sha, digest: await digestOf(context, found.live) } };
 }
 
 /** One PR at a time: the oldest keeper update that has not merged, unless it is stopped or its Gate refuses it for more than an approval. */
@@ -233,7 +238,14 @@ async function choose({ appendFile, ...input }) {
   const others = openPulls.filter((pull) => pull.number !== merge?.number);
   const holder = offers.update.some((offer) => isOn(context, offer)) ? await orReason(() => findHolder(context, others)) : {};
   const update = await takeLane(context, offers.update.map((offer) => ({ ...offer, holder })));
-  const steps = [merge, update, await takeLane(context, offers.sync), await takeLane(context, offers.dependency)].filter(Boolean);
+  const sync = await takeLane(context, offers.sync);
+  let issue = await takeLane(context, offers.dependency);
+  if (!issue && context.lanes.includes('dependency')) {
+    const left = await orReason(() => prepareLeftover(context));
+    if (left) context.say(left.reason ? `no leftover issue is closed, ${left.reason}` : `#${left.live.number}: chosen to close its issue #${left.plan.leftover}`);
+    issue = left?.step;
+  }
+  const steps = [merge, update, sync, issue].filter(Boolean);
   if (steps.length > 0 && context.mode === 'active') await appendFile(context.env.GITHUB_OUTPUT, `steps=${JSON.stringify(steps)}\n`);
   if (context.mode === 'shadow') context.say('Nothing was written, because Gate is in mode `shadow`.');
   return 0;
@@ -259,7 +271,8 @@ async function lookAgain(context, step) {
   const open = step.lane === 'update' ? (await readOpenPulls(now.client, now.repo)).toSorted(byAge) : [];
   const found = heldBy(await findHolder(now, open), step.number) ?? await place(now, step.number);
   if (!found.reason && !isOn(now, found)) return { reason: `lane \`${found.lane}\` is off` };
-  const ready = found.reason ? found : await prepare(now, found);
+  const left = found.reason && step.lane === 'dependency' && now.lanes.includes('dependency') ? await prepareLeftover(now, step.number) : null;
+  const ready = left ?? (found.reason ? found : await prepare(now, found));
   return ready.reason || isDeepStrictEqual(ready.step, step) ? ready : { reason: 'it is not what was judged any more' };
 }
 
@@ -358,7 +371,7 @@ async function carryOut(context, step) {
     return { code: 0, isDone: true, line: await WRITES[step.lane](context, live, plan) };
   } catch (error) {
     // No stop: repeating this step is safe, so the next run goes on from what is there.
-    if (step.lane === 'dependency') return { code: 1, line: `not linked to its issue: ${quote(error.message)}` };
+    if (step.lane === 'dependency') return { code: 1, line: `the step for its issue failed: ${quote(error.message)}` };
     const failed = { lane: step.lane, live, epic, error };
     const found = isRefusal(error) ? await overtaken(context, failed).catch((unread) => ({ unread })) : {};
     return found.reason ? skip(step, found.reason) : stopAfter(context, { ...failed, unread: found.unread });
