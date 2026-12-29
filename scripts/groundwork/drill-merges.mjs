@@ -256,7 +256,7 @@ async function drillMissingSignal(facts) {
 
 const plain = (text) => text.replace(/\r\n?/g, '\n').trim();
 /** The wanted text when GitHub only added empty or Co-authored-by lines below it, as `isMessage` in gate/lanes.mjs has it; else the text itself. */
-const sameOr = (text, wanted) => (text.startsWith(wanted) && /^(?:\n(?:co-authored-by: .*)?)*$/i.test(text.slice(wanted.length)) ? wanted : text);
+const sameOr = (text, wanted) => (text.startsWith(wanted) && /^(?:\n(?:co-authored-by: [^\n]*)?)*$/i.test(text.slice(wanted.length)) ? wanted : text);
 
 /** What is missing or wrong about the one merged PR of a drill issue, or null. */
 async function mergeProblem(facts, { issue, status, hasNotes, next }) {
