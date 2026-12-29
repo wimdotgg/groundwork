@@ -1,7 +1,16 @@
 diff --git a/scripts/human/inbox.mjs b/scripts/human/inbox.mjs
-index 8ee4d62..78af10a 100644
+index 8ee4d62..06eabf3 100644
 --- a/scripts/human/inbox.mjs
 +++ b/scripts/human/inbox.mjs
+@@ -5,7 +5,7 @@ import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.m
+ import { loadConfig, repoRoot } from '../lib/config.mjs';
+ import { IssueTypeError, countedBody, deriveStatus, epicPlanOf, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
+ import { requireGateFolder } from '../lib/gate-folder.mjs';
+-import { findClosingRefs, parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
++import { findClosingRefs, hasMarker, parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
+ import { isTrustedAuthor, normalizeLabel, resolveActor, sameLogin, untrustedBlock, validLabels } from '../lib/trust.mjs';
+ import { WRAPPER } from './dead-work.mjs';
+ import { hoursSince, readOverview } from './work-facts.mjs';
 @@ -15,7 +15,7 @@ requireGateFolder();
  const { readGateResult } = await import('../gate/gate-result.mjs');
  const { TITLES } = await import('../gate/post.mjs');
@@ -59,6 +68,25 @@ index 8ee4d62..78af10a 100644
  }
  
  async function needsDecision(context) {
+@@ -323,12 +335,15 @@ async function hasLinkedTask(report, { client, repoRef, config }) {
+ 
+ // The sweep opened it for a dependency update. Once no open PR closes it any more, somebody has to look at it.
+ // Like the sweep, it takes only a single reference to an issue of this repository for a link.
+-async function isUpdateIssue({ number, user }, { openPulls, repoRef, config }) {
++// Dependabot overwrites the PR text that held the closing line, and the sweep skips drafts: then the issue's marker is the link.
++async function isUpdateIssue({ number, user, body }, { openPulls, repoRef, config }) {
+   if (!sameLogin(user?.login, resolveActor('app:release', config))) return false;
+   return (await openPulls()).some((pull) => {
++    if (!sameLogin(pull.user?.login, 'dependabot[bot]')) return false;
+     const [ref, ...others] = findClosingRefs(pull.body ?? '');
+-    const isHere = ref?.owner === null || sameRepository(`${ref?.owner}/${ref?.repo}`, repoRef);
+-    return sameLogin(pull.user?.login, 'dependabot[bot]') && ref?.number === number && others.length === 0 && isHere;
++    if (!ref) return hasMarker(body ?? '', `dependency-pr-${pull.number}`);
++    const isHere = ref.owner === null || sameRepository(`${ref.owner}/${ref.repo}`, repoRef);
++    return ref.number === number && others.length === 0 && isHere;
+   });
+ }
+ 
 diff --git a/scripts/human/status.mjs b/scripts/human/status.mjs
 index fb43704..7f6cbf0 100644
 --- a/scripts/human/status.mjs

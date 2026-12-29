@@ -20,7 +20,7 @@ Use the browser, not the GitHub app. Every pause is safe, also overnight and als
 
 ## Visit 1: prepare
 
-It has a page of its own, `visit-1.md`, with the question whether the two Apps become public. It comes beside visit 2 of #408, before the claim of #419 (D-178).
+It has a page of its own, `visit-1.md`, and is done since 2026-12-29: both Apps are public.
 
 ## Visit 2: merge, key, rules
 
@@ -57,6 +57,8 @@ With "ready" it sends three answers, in the same message, to what groundwork cou
 The files are in **Downloads**, folder **gw-fresh-419**.
 [Rules](https://github.com/wianvdm/gw-fresh-419/settings/rules) → **New ruleset** → **Import a ruleset** → double-click the file → **Create**. Then the same link again for the next file, in this order:
 
+The name of a required check stands under **Show additional settings**.
+
 | File | You see before **Create** |
 |---|---|
 | `epic-branches.json` | **groundwork-epic-branches**, bypass list empty, required check **Gate (epic)** |
@@ -66,7 +68,7 @@ The files are in **Downloads**, folder **gw-fresh-419**.
 | `main.json`, the last one | **groundwork-main**, bypass list empty, required check **Gate** |
 
 The agent cannot read the bypass lists. If one differs, do not press **Create**: stop and tell the agent.
-You see at the end: six rulesets, all **Active**: these five and **project-main**.
+You see at the end: six rulesets, these five and **project-main**. The list may not say **Active**; the page of each ruleset does.
 **Starts by itself:** each rule holds as soon as its file is imported. Nothing merges by itself.
 "Name must be unique": a ruleset of that name is there from an earlier try. Open it, add `-old` to its name → **Save changes**, and import the file again. Delete the `-old` one when the agent has read the new one. Any other error: stop and send the agent its text.
 Undo: as in 2.5, for each of the five.

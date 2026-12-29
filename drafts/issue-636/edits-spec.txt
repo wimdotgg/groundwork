@@ -6,5 +6,5 @@ items[{ title, url, detail?, by? }]
 @@ docs/spec.md [13, row of human/inbox.mjs]
 any other error exits 1. Titles from untrusted authors are fenced. |
 ====
-any other error exits 1. `by` says who takes the step of an Epic plan; `gw status` leaves out the steps of an agent. Titles from untrusted authors are fenced. |
+any other error exits 1. `by` says who takes the step of an Epic plan; `gw status` leaves out the steps of an agent. The issue that the sweep opened for a dependency update is no untrusted report while an open Dependabot PR closes it, or closes no issue and is the PR that its marker names. Titles from untrusted authors are fenced. |
 @@end

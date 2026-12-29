@@ -8,7 +8,7 @@ Merged on 2026-12-26 from the coordinating session's working rules. `AGENTS.md` 
 - Their login, since 2026-12-27: "i want you to continue using my account, but just ask me everytime when you do if you have permission to use my account, or to walk me through on what to do" (D-155). It replaces "Never use my login"; "or work around a rule" stands.
   - **For a thread:** never use the owner's login by yourself, never assume a yes, and never ask for one. Tell the coordinating session which steps need it, exactly what and where. Only the coordinating session asks the owner, and only a yes that it passes on with the owner's words counts, for the steps it names. No answer is a no.
   - With such a yes: only in the browser the owner has signed in to. No `gh` or API under that login, no cookies, tokens or passwords, no bypass as administrator. Password prompts and the text of a key are the owner's. The record says plainly that an agent did it. When the last named step is done, the yes has ended.
-  - A browser session that is still signed in is not a permission. All earlier permissions have ended: for #396 (D-152), for visit 1 of #401 with one approval more (D-154 and the first two yeses under D-155), for visit 2 of #401 (the third), for visit 3 of #401 (the fourth, used and ended on 2026-12-28) and for visit 1 of #408 (the fifth, used and ended that day). No yes is open.
+  - A browser session that is still signed in is not a permission. All earlier permissions have ended: for #396 (D-152), for visit 1 of #401 with one approval more (D-154 and the first two yeses under D-155), for visit 2 of #401 (the third), for visit 3 of #401 (the fourth, used and ended on 2026-12-28) for visit 1 of #408 (the fifth, used and ended that day), and on 2026-12-29 for visits 2 and 3 of #408 and visit 1 of #419, the two Apps included (all used and ended). No yes is open.
   - `AGENTS.md` forbids acting under the owner login and stays the rule for every session; projects get it unchanged. D-155 is the owner's own exception for this epic: it holds only for a step for which the owner said yes in the coordinating session, passed on with their words. No session stops over the difference.
 - "If a text contradicts a newer decision, live GitHub or the code, trust those, correct the text and go on."
 - For PRs into `epic/334` the owner chose: "Task PRs merge on green checks, without asking you", with "push allowed after every commit".
@@ -45,7 +45,7 @@ Read your handover file, the live issue, the draft folder, then the spec clauses
 - No test is deleted or weakened. Lines that quote suppression names (`eslint-disable` and similar) stay as they are, or `test-integrity` fails.
 - At most 400 changed lines and 20 files per PR.
 - Touch only the files in Touches. If you need more, change Touches and run `plan-lint` once.
-- A spec sentence your change makes wrong and that is not in your Touches goes as a dated note into #408.
+- A spec sentence your change makes wrong and that is not in your Touches goes as a dated note into #427.
 
 ## Tests
 - Full suite: every file matched by `scripts/**/*.test.mjs`, on the final code. Split it into at most 2 groups that together cover all files (48 or more files), and run them side by side. All threads share 8 processors.

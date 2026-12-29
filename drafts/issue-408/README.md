@@ -1,3 +1,5 @@
+> 2026-12-29: history. #408 merged with PR #634 (e94cba8e) and closed stage 5. The merged text and the entry of stage 5 in `docs/overhaul/log.md` win; the patches here are older and are not applied. Numbers of clicks below are estimates; the measured ones are in D-182.
+
 # #408: lane drills and closing texts of stage 5
 
 State 2026-12-28: rebuilt for the lanes that start from an event (D-161, D-167). No claim, nothing written to GitHub or the drill. **Start with `claim-notes.md`.** The claim comes after #409 and #620 (D-174); the patches are carried over to them (`after-409.md`).

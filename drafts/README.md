@@ -16,10 +16,10 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `trees.md`, `order.txt`, `row-differences.md`, `issue-texts.md`, `0-repair-gate-3.diff` | files, not folders | the row of the drafts that are left: order and trees, what the rebuilds of 2026-12-27 and 2026-12-28 changed, the issue texts that went with it, and the repair of Gate, merged with #396 |
 | `issue-401` | keeper probes | merged on 2026-12-28 (PR #616), history; raw results of the first two visits in `evidence/` |
 | `issue-599` | timing tests of the edit guard | draft of 2026-12-28, reviewed; claimed right after #426 |
-| `issue-636` | two repairs of the inbox, a Bug on `main` (D-180) | draft of 2026-12-28, taken out of #408; claimed after #613, before #427 |
-| `issue-408` | lane drills, closes stage 5 | claimed, PR #634, which wins; visit 1 of three is done, the lanes `release`, `update` and `sync` proven live; `p408-1` writes this folder |
+| `issue-636` | three repairs of the inbox, a Bug on `main` (D-180, D-183) | draft of 2026-12-29 on the merged #408; claimed after #613, before #427 |
+| `issue-408` | lane drills, closed stage 5 | merged on 2026-12-29 (PR #634), history; `live-steps-389.md` is still of use for #389 |
 | `issue-609` | the drill of On: #609 and #615 | merged on 2026-12-28 (PR #633, #635), so its patches are history; `after-merge.md`, `drill-outputs.md` and `on-outputs.md` are current for the live runs of #419, #428 and #431 |
-| `issue-419` | evidence of On, closes stage 6A | two patches, with D-181 and on the newest #408, and the papers for two visits, rehearsed and reviewed; `p419-1` writes this folder |
+| `issue-419` | evidence of On, closes stage 6A | claimed, PR #637, which wins; visit 1 of two is done; `p419-1` writes this folder |
 | `issue-426` | landing, switch and release: #426, #389, #613, #427 | rebuilt on 2026-12-28 for four visits (D-172), reviewed; patches with marked gaps; the port of #613 is of 2026-12-29, its last repair unread |
 | `stage-6c` | conversion of `winzelle-projects`: #428 to #431 | papers ready; the owner answers when the stage is next (D-164) |
 | `stage-6d` | clean-up: #397, #434, #436, #438, #440 | rehearsed up to #440, reviewed; scripts and texts are drafts with marked gaps; #397 goes before stage 6C (D-171) |
@@ -29,7 +29,7 @@ In each: `README.md` first; `criteria.md` is a copy of the live issue's criteria
 
 ## History, because the task has merged
 
-`issue-379`, `issue-380`, `issue-381`, `issue-382`, `issue-383`, `issue-384`, `issue-385`, `issue-387`, `issue-388`, `issue-390`, `issue-392`, `issue-393`, `issue-395`, `issue-396`, `issue-399`, `issue-400`, `issue-404`, `issue-405`, `issue-406`, `issue-409`, `issue-410`, `issue-415`, `issue-416`, `issue-421`, `issue-424`, `issue-425`, `issue-481`, `issue-484`, `issue-485`, `issue-552`, `issue-559`, `issue-564`, `issue-570`, `issue-571`, `issue-572`, `issue-575`, `issue-576`, `issue-578`, `issue-590`, `issue-594`, `issue-598`, `issue-601`, `issue-604`, `issue-605`, `issue-609`, `issue-620` and `gate-series`. The drafts of #550, #558 and #563 were in `issue-415` and are taken out, because they have merged.
+`issue-379`, `issue-380`, `issue-381`, `issue-382`, `issue-383`, `issue-384`, `issue-385`, `issue-387`, `issue-388`, `issue-390`, `issue-392`, `issue-393`, `issue-395`, `issue-396`, `issue-399`, `issue-400`, `issue-404`, `issue-405`, `issue-406`, `issue-408`, `issue-409`, `issue-410`, `issue-415`, `issue-416`, `issue-421`, `issue-424`, `issue-425`, `issue-481`, `issue-484`, `issue-485`, `issue-552`, `issue-559`, `issue-564`, `issue-570`, `issue-571`, `issue-572`, `issue-575`, `issue-576`, `issue-578`, `issue-590`, `issue-594`, `issue-598`, `issue-601`, `issue-604`, `issue-605`, `issue-609`, `issue-620` and `gate-series`. The drafts of #550, #558 and #563 were in `issue-415` and are taken out, because they have merged.
 
 ## How the files got here
 

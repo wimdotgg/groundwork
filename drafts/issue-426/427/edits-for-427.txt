@@ -1,4 +1,4 @@
-Exact edits for #427, from #408 (D-180). 45 changed lines. Old and new text for the tip after the merge of #408; each old text stands exactly once there.
+Exact edits for #427, from #408 (D-180). 43 changed lines. Old and new text for the tip after the merge of #408; each old text stands exactly once there.
 Touches to add: docs/spec.md, README.md, .claude/skills/groundwork-triage/SKILL.md, .claude/skills/groundwork-reviewer/SKILL.md. The two skills are protected paths.
 Claim notes: records of #394, #412, #415, #423, #503, #552, #571, #575 and #600 and the words of the skills, taken out of #408 for room (D-180). None is wrong about a rule on the day it was moved.
 @@ .claude/skills/groundwork-reviewer/SKILL.md [line 52 of the base]
@@ -44,11 +44,6 @@ Review first, once its checks are green: a Dependabot PR needs a second-agent re
 `checkpoint.mjs` pushes the branch, rewrites `## State` from the template, and posts the journal comment, in one command. Required before: ending a session, raising `needs-decision`, marking ready for review, completing a takeover.
 ====
 `checkpoint.mjs` pushes the branch, rewrites `## State` from the template, and posts the journal comment, in one command. It refuses a State field in which Gate finds no letter or digit, and one with text between `<` and `>`, also in backticks, and names the field. Required before: ending a session, raising `needs-decision`, marking ready for review, completing a takeover.
-@@end
-@@ docs/spec.md [line 533 of the base]
-4. **Order:** the planner session creates `epic/E` at `main`'s head and opens the ready `plan/E` PR; you approve its current head; it is squashed; the planner session opens the draft landing PR `epic/E` to `main`; children merge; `sync/E` brings `main` in; the landing is reviewed, approved and squashed. `main` never holds half an Epic. The plan counts while the newest merged `plan/E` PR has your approval on its final head and `docs/plans/E.md` on `epic/E` is that version. Every later version goes through a new `plan/E` PR with your approval; while it is open no child starts, unless it only moves whole items inside the same list. `next` and the inbox name the missing step.
-====
-4. **Order:** the planner session creates `epic/E` at `main`'s head and opens the ready `plan/E` PR; you approve its current head; it is squashed; the planner session opens the draft landing PR `epic/E` to `main`; children merge; `sync/E` brings `main` in, by a session, or by the sweep when the lane `sync` is on (7.2); the landing is reviewed, approved and squashed. `main` never holds half an Epic. The plan counts while the newest merged `plan/E` PR has your approval on its final head and `docs/plans/E.md` on `epic/E` is that version. Every later version goes through a new `plan/E` PR with your approval; while it is open no child starts, unless it only moves whole items inside the same list. `next` and the inbox name the missing step.
 @@end
 @@ docs/spec.md [line 573 of the base]
 **Guidance.** Every failure says `WHAT`, `WHY` and `NEXT` (one command or owner action) and links the PR or issue to repair. The same text goes to the job log, the annotation and one updated PR comment.

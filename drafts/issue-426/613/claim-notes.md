@@ -12,7 +12,7 @@
 | with the tests | f1422b335421; 5 of 37 fail in `lanes.test.mjs` |
 | with the change | 919052f8d697; 37 of 37 |
 
-**Tried again on 2026-12-29** on the newer head 620f4c6c of `issue/408`, tree `fbf331151e3c`: with the patches of #419 the trees are `fb49d256e3e8` and `2035af987aae`, without them `5cd681b03d01` and `6aded0310cf0`. No test ran on these.
+**Tried again on 2026-12-29** on the newer head 620f4c6c of `issue/408`, tree `fbf331151e3c`: with the patches of #419 the trees are `fb49d256e3e8` and `2035af987aae`, without them `5cd681b03d01` and `6aded0310cf0`. On the merged #408 (`epic/334` e94cba8e) alone: `547a793f7c5e` and `4157497586d6`. No test ran on these.
 
 ## Does the task still make sense beside #405? Yes
 #405 opens, links, updates and merges. Nothing in it closes an issue whose PR is closed without a merge, and Dependabot closes such PRs all the time (#322, #332). The condition of #405 (`PR #N` in the issue) holds here in a stricter form: the issue has to be opened by the release App and its title and text have to be exactly what the sweep writes for that PR (only a missing last line break is let through). So neither an issue of a person nor one that a person linked by hand can be closed. The text of a foreign PR can only keep an issue open.

@@ -1,11 +1,11 @@
 # #419: evidence that groundwork installs and switches on in a new project
 
-State 2026-12-29: rebuilt on `issue/408` 22ec921e with the repair of D-181 (Gate passes a PR that changes no file once GitHub proves it), rehearsed without GitHub with the merged commands, no claim. **Start with `claim-notes.md`.** The claim comes after #408; nothing else is missing.
+State 2026-12-29, 10:06Z: **claimed by `p419-1`, PR #637, which wins over the patches here.** Visit 1 is done: both Apps are public and installed on `gw-fresh-419` alone. The patches were built on `issue/408` 22ec921e with the repair of D-181 and rehearsed without GitHub. **Start with `claim-notes.md`.**
 
 | File | For |
 |---|---|
 | `claim-notes.md` | order at the claim, Touches, for every criterion its proof and the step that gives it |
-| `visit-1.md` | the owner's page for visit 1, 24 clicks, with the question on the two Apps |
+| `visit-1.md` | the owner's page for visit 1, 24 clicks: done on 2026-12-29, with the labels that GitHub showed |
 | `sitting.md` | the owner's page for visit 2 and the rest; both visits 84 clicks, and a clean-up of 9 that the proof does not need |
 | `runbook.md` | the agent's steps around the visits |
 | `419-tests.patch` | the first commit: 6 tests red |
@@ -63,7 +63,7 @@ Fewer visits came from the order of spec 14.5: the key and `GATE_MODE` are neede
 
 Walked through once more against the merged code on 2026-12-28: no click fell away. In answer A of the page an agent does all of them in the owner's browser but the key (2.2, from **New key** on) and GitHub's password prompts.
 
-The question whether the two Apps become public (D-127, recommended: yes) stands at the top of `visit-1.md`.
+The two Apps are public since 2026-12-29, by the owner's yes (D-127).
 
 ## Not proven, only the sitting can show it
 See the end of `claim-notes.md`.

@@ -26,13 +26,15 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 | (Old; see `HANDOFF.md`, section 6.) Gate judged Dependabot's PR 1 in the practice repository rightly: that repository lacks the label `dependencies`, which an agent creates at the reseed (D-121) | #396 |
 | Until #426 the repository check compares files with `main`, but rulesets and labels with its own checkout | #415 pins one version for both |
 | `readGateResult` in `scripts/gate/gate-result.mjs` checks the title and summary of a check run, but not whether its `status` and `conclusion` are well-formed, and it skips an empty list that stands in place of a check run. The drill of On (#605, #609, #615, all merged) refuses such answers in its own reads | whoever next changes the sweep or the inbox |
-| The briefing of `scripts/agent/resume.mjs` does not name the stop comment of the sweep on a PR, so a session that takes over has to read the comments itself. Found in the drills of #408 (D-179) | none |
+| The briefing of `scripts/agent/resume.mjs` does not name the stop comment of the sweep on a PR, so a session that takes over has to read the comments itself. Found in the drills of #408 (D-179, D-183) | none |
+| The sweep writes `Closes #N` back into the text of a Dependabot PR only when the PR is ready. On a draft whose text Dependabot has rewritten the line stays away until the PR is ready again; the inbox no longer trips over it with #636 (D-183) | none, harmless |
+| GitHub starts no workflow for a PR in conflict, so the lane's comment on it waits for the next full sweep (D-183) | #389 starts one by hand, #427 writes it into `docs/setup.md` |
 
 ## Texts and steps that are still owed
 
 "Check" means: read the live issue first, it may have been done since.
 
-- #408: spec sentences made outdated by #552, #576 and #415, after each merges. Check that those of #412, #422, #424 and #488 are in.
+- #408 has merged with its spec sentences; what it had no room for is in #427, #389 and #419 (D-180).
 - #390: the two notes for known limits in `../issue-390/README.md`; #572: deleted runs.
 - #427 and its release notes: copy the new update script first (D-83), the new CODEOWNERS lines (#399), and the ruleset hold-back (#564, #578).
 - #428 AC6: a pick-up also sets type and size when they are missing. Check.

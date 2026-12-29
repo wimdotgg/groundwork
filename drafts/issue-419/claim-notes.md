@@ -1,15 +1,15 @@
 # Claim notes for #419
 
-**Base of both patches (D-181, 2026-12-29):** `issue/408` 22ec921e, which holds `epic/334` 0eb997bf. `git apply --index 419-tests.patch`, commit, then `git apply --index 419.patch`, commit. Trees: base `ccf1455871ee`, after the tests `05d1af250a79`, after the change `f7fac93760ec`. The patches from before are in commit 89cea8c2 of this branch. **Tried again on 2026-12-29** on the newer head 620f4c6c of `issue/408`, tree `fbf331151e3c`, which changes only `docs/overhaul/log.md`: both apply, trees `978137ef5b9d` and `5ad3f22bad80`. No test ran on these.
+**Base of both patches (D-181, 2026-12-29):** `issue/408` 22ec921e, which holds `epic/334` 0eb997bf. `git apply --index 419-tests.patch`, commit, then `git apply --index 419.patch`, commit. Trees: base `ccf1455871ee`, after the tests `05d1af250a79`, after the change `f7fac93760ec`. The patches from before are in commit 89cea8c2 of this branch. **Tried again on 2026-12-29** on the newer head 620f4c6c of `issue/408`, tree `fbf331151e3c`, which changes only `docs/overhaul/log.md`: both apply, trees `978137ef5b9d` and `5ad3f22bad80`. No test ran on these. **On the merged #408** (`epic/334` e94cba8e, tree `cb745571aea5`) the tests apply (`ebf00be6ca74`), and `419.patch` conflicts in `docs/overhaul/log.md` alone; with `git apply -3` everything else goes in. Keep both entries.
 
 ## Order at the claim
-Visit 1 comes before all of this, beside visit 2 of #408 (D-178): page `visit-1.md`, runbook 0A. Then:
+Visit 1 was done before all of this, on 2026-12-29: page `visit-1.md`, runbook 0A. Now:
 1. #408 merged; everything else is. Where merged sentences differ, the merged text wins. #408 fills its own gaps in `docs/overhaul/log.md` right above our entry: apply with `--3way` if that conflicts, and keep both.
 2. Check that the issue has the texts of `issue-text.md` (there since 2026-12-28) and of `issue-text-d181.md` (AC13, five files in Touches); where they differ, the live issue wins.
 3. Two commits on `issue/419`: the tests (6 red: "#419 a PR that changes no file ..." and "#419 a sync PR that changes no file ..." are new; "#419 a branch ruleset of On counts only when ...", "#419 a finished drill does not say passed ...", "#419 the refusals that ask the owner ...", and "#604 the command runs with a token ..." for the changed hint), then the change. Full suite in two groups, review of what differs from the reviewed patches, push, `Check` green. **The sitting runs on this head** (runbook 0.2): the drill has to hold D-176, and `epic/334` gets it only with the merge of #419.
 4. Run `node tools/rehearse.mjs X OUTPUT_FOLDER`; every row says `ok`.
 5. The patch holds the three spec edits from #408 (D-180) and the rule on names of D-165. The 19 edits of D-168 are in no patch any more: they went to #427 as `../issue-426/427/edits-from-419.txt`.
-6. AC10, then what runbook 0.7 lists, the check of the takeover (end of runbook 0A), then the runbook, steps 1 to 8. The question of D-127 was asked in visit 1. AC8. Fill the gaps, only from saved evidence or live GitHub.
+6. AC10, then what runbook 0.7 lists, the check of the takeover (end of runbook 0A), then the runbook, steps 1 to 8. The question of D-127 is answered: public. AC8. Fill the gaps, only from saved evidence or live GitHub.
 7. `git grep -n 'GAP 419' docs` prints nothing before ready. Suite once more if anything but documents changed; `plan-lint` once in the background.
 
 ## Touches
@@ -52,8 +52,6 @@ A failed step of the drill, which names the project's rulesets as staying on, is
 38 before, 36 now: 419-9 (the rows of the seven tasks merged on 2026-12-28), 419-12 (only #409 has a "Log entry") and 419-16 (every test name found in the merged code) are filled, and 419-44 (AC10) is new. Closed earlier: 419-2 (sentences on `gw on` and `gw drill` compared with their real output), 419-13, 14 and 15 (test names), 419-17 (`gw on` without `adoption.json`), and the first half of 419-10, 419-12 and 419-16. New for D-160: 419-42 and 419-43. The rest needs the sitting, a merge or the day of the claim.
 
 ## Not proven, only the sitting can show it
-- The question of D-127: whether the install page offers the personal account after **Make public**, and what that button asks.
-- Whether the link with account and repository filled in works for our Apps; without it visit 1 has 8 clicks more.
 - Whether GitHub accepts the six import files on a personal account, and whether **Create** stays on the page of the new ruleset (2.5 counts on it, else one click more).
 - **Whether the workflow `on: create` starts** from a branch whose file is not on `main` and whose commit says `[skip actions]`. GitHub's documentation names no condition. It is the first thing to watch (runbook 6.3).
 - Whether GitHub gives `current_user_can_bypass` to the agent App for a ruleset on a personal account. It does in `wimdotgg/groundwork-drill`: `never` for 30653299 and 30653362, read by their ids on 2026-12-28; the list leaves the field out. Without it the drill refuses at once, so the session reads it right after the import (5.3).

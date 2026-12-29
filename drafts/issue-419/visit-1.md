@@ -1,3 +1,5 @@
+> **Done on 2026-12-29, a record.** Both questions are answered: the owner said yes, and an agent did the steps. Both Apps are public and are installed on `gw-fresh-419` alone. Where the page below says that something is private, open or to be done, it speaks of the time before that. Nobody does these steps again.
+
 # Visit 1 of the small test project: prepare
 
 A new, nearly empty public repository on your personal account, `gw-fresh-419`, will later show that groundwork can be installed in a project that is not yours at `wimdotgg`. Today you only prepare it: no code goes in, nothing is deployed, none of your real projects is touched.
@@ -8,7 +10,7 @@ A new, nearly empty public repository on your personal account, `gw-fresh-419`, 
 
 ### 1. May the two Apps become public?
 
-groundwork works through two GitHub Apps that belong to `wimdotgg`: `wimdotgg-agent` (the agents write with it) and `wimdotgg-release` (Gate and releases). They are private now, so GitHub lets them be installed only on `wimdotgg`. The test repository is on your personal account, which is another account.
+groundwork works through two GitHub Apps that belong to `wimdotgg`: `wimdotgg-agent` (the agents write with it) and `wimdotgg-release` (Gate and releases). Until 2026-12-29 they were private, so GitHub let them be installed only on `wimdotgg`. The test repository is on your personal account, which is another account.
 
 - **"Public" means:** anybody on GitHub can see the App's page with its name and permissions, and install it on an account or repository of their own.
 - **It does not mean:** that anybody gets a key, or access to your repositories. Whoever installs an App gives the App access to *their* repository, not the other way round. Only the holder of the App's key can act through it, and the keys stay where they are. Your repositories, and what the Apps may do there, do not change.
@@ -32,7 +34,7 @@ The agent has put `project-main.json` into **Downloads**, folder **gw-fresh-419*
 
 **1.1 Make the two Apps public.** (6 clicks) Only after a yes to question 1.
 [Agent App, Advanced](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-agent/advanced) → Danger zone → **Make public** → confirm. The same for the [release App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release/advanced).
-You see: the button now says **Make private**.
+You see: when you open the link again, the button says **Make private**.
 Undo: that button. It works only while the App is installed on no account but `wimdotgg`. After 1.6 your personal account is such an account: undo 1.6 first.
 
 **1.2 Create the repository.** (3 clicks)
@@ -42,9 +44,9 @@ You see: `wianvdm/gw-fresh-419`, Public, with one file.
 Undo: [Settings](https://github.com/wianvdm/gw-fresh-419/settings) → Danger Zone → **Delete this repository**.
 
 **1.3 Switch the dependency graph on.** (2 clicks)
-[Advanced Security](https://github.com/wianvdm/gw-fresh-419/settings/security_analysis) → Dependency graph → **Enable**.
-You see: the button says **Disable**. If it says so from the start, leave it.
-Undo: that button.
+[Advanced Security](https://github.com/wianvdm/gw-fresh-419/settings/security_analysis) → Dependency graph → the switch, from **Off** to **On**.
+You see: after a reload it still says **On**. If it says so from the start, leave it.
+Undo: that switch.
 
 **1.4 Set how pull requests merge.** (4 clicks)
 [Settings](https://github.com/wianvdm/gw-fresh-419/settings) → Pull Requests: under **Allow squash merging** choose **Pull request title** as the default message, and tick **Allow auto-merge**. Leave everything else.
@@ -53,15 +55,15 @@ Undo: the first field back to **Default message**, the tick off.
 
 **1.5 Give the project a rule of its own.** (5 clicks)
 [Rules](https://github.com/wianvdm/gw-fresh-419/settings/rules) → **New ruleset** → **Import a ruleset** → double-click `project-main.json` → **Create**.
-You see before **Create**: name **project-main**, bypass list empty, one required check, **test**.
-You see after it: one ruleset, **Active**. The agent cannot read the bypass list, so tell it that the list is empty.
+You see before **Create**: name **project-main**, bypass list empty, one required check, **test** (under **Show additional settings**).
+You see after it: one ruleset in the list; open it, it says **Active**. The agent cannot read the bypass list, so tell it that the list is empty.
 Why: a real project has rules already, and groundwork has to leave them alone.
 **Starts by itself:** nothing merges into `main` until a check named `test` is green. There is no such check yet; the agent brings it later.
 Undo: open the ruleset → **Delete ruleset**.
 
 **1.6 Install both Apps, on this repository only.** (4 clicks) Needs 1.1 and the agent's answer to "created".
-The agent's link for the [agent App](<LINK A>) → **Install**. The same with the link for the [release App](<LINK R>).
-You see before **Install**: your personal account, **Only select repositories**, and `gw-fresh-419` as the only one. If the page offers all repositories, choose **Only select repositories** and `gw-fresh-419` yourself.
+The agent's link for the [agent App](<LINK A>) → **Approve & Install**. The same with the link for the [release App](<LINK R>).
+You see before **Approve & Install**: your personal account (by its display name, **wian**), **Only select repositories**, and `gw-fresh-419` as the only one. If the page offers all repositories, choose **Only select repositories** and `gw-fresh-419` yourself.
 You see after it, for each App: the same one repository. Tell the agent what you see for the **release App**; it cannot look there itself.
 GitHub does not offer your personal account: stop and tell the agent. The way round it is "Two Apps of your own"; the agent then asks whether the two Apps should become private again (1.1, Undo).
 Undo: [your installations](https://github.com/settings/installations) → the App → **Configure** → **Uninstall**.
