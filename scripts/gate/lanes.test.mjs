@@ -30,6 +30,7 @@ const trailer = (type) => `---\nupdated-dependencies:\n- dependency-name: foo\n 
 const ownCommit = ({ head }, message = trailer('minor'), verified = true) => ({ sha: head.sha, author: BOT, commit: { message, verification: { verified } } });
 const status = (code) => () => Response.json({ message: 'no' }, { status: code });
 const gives = (data) => () => Response.json(data);
+const urlOf = (issue, repo = OWN) => `https://api.github.com/repos/${repo}/issues/${issue}`;
 const lost = () => { throw new Error('socket closed'); };
 
 /** GitHub over HTTP, below the real client. A write changes it, `after` spoils what the write left, and a route replaces one answer. */
@@ -53,7 +54,7 @@ function gitHub(pulls, { routes = {}, after = () => {}, issues = [] } = {}) {
   }], [/^pulls\/(\d+)\/update-branch/, (id) => {
     commits[UPDATED] = commit([at(id).head.sha, MAIN]);
     Object.assign(at(id), { ...CURRENT, gate: null, head: { ...at(id).head, sha: UPDATED } });
-  }], [/^issues\/(\d+)\/comments/, (number, body) => comments.push({ id: 5, number, user: KEEPER, ...body })], [/^issues\/comments/, (_id, body) => Object.assign(comments[0], body)]];
+  }], [/^issues\/(\d+)\/comments/, (number, body) => comments.push({ id: 5, number, issue_url: urlOf(number), user: KEEPER, ...body })], [/^issues\/comments/, (_id, body) => Object.assign(comments[0], body)]];
   const fetchImpl = async (url, { method, headers, body: text }) => {
     const name = decodeURIComponent(url.split(`/repos/${OWN}/`)[1]).replace(/([?&])per_page=100&?/, '$1').replace(/[?&]$/, '');
     const [key, body] = [`${method} ${name}`, text && JSON.parse(text)];
@@ -591,7 +592,7 @@ test('#613: whatever moves or cannot be understood, before choose, before act or
   const closed = update(3, { ...LINKED, state: 'closed', merged: false });
   const issue = chore(50, { ...issueFor(3, 'minor', config), type: { name: 'Chore' } });
   const [list, pr, open, timeline, comments] = ['GET issues?creator=wimdotgg-release[bot]&state=open', 'GET pulls/3', 'GET pulls?state=open', 'GET issues/50/timeline', 'GET issues/50/comments'];
-  const [next, own, labeled] = [{ number: 4, head: { sha: sha(4) }, body: null }, { id: 5, user: KEEPER, body: 'x\n\n<!-- groundwork:dependency-closed -->\n' }, { event: 'labeled', actor: KEEPER }];
+  const [next, own, labeled] = [{ number: 4, head: { sha: sha(4) }, body: null }, { id: 5, issue_url: urlOf(50), user: KEEPER, body: 'x\n\n<!-- groundwork:dependency-closed -->\n' }, { event: 'labeled', actor: KEEPER }];
   const [CHOOSE, ACT, COMMENT] = ['before choose', 'before act', 'during the comment'];
   const always = (key, answers) => answers.map((data) => [key, data, [CHOOSE, ACT, COMMENT]]);
   const rows = [
@@ -606,8 +607,11 @@ test('#613: whatever moves or cannot be understood, before choose, before act or
     ...always(open, [[{ ...next, body: 'Closes #50' }], [{ ...next, body: undefined }], [{ ...next, body: 5 }]]), [open, {}, [ACT, COMMENT]],
     // The timeline: an act by somebody else, and what is no timeline.
     ...always(timeline, [[labeled, { event: 'assigned', actor: BOT }], [], {}, [null], [{ actor: KEEPER }], [{ event: 5, actor: KEEPER }], [{ event: 'commented' }], [{ event: 'commented', actor: null }]]),
-    // The comments: unreadable, and after the write missing or with another text.
-    ...always(comments, [[{ ...own, body: undefined }], [{ ...own, body: 5 }], [{ ...own, user: undefined }], [{ ...own, user: {} }], [null], {}]), [comments, [], [COMMENT]], [comments, [own], [COMMENT]],
+    // What the digest of the step reads of the PR. Between the writes it is not read again.
+    ...[{}, [null]].map((files) => ['GET pulls/3/files', files, [CHOOSE, ACT]]),
+    // The comments: unreadable or of another issue, and after the write missing or with another text.
+    ...always(comments, [[{ ...own, body: undefined }], [{ ...own, body: 5 }], [{ ...own, user: undefined }], [{ ...own, user: {} }], [null], {},
+      ...[{ id: undefined }, { id: '5' }, { id: 0 }, { issue_url: undefined }, { issue_url: urlOf(51) }, { issue_url: urlOf(50, 'other/groundwork') }].map((change) => [{ ...own, ...change }])]), [comments, [], [COMMENT]], [comments, [own], [COMMENT]],
   ];
   const run = async (key, data, moment) => {
     const spoil = (world) => { world.routes[key] = gives(data); };
@@ -642,6 +646,18 @@ test('#613: a closing that GitHub shows otherwise ends red, and a merge during t
   for (const spoiled of [{ state_reason: 'completed' }, { state_reason: undefined }, { state: 'open' }]) {
     assert.equal((await sweep(world(({ key, world: { issues } }) => key === close && Object.assign(issues[0], spoiled)), LANE)).code, 1, JSON.stringify(spoiled));
   }
+  // The answer that shows the closing has to be the one for this issue, whatever the write itself answered.
+  for (const shown of [{ number: 51, state: 'closed', state_reason: 'not_planned' }, { state: 'closed', state_reason: 'not_planned' }, null, { number: 50, state: 'open', state_reason: null }]) {
+    const unsure = world();
+    unsure.routes['GET issues/50'] = gives(shown);
+    const { code, log } = await sweep(unsure, LANE);
+    assert.deepEqual([code, written(unsure), log.includes('closed its issue')], [1, ['POST issues/50/comments', close], false], JSON.stringify(shown));
+  }
+  // An edit of the comment that took no effect.
+  const stale = world();
+  stale.comments.push({ id: 5, number: '50', issue_url: urlOf(50), user: KEEPER, body: 'x\n\n<!-- groundwork:dependency-closed -->\n' });
+  stale.routes[change] = gives({});
+  assert.deepEqual([(await sweep(stale, LANE)).code, written(stale)], [1, [change]]);
   const late = world(({ key, world: { pulls } }) => key === 'POST issues/50/comments' && Object.assign(pulls[0], { merged: true }));
   assert.deepEqual([(await sweep(late, LANE)).code, (await sweep(late, LANE)).code, written(late)], [1, 0, ['POST issues/50/comments', change, close]]);
   assert.match(late.comments[0].body, /PR #3 was merged\./);
