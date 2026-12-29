@@ -3,13 +3,20 @@ import { dependabotCommitsAreTrusted, dependabotUpdateType, loadCommitFacts } fr
 import { resolveIssueType } from '../lib/issue-model.mjs';
 import { addMarker, findClosingRefs, hasMarker } from '../lib/markdown.mjs';
 import { isTrustedAuthor, sameLogin } from '../lib/trust.mjs';
+import { isList, isNullOr, isText } from './facts.mjs';
 import { get, pathOf } from './lanes.mjs';
-import { readPull } from './post.mjs';
+import { readPull, saveComment } from './post.mjs';
+import { readOpenPulls } from './read-pr.mjs';
 
 const DEPENDABOT = 'dependabot[bot]';
 const MAX_BODY_LENGTH = 65535;
 export const CONFLICT_ADVICE = { why: 'Dependabot rebuilds a branch that only it wrote to, and a commit by a session would end that.',
   next: 'Wait for Dependabot to rebuild the branch. If anyone else wrote to it, ask the owner to comment `@dependabot recreate`' };
+const MARKED = /<!-- groundwork:dependency-pr-([1-9]\d{0,14}) -->/;
+const NOTICE = 'dependency-closed';
+const CLASSES = ['patch', 'minor', 'major'];
+// What a mention elsewhere leaves in a timeline. Anything else by another account counts as work on the issue.
+const PASSIVE_EVENTS = ['cross-referenced', 'mentioned', 'subscribed'];
 const markerOf = (number) => `dependency-pr-${number}`;
 
 export const isDependabotPull = ({ user }) => sameLogin(user?.login, DEPENDABOT);
@@ -28,9 +35,13 @@ export async function readLink(context, { number: pull, body }) {
   return isTrusted && isChore ? { issue: number } : { reason: `#${number}, which it closes, is no Chore issue of a trusted author that names PR #${pull}` };
 }
 
+const readIssues = (context, state) => context.client.paginate(pathOf(context, 'issues'), { query: { creator: context.keeper, state } });
+const isOwn = ({ keeper }, issue) => sameLogin(issue.user?.login, keeper) && !issue.pull_request;
+const isOpenIssue = (issue) => Number.isSafeInteger(issue?.number) && issue.number > 0 && issue.state === 'open' && isText(issue.title)
+  && isNullOr(issue.body, (body) => typeof body === 'string') && isText(issue.user?.login);
+
 async function findIssue(context, number) {
-  const issues = await context.client.paginate(pathOf(context, 'issues'), { query: { creator: context.keeper, state: 'all' } });
-  const own = issues.filter((issue) => sameLogin(issue.user?.login, context.keeper) && !issue.pull_request && hasMarker(issue.body ?? '', markerOf(number)));
+  const own = (await readIssues(context, 'all')).filter((issue) => isOwn(context, issue) && hasMarker(issue.body ?? '', markerOf(number)));
   return own.find(({ state }) => state === 'open') ?? own[0];
 }
 
@@ -66,8 +77,77 @@ async function createIssue(context, number, updateType) {
   return data.number;
 }
 
+async function isUntouched(context, { number: issue, title, body }, number) {
+  const text = body.replaceAll('\r\n', '\n');
+  const isAsWritten = CLASSES.map((type) => issueFor(number, type, context.config)).some((written) => written.title === title && [written.body, written.body.trimEnd()].includes(text));
+  if (!isAsWritten) return false;
+  const timeline = await context.client.paginate(pathOf(context, 'issues/{number}/timeline', { number: issue }));
+  // The keeper creates the issue with a label, so a timeline without any event was not read.
+  if (!isList(timeline, (item) => isText(item?.event)) || timeline.length === 0) throw new Error(`the timeline of issue #${issue} is malformed`);
+  return timeline.every(({ event, actor, user }) => PASSIVE_EVENTS.includes(event) || sameLogin((actor ?? user)?.login, context.keeper));
+}
+
+// Somebody may have pointed the replacement of a closed PR at the same issue. Read afresh, because act asks again before it closes.
+async function findCloser(context, issue) {
+  const own = `${context.repo.owner}/${context.repo.repo}`;
+  const isIssue = ({ owner, repo, number }) => number === issue && (owner === null || sameLogin(`${owner}/${repo}`, own));
+  const open = await readOpenPulls(context.client, context.repo);
+  // A missing body would read as one that closes nothing; null is an empty one.
+  const unread = open.find(({ body }) => body !== null && typeof body !== 'string');
+  if (unread) throw new Error(`the body of open PR #${unread.number} cannot be read`);
+  return open.find(({ body }) => findClosingRefs(body ?? '').some(isIssue));
+}
+
+// A comment without its text or author could be the keeper's own, and a second one would follow. The author is null for a removed account.
+async function findNotice(context, issue) {
+  const comments = await context.client.paginate(pathOf(context, 'issues/{number}/comments', { number: issue }));
+  const isComment = (comment) => typeof comment?.body === 'string' && isNullOr(comment.user, (user) => isText(user?.login));
+  if (!isList(comments, isComment)) throw new Error(`the comments of issue #${issue} are malformed`);
+  return comments.findLast(({ user, body }) => sameLogin(user?.login, context.keeper) && hasMarker(body, NOTICE));
+}
+
+async function keptReason(context, issue, number) {
+  const closer = await findCloser(context, issue.number);
+  if (closer) return `the open PR #${closer.number} closes it`;
+  return await isUntouched(context, issue, number) ? null : `PR #${number} is closed, but somebody else worked on the issue`;
+}
+
+/** The first open issue of the keeper whose PR is closed, or the one of the PR `only`. */
+export async function findLeftover(context, only) {
+  const issues = await readIssues(context, 'open');
+  if (!isList(issues, isOpenIssue)) throw new Error('the list of open issues is malformed');
+  for (const issue of issues.filter((each) => isOwn(context, each))) {
+    const number = Number(MARKED.exec(issue.body ?? '')?.[1]);
+    if (!number || (only !== undefined && number !== only)) continue;
+    const live = await readPull(context, number);
+    if (live.state !== 'closed') continue;
+    if (typeof live.merged !== 'boolean') throw new Error(`GitHub did not say whether PR #${number} was merged`);
+    const reason = await keptReason(context, issue, number);
+    if (!reason) return { live, plan: { leftover: issue.number, isMerged: live.merged, notice: await findNotice(context, issue.number) } };
+    context.say(`issue #${issue.number} stays open: ${reason}`);
+  }
+  return null;
+}
+
+const noticeFor = (number, isMerged) => addMarker(`Closed by the sweep, because PR #${number} was ${isMerged ? 'merged' : 'closed without a merge'}.`, NOTICE);
+
+/** Two writes. Between them the whole decision is made again, with the comment in it, so whatever moved keeps the issue open. */
+async function closeLeftover(context, number, { leftover, isMerged, notice }) {
+  const body = noticeFor(number, isMerged);
+  await saveComment({ ...context, client: context.writer }, leftover, { own: notice, body });
+  const now = (await findLeftover(context, number))?.plan;
+  const isSame = now?.leftover === leftover && now.isMerged === isMerged && now.notice?.body.replaceAll('\r\n', '\n').trimEnd() === body.trimEnd();
+  if (!isSame) throw new Error(`issue #${leftover}, its PR or the comment is not as expected after the comment, so the issue is not closed`);
+  const reason = isMerged ? 'completed' : 'not_planned';
+  await context.writer.request('PATCH', pathOf(context, 'issues/{number}', { number: leftover }), { body: { state: 'closed', state_reason: reason } });
+  const closed = await get(context, 'issues/{number}', { number: leftover });
+  if (closed?.state !== 'closed' || closed.state_reason !== reason) throw new Error(`GitHub does not show issue #${leftover} as closed with the reason ${reason}`);
+  return `closed its issue #${leftover}`;
+}
+
 /** Repeating it is safe: a created issue is found again by its marker. */
 export async function writeIssue(context, { number, body }, plan) {
+  if (plan.leftover) return closeLeftover(context, number, plan);
   const issue = plan.issue ?? await createIssue(context, number, plan.updateType);
   // On top: below, an unclosed comment or fence of the old text would hide it.
   const linked = `Closes #${issue}\n\n${body ?? ''}`.slice(0, MAX_BODY_LENGTH);
