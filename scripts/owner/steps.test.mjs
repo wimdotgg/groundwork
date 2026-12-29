@@ -543,8 +543,25 @@ const SPEC_PERMISSIONS = {
   'app-agent': ['Contents RW', 'Pull requests RW', 'Issues RW', 'Workflows RW', 'Actions RW', 'Commit statuses R', 'Metadata R'],
   'app-admin': ['Administration RW', 'Contents RW', 'Environments RW', 'Secrets RW', 'Variables RW', 'Issues RW', 'Pull requests RW',
     'Workflows RW', 'Actions RW', 'Metadata R', 'Issue types RW', 'Members R'],
-  'app-release': ['Contents RW', 'Pull requests RW', 'Issues RW', 'Metadata R'],
+  'app-release': ['Contents RW', 'Pull requests RW', 'Issues RW', 'Actions R', 'Metadata R'],
 };
+
+test('the setup texts give the release App exactly what the workflows ask for', () => {
+  const read = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+  const levels = { read: 'R', write: 'RW' };
+  const asked = new Set();
+  for (const file of readdirSync(new URL('../../.github/workflows/', import.meta.url))) {
+    for (const [, inputs] of read(`.github/workflows/${file}`).matchAll(/vars\.(?:KEEPER|RELEASE)_APP_CLIENT_ID \}\}\r?\n((?: {10}.*\r?\n)+)/g)) {
+      for (const [, name, level] of inputs.matchAll(/permission-(\S+): (read|write)/g)) asked.add(`${name[0].toUpperCase()}${name.slice(1).replaceAll('-', ' ')} ${levels[level]}`);
+    }
+  }
+  const needed = [...asked].filter((entry) => !entry.endsWith(' R') || !asked.has(`${entry}W`));
+  const created = SPEC_PERMISSIONS['app-release'];
+  assert.deepEqual(needed.toSorted(), [...created.filter((entry) => entry !== 'Metadata R'), 'Checks RW'].toSorted());
+  const list = created.join(', ');
+  for (const file of ['docs/spec.md', 'docs/setup.md', '.claude/skills/groundwork-setup/SKILL.md']) assert.ok(read(file).includes(list), file);
+  assert.match(read('docs/setup.md'), /Keeper permission[^\n]*\r?\n[^\n]*Checks: Read and write\. Actions: Read-only\./);
+});
 
 test('AC2 each App step opens the new-App page for the org, prints every spec permission, then the install page', async () => {
   for (const [id, permissions] of Object.entries(SPEC_PERMISSIONS)) {
