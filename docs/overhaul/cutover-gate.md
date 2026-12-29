@@ -87,6 +87,8 @@ A broken Gate refuses or stays silent on PRs that follow the rules, and a rerun 
 
 ## Live record
 
+**Who acted.** An agent carried out the steps of the owner in visit 1 (2026-12-29) in the owner's signed-in browser session, on the owner's explicit order for these steps. The owner confirmed their identity in step 2 themselves.
+
 [#389](https://github.com/wimdotgg/groundwork/issues/389), its PR and this table hold steps 1 to 3. Steps 4 and 5 come after that merge: they stand in comments on #389 and in the entry of stage 6B in the [log](log.md).
 
 | Reading | Time (UTC) | Observed |
@@ -94,13 +96,13 @@ A broken Gate refuses or stays silent on PRs that follow the rules, and a rerun 
 | Condition of #389: each new result of the App counts | 12-27 | Steps 8.17 and 8.18 of the [stage 5 probes](probes/stage-5.md), every result as planned |
 | Shadow, clean sweep after the claim (17:14) | 12-29 17:33 to 17:35 | [Run](https://github.com/wimdotgg/groundwork/actions/runs/52575940673), every job green: #333, #645, #647, #648, #649 and #651 judged, each posted result still right, `GATE_SWEEP_LANES` empty, `act` skipped. The App's key: the [sweep before the claim](https://github.com/wimdotgg/groundwork/actions/runs/52570981936) posted three results with it |
 | Four right verdicts in `shadow` | 12-29 17:00 to 17:32 | All from App ID 5796650. `main`: #613 (PR #647) [refused](https://github.com/wimdotgg/groundwork/runs/162666548465), #599 (PR #648) [passed](https://github.com/wimdotgg/groundwork/runs/162658769753). `epic/*`: draft PR #649 [refused](https://github.com/wimdotgg/groundwork/runs/162674072133), only for missing evidence of AC1 to AC8; the same PR, complete, [passed](https://github.com/wimdotgg/groundwork/runs/162679587276) |
-| Active, the old checks decide | open | Open: filled in after step 2 |
-| Armed or queued PRs before the switch | open | Open: filled in after step 2 |
+| Active, the old checks decide | 12-29 19:02 to 19:04 | [Run](https://github.com/wimdotgg/groundwork/actions/runs/52592056460) of the sweep. `Gate (epic)` on the PR of #389 [passed](https://github.com/wimdotgg/groundwork/runs/162736334554). `Gate` on #613 [refused](https://github.com/wimdotgg/groundwork/runs/162736357659), only for the owner's approval of three files; on #599 [passed](https://github.com/wimdotgg/groundwork/runs/162736425598); on #650 [passed](https://github.com/wimdotgg/groundwork/runs/162736316139), with `PR metadata` and `pr-size` cancelled. All from App ID 5796650 |
+| Armed or queued PRs before the switch | 12-29 19:05 | Only #651, armed on purpose at 19:05:02 while it read `BLOCKED`; not in the queue |
 | The armed PR after the rules changed | open | Open: filled in after the apply |
 | Rulesets before | 12-29 17:18 | `main` 27449099: the old three checks (App ID 15368), not strict, a merge queue. `epic-branches` 30325801: the same three checks, strict. Every other field that an agent can read is as in the files, `require_extra_approval_for_unattributed_changes` is `true` on both. Read again right before the apply |
-| `check` before | open | Open. Expected, from the drift report, the files since the [last green check](https://github.com/wimdotgg/groundwork/actions/runs/45047718564) and a dry run of the apply code with every write held back: 4 rows, named under "What the apply changes" |
-| `apply-settings` | open | Open: filled in after the apply |
-| Rulesets after | open | Open: filled in after the apply |
+| `check` before | 12-29 19:05 | [Run](https://github.com/wimdotgg/groundwork/actions/runs/52592119955), red as planned: exactly the four rows named under "What the apply changes", 0 unreadable of 104. First proof that the admin App reads PRs and check runs |
+| `apply-settings` | 12-29 19:06 | [Run](https://github.com/wimdotgg/groundwork/actions/runs/52592640278) at 9fde843e, green. Its closing check: 103 rows, all match or deferred, 0 unreadable, so the bypass list of every ruleset equals its file. GitHub took the queue out and created the policy |
+| Rulesets after | 12-29 19:07 | `epic-branches` changed at 19:06:49, `main` at 19:06:50. `Gate` alone on `main`, strict, no queue; `Gate (epic)` alone on `epic/*`, strict; both from App ID 5796650. Every field of both files is live, `require_extra_approval_for_unattributed_changes` is `true` on both |
 | Way back | tests of [#564](https://github.com/wimdotgg/groundwork/issues/564), not run live | Open: filled in after the apply: runs of `Check`, `PR metadata` and `pr-size` on an open PR |
 
 ## Drill record
