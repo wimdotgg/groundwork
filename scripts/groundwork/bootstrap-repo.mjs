@@ -254,7 +254,7 @@ async function pushCommit({ client, org, repo, tag, head, tree }) {
 }
 
 // GitHub reads the first of these after .github/CODEOWNERS, so the kit file would shadow them.
-const SHADOWED_CODEOWNERS = ['CODEOWNERS', 'docs/CODEOWNERS'];
+const SHADOWED_CODEOWNERS = /^(?:docs\/)?codeowners$/i;
 const ROOT_LICENSE = /^(licen[cs]e|copying|unlicense)([.-][^/]*)?$/i;
 // admin-run cuts a plan fact at 200 characters; this budget leaves room for the row name and the count.
 const LIST_BUDGET = 120;
@@ -397,7 +397,8 @@ function collisionsOf(kitEntries, targetByPath) {
   }
   // Refused rather than appended in place: check and kit-update read .github/CODEOWNERS, and moving the file keeps its rules.
   if (kitEntries.some((entry) => entry.path === CODEOWNERS_PATH) && !targetByPath.has(CODEOWNERS_PATH)) {
-    for (const path of SHADOWED_CODEOWNERS.filter((candidate) => targetByPath.has(candidate))) collisions.add(`${path} would be shadowed by ${CODEOWNERS_PATH}, move it there`);
+    const shadowed = [...targetByPath.values()].filter(({ path, type }) => type !== 'tree' && SHADOWED_CODEOWNERS.test(path));
+    for (const { path } of shadowed) collisions.add(`${path} would be shadowed by ${CODEOWNERS_PATH}, move it there`);
   }
   return [...collisions];
 }

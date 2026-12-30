@@ -526,6 +526,8 @@ const GAPS = [
   ['head commit without a tree SHA', { commit: { sha: 'head-main', tree: {} } }, 'collisions', /collisions: head commit head-main has no tree SHA/],
   ['root CODEOWNERS the kit file would shadow', { tree: projectTree(blob('CODEOWNERS', 'p1')) }, 'collisions', /collisions: CODEOWNERS would be shadowed by \.github\/CODEOWNERS, move it there/],
   ['docs CODEOWNERS the kit file would shadow', { tree: projectTree(blob('docs/CODEOWNERS', 'p1')) }, 'collisions', /collisions: docs\/CODEOWNERS would be shadowed by \.github\/CODEOWNERS, move it there/],
+  ['docs codeowners in lower case (#662)', { tree: projectTree(blob('docs/codeowners', 'p1')) }, 'collisions', /collisions: docs\/codeowners would be shadowed by \.github\/CODEOWNERS/],
+  ['two spellings of the root CODEOWNERS (#662)', { tree: projectTree(blob('CODEOWNERS', 'p1'), blob('codeowners', 'p1')) }, 'collisions', /collisions: CODEOWNERS would be shadowed .* and 1 more/],
   ['PULL_REQUEST_TEMPLATE.md in another case than the kit file (#306 AC1)', { tree: projectTree(blob('.github/PULL_REQUEST_TEMPLATE.md', 'p1')) }, 'collisions', /collisions: \.github\/PULL_REQUEST_TEMPLATE\.md/],
   ['docs/readme.md in another case than the kit file (#306 AC1)', { tree: projectTree(blob('docs/readme.md', 'p1')) }, 'collisions', /collisions: docs\/readme\.md/],
   ['issue_template directory in another case than the kit directory (#306 AC1)', { tree: projectTree(blob('.github/issue_template/bug.md', 'p1')) }, 'collisions', /collisions: \.github\/issue_template/],
