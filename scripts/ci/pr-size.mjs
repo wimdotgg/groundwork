@@ -1,10 +1,8 @@
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { runValidator } from '../lib/ci.mjs';
 import { apiPath } from '../lib/github.mjs';
 import { normalizeLabel, resolveActor, sameLogin, validLabels } from '../lib/trust.mjs';
 import {
-  collect as collectMetadata, dependabotCommitsAreTrusted, evaluate as evaluateMetadata, isReleasePull, loadCommitFacts,
+  collect as collectMetadata, dependabotCommitsAreTrusted, evaluateWithPolicy, isReleasePull, loadCommitFacts,
 } from './pr-metadata.mjs';
 
 /** @typedef {import('../lib/ci.mjs').ValidatorContext} ValidatorContext */
@@ -13,8 +11,6 @@ import {
 /** @typedef {{ kind: 'landing'|'sync', epic: number, contractErrors: string[], sync: { conflicted: string[], changed: Array<{ path: string, lines: number }> }|null }|null} PrSizePair */
 /** @typedef {{ eventName: string, author: string|null, validLabels: string[], files: PrFile[], pair?: PrSizePair,
  *   commitAuthors?: string[], headRef?: string, headRepo?: string, baseRef?: string, repo?: string }} PrSizeFacts   the last line only for a PR that carries a bot's label */
-
-export const name = 'pr-size';
 
 const PULL_REQUEST_EVENT = 'pull_request';
 const MERGE_GROUP_EVENT = 'merge_group';
@@ -28,6 +24,8 @@ const ISSUE_PATH = '/repos/{owner}/{repo}/issues/{number}';
 const TIMELINE_PATH = '/repos/{owner}/{repo}/issues/{number}/timeline';
 const PAIR_PATTERN = /^(epic|sync)\/([1-9]\d*)$/;
 const MAX_LISTED_SYNC_PATHS = 20;
+// Gate adds what it knows of the approved plan and of the open Epic PRs.
+const CONTRACT_POLICY = { pairAcceptanceErrors: () => [], openEpicPrErrors: () => [] };
 const SYNC_NEXT_STEP = 'split or reduce the resolution, or move the extra change to its own issue/N PR';
 
 function mapFile(file) {
@@ -45,7 +43,7 @@ function pairContractErrors(metadata, config) {
   // Labels can exempt metadata, but only the pair contract controls the Epic size exemption.
   const sync = metadata.pair.sync === null ? null : { ...metadata.pair.sync, conflicted: [], changed: [] };
   const facts = { ...metadata, pr: { ...metadata.pr, labels: [], validLabels: [] }, pair: { ...metadata.pair, sync } };
-  return evaluateMetadata(facts, config).errors;
+  return evaluateWithPolicy(facts, config, CONTRACT_POLICY).errors;
 }
 
 async function collectPair(ctx, pullRequest, params) {
@@ -179,8 +177,4 @@ export function evaluate(facts, config) {
     return { conclusion: 'pass', errors: [], warnings: [`size-exception applied: ${errors.join('; ')}`], details, actions: [] };
   }
   return { conclusion: 'fail', errors, warnings: [], details, actions: [] };
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await runValidator({ name, collect, evaluate }, { argv: process.argv, env: process.env, scriptUrl: import.meta.url });
 }

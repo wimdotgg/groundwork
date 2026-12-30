@@ -40,7 +40,6 @@ const FULL_SWEEP_EVENTS = ['schedule', 'workflow_dispatch'];
 const SWEEP_LIMIT_HOURS = 24;
 const START_SWEEP = `${WRAPPER} gh workflow run ${SWEEP} --ref main`;
 const NO_RESULT = `No result. A full sweep posts the cause and the repair step. Start one: \`${START_SWEEP}\`.`;
-const ACCEPT_STEP = 'the owner applies the accepted label, because the check PR metadata still asks for it';
 // A step names who takes it at its start; a reason may stand before it.
 const OWNER_STEP = /(?:^|; )the owner /;
 const UNFINISHED = '; an older Gate check is unfinished and may block the PR; if the PR stays blocked, a new commit frees it';
@@ -197,9 +196,9 @@ async function isAccepted(epic, { client, repoRef, config }) {
   return hasLabel(validLabels({ labels: labelNames(epic), timeline }, config), 'accepted');
 }
 
-async function planItem(epic, plan, context) {
-  const detail = plan.next ?? plan.reviewStep ?? (await isAccepted(epic, context) ? null : ACCEPT_STEP);
-  return detail && { ...itemFor(epic, { kind: 'issue', config: context.config }), detail, by: OWNER_STEP.test(detail) ? 'owner' : 'agent' };
+function planItem(epic, plan, config) {
+  const detail = plan.next ?? plan.reviewStep;
+  return detail && { ...itemFor(epic, { kind: 'issue', config }), detail, by: OWNER_STEP.test(detail) ? 'owner' : 'agent' };
 }
 
 async function proposedEpics(context) {
@@ -211,7 +210,7 @@ async function proposedEpics(context) {
   for (const { epic, conflict } of found.filter((candidate) => adoptionStateOf(baseline, candidate.epic) !== 'baselined')) {
     const plan = conflict ? null : await epicPlanOf(client, repoRef, epic.number, { config });
     if (plan) {
-      items.push(await planItem(epic, plan, context));
+      items.push(planItem(epic, plan, config));
       continue;
     }
     if (conflict || !await isAccepted(epic, context)) items.push({ ...itemFor(epic, { kind: 'issue', config }), ...conflict });

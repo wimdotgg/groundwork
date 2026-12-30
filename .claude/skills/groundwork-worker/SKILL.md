@@ -35,7 +35,7 @@ Pace: at most 5 issue creations and 10 comments per minute. No polling loops.
 ## Definition of Done
 
 - Every AC mapped to evidence in the PR; no `<...>` placeholders left.
-- Required checks green, tests added.
+- The checks the live rulesets require (Gate, after the switch) green, and the project checks green; tests added.
 - Docs updated where behavior changed.
 - No changes outside scope; at most 400 changed lines and 20 files.
 - Every review finding fixed or answered.

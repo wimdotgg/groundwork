@@ -10,7 +10,6 @@ import { createFixtureClient } from '../lib/github.mjs';
 import { loadConfig } from '../lib/config.mjs';
 import { fixtureCheckout } from '../lib/fixtures/checkout.mjs';
 import { collect, evaluate } from './pr-size.mjs';
-import { collect as collectMetadata, evaluate as evaluateMetadata } from './pr-metadata.mjs';
 
 const root = await fixtureCheckout();
 const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
@@ -61,7 +60,7 @@ const EPIC_BODY = '## Goal\ng\n## Success criteria\n- [ ] E1 x\n## Constraints\n
 
 function pairInput(kind, options = {}) {
   const landing = kind === 'landing', accepted = options.accepted ?? true;
-  const prLabel = options.sizeActor ? { name: 'size-exception', actor: options.sizeActor } : options.noIssue ? { name: 'no-issue', actor: 'wianvdm' } : null;
+  const prLabel = options.sizeActor ? { name: 'size-exception', actor: options.sizeActor } : null;
   const routes = {
     'GET /repos/wimdotgg/groundwork/pulls/7': ok({ head: { sha: options.headSha ?? 'abc' }, base: { ref: options.baseRef ?? (landing ? 'main' : 'epic/3') } }),
     'GET /repos/wimdotgg/groundwork/issues/7': ok({ title: 'docs: pair', body: options.body ?? (landing ? 'Epic: #3' : ''), labels: prLabel ? [{ name: prLabel.name }] : [] }),
@@ -76,10 +75,6 @@ function pairInput(kind, options = {}) {
     'GET /repos/wimdotgg/groundwork/contents/docs%2Fplans%2F3.md?ref=abc': { status: options.planMissing ? 404 : 200, data: { type: 'file' }, headers: {} },
     'GET /repos/wimdotgg/groundwork/pulls?base=epic%2F3&per_page=100&state=closed': ok([]),
   };
-  if (options.noIssue) {
-    routes['GET /repos/wimdotgg/groundwork/issues/7/events?per_page=100'] = ok([]);
-    routes['GET /repos/wimdotgg/groundwork/activity?per_page=100&ref=refs%2Fheads%2Fepic%2F3'] = ok([{ after: options.headSha ?? 'abc', timestamp: '2026-01-01T10:00:00Z', activity_type: 'push' }]);
-  }
   if (options.includeFiles !== false) routes['GET /repos/wimdotgg/groundwork/pulls/7/files?per_page=100'] = ok([{ filename: 'src/a.js', status: 'modified', additions: options.additions ?? 401, deletions: 0 }]);
   const pull_request = { number: 7, changed_files: options.changedFiles ?? 1, user: { login: 'wimdotgg-agent[bot]' }, head: { ref: `${landing ? 'epic' : 'sync'}/3`, sha: options.headSha ?? 'abc', repo: { full_name: options.headRepo ?? 'wimdotgg/groundwork' } } };
   return { routes, payload: { pull_request }, env: options.env ?? {} };
@@ -123,7 +118,7 @@ test('aggregate epic landing over the cap passes with exact totals', async () =>
 test('invalid epic landing contracts keep the ordinary cap', async () => {
   const variants = [
     { headRepo: 'fork/groundwork' }, { baseRef: 'epic/3' }, { type: 'Feature' }, { state: 'closed' },
-    { accepted: false }, { author: 'stranger' }, { body: '' }, { body: `Epic: #3\n${'Closes'} ${'#3'}` }, { planMissing: true },
+    { author: 'stranger' }, { body: '' }, { body: `Epic: #3\n${'Closes'} ${'#3'}` }, { planMissing: true },
   ];
   for (const options of variants) {
     const { facts } = await runPair('landing', options), result = evaluate(facts, config);
@@ -133,16 +128,6 @@ test('invalid epic landing contracts keep the ordinary cap', async () => {
   }
   const { facts } = await runPair('landing', { planMissing: true, additions: 1 });
   assert.match(evaluate(facts, config).details, /Landing requires docs\/plans\/3.md/);
-});
-
-test('invalid epic landing with valid no-issue gets no exemption', async () => {
-  const input = pairInput('landing', { planMissing: true, noIssue: true });
-  const client = createFixtureClient(input.routes), ctx = { ...input, eventName: 'pull_request', repo: REPO, client, config, root };
-  const metadata = await collectMetadata(ctx);
-  assert.match(evaluateMetadata(metadata, config).details, /^Exempt: no-issue/);
-  const result = evaluate(await collect(ctx), config);
-  assert.equal(result.conclusion, 'fail');
-  assert.match(result.details, /Landing requires docs\/plans\/3.md/);
 });
 
 test('invalid sync with a truncated file list rejects instead of undercounting', async () => {
@@ -195,7 +180,7 @@ test('sync over either cap fails and size-exception cannot lift it', () => {
 
 test('invalid pairs trust only owner size-exception labels', async () => {
   for (const kind of ['landing', 'sync']) for (const [sizeActor, conclusion] of [['wimdotgg-agent[bot]', 'fail'], ['wianvdm', 'pass']]) {
-    const options = kind === 'landing' ? { accepted: false, sizeActor } : { baseRef: 'main', sizeActor };
+    const options = kind === 'landing' ? { planMissing: true, sizeActor } : { baseRef: 'main', sizeActor };
     const { facts } = await runPair(kind, options), result = evaluate(facts, config);
     assert.equal(result.conclusion, conclusion);
     assert.equal(result.warnings.length, conclusion === 'pass' ? 1 : 0);

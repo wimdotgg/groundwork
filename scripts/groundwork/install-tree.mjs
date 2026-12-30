@@ -10,13 +10,9 @@ export const KEPT_FILES_PATH = '.github/groundwork/kept-files.json';
 export const BESIDE_ROOT = '.groundwork/groundwork/';
 
 const CONFIG_PATH = '.github/groundwork/config.json';
-const SETTINGS_PATH = '.github/groundwork/settings.json';
-const PR_METADATA_PATH = '.github/workflows/pr-metadata.yml';
 const INSTALLED_PATHS = [KIT_VERSION_PATH, CONFIG_PATH, '.github/groundwork/adoption.json', KEPT_FILES_PATH];
 // Without these two, groundwork is not installed.
 const REQUIRED_PATHS = [CONFIG_PATH, KIT_VERSION_PATH];
-const RETIRED_PATHS = [PR_METADATA_PATH, '.github/workflows/protected-labels.yml', 'scripts/ci/protected-labels.mjs',
-  'scripts/ci/protected-labels.test.mjs', 'scripts/ci/fixtures/protected-labels.json'];
 const RELEASE_PATHS = ['release-please-config.json', '.release-please-manifest.json', 'version.txt', 'CHANGELOG.md',
   '.github/workflows/release-please.yml'];
 // GitHub shows one readme on the front page, from any of these places.
@@ -36,14 +32,12 @@ const SAME_JOB = [
   ['SECURITY.md', /^(?:docs|\.github)\/security\.md$/i, READS_ONE],
 ];
 const LEFT_OUT = {
-  retired: 'retired, groundwork no longer offers it',
   license: 'the project chooses its own license',
   readme: 'the project has its own readme',
   lineEndings: 'ours would change the line endings of the project files',
   release: 'the project has its own release files or a v* tag, so it gets no release pull requests, version file or changelog from groundwork; '
     + 'its own release process stays',
   chosen: 'left out by decision',
-  eventPolicy: 'actions.eventPolicies is retired, it only served protected-labels.yml',
 };
 
 /** Every reason the install cannot be planned, one line each. */
@@ -96,17 +90,11 @@ function leftOutReasons(kitPaths, target, leaveOut) {
     ...(releases ? RELEASE_PATHS.map((path) => [path, LEFT_OUT.release]) : []),
     ...(targetPaths.some((path) => README.test(path)) ? [['README.md', LEFT_OUT.readme]] : []),
     ...(targetPaths.includes(GITATTRIBUTES_PATH) ? [] : [[GITATTRIBUTES_PATH, LEFT_OUT.lineEndings]]),
-    ['LICENSE', LEFT_OUT.license], ...RETIRED_PATHS.map((path) => [path, LEFT_OUT.retired])]);
+    ['LICENSE', LEFT_OUT.license]]);
   return new Map([...reasons].filter(([path]) => kitPaths.has(path)));
 }
 
 function projectEntry(entry, kitTexts, typeLabels) {
-  if (entry.path === SETTINGS_PATH) {
-    const settings = JSON.parse(kitText(entry, kitTexts));
-    if (settings.actions?.eventPolicies === undefined) return entry;
-    const { eventPolicies: _retired, ...actions } = settings.actions;
-    return { path: entry.path, mode: entry.mode, content: jsonText({ ...settings, actions }) };
-  }
   const pairs = Object.entries(typeLabels).sort(([a], [b]) => compare(a, b));
   if (entry.path !== CONFIG_PATH || pairs.length === 0) return entry;
   const config = { ...JSON.parse(kitText(entry, kitTexts)), issueTypeLabels: Object.fromEntries(pairs) };
@@ -181,7 +169,7 @@ const ACTIONS = { keep: () => ({ result: 'theirs stays unchanged' }), merge: mer
 
 function decide({ path, state, allowed }, context) {
   if (allowed.length === 0) return { problem: `${quote(path)}: ${state}, and groundwork needs this path; rename or move theirs first` };
-  const decision = own(context.files, path) ?? (path === PR_METADATA_PATH ? 'keep' : undefined);
+  const decision = own(context.files, path);
   const refuse = (what, words) => ({ problem: `${quote(path)}: ${what}; use ${orList(words)}` });
   if (decision === undefined) return refuse(`${state}, and has no decision`, allowed);
   if (!allowed.includes(decision)) return refuse(`${state}, and ${quote(decision)} is not possible`, allowed);
@@ -218,15 +206,13 @@ export function planInstall({ kit, kitTexts, target, decisions }) {
   const unmerged = table.filter(({ decision }) => decision !== 'merge').map(({ path }) => path);
   // Without a collision, a path the project already has is identical to ours.
   const present = new Set(target.entries.map(({ path }) => path));
-  const kept = [...new Set([...unmerged, ...leftOut.keys(), ...(present.has(PR_METADATA_PATH) ? [PR_METADATA_PATH] : [])])].sort(compare);
+  const kept = [...new Set([...unmerged, ...leftOut.keys()])].sort(compare);
   const added = [...ours.values()].filter(({ path }) => !colliding.has(path) && !leftOut.has(path) && !present.has(path));
   const keptFile = { path: KEPT_FILES_PATH, mode: '100644', content: jsonText({ schemaVersion: 1, kept }) };
-  // A settings entry that was rewritten lost its event policy.
-  const policyRow = kit.includes(ours.get(SETTINGS_PATH)) ? [] : [{ path: SETTINGS_PATH, reason: LEFT_OUT.eventPolicy }];
   return {
     entries: [...added, ...outcomes.flatMap(({ entry }) => entry ?? []), keptFile].sort(byPath),
     table,
-    leftOut: [...[...leftOut].map(([path, reason]) => ({ path, reason })), ...policyRow].sort(byPath),
+    leftOut: [...leftOut].map(([path, reason]) => ({ path, reason })).sort(byPath),
     kept,
   };
 }

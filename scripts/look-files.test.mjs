@@ -106,7 +106,7 @@ test('tag-only and direct-push releases block; release-please is compatible and 
 });
 
 test("the kit's own workflows raise no blocker, and its release-please workflow is compatible", async (t) => {
-  const paths = ['failure-alert', 'release-please', 'deploy', 'admin-run'].map((name) => `.github/workflows/${name}.yml`);
+  const paths = ['failure-alert', 'release-please', 'deploy'].map((name) => `.github/workflows/${name}.yml`);
   const files = paths.filter((path) => !isNotOurs(t, path));
   const result = await inspect(Object.fromEntries(files.map((path) => [path, readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')])));
   const release = paths[1], named = paths.slice(0, 2).filter((path) => files.includes(path)).map((path) => plain(path));

@@ -77,11 +77,6 @@ export const ERROR_ROWS = [
   [/could not be read$/, 'unreadable-fact', 'A required repository fact could not be read, so Gate fails closed.', rerun],
   [/^The event carries no PR/, 'missing-pr', 'Metadata checks require PR facts.',
     () => 'Run Gate from a `pull_request` event that carries PR facts.'],
-  [/^no-issue does not apply/, 'no-issue', 'The no-issue exemption never covers a PR from another repository.',
-    () => FORK_NEXT],
-  [/^`no-issue` must be re-applied|^no-issue predates/, 'no-issue',
-    'The no-issue exemption must be valid for this repository and current head.',
-    (facts) => (sameLogin(facts.pr?.headRepo, facts.repo) ? 'Ask the owner to re-apply no-issue to this PR after its latest push or reopen.' : FORK_NEXT)],
   [/^Dependabot (?:exemption|update) refused: every commit /, 'dependabot-commit',
     'The PR of a bot is exempt only for what that bot wrote and pushed itself.',
     () => thenPushed('Move that change to its own PR with an issue. Ask the owner to comment `@dependabot rebase` on this PR so that Dependabot rebuilds its branch, or `@dependabot recreate` when it will not rebase an edited one.')],
@@ -254,7 +249,6 @@ function isLegacyTaskLanding(facts, epic, config) {
 }
 
 const GATE_POLICY = {
-  honoursNoIssue: false,
   issueAcceptanceErrors(issue, facts, config) {
     if (isHotfixLane(issue, config) || isStandaloneTask(issue)) return [];
     const epic = nearestEpic(issue);

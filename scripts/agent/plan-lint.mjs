@@ -5,10 +5,15 @@ import { adoptionStateOf, baselineRefusal, readAdoption } from '../lib/adoption.
 import { CONFIG_DIR, loadConfig, loadHotspots, repoRoot } from '../lib/config.mjs';
 import { apiPath, createClient, currentRepo, repoFromEnv } from '../lib/github.mjs';
 import { ISSUE_TYPES, IssueTypeError, normalizeIssueBody, resolveIssueType } from '../lib/issue-model.mjs';
+import { requireGateFolder } from '../lib/gate-folder.mjs';
 import { criterionIds, fillTemplate, hasMarker, parseSections, parseTable, removeMarker } from '../lib/markdown.mjs';
 import { isTrustedAuthor, sameLogin } from '../lib/trust.mjs';
 import { isUnder, namesHotspot } from './next.mjs';
 import './token.mjs'; // exits on an unsupported Node before the script runs
+
+requireGateFolder();
+const { reasonReader } = await import('../gate/landing.mjs');
+const { CODE, HIDDEN, viewLines } = await import('../gate/visibility.mjs');
 
 /** @typedef {import('../lib/github.mjs').GitHubClient} GitHubClient */
 /** @typedef {{ number: number, title: string, type: string|null, state: 'open'|'closed', body: string,
@@ -26,7 +31,6 @@ const PLAN_MARKER = 'plan-lint';
 const ACCEPTANCE_MARKER = 'acceptance';
 const COMPLETED = 'completed';
 const WORKFLOW_LOGIN = 'github-actions[bot]';
-const NOT_PLANNED_REASON = /not planned|dropped|won'?t|superseded|duplicate|obsolete|no longer|cancel/i;
 const EMPTY_EVIDENCE = /^(none|-|n\/a|_no response_)?$/i;
 const PLACEHOLDER = /<[^>]+>/;
 const TEMPLATE_FILE = 'templates/plan-comment.md';
@@ -85,10 +89,10 @@ async function collectNodes(context, { parent, level }, nodes) {
 
 /**
  * Every sub-issue below the epic, closed ones included, depth first in sub-issue order, the epic's criterion IDs
- * and its `## Decisions` text.
+ * and its body.
  * @param {{ client: GitHubClient, repo: { owner: string, repo: string }, config: object }} context
  * @param {number} epic
- * @returns {Promise<{ nodes: PlanNode[], epicCriteria: string[], decisions: string }>}
+ * @returns {Promise<{ nodes: PlanNode[], epicCriteria: string[], epicBody: string }>}
  * @throws {PlanLintError|import('../lib/github.mjs').GitHubError}
  */
 export async function loadPlan(context, epic) {
@@ -98,8 +102,8 @@ export async function loadPlan(context, epic) {
   if (type !== 'Epic') throw new NotAnEpicError(`#${epic} is not an epic${typeConflict ? `: ${typeConflict}` : ''}`);
   const nodes = [];
   await collectNodes(context, { parent: epic, level: FIRST_TASK_LEVEL }, nodes);
-  const byName = parseSections(normalizeIssueBody('Epic', issue.body ?? '')).byName;
-  return { nodes, epicCriteria: criterionIds(byName['Success criteria'] ?? '', 'E'), decisions: byName.Decisions ?? '' };
+  const epicBody = normalizeIssueBody('Epic', issue.body ?? '');
+  return { nodes, epicCriteria: criterionIds(parseSections(epicBody).byName['Success criteria'] ?? '', 'E'), epicBody };
 }
 
 // Tasks are the leaves: an issue with sub-issues only groups them (6.2, depth 3).
@@ -361,18 +365,17 @@ export async function upsertReport({ client, repo, config }, { epic, body }) {
   return 'updated';
 }
 
-const namesIssue = (line, number) => new RegExp(`(?<![\\w/])#${number}(?!\\d)`).test(line);
+// Blank lines stand in for what a reader does not see, so that a table keeps its place.
+const readableText = (text) => viewLines(text).map(({ line, view }) => (view === HIDDEN || view === CODE ? '' : line)).join('\n');
 const linksDecision = (decisions, number) => decisions.includes(`docs/decisions/${number}-`);
-// A reason line names the issue and says why it left the plan; a bare mention such as "claimed by" is not one.
-const givesReason = (decisions, number) => decisions.split(/\r?\n/).some((line) => namesIssue(line, number) && NOT_PLANNED_REASON.test(line));
 
 const closeFailure = (code, task, message) => ({ code, task, message });
 
-function subIssueCloseFailures({ number, state, stateReason, type }, decisions) {
+function subIssueCloseFailures({ number, state, stateReason, type }, { decisions, hasReason }) {
   if (state === 'open') return [closeFailure('open-sub-issue', number, `#${number} is still open`)];
   if (stateReason !== COMPLETED) {
-    if (givesReason(decisions, number)) return [];
-    return [closeFailure('not-planned-without-reason', number, `#${number} is closed as ${stateReason ?? 'no reason'}; the epic's ## Decisions needs a line naming #${number} with the reason`)];
+    if (hasReason(number)) return [];
+    return [closeFailure('not-planned-without-reason', number, `#${number} is closed as ${stateReason ?? 'no reason'}; the epic's ## Decisions needs a line a reader sees that names #${number} with the reason`)];
   }
   if (type === 'Spike' && !linksDecision(decisions, number)) {
     return [closeFailure('spike-without-decision', number, `spike #${number} has no line in the epic's ## Decisions linking docs/decisions/${number}-<slug>.md`)];
@@ -385,7 +388,7 @@ const hasEvidence = (row) => !EMPTY_EVIDENCE.test(row.Evidence ?? '') && !PLACEH
 
 function acceptanceFailures(acceptance, epicCriteria) {
   if (acceptance === null) return [closeFailure('no-acceptance-comment', null, 'no acceptance comment from the agent account on the epic')];
-  const rows = parseTable(acceptance.body).filter((row) => criterionOf(row) !== undefined);
+  const rows = parseTable(readableText(acceptance.body)).filter((row) => criterionOf(row) !== undefined);
   const mapped = new Set(rows.filter(hasEvidence).map(criterionOf));
   const unknown = [...new Set(rows.map(criterionOf))].filter((id) => !epicCriteria.includes(id));
   return [
@@ -405,15 +408,17 @@ function emptyEpicFailures({ nodes, epicCriteria }) {
  * The 4.5 epic close failures: every sub-issue closed as completed (anything else needs a reason line in
  * `## Decisions`), every closed spike linked there, every epic criterion mapped to evidence in the acceptance comment.
  * "Decisions log current" is otherwise left to the owner.
- * @param {{ nodes: PlanNode[], epicCriteria: string[], decisions: string }} plan
+ * @param {{ nodes: PlanNode[], epicCriteria: string[], epicBody: string }} plan
  * @param {{ body: string }|null} acceptance the newest acceptance comment
  * @returns {Failure[]}
  */
 export function lintClose(plan, acceptance) {
+  const decisions = parseSections(readableText(plan.epicBody)).byName.Decisions ?? '';
+  const seen = { decisions, hasReason: reasonReader(plan.epicBody) };
   return [
     ...emptyEpicFailures(plan),
     ...typeFailures(plan.nodes),
-    ...plan.nodes.flatMap((node) => subIssueCloseFailures(node, plan.decisions)),
+    ...plan.nodes.flatMap((node) => subIssueCloseFailures(node, seen)),
     ...acceptanceFailures(acceptance, plan.epicCriteria),
   ];
 }
