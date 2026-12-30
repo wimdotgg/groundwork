@@ -460,10 +460,10 @@ async function findCodeowners(root) {
   const spelled = async (folder, name) => (await readdir(path.join(root, folder), { withFileTypes: true })).filter((entry) => pathKey(entry.name) === name);
   for (const place of CODEOWNERS_FOLDERS) {
     const folders = place === '' ? [''] : (await spelled('', place)).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
-    for (const folder of folders) {
-      const [found] = await spelled(folder, 'codeowners');
-      if (found) return path.posix.join(folder, found.name);
-    }
+    const found = await Promise.all(folders.map(async (folder) => (await spelled(folder, 'codeowners')).map((entry) => path.posix.join(folder, entry.name))));
+    const places = found.flat().sort();
+    if (places.length > 1) throw new KitUpdateRefusal(`GitHub reads only one of ${places.join(' and ')}, and which one is not known; ask the owner to keep one`);
+    if (places.length === 1) return places[0];
   }
   return CODEOWNERS_PATH;
 }

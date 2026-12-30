@@ -4,15 +4,18 @@ import path from 'node:path';
 // GitHub uses the first of these that holds the file (GitHub Docs, About code owners), and takes folder and file in any letter case.
 const FOLDERS = ['.github', '', 'docs'];
 
-// Listed, not probed: the system decides whether a probe minds the case, and it hides a broken link, which must fail to be read.
-async function spellings(folder, name) {
-  return (await readdir(folder, { withFileTypes: true })).filter((entry) => entry.name.toLowerCase() === name);
+// Listed, not probed: the system decides whether a probe minds the case. What GitHub does with a link is not known, so none is followed.
+async function spellings(root, folder, name) {
+  const found = (await readdir(path.join(root, folder), { withFileTypes: true })).filter((entry) => entry.name.toLowerCase() === name);
+  const link = found.find((entry) => entry.isSymbolicLink());
+  if (link) throw new Error(`${path.posix.join(folder, link.name)} is a link, and what GitHub reads then is not known; ask the owner to put CODEOWNERS there without a link`);
+  return found;
 }
 
 /** The places of the CODEOWNERS file in this folder of the checkout, relative to `root`. */
 async function findIn(root, folder) {
-  const folders = folder === '' ? [''] : (await spellings(root, folder)).filter((entry) => !entry.isFile()).map((entry) => entry.name);
-  const found = await Promise.all(folders.map(async (name) => (await spellings(path.join(root, name), 'codeowners')).map((entry) => path.posix.join(name, entry.name))));
+  const folders = folder === '' ? [''] : (await spellings(root, '', folder)).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  const found = await Promise.all(folders.map(async (name) => (await spellings(root, name, 'codeowners')).map((entry) => path.posix.join(name, entry.name))));
   return found.flat().sort();
 }
 
