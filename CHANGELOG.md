@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.12.1](https://github.com/wimdotgg/groundwork/compare/v0.12.0...v0.12.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* ask for a new judgement before a push when a check has no run ([#666](https://github.com/wimdotgg/groundwork/issues/666)) ([a333c35](https://github.com/wimdotgg/groundwork/commit/a333c355e0c09dae39c47011e262c893b8d60a44))
+* Installer misses a CODEOWNERS in another letter case ([#663](https://github.com/wimdotgg/groundwork/issues/663)) ([c0fc2e3](https://github.com/wimdotgg/groundwork/commit/c0fc2e375425f908edfd969cf0955b644c2c2fc6))
+* refuse a list that GitHub returns shorter than its own count ([#669](https://github.com/wimdotgg/groundwork/issues/669)) ([d548f0f](https://github.com/wimdotgg/groundwork/commit/d548f0fbb1794ce7fd596fbf3116210b0a413c90))
+
 ## [0.12.0](https://github.com/wimdotgg/groundwork/compare/v0.11.1...v0.12.0) (2026-12-30)
 
 
