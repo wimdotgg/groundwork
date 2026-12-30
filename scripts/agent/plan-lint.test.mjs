@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { AdoptionError } from '../lib/adoption.mjs';
+import { isNotOurs } from '../lib/fixtures/checkout.mjs';
 import { createFixtureClient } from '../lib/github.mjs';
 import { fillTemplate, hasMarker } from '../lib/markdown.mjs';
 import {
@@ -601,7 +602,8 @@ test('#504 AC1: --skip-non-epic hides no other error, a run without it still ref
   assert.throws(() => parseArguments(['75', '--close', '--skip-non-epic']), PlanLintError);
 });
 
-test('#504 AC1: plan-lint.yml also runs for a labelled issue without a native type, and skips only on issue events', async () => {
+test('#504 AC1: plan-lint.yml also runs for a labelled issue without a native type, and skips only on issue events', async (t) => {
+  if (isNotOurs(t, '.github/workflows/plan-lint.yml')) return;
   const workflow = await readFile(new URL('../../.github/workflows/plan-lint.yml', import.meta.url), 'utf8');
   assert.match(workflow, /types: \[opened, edited, labeled, typed\]/);
   assert.match(workflow, /if: >-\s+github\.event_name == 'workflow_dispatch' \|\| github\.event\.issue\.type\.name == 'Epic'\s+\|\| \(!github\.event\.issue\.type && github\.event\.issue\.labels\[0\]\)\r?\n/);

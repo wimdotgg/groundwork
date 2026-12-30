@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { isKitFile, isNotOurs } from './fixtures/checkout.mjs';
 import {
   fillTemplate, formFieldLabels, hasMarker, parseSections, parseStateSection, templatePlaceholders, templateSection,
 } from './markdown.mjs';
@@ -50,13 +51,15 @@ function exampleBody(type, serves) {
 
 for (const type of ISSUE_TYPES) {
   const file = type.toLowerCase();
-  const form = readRepoFile(`.github/ISSUE_TEMPLATE/${file}.yml`);
+  const formPath = `.github/ISSUE_TEMPLATE/${file}.yml`;
+  const form = isKitFile(formPath) ? readRepoFile(formPath) : '';
   const twin = readRepoFile(`.github/groundwork/templates/${file}.md`);
 
-  test(`${type}: form labels, twin headings and REQUIRED_HEADINGS agree`, () => {
+  test(`${type}: form labels, twin headings and REQUIRED_HEADINGS agree`, (t) => {
     const twinHeadings = parseSections(twin).sections.map((section) => section.name);
-    assert.deepEqual(formFieldLabels(form), REQUIRED_HEADINGS[type]);
     assert.deepEqual(twinHeadings, REQUIRED_HEADINGS[type]);
+    if (isNotOurs(t, formPath)) return;
+    assert.deepEqual(formFieldLabels(form), REQUIRED_HEADINGS[type]);
   });
 
   test(`${type}: twin with placeholders filled passes validateIssueBody`, () => {
@@ -65,25 +68,25 @@ for (const type of ISSUE_TYPES) {
   });
 
   if (type === 'Epic') continue;
-  const servesField = formServesField(form);
+  const servesField = form && formServesField(form);
 
-  test(`${type}: Serves guidance is identical in the twin and form`, () => {
+  test(`${type}: Serves guidance is identical in the twin and form`, (t) => {
     const sentences = [STANDALONE, CHILD, ...(type === 'Bug' ? [HOTFIX] : [])];
     const placeholders = sentences.map((sentence) => `<${sentence}>`).join('\n');
     assert.equal(templateSection(twin, 'Serves'), placeholders);
+    if (type !== 'Bug') assert.equal(twin.includes(HOTFIX), false);
+    if (isNotOurs(t, formPath)) return;
     assert.ok(servesField.split('\n').includes(`      description: "${sentences.join(' ')}"`));
-    if (type !== 'Bug') {
-      assert.equal(twin.includes(HOTFIX), false);
-      assert.equal(form.includes(HOTFIX), false);
-    }
+    if (type !== 'Bug') assert.equal(form.includes(HOTFIX), false);
   });
 
-  test(`${type}: the serves form input is optional`, () => {
+  test(`${type}: the serves form input is optional`, (t) => {
+    if (isNotOurs(t, formPath)) return;
     assert.match(servesField, /^    validations:\n      required: false$/m);
   });
 
-  test(`${type}: template surfaces omit owner-only label terms`, () => {
-    for (const text of [twin, form]) {
+  test(`${type}: template surfaces omit owner-only label terms`, (t) => {
+    for (const text of isNotOurs(t, formPath) ? [twin] : [twin, form]) {
       for (const term of ['accepted', 'priority:p0', 'size-exception']) {
         assert.equal(text.includes(term), false, term);
       }
@@ -172,8 +175,10 @@ test('the checkpoint comment header and the State header use the same keys and t
   assert.equal(state, '## State  (checkpoint 0 · 2026-11-20 10:00 · sonnet/claude-code · session w82-a1)');
 });
 
-test('the PR template embeds state-section.md and leaves only worker-owned placeholders after claim fills it', () => {
-  const template = readRepoFile('.github/groundwork/templates/pull-request.md');
+test('the PR template embeds state-section.md and leaves only worker-owned placeholders after claim fills it', (t) => {
+  const templatePath = '.github/groundwork/templates/pull-request.md';
+  if (isNotOurs(t, templatePath)) return;
+  const template = readRepoFile(templatePath);
   const stateTemplate = readTemplate('state-section');
   assert.ok(template.includes(stateTemplate.trimEnd()));
   const { text, unfilled } = fillTemplate(template, FILL_VALUES);

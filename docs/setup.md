@@ -277,7 +277,7 @@ A project's first update to a release that ships `rulesets/epic-branches.json` r
 
 While the project's `rulesets/main.json` does not require `Gate`, `kit-update` does not write an `epic-branches.json` that requires `Gate (epic)`; it lists the file as skipped. When Gate has passed a PR in the project, take `rulesets/main.json` from the control repository in a PR. The next update to a newer release then writes `epic-branches.json`.
 
-`kit-update` never writes `.github/CODEOWNERS`. When it names lines that are new in the kit, the agent adds them on the same issue branch; without them the script tests fail. It refuses to delete kit files until the project has finished "Gate in a project" below.
+`kit-update` never writes `CODEOWNERS`. When it names lines that are new in the kit, the agent adds them on the same issue branch, unless a line there covers those paths; without one, changes to them do not wait for your approval. It refuses to delete kit files until the project has finished "Gate in a project" below.
 
 ## Gate in a project
 

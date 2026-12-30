@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.mjs';
+import { isProject } from './fixtures/checkout.mjs';
 import { GitHubError, createFixtureClient } from './github.mjs';
 import { evaluate as evaluateSettingsPlan } from '../ci/settings-plan.mjs';
 import {
@@ -21,8 +21,6 @@ const CONFIG = {
   apps: { admin: 'wimdotgg-admin', release: 'wimdotgg-release' },
   deploy: 'scripts',
 };
-// Projects run these tests on their own settings, and only the control repo has scripts/groundwork/.
-const isControlRepo = existsSync(path.join(REAL_ROOT, 'scripts', 'groundwork'));
 const SIGNALS = { kitInstalled: true, codeScanningConfigured: true, pass2Ran: true };
 const BEFORE_PASS_2 = { kitInstalled: true, codeScanningConfigured: false, pass2Ran: false };
 
@@ -1075,8 +1073,8 @@ test('#421 AC3 the real settings load with and without teamAccess matches the ra
   }
 });
 
-test('#423 AC3: the control repo settings have no teamAccess key', async () => {
-  if (!isControlRepo) return;
+test('#423 AC3: the control repo settings have no teamAccess key', async (t) => {
+  if (isProject(t)) return;
   const settings = JSON.parse(await readFile(path.join(REAL_ROOT, '.github', 'groundwork', 'settings.json'), 'utf8'));
   assert.equal(Object.hasOwn(settings, 'teamAccess'), false);
 });

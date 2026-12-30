@@ -1,6 +1,6 @@
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { adoptionStateOf, loadAdoption } from '../lib/adoption.mjs';
+import { readCodeowners } from '../lib/codeowners.mjs';
 import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.mjs';
 import { loadConfig, repoRoot } from '../lib/config.mjs';
 import { IssueTypeError, countedBody, deriveStatus, epicPlanOf, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
@@ -23,7 +23,6 @@ const REPO_PATH = '/repos/{owner}/{repo}';
 const UNREADABLE_STATUSES = [403, 404];
 const APPROVED = 'APPROVED';
 const USAGE = 'usage: inbox.mjs [--json]';
-const CODEOWNERS_PATH = '.github/CODEOWNERS';
 const ALERT_AUTHOR = 'github-actions[bot]';
 const RELEASE_LABEL_PREFIX = 'autorelease:';
 const APPROVAL_ENVIRONMENTS = ['production', 'admin'];
@@ -250,7 +249,7 @@ function targetsDefaultBranch(pull) {
 // GitHub reads CODEOWNERS from the base branch; this reads the working copy.
 async function protectedPulls(context) {
   const { openPulls, repoRef, root } = context;
-  const patterns = parseProtectedPatterns(await readFile(path.join(root, CODEOWNERS_PATH), 'utf8'));
+  const patterns = parseProtectedPatterns(await readCodeowners(root));
   const items = [];
   for (const pull of await openPulls()) {
     if (pull.draft || isReleasePull(pull) || !sameRepository(pull.head?.repo?.full_name, repoRef)) continue;

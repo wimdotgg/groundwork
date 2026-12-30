@@ -3,8 +3,14 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import test from 'node:test';
+import nodeTest from 'node:test';
+import { isKitFile, isNotOurs } from '../lib/fixtures/checkout.mjs';
 import { assertVoice } from './assert-voice.mjs';
+
+const FILES = ['gate-signal', 'gate', 'ci'].map((name) => `.github/workflows/${name}.yml`);
+// The three work together, so without one of ours there is nothing to check.
+const areOurs = FILES.every(isKitFile);
+const test = (title, check) => nodeTest(title, (t) => (isNotOurs(t, ...FILES) ? undefined : check(t)));
 
 // No YAML parser here: comments and blank lines go, then a block is what is indented deeper than its key.
 const read = (name) =>
@@ -21,8 +27,7 @@ function blockOf(text, header) {
   return linesUnder(all.slice(all.indexOf(header) + 1), indentOf(header)).join('\n');
 }
 
-const SIGNAL = bare('gate-signal');
-const GATE = bare('gate');
+const [SIGNAL, GATE] = areOurs ? ['gate-signal', 'gate'].map(bare) : ['', ''];
 const entries = (text, header) => blockOf(text, header).split('\n').map((line) => line.trim());
 const count = (text, part) => text.split(part).length - 1;
 const jobNames = (text) => [...blockOf(text, 'jobs:').matchAll(/^ {2}([\w-]+):/gm)].map((match) => match[1]);

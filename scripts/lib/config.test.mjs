@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { CONFIG_DIR, ConfigError, loadConfig, loadHotspots, repoRoot, withoutGroundworkOnlyKeys } from './config.mjs';
+import { isProject } from './fixtures/checkout.mjs';
 
 const realRoot = repoRoot(import.meta.url);
 
@@ -322,8 +322,6 @@ const REQUIRED_CHECKS = [
   'verify / verify', 'scripts', 'settings-plan', 'security / actionlint', 'security / dependency-review',
   'security / gitleaks', 'security / osv-scanner', 'security / zizmor',
 ];
-// Projects run these tests on their own config, and only the control repo has scripts/groundwork/.
-const isControlRepo = existsSync(path.join(realRoot, 'scripts', 'groundwork'));
 
 async function loadFixture(extra) {
   let loaded;
@@ -403,8 +401,8 @@ test('#382: checks.required refuses padded names and the checks Gate replaces', 
   await assertRejectsValues('checks', replaced, /WHAT: .+, which Gate replaces\. WHY: .+ NEXT: fix checks\.required/);
 });
 
-test('#382 AC3, AC8: the control repo config holds groundwork\'s own Gate settings', async () => {
-  if (!isControlRepo) return;
+test('#382 AC3, AC8: the control repo config holds groundwork\'s own Gate settings', async (t) => {
+  if (isProject(t)) return;
   const raw = JSON.parse(await readFile(path.join(realRoot, '.github', 'groundwork', 'config.json'), 'utf8'));
   const { checks, dependency } = await loadConfig({ root: realRoot });
   assert.deepEqual(checks.required, REQUIRED_CHECKS);
@@ -413,17 +411,17 @@ test('#382 AC3, AC8: the control repo config holds groundwork\'s own Gate settin
   assert.equal(dependency.majorApproval, 'on');
 });
 
-test('#382: spec 7.2 names both Gate checks and the owner exception lines', async () => {
-  if (!isControlRepo) return;
+test('#382: spec 7.2 names both Gate checks and the owner exception lines', async (t) => {
+  if (isProject(t)) return;
   const spec = await readFile(path.join(realRoot, 'docs', 'spec.md'), 'utf8');
   assert.ok(spec.includes('the check `Gate` for a pull request to `main` and for a merge group, `Gate (epic)` for a pull request to `epic/*`'));
   assert.ok(spec.includes('`size-exception: LINES/FILES` and `integrity-exception: PATH`'));
   assert.ok(spec.includes('a keeper `Gate (epic)` on `epic/*`'));
 });
 
-test('#382 AC2: CODEOWNERS gives scripts/gate/ to the repository owner', async () => {
+test('#382 AC2: CODEOWNERS gives scripts/gate/ to the repository owner', async (t) => {
   // kit-update never copies CODEOWNERS to a project.
-  if (!isControlRepo) return;
+  if (isProject(t)) return;
   const text = await readFile(path.join(realRoot, '.github', 'CODEOWNERS'), 'utf8');
   const { accounts } = await loadConfig({ root: realRoot });
   const rule = text.split('\n').map((line) => line.trim().split(/\s+/)).find(([pattern]) => pattern === '/scripts/gate/');
@@ -439,8 +437,8 @@ async function statusSection() {
   return section.split(/^## /m)[0];
 }
 
-test('#402 AC1: AGENTS.md orders answered items, dead work and owner waits, with both notices', async () => {
-  if (!isControlRepo) return;
+test('#402 AC1: AGENTS.md orders answered items, dead work and owner waits, with both notices', async (t) => {
+  if (isProject(t)) return;
   const section = await statusSection();
   assert.match(section, /prints notices, then answered items, dead work and owner waits, in that order/);
   assert.match(section, /An answered question is not waiting/);
@@ -476,8 +474,8 @@ test('#402 AC2: a refused value says WHAT, WHY and NEXT without claiming it deci
   );
 });
 
-test('#402 AC3: locked tasks, unanswered questions and owner-only work are never stale', async () => {
-  if (!isControlRepo) return;
+test('#402 AC3: locked tasks, unanswered questions and owner-only work are never stale', async (t) => {
+  if (isProject(t)) return;
   const section = await statusSection();
   const rule = section.split('\n').find((line) => line.startsWith('- Never stale'));
   assert.match(rule ?? '', /locked future tasks/);
@@ -493,16 +491,16 @@ test('#402 AC3: locked tasks, unanswered questions and owner-only work are never
   );
 });
 
-test('#402 AC4: the size:S and size:M labels keep their names and the one-of rule', async () => {
-  if (!isControlRepo) return;
+test('#402 AC4: the size:S and size:M labels keep their names and the one-of rule', async (t) => {
+  if (isProject(t)) return;
   const { labels } = JSON.parse(await readRepoFile('.github', 'groundwork', 'labels.json'));
   const sizes = labels.map((label) => label.name).filter((name) => name === 'size:S' || name === 'size:M');
   assert.deepEqual(sizes, ['size:S', 'size:M']);
   assert.match(await readRepoFile('AGENTS.md'), /exactly one of `size:S` or `size:M`/);
 });
 
-test('#402 AC5: the control repo config loads every limit, the agent account and the Gate keys', async () => {
-  if (!isControlRepo) return;
+test('#402 AC5: the control repo config loads every limit, the agent account and the Gate keys', async (t) => {
+  if (isProject(t)) return;
   const raw = JSON.parse(await readRepoFile('.github', 'groundwork', 'config.json'));
   const config = await loadConfig({ root: realRoot });
   assert.deepEqual(Object.keys(config.limits).sort(), Object.keys(fixtureConfig().limits).sort());
@@ -519,8 +517,8 @@ test('#402 AC5: the control repo config loads every limit, the agent account and
 const withLimits = (limits) => ({ limits: { ...fixtureConfig().limits, ...limits } });
 const legacyLimits = (value) => Object.fromEntries(LEGACY_LIMIT_KEYS.map((key) => [key, value]));
 
-test('#423 AC1: the control repo config holds only the retained limits and both active settings', async () => {
-  if (!isControlRepo) return;
+test('#423 AC1: the control repo config holds only the retained limits and both active settings', async (t) => {
+  if (isProject(t)) return;
   const raw = JSON.parse(await readRepoFile('.github', 'groundwork', 'config.json'));
   assert.deepEqual(Object.keys(raw.limits).sort(), Object.keys(fixtureConfig().limits).sort());
   assert.ok(Object.hasOwn(raw, 'staleHours'));
@@ -565,8 +563,8 @@ test('#423 AC6: a valid sameFailureAttempts does not rescue an invalid failureAt
   }, /failureAttempts must be an integer from 2 to 5/);
 });
 
-test('#402 AC6: every dead-work kind has a row with all five cells and a next step', async () => {
-  if (!isControlRepo) return;
+test('#402 AC6: every dead-work kind has a row with all five cells and a next step', async (t) => {
+  if (isProject(t)) return;
   const section = await statusSection();
   assert.match(section, /Each row shows kind, age in hours, link, holder or evidence, and next step/);
   const rows = section.split('\n')
@@ -624,8 +622,8 @@ test('#412 AC2: a label written twice in the file is refused, also with a JSON e
   });
 });
 
-test('#412 AC3: the control repo config demonstrates the type:* mapping', async () => {
-  if (!isControlRepo) return;
+test('#412 AC3: the control repo config demonstrates the type:* mapping', async (t) => {
+  if (isProject(t)) return;
   assert.deepEqual((await loadConfig({ root: realRoot })).issueTypeLabels, TYPE_LABELS);
 });
 
