@@ -1,2 +1,1 @@
-# No draft for main waits in the row. See trees.md.
-# Being built now as #662 (D-204): bug-installer-codeowners/tests.diff, then bug-installer-codeowners/change.diff (not reviewed).
+# No draft for main waits: #662 (PR #663) and #665 (PR #666) are merged. See trees.md.

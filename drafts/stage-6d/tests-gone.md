@@ -14,7 +14,7 @@ For the owner's integrity exception: one line `integrity-exception: PATH` per fi
 | `stubs/setup.test.mjs`, 1 test | No name of ours in a stub | Moved unchanged |
 | `fixtures/pr-metadata.json`, 36 cases | When `no-issue` counts: the freshness rule | Goes with its object. An exception of the owner is bound to the exact head: `gate/requirements.test.mjs` |
 | `ci/pr-size.test.mjs`, 1 test | `no-issue` lifts no size limit | Goes with its object |
-| `gate/metadata.test.mjs`, 2 tests | Old and new policy agree on every fixture | Every fixture now runs through Gate itself in `ci/pr-metadata.test.mjs`, and each refusal must have a row. **Weaker in one point:** the comparison also held the exact list of refusals, warnings and `details` of the two policies side by side. With one policy there is nothing to compare, and the fixtures ask only for the refusals they name. So a refusal too many on a case that fails anyway, or another text in `details`, is no longer noticed there. Closing it means the full list in each failing case, about 130 lines; #397 decides |
+| `gate/metadata.test.mjs`, 2 tests | Old and new policy agree on every fixture | Every fixture now runs through Gate itself in `ci/pr-metadata.test.mjs`, and each refusal must have a row. Each failing case names all its refusals, and one that nothing expects fails the test (`397-fixtures.mjs`, D-147). Still weaker: the text in `details` is not compared, and three cases of a malformed body name one broad text |
 
 ## #434
 

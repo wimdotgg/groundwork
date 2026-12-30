@@ -20,5 +20,7 @@ const files = git('diff', '--no-renames', '--numstat', from, to).trim().split('\
 const judge = (some) => integrity.evaluate({ eventName: 'pull_request', files: some, validLabels: [], labels: [] }, config);
 const refused = files.map((file) => [file, judge([file])]).filter(([, result]) => result.errors.length > 0);
 const lines = files.reduce((sum, file) => sum + file.additions + file.deletions, 0);
-console.log(`size-exception: ${lines}/${files.length}${lines > config.limits.prChangedLines || files.length > config.limits.prFiles ? '' : '   (within the limits, not needed)'}`);
-for (const [file, result] of refused) console.log(`integrity-exception: ${file.filename}   <- ${[...new Set(result.errors.map((text) => text.replaceAll(file.filename, '').slice(0, 110)))].join(' | ')}`);
+// Only bare lines on stdout: Gate reads everything after the colon as the path. The reasons go to stderr.
+if (lines > config.limits.prChangedLines || files.length > config.limits.prFiles) console.log(`size-exception: ${lines}/${files.length}`);
+for (const [file] of refused) console.log(`integrity-exception: ${file.filename}`);
+for (const [file, result] of refused) console.error(`  ${file.filename}: ${[...new Set(result.errors.map((text) => text.replaceAll(file.filename, '').slice(0, 110)))].join(' | ')}`);

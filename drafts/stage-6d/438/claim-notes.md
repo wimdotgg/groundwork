@@ -19,3 +19,9 @@ Rehearsed on 2026-12-28: 226 lines added and 755 deleted in 6 files, so it needs
 - [GAP 438-2: `gw drill` was never run on a copied control repository.] It stands in `docs/setup.md`.
 - [GAP 438-3: permissions of the keeper. Compare spec 2.3 and 2.4 with what #401 and #389 recorded, before all whether updates of workflow files (D-169) need Workflows.]
 - The gaps 419-1, 419-3, 419-4 and 419-5 in the text belong to #419 and are filled there.
+
+## From #397, rebuilt on 2026-12-30
+- `docs/setup.md` and `docs/adopt.md` are as #427 leaves them: #397 does not touch them. `docs/spec.md` 7.1, 7.2, 8, 13.1 and 16 are new after #397, so the hunks there have to be written again, not applied.
+- `docs/spec.md` 9 still says that rulesets are applied with `Check`, `PR metadata` and `pr-size` until Gate has passed a PR. That is what `apply-settings` does until #436 deletes it; then the sentence goes.
+- `scripts/groundwork/own-files.test.mjs`, last test, refuses a guide that says one of the old jobs still runs. It reads `docs/setup.md` and `docs/adopt.md` not yet: add them.
+- `AGENTS.md`, Definition of Done: "in the PR; The checks" has a capital letter in the middle of the sentence. Left in #397, because a push would have ended its review: correct it here.

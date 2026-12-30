@@ -1,16 +1,18 @@
 # Stage 6D: the clean-up
 
+> **2026-12-30: #397 is merged** (PR #664, 0eed1764). Its folder and scripts here are history. Next: #434, after stage 6C.
+
 **Order: #397 after #427 and before stage 6C. Then, after #431: #434 with the gate of the stage as its first commit, #436, #438, #440.** Why: `drafts/order-6d/answer.md`. The issue texts: `drafts/order-6d/issue-texts.md`.
 
-> **2026-12-30 (D-200): the owner's exceptions for #397, #434, #436, #438 and #440 are lines in the approving review of the current head,** `size-exception: LINES/FILES` and one `integrity-exception: PATH` for each file that Gate refuses; `tools/exceptions.mjs` lists each refused path with the reason behind it (`<- ...`); the owner gets only `integrity-exception: PATH`, because Gate reads everything after the colon as the path, and a line with the reason counts for nothing. A label lifts nothing under Gate, so no page asks for one. A new head needs a new review with the lines.
+> **2026-12-30 (D-200): the owner's exceptions for #397, #434, #436, #438 and #440 are lines in the approving review of the current head,** `size-exception: LINES/FILES` and one `integrity-exception: PATH` for each file that Gate refuses; `tools/exceptions.mjs` prints exactly these lines, and the reasons apart on stderr, because Gate reads everything after the colon as the path. A label lifts nothing under Gate, so no page asks for one. A new head needs a new review with the lines.
 >
-> **The way back of a landing is not always one revert.** After #426 later merges on `main` touched the same files, and since then only all squashes together, newest first, revert cleanly. The same can happen to #440: its Risk says so since 2026-12-30, and its last note asks for the way behind #426 without `apply-settings`, which #436 deletes.
+> **The way back of a landing is not always one revert.** After #426 later merges on `main` touched the same files, and since then only all squashes together, newest first, revert cleanly. The same can happen to #440: its Risk says so since 2026-12-30. The squashes of releases stay, and behind #426 the owner imports the old rulesets by hand once #436 has deleted `apply-settings` (D-207).
 >
 > **#658 changed sentences that the drafts of #397 and #438 replace:** `../trees.md`.
 
 | Task | Scripts, in order | Texts | Rehearsed: lines, files |
 |---|---|---|---|
-| #397 | `397-a`, `397-b`, `397-plan-lint tests`, `397-plan-lint change`, `397-guides` | `397/claim-notes.md` | 2,461, 38 |
+| #397 | `tools/build-397.sh`: `397-a`, `397-b`, `397-fixtures`, `397-plan-lint tests` and `change`, `397-accept tests` and `change`, `397-guides` | `397/claim-notes.md`, `397/owner-page.md` | 2,582, 41 (2026-12-30, on 3b7bad74) |
 | #434 | first the gate record, then `434 1`, `434 2` | `434/stage-6d.md` | 6,581, 19, and the record |
 | #436 | `436 delete`, `436 config` | | 6,571, 37 |
 | #438 | `git apply --index --3way 438/438-guides.diff` | `438/claim-notes.md` | 981, 6 |
@@ -49,7 +51,7 @@ A scratch run of #397, #434, #436, #437 and #440, and the list of texts for #438
 ## Decided (D-147)
 
 - Order #397, #434, #436, #438, #440; since D-171 stage 6C lies between the first two. No cut: #397 is one PR with both exceptions, #438 one with a size exception.
-- `tests-gone.md` says "#397 decides" about the fixtures of `pr-metadata`: decided, #397 puts the full list into each failing case.
+- `tests-gone.md` says "#397 decides" about the fixtures of `pr-metadata`: decided, #397 puts the full list into each failing case (`397-fixtures.mjs`).
 - #409 extends `GATE_LINE`, so that its red test in `sizes.md` goes. Done in its rebuilt draft (`issue-409/`).
 - Not read by a reviewer after their last change: the tests in `tools/440-tests.mjs` and the check for #416. The first are read at the claim of #440; the check for #416 is in `tools/436-dead-code.mjs` now, which Kimi has read.
 

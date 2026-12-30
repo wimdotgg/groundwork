@@ -1,6 +1,6 @@
 # A Bug on `main`: the installer and the spelling of `CODEOWNERS`
 
-> **Filed as #662 on 2026-12-30; the patches here were not reviewed** (D-201, 2026-12-30). Drafted by `p409-1` beside #639. **Since the release `p409-1` builds it as #662, PR #663 (D-204): these win over this folder.**
+> **History: #662 merged on 2026-12-30 at 13:13:08Z with PR #663 (c0fc2e37), which wins.** The patches here are the first draft and were not reviewed (D-201, D-204). The merged change is larger: 77 lines in 4 files; a link, or two spellings in one place, makes `gw install` refuse.
 
 GitHub reads `CODEOWNERS` in any letter case (D-199). Gate, `inbox`, `gw status` and `kit-update` do so since #639. `scripts/groundwork/install-preview.mjs` and `scripts/groundwork/bootstrap-repo.mjs` still know only the exact names. It can wait: `winzelle-projects` has exactly `.github/CODEOWNERS`.
 

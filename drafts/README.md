@@ -19,13 +19,13 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `issue-636` | three repairs of the inbox, a Bug on `main` (D-180, D-183) | merged on 2026-12-30 (PR #653), history; `claim-notes.md` says what #397 takes out |
 | `issue-638` | the installed tests pass in every project, a Bug on `main` (D-185, D-187) | merged on 2026-12-30 (PR #656), history |
 | `issue-639` | a project's own files are read as its own, the second Bug on `main` (D-188, D-190) | merged on 2026-12-30 (PR #657), history; the patches are the change before its repairs |
-| `bug-installer-codeowners` | the installer finds `CODEOWNERS` in any letter case (D-201) | a draft, not reviewed; being built as #662 (PR #663, D-204), and these win |
+| `bug-installer-codeowners` | the installer finds `CODEOWNERS` in any letter case (D-201) | merged on 2026-12-30 as #662 (PR #663), history |
 | `issue-408` | lane drills, closed stage 5 | merged on 2026-12-29 (PR #634), history; `live-steps-389.md` too, since #389 is closed |
 | `issue-609` | the drill of On: #609 and #615 | merged on 2026-12-28 (PR #633, #635), so its patches are history; `after-merge.md`, `drill-outputs.md` and `on-outputs.md` are current for the live runs of #428, #431 and #434 |
 | `issue-419` | evidence of On, closed stage 6A | merged on 2026-12-29 (PR #637), history; `sitting.md`, `visit-2.md` and `tools/` are still of use for #428 and #434 |
 | `issue-426` | landing, switch and release: #426, #389, #613, #427 | #426 landed on 2026-12-29 (`426/result.md`), #613 and both visits of #389 are done; #427 merged on 2026-12-30 (PR #661) and 0.12.0 is out: history; its patch here is an older form (D-192). `426/` is of use for #440 |
-| `stage-6c` | conversion of `winzelle-projects`: #428 to #431 | papers ready; the owner answers when the stage is next (D-164) |
-| `stage-6d` | clean-up: #397, #434, #436, #438, #440 | rehearsed up to #440, reviewed; scripts and texts are drafts with marked gaps; #397 goes before stage 6C (D-171), and its drafts here are the state of before their rebuild: the new ones come with the next batch |
+| `stage-6c` | conversion of `winzelle-projects`: #428 to #431 | papers ready, being renewed since 2026-12-30; the owner answers when the stage is next (D-164) |
+| `stage-6d` | clean-up: #397, #434, #436, #438, #440 | rehearsed up to #440, reviewed; scripts and texts are drafts with marked gaps; #397 is merged (PR #664), so `397/` and its scripts are history; the others come after stage 6C (D-171) |
 | `order-6d` | why #397 goes first, and the issue texts for it | written to GitHub on 2026-12-28 |
 
 In each: `README.md` first; `criteria.md` is a copy of the live issue's criteria from 2026-12-26 about 10:00Z.

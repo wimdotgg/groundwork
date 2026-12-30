@@ -1,6 +1,6 @@
 > **Done on 2026-12-29, a record.** The owner decided at about 16:22Z that the change goes to `main`; an agent did the clicks on that decision: the four settings (all right, nothing changed), both labels, one approval at 0fcb3c34, and after the merge `GATE_MODE` = `shadow`. The landing merged at 16:30:32Z. Where the page speaks of a step to come, it speaks of the time before that. Next: `389-switch-on.md`.
 >
-> **Corrected on 2026-12-30:** the page said that after the merge one PR takes everything out again. That was true on the day. Since other changes have followed on `main`, the way back has two parts: first the old checks decide again (one run that you approve, then you delete two variables), then one PR takes out everything that came since the landing, the later repairs included. That PR needs the two labels and your approval. It was tried on a copy and gives exactly the old `main`.
+> **Corrected on 2026-12-30:** the page said that after the merge one PR takes everything out again. That was true on the day. Since other changes have followed on `main`, the way back has two parts: first the old checks decide again (one run that you approve, then you delete two variables), then one PR takes out everything that came since the landing, the later repairs included; only versions that are already out keep their number (D-207). That PR needs the two labels and your approval. It was tried on a copy and gives the old `main`, but for the three files with the version.
 
 # The landing: put the new system on `main`
 

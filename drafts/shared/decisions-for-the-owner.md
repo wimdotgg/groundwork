@@ -3,8 +3,8 @@
 - Delegated (2026-12-25, until the epic closes): every choice that would have gone to you, including criteria, scope, added tasks, extra review rounds and the go for landings, that is, when to open the pull request that merges `epic/334` into `main`; it still needs your approval on GitHub. The coordinating session decided each one.
 - Stays with you: anything only your GitHub login can do: owner-only labels, review approvals, ruleset and settings runs, environment approvals, release PRs, creating or deleting Apps, repositories or secrets, and closing the epic.
 - On `winzelle-projects` (delegated, stricter): nothing changes before the rehearsal has passed, the reversible choice wins, and anything that cannot be undone there stays unchanged and comes to you.
-- Words used: Gate is the new single merge check being built. The drill is a disposable practice repository. The keeper is the existing release App (a bot identity). A sitting is one visit where you do your clicks.
-- State: work is on hold. #424 (554 lines) is split into two pull requests instead of waiting for your `size-exception` label, because you asked for work that needs nothing from you.
+- Words used: Gate is the single merge check; it decides since 2026-12-29. The drill is a disposable practice repository. The keeper is the existing release App (a bot identity). A sitting is one visit where you do your clicks.
+- State: the newest state stands in the second list, `decisions-for-the-owner-2.md`. From 2026-12-25: #424 (554 lines) is split into two pull requests instead of waiting for your `size-exception` label, because you asked for work that needs nothing from you.
 
 ## Worth a second look
 

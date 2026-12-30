@@ -1,0 +1,14 @@
+Edits for the body of #397, for the coordinating session. Read the live body first.
+
+1. Touches: add the line
+- `scripts/groundwork/own-files.test.mjs`
+   Why: #638 and #658 put three tests there that read what this task changes. `scripts/lib/adoption.test.mjs` is not changed any more; its line may stay.
+
+2. Context, "Size:", replace "about 2,200 changed lines in 28 files of code and tests, about 200 more in the guides, `plan-lint` and the gate record. About 1,850 of them are deletions, half of that two fixtures." by
+"about 2,600 changed lines in 41 files (436 added, 2,146 deleted); a large part of the deletions are two fixtures."
+
+3. New note at the end:
+**Note 2026-12-30, rebuilt on c2eb066b with #427** (coordinating session, under the owner's delegation)
+- Scripts and order: `drafts/stage-6d/tools/build-397.sh`; `397-accept.mjs` is new and takes `ACCEPT_STEP` out; `397-fixtures.mjs` is new and writes the full refusal lists (D-147).
+- Left out: D-59 for `pr-metadata.mjs`. It changes what Gate refuses, so it needs a task of its own; `plan-lint --close` is done here.
+- The way back under Gate needs three integrity exceptions, not one: `docs/spec.md`, `scripts/agent/plan-lint.test.mjs`, `scripts/groundwork/repository-files.test.mjs`. In the rehearsal 2,582 lines in 41 files.

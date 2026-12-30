@@ -66,9 +66,32 @@ for (const line of ["import { run as runLanes } from '../gate/lanes.mjs';\n", "i
 for (const [word, line] of [['GITHUB_ACTIONS_APP_ID', 'const GITHUB_ACTIONS_APP_ID = 15368;\n']]) {
   if (tree.text(CHECK_TEST).split(word).length === 2) tree.replace(CHECK_TEST, line, '');
 }
+// The read-back of the real rulesets left with the moved tests, and with it what only they read.
+tree.replace(CHECK_TEST, '  PROTECTED_LABELS_EVENT_POLICY as EVENT_POLICY, compareStates, loadDesiredState,\n', '  PROTECTED_LABELS_EVENT_POLICY as EVENT_POLICY,\n');
+tree.replace(CHECK_TEST, "const REAL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');\n", '');
+tree.replace(CHECK_TEST, "import { fileURLToPath } from 'node:url';\n", '');
 
-tree.replace('scripts/lib/adoption.test.mjs', "  assert.deepEqual(await refs('pr-metadata.yml'), [base, base]);\n",
-  "  assert.deepEqual((await refs('ci.yml')).slice(0, 1), [base]);\n");
+// #638 moved the proof about groundwork's own workflows here. It goes on to prove the same of those that stay.
+const OWN_TEST = 'scripts/groundwork/own-files.test.mjs';
+tree.replace(OWN_TEST, `test('#537 AC2: the manifest is a protected path, and PR metadata reads it from the base, never from a PR head', async () => {
+  assert.ok(isProtectedPath(ADOPTION_FILE, parseProtectedPatterns(await repoFile('CODEOWNERS'))));
+  const refs = (await repoFile('workflows/pr-metadata.yml')).split(/\\r?\\n/).map((line) => line.trim()).filter((line) => line.startsWith('ref:'));
+  const base = '${BASE_REF}';
+  assert.deepEqual(refs, [base, base]);
+});
+`, `test('#537 AC2: the manifest is a protected path, and settings-plan and Gate run from the base, never from a PR head', async () => {
+  assert.ok(isProtectedPath(ADOPTION_FILE, parseProtectedPatterns(await repoFile('CODEOWNERS'))));
+  const workflow = async (name) => (await repoFile(\`workflows/\${name}\`)).replaceAll('\\r\\n', '\\n');
+  const refs = (text) => text.split('\\n').map((line) => line.trim()).filter((line) => line.startsWith('ref:'));
+  const settingsPlan = (await workflow('ci.yml')).split('\\n  settings-plan:\\n')[1].split(/\\n {2}(?=\\S)/)[0];
+  const [base, head] = ['${BASE_REF}', 'ref: \${{ github.event.pull_request.head.sha }}'];
+  // The first checkout is the one that runs; the head lies beside it, in pr-head, and is only read.
+  assert.deepEqual(refs(settingsPlan), [base, head]);
+  assert.ok(settingsPlan.includes(\`\${head}\\n          path: pr-head\\n\`));
+  const branch = 'ref: \${{ github.event.repository.default_branch }}';
+  assert.deepEqual(refs(await workflow('gate.yml')), [branch, branch]);
+});
+`);
 
 // This test opens admin-run.yml, which #434 deletes as a pure deletion. The file never reached a project.
 tree.replace('scripts/look-files.test.mjs', "['failure-alert', 'release-please', 'deploy', 'admin-run']", "['failure-alert', 'release-please', 'deploy']");
@@ -102,6 +125,8 @@ tree.finish({
   pattern: /protected-labels(?!-events)|check-results|workflows\/pr-metadata|pr-metadata\.yml|\btest-integrity job\b/,
   known: [[/^docs\/(?:runs|overhaul|decisions)\/|^CHANGELOG/, 'history'], [/^docs\/|^AGENTS|^README/, 'texts, see texts.md'],
     [/^scripts\/kit-update/, 'kit-update: the rows have to stay, they are what deletes the files in a project'],
-    [/^scripts\/lib\/settings/, 'settings loader: a project still has the event policy in its own settings.json'],
+    [/^scripts\/lib\/settings|^scripts\/ci\/fixtures\/settings-drift\.json/, 'settings loader: a project still has the event policy in its own settings.json'],
+    [/^scripts\/ci\/pr-metadata\.mjs: \/\/ Actions that void no-issue/, 'goes with 397-b'],
+    [/^scripts\/groundwork\/install-tree\.test\.mjs: .*pr-metadata\.json/, 'a made-up name, no file of the kit'],
     [/^scripts\/groundwork\/(?:apply-settings|check)\.|^scripts\/owner\//, 'goes with #434 or #436']],
 });
