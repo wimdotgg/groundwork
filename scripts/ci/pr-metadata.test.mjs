@@ -144,6 +144,9 @@ for (const entry of cases) {
     for (const text of testCase.expected.errorsInclude) {
       assert.ok(result.errors.some((error) => error.includes(text)), `no error includes ${text}: ${result.errors.join(' | ')}`);
     }
+    for (const error of result.errors) {
+      assert.ok(testCase.expected.errorsInclude.some((text) => error.includes(text)), `a refusal that nothing expects: ${error}`);
+    }
     for (const text of testCase.expected.warningsInclude ?? []) {
       assert.ok(result.warnings.some((warning) => warning.includes(text)), `no warning includes ${text}: ${result.warnings.join(' | ')}`);
     }
