@@ -544,7 +544,6 @@ test('#398 AC5: an unlisted Epic is listed with its plan step, a listed one by i
       [`GET ${BASE}/issues?per_page=100&state=open`]: ok([epic(10), epic(11, ['accepted']), epic(70, ['accepted'])]),
       [`GET ${BASE}/issues/10/timeline?per_page=100`]: ok([]),
       [`GET ${BASE}/issues/11/timeline?per_page=100`]: ok([{ event: 'labeled', label: { name: 'accepted' }, actor: { login: OWNER }, created_at: LONG_AGO }]),
-      [`GET ${BASE}/issues/70/timeline?per_page=100`]: ok([{ event: 'labeled', label: { name: 'accepted' }, actor: { login: OWNER }, created_at: LONG_AGO }]),
       [`GET ${BASE}/pulls?head=wimdotgg:plan/70&per_page=100&state=all`]: ok(pulls),
       [`GET ${BASE}/pulls/90/reviews?per_page=100`]: ok([{ state: 'APPROVED', commit_id: shaOf(90), submitted_at: LONG_AGO, user: { login: OWNER } }]),
       // Pushed over a minute before the approval: any closer counts as arriving after it (approval-view).

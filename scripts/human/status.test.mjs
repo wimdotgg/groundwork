@@ -121,7 +121,7 @@ test('#636: a plan step of an agent is no owner wait, and neither is an approved
   const cases = [[[], []], [[plan()], [/^the owner approves the current head of plan PR #90/]], [[plan({ draft: true })], []], [[merged], []]];
   for (const [pulls, steps] of cases) {
     const { ownerWaits } = await statusOf({ issues: [issue(70, { type: { name: 'Epic' } })], routes: Object.fromEntries([
-      ['pulls?head=wimdotgg:plan/70&per_page=100&state=all', ok(pulls)], ['issues/70/timeline?per_page=100', ok([])],
+      ['pulls?head=wimdotgg:plan/70&per_page=100&state=all', ok(pulls)],
       ['pulls/90/reviews?per_page=100', ok(pulls.includes(merged) ? [{ state: 'APPROVED', commit_id: sha, submitted_at: ago(90), user: { login: 'wianvdm' } }] : [])],
       ['activity?per_page=100&ref=refs/heads/plan/70', ok([{ activity_type: 'push', after: sha, timestamp: ago(99) }])],
       [`contents/docs%2Fplans%2F70.md?ref=${sha}`, file], ['contents/docs%2Fplans%2F70.md?ref=epic/70', file],
