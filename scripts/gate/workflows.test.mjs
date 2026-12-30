@@ -91,6 +91,7 @@ test('the three jobs hold only the rights and the time they need', () => {
 });
 
 // GitHub otherwise lists every run as a deployment of `main`, which buries a project's real ones.
+// release-please.yml takes the block form: the line reader of failure-alert.test.mjs reads no inline mapping there.
 nodeTest('every job that only borrows an environment for its key or variable leaves no deployment', () => {
   const borrowed = {
     gate: ['main'], 'gate-sweep': ['main', 'main', 'main'], 'gate-sweep-pr': ['main'],
@@ -98,8 +99,10 @@ nodeTest('every job that only borrows an environment for its key or variable lea
   };
   for (const [name, environments] of Object.entries(borrowed)) {
     if (!isKitFile(`.github/workflows/${name}.yml`)) continue;
-    const expected = environments.map((environment) => `    environment: {name: ${environment}, deployment: false}`);
-    assert.deepEqual(read(name).match(/^ {4}environment:.*$/gm), expected, name);
+    const expected = environments.map((environment) => (name === 'release-please'
+      ? `    environment:\n      name: ${environment}\n      deployment: false`
+      : `    environment: {name: ${environment}, deployment: false}`));
+    assert.deepEqual(read(name).match(/^ {4}environment:.*(?:\n {6}.*)*/gm), expected, name);
   }
 });
 
