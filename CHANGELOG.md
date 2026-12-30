@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.3](https://github.com/wimdotgg/groundwork/compare/v0.12.2...v0.12.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* jobs that only borrow an environment leave no deployment ([#677](https://github.com/wimdotgg/groundwork/issues/677)) ([11dddd0](https://github.com/wimdotgg/groundwork/commit/11dddd0eedf9c041401366685e9211f5491fb49a))
+* the drift test removes its fixture folders while they are still being copied ([#679](https://github.com/wimdotgg/groundwork/issues/679)) ([0e5aa96](https://github.com/wimdotgg/groundwork/commit/0e5aa96698d5f580fab552f02d737537937a9826))
+
 ## [0.12.2](https://github.com/wimdotgg/groundwork/compare/v0.12.1...v0.12.2) (2026-12-30)
 
 
