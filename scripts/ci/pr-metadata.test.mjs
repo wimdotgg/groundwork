@@ -10,8 +10,8 @@ import { createFixtureClient } from '../lib/github.mjs';
 import { loadConfig } from '../lib/config.mjs';
 import { fixtureCheckout } from '../lib/fixtures/checkout.mjs';
 import { assertVoice } from '../gate/assert-voice.mjs';
-import { evaluateMetadata } from '../gate/metadata.mjs';
-import { collect, dependabotUpdateType, evaluate, landingSquashMessage, measureSyncMerge, mergeMethod } from './pr-metadata.mjs';
+import { evaluateMetadata, matchErrorRow } from '../gate/metadata.mjs';
+import { collect, dependabotUpdateType, landingSquashMessage, measureSyncMerge, mergeMethod } from './pr-metadata.mjs';
 
 const root = await fixtureCheckout();
 const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
@@ -28,7 +28,7 @@ function pair(kind) {
     number: 7, title: 'docs: update Epic', body: landing || kind === 'plan' ? 'Epic: #3' : '', draft: false,
     author: 'wimdotgg-agent[bot]', headRef: `${landing ? 'epic' : kind}/3`, headRepo: 'wimdotgg/groundwork', headSha: 'abc', baseRef: landing ? 'main' : 'epic/3', labels: [], validLabels: [],
   }, closingRefs: [], issue: null, pair: { kind, epic: 3, issue: { ...epic, validLabels: kind === 'plan' ? [] : ['accepted'] }, planExists: landing, children: landing ? [] : undefined, sync: kind === 'sync' ? { conflicted: [], changed: [], gitVersion: 'git test' } : null },
-    files: kind === 'plan' ? [{ filename: 'docs/plans/3.md', status: 'added' }] : [], stateTemplate: null, noIssueLabeledAt: null, headArrivedAt: null, commitAuthors: [], renamedBy: [] }, expected: structuredClone(PASS) };
+    files: kind === 'plan' ? [{ filename: 'docs/plans/3.md', status: 'added' }] : [], stateTemplate: null, commitAuthors: [], renamedBy: [] }, expected: structuredClone(PASS) };
 }
 
 const child = { ...structuredClone(cases[0].facts), expectedBase: 'epic/3' };
@@ -103,6 +103,33 @@ export async function factsFor(testCase, calls, used = config) {
   const client = routes ? createFixtureClient(routes, { onCall: (call) => calls?.push(call.path) }) : undefined;
   const { eventName, payload, env } = testCase;
   return collect({ eventName, payload, env, repo: REPO, client, config: used, root });
+}
+
+function epicNumbers(facts) {
+  const numbers = new Set(facts.issue?.ancestors.filter((ancestor) => ancestor.type === 'Epic').map((ancestor) => ancestor.number));
+  if (facts.pair?.epic) numbers.add(facts.pair.epic);
+  const match = /^epic\/([1-9]\d*)$/.exec(facts.pr?.baseRef ?? '');
+  if (match) numbers.add(Number(match[1]));
+  return [...numbers];
+}
+
+export function withGate(facts) {
+  const repo = facts.repo || 'wimdotgg/groundwork';
+  const issue = facts.issue && facts.issue.subIssueCount == null ? { ...facts.issue, subIssueCount: 0 } : facts.issue;
+  return { ...facts, issue, gate: {
+    prUrl: `https://github.com/${repo}/pull/${facts.pr?.number ?? 7}`,
+    issueUrl: facts.issue ? `https://github.com/${repo}/issues/${facts.issue.number}` : null,
+    epicState: 'open', epicPlan: null, openEpicPrs: facts.pr?.baseRef?.startsWith('epic/') ? [99] : null,
+    epicBranchExists: facts.expectedBase?.startsWith('epic/') ?? false, ownerExceptions: [],
+  } };
+}
+
+/** Gate judges the facts; each failure text comes back without the full stop that Gate adds. */
+function evaluate(facts, used) {
+  const { conclusion, failures, warnings, details, actions } = evaluateMetadata(withGate(facts), { ...used, legacyEpics: epicNumbers(facts) });
+  const errors = failures.map(({ what }) => what.replace(/\.$/, ''));
+  for (const error of errors) assert.ok(matchErrorRow(error) ?? matchErrorRow(`${error}.`), `no row for: ${error}`);
+  return { conclusion, errors, warnings, details, actions };
 }
 
 for (const entry of cases) {
@@ -498,11 +525,11 @@ test('PR missing Evidence and State explain an unclosed comment; draft State sta
     const line = input.pr.body.slice(0, input.pr.body.indexOf('<!-- hidden')).split('\n').length;
     const expected = `## ${section} section is missing: the unclosed comment on line ${line} hides it; close the comment with --> before that heading.`;
     const result = evaluate(input, config);
-    assert.ok(result.errors.includes(expected), `${section}: ${result.errors.join(' | ')}`);
+    assert.ok(result.errors.includes(expected.slice(0, -1)), `${section}: ${result.errors.join(' | ')}`);
     if (section === 'Evidence') continue;
     input.pr.draft = true;
     const draft = evaluate(input, config);
-    assert.ok(draft.warnings.includes(expected)); assert.ok(!draft.errors.includes(expected));
+    assert.ok(draft.warnings.includes(expected)); assert.ok(!draft.errors.includes(expected.slice(0, -1)));
   }
 });
 
@@ -645,7 +672,6 @@ test('#409: a trusted PR from before the adoption keeps its branch name, and eve
     const { failures } = evaluateMetadata({ ...facts, gate }, config);
     failures.forEach((failure) => assertVoice(failure));
     const kinds = failures.map((failure) => failure.kind);
-    assert.equal(evaluate(facts, config).errors.some((error) => error.startsWith('Branch ')), kinds.includes('branch-name'), 'the old check and Gate agree');
     return kinds;
   };
   const ADOPTED = '2026-02-01T00:00:00Z', LATER = '2026-02-01T00:00:01Z', fork = { repo: { full_name: 'stranger/groundwork' } };

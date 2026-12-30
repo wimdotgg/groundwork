@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../lib/config.mjs';
 import { createFixtureClient } from '../lib/github.mjs';
 import { loadIssueFacts } from '../lib/issue-model.mjs';
-import { LEGACY_POLICY, evaluate, evaluateWithPolicy } from '../ci/pr-metadata.mjs';
-import { BASES, factsFor, merge, quotedMajorCase, shaOnlyCase, trailerCases, withDefaults } from '../ci/pr-metadata.test.mjs';
+import { evaluateWithPolicy } from '../ci/pr-metadata.mjs';
+import { BASES, factsFor, quotedMajorCase, shaOnlyCase, trailerCases, withDefaults, withGate } from '../ci/pr-metadata.test.mjs';
 import { ERROR_ROWS, errorToFailure, evaluateMetadata, matchErrorRow } from './metadata.mjs';
 import { assertVoice } from './assert-voice.mjs';
 import { RERUN_STEP } from './guidance.mjs';
@@ -15,28 +15,6 @@ import { recordedExceptions } from './requirements.mjs';
 const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
 const cases = JSON.parse(await readFile(new URL('../ci/fixtures/pr-metadata.json', import.meta.url), 'utf8'));
 const config = await loadConfig({ root: configRoot });
-// Gate closes the texts of the old check with a full stop.
-const sentences = (errors) => errors.map((error) => (/[.!?]$/.test(error) ? error : `${error}.`));
-
-function epicNumbers(facts) {
-  const numbers = new Set(facts.issue?.ancestors.filter((ancestor) => ancestor.type === 'Epic').map((ancestor) => ancestor.number));
-  if (facts.pair?.epic) numbers.add(facts.pair.epic);
-  const match = /^epic\/([1-9]\d*)$/.exec(facts.pr?.baseRef ?? '');
-  if (match) numbers.add(Number(match[1]));
-  return [...numbers];
-}
-
-function withGate(facts) {
-  const repo = facts.repo || 'wimdotgg/groundwork';
-  const issue = facts.issue && facts.issue.subIssueCount == null ? { ...facts.issue, subIssueCount: 0 } : facts.issue;
-  return { ...facts, issue, gate: {
-    prUrl: `https://github.com/${repo}/pull/${facts.pr?.number ?? 7}`,
-    issueUrl: facts.issue ? `https://github.com/${repo}/issues/${facts.issue.number}` : null,
-    epicState: 'open', epicPlan: null, openEpicPrs: facts.pr?.baseRef?.startsWith('epic/') ? [99] : null,
-    epicBranchExists: facts.expectedBase?.startsWith('epic/') ?? false, ownerExceptions: [],
-  } };
-}
-
 function childFacts({ ancestors = [{ number: 3, type: 'Epic', validLabels: ['accepted'], criterionIds: ['E1'] }],
   baseRef = 'epic/3', touches = 'src', blockedBy = [], subIssueCount = 0, gate = {} } = {}) {
   const facts = structuredClone(BASES.child.facts);
@@ -49,36 +27,11 @@ function childFacts({ ancestors = [{ number: 3, type: 'Epic', validLabels: ['acc
     openEpicPrs: null, epicBranchExists: true, ownerExceptions: [], ...gate } };
 }
 
-test('AC1, AC6: all fixtures and BASES pairs match legacy and every error has a row', async () => {
-  const entries = [
-    ...cases.filter((entry) => !entry.expected?.throws),
-    ...Object.entries(BASES).map(([name, entry]) => ({ description: `BASES.${name}`, ...entry })),
-  ];
-  for (const raw of entries) {
-    const entry = raw.base ? merge(structuredClone(BASES[raw.base]), { ...raw.overrides, description: raw.description }) : raw;
-    const facts = await factsFor(structuredClone(entry));
-    // Gate never honours no-issue; the test of #570 compares the two answers.
-    const legacy = evaluateWithPolicy(facts, config, { ...LEGACY_POLICY, honoursNoIssue: false });
-    const gate = evaluateMetadata(withGate(facts), { ...config, legacyEpics: epicNumbers(facts) });
-    assert.equal(gate.name, 'metadata', entry.description);
-    assert.equal(gate.conclusion, legacy.conclusion, entry.description);
-    const expectedErrors = entry.description === 'standalone: sub-issues -> fail'
-      ? [...legacy.errors, 'Issue #5 has 1 sub-issues; grouping issues cannot be closed by a PR'] : legacy.errors;
-    assert.deepEqual(gate.failures.map((failure) => failure.what), sentences(expectedErrors), entry.description);
-    assert.deepEqual(gate.warnings, legacy.warnings, entry.description);
-    assert.equal(gate.details, legacy.details, entry.description);
-    assert.deepEqual(gate.actions, legacy.actions, entry.description);
-    for (const error of expectedErrors) assert.ok(matchErrorRow(error), `unmatched error in ${entry.description}: ${error}`);
-  }
-});
-
 test('AC1: errorToFailure fails closed without a PR URL and keeps unmatched errors', () => {
   const facts = withGate(structuredClone(BASES.standalone.facts));
   const failure = errorToFailure('Unmatched synthetic check failure', facts);
   assert.equal(failure.kind, 'metadata-error');
   assert.equal(failure.what, 'Unmatched synthetic check failure.');
-  const fork = { ...facts, pr: { ...facts.pr, headRepo: 'fork/groundwork' } };
-  assert.match(errorToFailure('`no-issue` must be re-applied after new commits or a reopen', fork).next, /that closes an issue with `Closes #N`/);
   assert.equal(errorToFailure('Issue #5 is not open', facts).item, facts.gate.issueUrl);
   assert.equal(errorToFailure('## Evidence section is missing', facts).item, facts.gate.prUrl);
   assert.deepEqual(evaluateMetadata(withGate(structuredClone(BASES.landing.facts)), config).landing, { epic: 3, task: null });
@@ -95,7 +48,7 @@ test('AC4: Gate keeps existing issue body and Serves validation', async () => {
   assert.ok(gate.failures.some((failure) => failure.kind === 'issue-body'));
 });
 
-test('AC5: both evaluators judge every trailer case alike', () => {
+test('AC5: Gate judges every trailer case', () => {
   const fixture = (description) => cases.find((candidate) => candidate.description === description);
   const grouped = fixture('dependabot exemption: grouped minor and patch updates -> pass').facts;
   const foreign = fixture('dependabot commits: a human commit among them -> exemption refused, fail');
@@ -106,21 +59,9 @@ test('AC5: both evaluators judge every trailer case alike', () => {
   });
   inputs.push(['foreign author', withDefaults(structuredClone(foreign.facts), foreign.commitTypes), 'fail']);
   for (const [description, facts, conclusion] of inputs) {
-    const legacy = evaluate(facts, config);
     const gate = evaluateMetadata(withGate(facts), config);
-    assert.deepEqual([legacy.conclusion, gate.conclusion], [conclusion, conclusion], description);
-    assert.deepEqual(gate.failures.map((failure) => failure.what), sentences(legacy.errors), description);
-    assert.equal(gate.details, legacy.details, description);
+    assert.equal(gate.conclusion, conclusion, description);
   }
-});
-
-test('#570 AC8: no-issue exempts a PR in the old check only, and NEXT gives the command that creates the issue', async () => {
-  const facts = await factsFor(structuredClone(cases.find((entry) => entry.description === 'no-issue exemption: labeled after the head arrived -> pass')));
-  assert.match(evaluate(facts, config).details, /^Exempt: no-issue/);
-  const { failures } = evaluateMetadata(withGate(facts), config);
-  assert.ok(!failures.some((failure) => failure.kind === 'no-issue'));
-  assert.match(failures.find((failure) => failure.kind === 'closing-ref').next,
-    /`node scripts\/gw\.mjs start --type TYPE --size SIZE --title TITLE --body-file PATH`.*`Closes #N`/);
 });
 
 test('AC4: NEXT gives the acceptance repair for an Epic child and a parentless task', async () => {
@@ -149,9 +90,6 @@ test('AC4: NEXT gives the acceptance repair for an Epic child and a parentless t
 const ERROR_CASES = [
   ['Repository ref could not be read', 'unreadable-fact', RERUN_STEP],
   ['The event carries no PR', 'missing-pr', '`pull_request` event'],
-  ['no-issue does not apply to PRs from another repository', 'no-issue', 'from a branch in this repository that closes an issue'],
-  ['`no-issue` must be re-applied after new commits or a reopen', 'no-issue', 'owner to re-apply'],
-  ['no-issue predates the head commit; the owner must re-apply it after the latest push', 'no-issue', 'owner to re-apply'],
   ['Dependabot exemption refused: no commits were read', 'dependabot-exemption', 'open Chore issue'],
   ['Dependabot update refused: major', 'dependabot-exemption', 'open Chore issue'],
   ['Dependabot exemption refused: every commit on the PR must be authored by dependabot[bot]', 'dependabot-commit', 'Ask the owner to comment `@dependabot rebase`'],
@@ -226,8 +164,7 @@ test('AC4: every error form reaches its own kind and repair', () => {
     const failure = errorToFailure(error, facts);
     assert.equal(failure.kind, kind, error);
     assert.ok(failure.next.includes(next), `${error}: ${failure.next}`);
-    // Gate never honours no-issue, so nobody sees those texts of the old check there.
-    if (kind !== 'no-issue') assertVoice(failure);
+    assertVoice(failure);
   }
   assert.equal(new Set(ERROR_CASES.map(([error]) => matchErrorRow(error))).size, ERROR_ROWS.length);
 });
@@ -390,12 +327,11 @@ test('AC2: only base main and head issue/L give a landing, also for a blocked or
   }
 });
 
-test('AC5: the old check keeps its policy, and no caller gets it by default', () => {
+test('AC5: no caller gets a policy by default', () => {
   const facts = structuredClone(BASES.standalone.facts);
   for (const input of [facts, { eventName: 'merge_group' }]) {
     assert.throws(() => evaluateWithPolicy(input, config), TypeError);
   }
-  assert.deepEqual(evaluateWithPolicy(facts, config, LEGACY_POLICY), evaluate(facts, config));
 });
 
 test('#537 AC5: a baselined issue or Epic approves nothing, exempt or not, and only repairs on the PR stay beside it', async () => {

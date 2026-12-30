@@ -2,21 +2,19 @@ import { execFile } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { adoptionStateOf, isFromBeforeAdoption, readAdoption } from '../lib/adoption.mjs';
 import { readActivity } from '../lib/approval-view.mjs';
-import { runValidator } from '../lib/ci.mjs';
 import { CONFIG_DIR } from '../lib/config.mjs';
 import { GitHubError, apiPath } from '../lib/github.mjs';
 import {
-  ISSUE_TYPES, TITLE_TYPES, findNearestEpic, isHotfixLane, isStandaloneTask, loadIssueFacts, normalizeIssueBody,
+  ISSUE_TYPES, TITLE_TYPES, findNearestEpic, loadIssueFacts, normalizeIssueBody,
   parseConventionalTitle, resolveBase, validateIssueBody, validateTaskBody,
 } from '../lib/issue-model.mjs';
 import {
   criterionIds, findClosingRefs, firstHiddenLine, parseSections, parseTable, stripCommentsAndFences, unclosedComment,
 } from '../lib/markdown.mjs';
 import {
-  isTrustedAuthor, latestLabeledEvent, normalizeLabel, resolveActor, sameLogin, validLabels,
+  isTrustedAuthor, normalizeLabel, resolveActor, sameLogin, validLabels,
 } from '../lib/trust.mjs';
 
 /** @typedef {import('../lib/ci.mjs').ValidatorContext} ValidatorContext */
@@ -27,28 +25,18 @@ import {
  *   headRepo: string, headSha: string, baseRef: string|null, labels: string[], validLabels: string[], keepsBranch?: true }} PrFacts   headRepo is owner/name;
  *   keepsBranch: from before the adoption, by a trusted author, so its branch needs no issue/N */
 /** @typedef {{ eventName: string, action?: string|null, repo: string, pr: PrFacts|null, closingRefs: Array<{ keyword: string, owner: string|null, repo: string|null, number: number }>,
- *   issue: IssueFacts|null, pair: object|null, expectedBase: string|null, noIssueLabeledAt: string|null, headArrivedAt: string|null, files: PrFile[], stateTemplate: string|null,
+ *   issue: IssueFacts|null, pair: object|null, expectedBase: string|null, files: PrFile[], stateTemplate: string|null,
  *   commitAuthors: string[], commitMessages: string[], renamedBy: string[] }} PrMetadataFacts
  *   repo is owner/name. issue: the single same-repository closing reference's issue, else null; files: only for Spike issues and plan PRs, else [];
  *   pair: the Epic pair with its issue, planExists and sync measurement, null for other heads; expectedBase: nearest Epic's base, null without one;
- *   headArrivedAt: the newest arrival on the PR branch (repository activity timestamp; its SHA must be the head), or a later head_ref_force_pushed,
- *   reopened, base_ref_changed or automatic_base_change_succeeded event (timeline and issue events), read only when no-issue is present on a PR from this repository;
  *   commitAuthors, commitMessages and commitShas: one entry per PR commit in the same order, read only for Dependabot PRs; the login is empty when unknown or not proven;
  *   renamedBy: actor of every `renamed` timeline event; action: the payload action, absent in older facts */
 
-export const name = 'pr-metadata';
-
 const PULL_REQUEST_EVENT = 'pull_request';
 const MERGE_GROUP_EVENT = 'merge_group';
-const NO_ISSUE_LABEL = 'no-issue';
-const SYNCHRONIZE_ACTION = 'synchronize';
-const REOPENED_ACTION = 'reopened';
-// Actions that void no-issue: protected-labels removes the label on them, and the gate refuses it on their runs.
-const NO_ISSUE_VOIDING_ACTIONS = new Set([SYNCHRONIZE_ACTION, REOPENED_ACTION]);
 const DEPENDENCIES_LABEL = 'dependencies';
 const AUTOMATED_LABEL = 'automated';
 const NEEDS_FORMAT_LABEL = 'needs-format';
-const ACCEPTED_LABEL = 'accepted';
 const DEPENDABOT_ACTOR = 'dependabot[bot]';
 const RELEASE_ACTOR = 'app:release';
 const RELEASE_BRANCH_PREFIX = 'release-please--';
@@ -64,19 +52,8 @@ const DEPENDABOT_REQUIRED_ISSUE_TYPE = 'Chore';
 const ISSUE_PATH = '/repos/{owner}/{repo}/issues/{number}';
 const PULL_PATH = '/repos/{owner}/{repo}/pulls/{number}';
 const TIMELINE_PATH = '/repos/{owner}/{repo}/issues/{number}/timeline';
-const ISSUE_EVENTS_PATH = '/repos/{owner}/{repo}/issues/{number}/events';
 const FILES_PATH = '/repos/{owner}/{repo}/pulls/{number}/files';
 const COMMITS_PATH = '/repos/{owner}/{repo}/pulls/{number}/commits';
-const ACTIVITY_PATH = '/repos/{owner}/{repo}/activity';
-// Repository activity types that put a commit on a branch; branch_deletion is the only other type.
-const ARRIVAL_ACTIVITY_TYPES = new Set(['push', 'force_push', 'branch_creation', 'pr_merge', 'merge_queue_merge']);
-// Events that void an earlier label even when the head SHA is unchanged. GitHub documents base_ref_changed and
-// automatic_base_change_succeeded as issue events only, so they are read from both endpoints.
-const FORCE_PUSH_EVENT = 'head_ref_force_pushed';
-const REOPENED_EVENT = 'reopened';
-const BASE_CHANGED_EVENT = 'base_ref_changed';
-const AUTOMATIC_BASE_CHANGE_EVENT = 'automatic_base_change_succeeded';
-const VOIDING_EVENTS = [FORCE_PUSH_EVENT, REOPENED_EVENT, BASE_CHANGED_EVENT, AUTOMATIC_BASE_CHANGE_EVENT];
 const RENAMED_EVENT = 'renamed';
 const BRANCH_PATTERN = /^issue\/\d+$/;
 const PAIR_PATTERN = /^(plan|sync|epic)\/([1-9]\d*)$/;
@@ -116,8 +93,6 @@ function emptyFacts(eventName) {
     pr: null,
     closingRefs: [],
     issue: null,
-    noIssueLabeledAt: null,
-    headArrivedAt: null,
     files: [],
     stateTemplate: null,
     commitAuthors: [],
@@ -161,30 +136,6 @@ async function loadClosedIssue(ctx, closingRefs) {
     if (error instanceof GitHubError && error.status === NOT_FOUND) return null;
     throw error;
   }
-}
-
-function eventTimes(events, eventName) {
-  return events.filter((item) => item.event === eventName).map((item) => new Date(item.created_at).getTime()).filter(Number.isFinite);
-}
-
-// Server-side arrival of the head in this PR: the newest arrival on the PR branch (repository activity, server time),
-// pushed later by a force push, a reopen or a base change. Stateless, so it holds on every event type. Activity is per
-// branch, not per PR, so the timeline events cover what a repeated SHA would hide. The newest entry must be the head: an
-// older entry for the same SHA would hide a push the listing has not caught up with, or a branch that moved on. The
-// run's own push is an activity entry, so none found means the data is wrong: throw rather than guess.
-async function loadHeadArrival(ctx, { number, headRef, headSha }, timeline) {
-  const issueEvents = await ctx.client.paginate(apiPath(ISSUE_EVENTS_PATH, { ...ctx.repo, number }));
-  const activities = await ctx.client.paginate(apiPath(ACTIVITY_PATH, ctx.repo), { query: { ref: `refs/heads/${headRef}` } });
-  const arrivals = activities
-    .filter((activity) => ARRIVAL_ACTIVITY_TYPES.has(activity.activity_type))
-    .map((activity) => ({ after: activity.after, time: new Date(activity.timestamp).getTime() }))
-    .filter((arrival) => Number.isFinite(arrival.time));
-  if (arrivals.length === 0) throw new Error(`no push of head ${headSha} to ${headRef} found in the repository activity for PR #${number}`);
-  const newestTime = Math.max(...arrivals.map((arrival) => arrival.time));
-  const movedOn = arrivals.find((arrival) => arrival.time === newestTime && arrival.after !== headSha);
-  if (movedOn) throw new Error(`the newest arrival on ${headRef} is ${movedOn.after}, not head ${headSha} (listing lag or moved branch) for PR #${number}; re-run later`);
-  const voidingTimes = VOIDING_EVENTS.flatMap((eventName) => [...eventTimes(timeline, eventName), ...eventTimes(issueEvents, eventName)]);
-  return new Date(Math.max(newestTime, ...voidingTimes)).toISOString();
 }
 
 const claimsDependabot = (commit) => sameLogin(commit.author?.login, DEPENDABOT_ACTOR);
@@ -306,7 +257,6 @@ export async function collect(ctx) {
   const epicNumber = issue?.ancestors.some((ancestor) => ancestor.type === 'Epic')
     ? await findNearestEpic(ctx.client, ctx.repo, issue, ctx.config) : null;
   const expectedBase = epicNumber === null ? null : (await resolveBase(ctx.client, ctx.repo, epicNumber)).name;
-  const hasNoIssue = hasLabel(labels, NO_ISSUE_LABEL);
   const commitFacts = isDependabotAuthor(author, ctx.config)
     ? await loadCommitFacts(ctx.client, { ...params, headRef: pr.headRef }) : { commitAuthors: [], commitMessages: [] };
   return {
@@ -321,8 +271,6 @@ export async function collect(ctx) {
     issue,
     pair: pairFacts?.pair ?? null,
     expectedBase,
-    noIssueLabeledAt: hasNoIssue ? latestLabeledEvent(timeline, NO_ISSUE_LABEL)?.createdAt ?? null : null,
-    headArrivedAt: hasNoIssue && sameLogin(pr.headRepo, `${ctx.repo.owner}/${ctx.repo.repo}`) ? await loadHeadArrival(ctx, pr, timeline) : null,
     files: pairFacts?.files ?? (issue?.type === SPIKE_TYPE ? await loadFiles(ctx, params) : []),
     stateTemplate: await readStateTemplate(ctx.root),
     ...commitFacts,
@@ -515,22 +463,6 @@ export function dependabotUpdateType(title, body, commitMessages = []) {
   return classifyDependabotUpdate(title, body, commitMessages).updateType;
 }
 
-function isLaterThan(later, earlier) {
-  return new Date(later).getTime() > new Date(earlier).getTime();
-}
-
-// Activity is read from this repository by branch name, so a fork head with the same branch name proves nothing.
-function isFreshNoIssue(facts) {
-  const { noIssueLabeledAt, headArrivedAt } = facts;
-  if (!sameLogin(facts.pr.headRepo, facts.repo)) return false;
-  return noIssueLabeledAt !== null && headArrivedAt !== null && isLaterThan(noIssueLabeledAt, headArrivedAt);
-}
-
-// Early signal only: freshness is the gate, but a label that is still present on these runs is stale by definition.
-function isVoidedNoIssue(facts) {
-  return hasLabel(facts.pr.validLabels, NO_ISSUE_LABEL) && NO_ISSUE_VOIDING_ACTIONS.has(facts.action);
-}
-
 function dependabotRefusal(facts, config, classification) {
   if (!isDependabotAuthor(facts.pr.author, config) || !hasLabel(facts.pr.validLabels, DEPENDENCIES_LABEL)) return null;
   const next = 'edit the PR body to add `Closes #N` for a Chore issue';
@@ -550,15 +482,7 @@ function exemptionReason(facts, config, dependabot) {
   const { author, validLabels: valid } = facts.pr;
   if (isDependabotAuthor(author, config) && hasLabel(valid, DEPENDENCIES_LABEL) && dependabot.updateType !== 'major' && dependabot.refusal === null) return `${dependabot.updateType} dependency update by Dependabot, proven by commit trailers`;
   if (hasLabel(valid, AUTOMATED_LABEL) && isReleasePull({ ...facts.pr, repo: facts.repo }, config)) return 'release automation PR';
-  if (hasLabel(valid, NO_ISSUE_LABEL) && !isVoidedNoIssue(facts) && isFreshNoIssue(facts)) return 'no-issue applied after the head commit arrived';
   return null;
-}
-
-function staleNoIssueError(facts) {
-  if (isVoidedNoIssue(facts)) return ['`no-issue` must be re-applied after new commits or a reopen'];
-  if (!hasLabel(facts.pr.validLabels, NO_ISSUE_LABEL) || isFreshNoIssue(facts)) return [];
-  if (!sameLogin(facts.pr.headRepo, facts.repo)) return ['no-issue does not apply to PRs from another repository'];
-  return ['no-issue predates the head commit; the owner must re-apply it after the latest push'];
 }
 
 function closingRefErrors(facts) {
@@ -569,11 +493,6 @@ function closingRefErrors(facts) {
   if (!isSameRepository(ref, repo)) return [`Closing reference #${ref.number} points to ${inlineCode(`${ref.owner}/${ref.repo}`)}, not this repository`];
   if (facts.issue === null) return [`Issue #${ref.number} was not found in this repository`];
   return [];
-}
-
-function isAccepted(issue, config) {
-  const acceptedEpic = issue.ancestors.some((ancestor) => ancestor.type === 'Epic' && hasLabel(ancestor.validLabels, ACCEPTED_LABEL));
-  return acceptedEpic || isHotfixLane(issue, config) || isStandaloneTask(issue);
 }
 
 // The needs-format label is set by a workflow that can lag or be removed, so the body is validated here too.
@@ -587,28 +506,6 @@ function bodyErrors(issue) {
 export function noAcceptedAncestorError(issue) {
   return `Issue #${issue.number} has no ancestor epic with a valid accepted label and is not a hotfix or standalone task with exactly one of size:S or size:M, no size:L and no sub-issues`;
 }
-
-export const LEGACY_POLICY = {
-  honoursNoIssue: true,
-  issueAcceptanceErrors(issue, _facts, config) {
-    return isAccepted(issue, config) ? [] : [noAcceptedAncestorError(issue)];
-  },
-  pairAcceptanceErrors(epic) {
-    return hasLabel(epic.validLabels, ACCEPTED_LABEL)
-      ? [] : [`Epic #${epic.number} needs its own valid accepted label, applied by the owner`];
-  },
-  epicBaseErrors(facts) {
-    const { issue, expectedBase, pr } = facts;
-    if (!expectedBase || pr.baseRef === expectedBase) return [];
-    return [`Issue #${issue.number} belongs to an Epic; base must be ${inlineCode(expectedBase)}, not ${inlineCode(pr.baseRef)}`];
-  },
-  openEpicPrErrors() {
-    return [];
-  },
-  groupingIssueErrors() {
-    return [];
-  },
-};
 
 function issueErrors(issue, facts, config, policy) {
   const ref = `Issue #${issue.number}`;
@@ -909,12 +806,10 @@ function pairDetails(facts) {
  * @param {import('../lib/config.mjs').Config} config
  * @returns {ValidatorResult}
  */
-export function evaluateWithPolicy(input, config, policy) {
+export function evaluateWithPolicy(facts, config, policy) {
   if (!policy) throw new TypeError('evaluateWithPolicy requires a policy');
-  if (input.eventName === MERGE_GROUP_EVENT) return result('skip');
-  if (!input.pr) return result('fail', { errors: ['The event carries no PR'] });
-  const validLabels = input.pr.validLabels.filter((label) => policy.honoursNoIssue || normalizeLabel(label) !== NO_ISSUE_LABEL);
-  const facts = { ...input, pr: { ...input.pr, validLabels } };
+  if (facts.eventName === MERGE_GROUP_EVENT) return result('skip');
+  if (!facts.pr) return result('fail', { errors: ['The event carries no PR'] });
   const classification = isDependabotAuthor(facts.pr.author, config)
     ? classifyDependabotUpdate(facts.pr.title, facts.pr.body, facts.commitMessages) : { updateType: 'major' };
   const dependabot = { ...classification, refusal: dependabotRefusal(facts, config, classification) };
@@ -925,12 +820,12 @@ export function evaluateWithPolicy(input, config, policy) {
   const isDependabotWork = isDependabot && dependabotCommitsAreTrusted(facts.commitAuthors, config);
   if (facts.pair) {
     const titleProblems = facts.pair.kind === 'landing' ? landingTitleProblems(facts.pair, facts.pr.title) : { errors: [], warnings: [] };
-    const errors = [...staleNoIssueError(facts), ...pairErrors(facts, config, policy), ...titleProblems.errors];
+    const errors = [...pairErrors(facts, config, policy), ...titleProblems.errors];
     return result(errors.length === 0 ? 'pass' : 'fail', { errors, warnings: titleProblems.warnings, details: pairDetails(facts) });
   }
   const evidence = evidenceTable(facts.pr.body);
   const refusals = dependabot.refusal && facts.issue?.type !== DEPENDABOT_REQUIRED_ISSUE_TYPE ? [dependabot.refusal] : [];
-  const errors = [...staleNoIssueError(facts), ...refusals, ...closingRefErrors(facts)];
+  const errors = [...refusals, ...closingRefErrors(facts)];
   if (facts.issue) errors.push(...issueErrors(facts.issue, facts, config, policy));
   if (facts.issue) errors.push(...policy.groupingIssueErrors(facts, config));
   if (facts.issue && (!isDependabot || facts.issue.ancestors.length === 0)) errors.push(...taskBaseErrors(facts, config, policy));
@@ -948,17 +843,4 @@ export function evaluateWithPolicy(input, config, policy) {
   const method = mergeMethod({ headRef: facts.pr.headRef, baseRef: facts.pr.baseRef });
   if (method && facts.pr.baseRef !== 'main') details += ` Merge method: ${MERGE_METHOD_TEXT[method]}`;
   return result(conclusion, { errors, warnings, details });
-}
-
-/**
- * @param {PrMetadataFacts} facts
- * @param {import('../lib/config.mjs').Config} config
- * @returns {ValidatorResult}
- */
-export function evaluate(facts, config) {
-  return evaluateWithPolicy(facts, config, LEGACY_POLICY);
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await runValidator({ name, collect, evaluate }, { argv: process.argv, env: process.env, scriptUrl: import.meta.url });
 }

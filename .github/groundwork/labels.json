@@ -7,7 +7,6 @@
     { "name": "priority:p2", "color": "fbca04", "description": "Epic priority 2; tasks inherit" },
     { "name": "priority:p3", "color": "c2e0c6", "description": "Epic priority 3; tasks inherit" },
     { "name": "size-exception", "color": "5319e7", "description": "PR may exceed size limits (owner only)" },
-    { "name": "no-issue", "color": "5319e7", "description": "PR needs no issue; re-apply after each new commit (owner only)" },
     { "name": "integrity-exception", "color": "5319e7", "description": "PR may trip test-integrity (owner only)" },
     { "name": "needs-decision", "color": "e99695", "description": "Work stopped until the owner answers; claim released" },
     { "name": "needs-format", "color": "e99695", "description": "Issue body invalid; agents skip it" },

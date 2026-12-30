@@ -22,7 +22,6 @@
     "accepted": "owner",
     "priority:*": "owner",
     "size-exception": "owner",
-    "no-issue": "owner",
     "integrity-exception": "owner",
     "dependencies": "dependabot[bot]",
     "automated": "app:release"

@@ -1,6 +1,4 @@
 import { posix } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { runValidator } from '../lib/ci.mjs';
 import { apiPath } from '../lib/github.mjs';
 import { normalizeLabel, validLabels } from '../lib/trust.mjs';
 
@@ -8,8 +6,6 @@ import { normalizeLabel, validLabels } from '../lib/trust.mjs';
 /** @typedef {import('../lib/ci.mjs').ValidatorResult} ValidatorResult */
 /** @typedef {{ filename: string, previousFilename: string|null, status: string, additions: number, deletions: number, patch: string|null, patchSource: 'github'|'content' }} PrFile   patch null when GitHub omits it and the content could not be fetched; 'content' means synthesised from an added file's content at the head SHA */
 /** @typedef {{ eventName: string, validLabels: string[], files: PrFile[] }} TestIntegrityFacts */
-
-export const name = 'test-integrity';
 
 const PULL_REQUEST_EVENT = 'pull_request';
 const EXCEPTION_LABEL = 'integrity-exception';
@@ -307,8 +303,4 @@ export function evaluate(facts, config) {
     return result('pass', { warnings: problems, details: `${EXCEPTION_LABEL} label applied: failures reported as warnings.` });
   }
   return result('fail', { errors: problems });
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await runValidator({ name, collect, evaluate }, { argv: process.argv, env: process.env, scriptUrl: import.meta.url });
 }
