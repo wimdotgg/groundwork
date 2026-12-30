@@ -2,7 +2,7 @@
 
 # Tests that go, and where each proof stands afterwards
 
-For the owner's `integrity-exception`. The files are what Gate's own rule refuses, asked with `node tools/exceptions.mjs CHECKOUT FROM TO JUDGE`; the numbers are of 2026-12-26 with the drafts. Every single test name with its line: `tests-gone.txt`.
+For the owner's integrity exception: one line `integrity-exception: PATH` per file in the approving review, not the label (D-200). The files are what Gate's own rule refuses, asked with `node tools/exceptions.mjs CHECKOUT FROM TO JUDGE`; the numbers are of 2026-12-26 with the drafts. Every single test name with its line: `tests-gone.txt`.
 
 ## #397
 

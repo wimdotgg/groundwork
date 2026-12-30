@@ -1,6 +1,19 @@
 # #427: at the claim
 
-> **2026-12-30: #389 is closed and four lanes are on.** `GATE_SWEEP_LANES` is `merge,update,sync,dependency`; in the release visit the owner only adds `,release`. Any other PR to `main` that is ready would merge during that visit: every one is a draft first. The base of this task can still change (D-197): the release is cut from `main`, and `p425-1` lists what the texts there say wrongly since the switch. The rebuild of `427.patch` waits for that decision and for the sync that brings #639.
+> **2026-12-30, 10:03Z: claimed by `p426-1` since 09:43Z, PR #661: the PR wins over this file.** #639 and #658 are merged and synced (PR #660, c2eb066b, 09:41:35Z), and the base stays `epic/334` (D-200). What that changes, from the session of #658 and tried on c2eb066b:
+> - **`docs/spec.md`:** the hunk at 624 (Owner approval, second-agent review) fails since #658, because one sentence before it changed; the hunk at 1056 (script table) fails since #639. The other 18 apply.
+> - **`docs/setup.md`:** 4 of 6 hunks fail, at 195, 211, 232 and 275. The one at 211 ("On `groundwork`, where the old checks are live") fails since #658, whose one line says "items 1 to 3 are done": take the text of this task. In "Gate in a project" the first sentence must not say that an update switches Gate off in a project that has switched: "A new project, and an updated one that has not switched yet, holds Gate switched off."
+> - **The triage skill leaves this task.** #658 has the change, and the words in the patch were wrong: `accepted` counts only on an Epic in `legacyEpics` (spec 6.8). So 3 of the 21 edits in `edits-for-427.txt` fall away.
+> - **The reviewer skill** applies. In the same line "not queued yet" should read "not armed yet": `scripts/agent/review-queue.mjs` looks at auto-merge.
+> - **`docs-after-427.diff` of #639** was made before its repairs: port against the merged text, not against that file.
+> - **The log entry:** the way back of the landing is corrected in `log-entry.md`; `427.patch` still says "Its way back is one revert".
+> - **Exceptions are lines in the owner's approving review, not labels** (D-200). **A refusal of checks that are green on the head** is judged again once, before anything else (D-202), in the release visit too.
+>
+> - **Who does the release visit (D-203):** the owner has said yes on conditions, until 21:00Z on 2026-12-30. After the "go" of the coordinating session `p426-1`, with the owner's account, adds `,release`; when `#645` is up to date and `Gate` on that head lacks only the owner, the conditions are checked again, and `p426-1` approves that head. Merging `#645` by hand is not covered, and neither is anything after 21:00Z: both need a new decision of the owner. Where a text below says "the owner" for these steps, read this.
+>
+> This note wins over the ones below.
+
+> **2026-12-30: #389 is closed and four lanes are on.** `GATE_SWEEP_LANES` is `merge,update,sync,dependency`; in the release visit the owner only adds `,release`. Any other PR to `main` that is ready would merge during that visit: every one is a draft first. The base of this task stays `epic/334` (D-200).
 >
 > **The order in the release visit, which wins over the steps below:** the owner first adds `,release` to the lanes; then the agent waits until `#645` is up to date with `main` and `Gate` on that head lacks only the owner; then the owner approves exactly that head, all on one UTC day. When no `fix` or `feat` has reached `main` since its last build, only the lane `release` may update that PR. The owner merges by hand only when the agent writes that the lane stays off. We push nothing to `#645`: a commit there that is not the release App's stops the visit. That is a rule of ours; Gate does not enforce it, because it knows a release PR by who opened it, its branch and its base.
 

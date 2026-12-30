@@ -86,12 +86,14 @@
 
 Before the merge: `W gh pr merge P --disable-auto` if armed, close the PR, leave `epic/334` as it is. The environment may stay.
 
+> **Changed on 2026-12-30 (D-200): the landing alone no longer reverts.** The landing alone no longer reverts: 25 files conflict at da239175, 41 at bba6a6db. All squashes together gave exactly the tree from before the landing, fd16577c, for the seven up to da239175 and for the nine up to bba6a6db, in scratch clones. The steps below are corrected.
+
 After the merge, tried in a scratch clone:
 
 1. Tell every session: **no sync into `epic/334`**. A synced revert removes all 222 files there.
-2. If #613 or another PR on `main` came later and touches the same files, revert that one first.
-3. A standalone Chore for `main`, `claim`, `W git revert --no-edit LANDING_SHA`, so that the bot is author and committer; read both back before the push. Proof: `git diff --stat ea455381 HEAD` is empty (with later merges: only their files).
-4. Title `revert: ...`. Both owner labels are needed (37,351 lines; and `test-integrity` counts every deleted test file), then the rerun of step 17, a review by another session, the owner's approval, the queue.
+2. **First the old checks back** (`docs/overhaul/cutover-gate.md`, "After the rules"): `apply-settings` with `{"requiredChecks":"old"}`, approved by the owner; then the owner deletes `GATE_SWEEP_LANES`, then `GATE_MODE`; read both rulesets back. The reverted tree has no Gate that could answer.
+3. A standalone Chore for `main`, `claim`, then **all squashes since the landing, newest first, in one PR**, the landing last: `W git revert --no-edit $(git log --first-parent --format=%H LANDING_SHA^..origin/main)`, so that the bot is author and committer; read both back before the push. Proof: `git rev-parse HEAD^{tree}` equals `git rev-parse LANDING_SHA^^{tree}` (fd16577c). At bba6a6db these are nine squashes, 238 files and 38,253 lines. Everything that came after the landing goes out too, #333 and the Bugs included: say so to the owner.
+4. Title `revert: ...`. The old checks judge this PR, so both owner **labels** are needed (the size; and `test-integrity` counts every deleted test file), then the rerun of step 17, a review by another session, the owner's approval. `main` stays strict and has no queue, so the merge is `W gh pr merge P --squash --match-head-commit SHA`.
 5. The release PR stays unmerged. After the revert its entry is wrong: ask the owner to leave it, and look at what `release-please` makes of it. Not tried.
-6. `GATE_MODE`: the owner deletes it first, if it is set. Live rules: nothing to undo before #389. After #389 the way back of `cutover-gate.md` comes **first**, because the reverted tree has no Gate that could answer.
-7. Landing again needs a revert of the revert on `main`, in a task of its own. Merging the synced `epic/334` again changes 0 files.
+6. Afterwards the live rules stay on the old checks. Gate comes back only with a new landing and a new switch.
+7. Landing again needs a revert of the revert on `main`, in a task of its own. Merging the synced `epic/334` again changes 0 files. The revert of the revert was tried for the landing alone, on 2026-12-28; for all squashes together it was not.

@@ -2,11 +2,11 @@
 
 **Before the claim:** #436 merged; the evidence of #428 to #431 for AC2.
 
-1. Apply `438-guides.diff` on the merged base, `git apply --index --3way`. It fits on the row of drafts with #419, then #397 with its guides, #434 and #436. #408, #389, #427 and #431 change the same files before: expect conflicts in `docs/spec.md` and `docs/adopt.md`, and read each against the code.
+1. Apply `438-guides.diff` on the merged base, `git apply --index --3way`. It fits on the row of drafts with #419, then #397 with its guides, #434 and #436. #408, #389, #427 and #431 change the same files before: expect conflicts in `docs/spec.md` and `docs/adopt.md`, and read each against the code. **Since 2026-12-30:** #658 changed "Required checks" in section 17 of `docs/spec.md`, so the hunk at 1576 fails as well. On `epic/334` c2eb066b, without the tasks before this one, 34 hunks do not fit: port the guides whole. `docs/spec.md` 9.6 and "live apply is #389" in `docs/setup.md` are untouched and still belong here. Section 16, column "Enforced by" (`PR metadata`, `pr-size`), belongs to #397.
 2. `node tools/texts.mjs CHECKOUT 260`: outside spec 19 to 21 no line may stand in the columns #434, #436 and #437.
 3. Relative links and anchors, then the test files that read guides, then the full suite.
 
-Rehearsed on 2026-12-28: 226 lines added and 755 deleted in 6 files, so it needs the size exception (981/6). No integrity line.
+Rehearsed on 2026-12-28: 226 lines added and 755 deleted in 6 files, so it needs the size exception, as the line `size-exception: LINES/6` in the owner's approving review (981 lines then). No integrity line.
 
 ## New in the guides
 - The owner sets `GROUNDWORK_READY` after On, and `DEPLOY_ENABLED` in a project that deploys. Without the first no release PR opens.

@@ -2,12 +2,12 @@
 
 **Work runs again since 2026-12-28, about 08:57Z, on the owner's word (D-162). State and next steps: `HANDOFF.md`.** This file keeps the lists of drafts, files and conflicts. Where another file here says that no new work may start, or speaks of a pause, this line wins.
 
-State of 2026-12-30T07:58Z. Where texts differ: live GitHub and the code first, then the issue, then `HANDOFF.md`, then this file, then the handovers and the READMEs of the drafts. Many of those were saved at about 10:00Z, during the first pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
+State of 2026-12-30T10:03Z. Where texts differ: live GitHub and the code first, then the issue, then `HANDOFF.md`, then this file, then the handovers and the READMEs of the drafts. Many of those were saved at about 10:00Z, during the first pause: where they speak of an open decision, the pause, or an order of #399 before #564, this file is right.
 
 The coordinating session reads `HANDOFF.md`, then this file, then one handover file per line of work. A thread reads its handover, then its issue, then the draft folders named there. Nothing else is needed to start, but the order of the coordinating session.
 
-- **The landing is on `main`:** 9fde843e since 2026-12-29, 16:30Z (#426, PR #642). `main` is da239175 now, with #613, #650, #599, #636, #333 and #638; `epic/334` is 2310876e, synced up to #613. 134 of 144 planned tasks are done; count again on GitHub.
-- Merged since the first pause: #552, #388, #576, #392, #570, #591, #571, #423, #572, #415, #390, #588, #393, #559, #575, #600, #395, #564, #578, #396, #399, #594, #400, #401, #404, #598, #601, #416, #590, #604, #405, #406, #605, #425, #409, #620, #609, #615, #408, #419, #640, #643, #426, #613, #650, #599, #636, #389, #638. Claimed: #639 (PR #657, draft).
+- **The landing is on `main`:** 9fde843e since 2026-12-29, 16:30Z (#426, PR #642). `main` is bba6a6db now, with #613, #650, #599, #636, #333, #638, #639 and #658; `epic/334` is c2eb066b, synced at 09:41:35Z (PR #660). 134 of 144 planned tasks are done; count again on GitHub.
+- Merged since the first pause: #552, #388, #576, #392, #570, #591, #571, #423, #572, #415, #390, #588, #393, #559, #575, #600, #395, #564, #578, #396, #399, #594, #400, #401, #404, #598, #601, #416, #590, #604, #405, #406, #605, #425, #409, #620, #609, #615, #408, #419, #640, #643, #426, #613, #650, #599, #636, #389, #638, #639, #658. Claimed: #427 (PR #661, draft).
 - Why drill PRs stayed `BLOCKED` although Gate had passed them is known (D-156): `shared/blocked-prs.md`. The second half of the proof ran on 2026-12-27, every result as planned, so that condition of #389 is met.
 - Dependabot's PR #333 merged on 2026-12-30 by the lane `dependency`. The release PR #645 (0.12.0) waits for #427: nobody touches it.
 - Gate, the single merge check, decides alone since 2026-12-29T19:06:50Z: `Gate` on `main`, `Gate (epic)` on `epic/*`. The old three checks run beside it and decide nothing. There is no merge queue. The lanes `merge`, `update`, `sync` and `dependency` are on since 2026-12-30, 07:15Z: a PR to `main` that is ready, green and up to date merges within minutes, so one that must wait stays a draft.
@@ -24,17 +24,17 @@ Get the files: `git fetch origin drafts/334 && mkdir -p .artifacts && git archiv
 | p405-1 | #405, #613 | both merged (PR #627, #647) | the PRs; `issue-426/613/` is history | nothing |
 | p406-1 | #406 | merged on 2026-12-28, PR #629; the release lane is switched off | the PR; the folder is history | nothing |
 | p408-1 | #408 | merged on 2026-12-29, PR #634; stage 5 is closed | the PR and the entry of stage 5 in `docs/overhaul/log.md`; the folder is history | nothing |
-| p409-1 | #409, #620; #650; the Bugs #638 and #639 | the first four merged (PR #631, #632, #651, #656); #639 is claimed, PR #657, draft; Kimi failed its head, a repair is under way (D-188, D-190, D-198) | the PR, `issue-639/claim-notes.md` | nothing. The last one before #427, with what D-197 brings |
+| p409-1 | #409, #620; #650; the Bugs #638 and #639 | all five merged (PR #631, #632, #651, #656, #657) | the PRs; `issue-638/` and `issue-639/` are history; `bug-installer-codeowners/` for after the release (D-201) | nothing |
 | p416-1 | #416, #604, #605, #609, #615 | all merged on 2026-12-28 (PR #624, #626, #628, #633, #635) | `issue-609/after-merge.md` | nothing |
 | p419-1 | #419 | merged on 2026-12-29, PR #637; stage 6A is closed, the drill has passed in `gw-fresh-419` | the PR and the entry of stage 6A in `docs/overhaul/log.md`; the folder is history | nothing |
-| p425-1 | #425, #599 | both merged (PR #630, #648); now the list for D-197, without a claim | the PRs | nothing |
-| p426-1 | #426, #389, #427 | **the landing and both visits of the switch are done;** #389 is closed. One visit is left, the release | `handover/p426-1.md`, then `issue-426/order.md` and `issue-426/427/claim-notes.md` | #427: #639 and the decision on D-197 |
-| p428-1 | #428, #429, #430, #431 | papers ready: findings, decisions for the owner, runbook, ten visits | `handover/p428-1.md`, then `stage-6c/README.md`; for the drill `issue-609/after-merge.md` | #427, #397, #639 and `wianvdm/winzelle-projects#129` |
-| p434-1 | #397, #434, #436, #438, #440 | #397 goes before stage 6C, the others after it (D-171). Rehearsed in scratch clones up to #440, with the former #437 in #436 (D-163), reviewed: scripts, sizes, tests that go, guides, gate record, log entry, with marked gaps | `handover/p434-1.md`, then `stage-6d/README.md` | #397: #427. #434: #397 and #431. Then one after the other |
+| p425-1 | #425, #599; the Bug #658 | all three merged (PR #630, #648, #659) | the PRs | nothing |
+| p426-1 | #426, #389, #427 | **the landing and both visits of the switch are done,** and so is the sync (PR #660). #427 is claimed, PR #661, draft. One visit is left, the release | `handover/p426-1.md`, then `issue-426/order.md` and `issue-426/427/claim-notes.md` | nothing |
+| p428-1 | #428, #429, #430, #431 | papers ready: findings, decisions for the owner, runbook, ten visits | `handover/p428-1.md`, then `stage-6c/README.md`; for the drill `issue-609/after-merge.md` | #427, #397 and `wianvdm/winzelle-projects#129` |
+| p434-1 | #397, #434, #436, #438, #440 | #397 goes before stage 6C, the others after it (D-171). Rehearsed in scratch clones up to #440, with the former #437 in #436 (D-163), reviewed: scripts, sizes, tests that go, guides, gate record, log entry, with marked gaps | `handover/p434-1.md`, then `stage-6d/README.md` | #397: #427; its drafts are being brought up to date, without a claim. #434: #397 and #431. Then one after the other |
 
 ## Order
 
-1. #639 on `main`, after its repair (D-198), and what D-197 brings. Then one sync of `main` into `epic/334`, by hand: the lane `sync` acts only for an approved landing. Then #427 with the release (`issue-426/order.md`).
+1. #427 with the release (`issue-426/order.md`).
 2. #397 (D-171). Then stage 6C: #428 to #431. Then #434 with the gate of stage 6D, #436, #438, #440 (D-147, D-163).
 
 On is merged as a whole: #416 and #604 (`gw on`), #605, #609 (`gw drill`) and #615 (the forbidden merges, the first possible "passed"); it has passed live with #419 (D-127, D-129, D-131, D-143). #434 deletes both first parts of the admin runner; #435 is folded into it (D-131).
@@ -45,7 +45,9 @@ On is merged as a whole: #416 and #604 (`gw on`), #605, #609 (`gw drill`) and #6
 
 #638, a standalone Bug on `main` outside the stages, makes the installed tests pass whatever a project's settings are (D-185, D-187). It touches protected test paths, so the owner approved its PR, #656. It merged on 2026-12-30 at 07:31:31Z.
 
-#639, the second of that kind, lets Gate, the inbox and `kit-update` read the `CODEOWNERS` that GitHub reads, and Look judge a project's own `release-sweep.yml` (D-188, D-190). It touches `scripts/gate/`, so the owner approves its PR too.
+#639, the second of that kind, lets Gate, the inbox and `kit-update` read the `CODEOWNERS` that GitHub reads, and Look judge a project's own `release-sweep.yml` (D-188, D-190). It touches `scripts/gate/`, so the owner approved its PR too, #657. It merged on 2026-12-30 at 09:19:34Z.
+
+#658, a standalone Bug on `main` outside the stages, put right what the texts there said wrongly since the switch (D-197, D-200). It merged on 2026-12-30 at 09:36:37Z with PR #659.
 
 `next` does not offer every task: some sit under closed stages (#336, #338) or in a stage they do not belong to (#397). Name the number in the order.
 #395, #564, #578 and #399 are merged. No release may carry #395 without the other three (D-112); the landing #426 has brought all four to `main`.
@@ -67,7 +69,7 @@ None is open for the coordinating session. The eight that stood here are decided
 
 ## What only the owner can do
 
-Done: the three visits of the rehearsal #396 and the three of #401 (D-154, D-155). The three of #408 and the two of #419 are done too, with the clean-up after its merge, the landing #426 with `shadow`, and the two visits of #389 with the approvals of #613 and #333, all on the owner's own decision. Now: nothing, until the coordinating session asks again for the approval of #639 (3 clicks, D-198), and then for the release (8 clicks), each as soon as it is ready. No yes is open. **Who does a step** (D-155): for each part that needs the owner's login the coordinating session asks first: an agent does exactly the named steps in the browser the owner has signed in to, or the owner is walked through them. A yes covers only those steps, and no answer is a no. No other session uses that login by itself or asks for it. `AGENTS.md` forbids acting under the owner login and stays the rule for every session; projects get it unchanged. D-155 is the owner's own exception for this epic: it holds only for a step for which the owner said yes in the coordinating session, passed on with their words. No session stops over the difference.
+Done: the three visits of the rehearsal #396 and the three of #401 (D-154, D-155). The three of #408 and the two of #419 are done too, with the clean-up after its merge, the landing #426 with `shadow`, and the two visits of #389 with the approvals of #613 and #333, all on the owner's own decision. So are the approvals of #638, #639 and #658. Now: nothing. Next is the release (8 clicks). One yes is open, until 2026-12-30, 21:00Z, for the release visit alone (D-203): only `p426-1` uses it, and only after the "go" of the coordinating session. **An exception is a line in the approving review, never a label** (D-200): `size-exception: LINES/FILES`, `integrity-exception: PATH`. **Who does a step** (D-155): for each part that needs the owner's login the coordinating session asks first: an agent does exactly the named steps in the browser the owner has signed in to, or the owner is walked through them. A yes covers only those steps, and no answer is a no. No other session uses that login by itself or asks for it. `AGENTS.md` forbids acting under the owner login and stays the rule for every session; projects get it unchanged. D-155 is the owner's own exception for this epic: it holds only for a step for which the owner said yes in the coordinating session, passed on with their words. No session stops over the difference.
 
 | When | Step | List |
 |---|---|---|
@@ -78,14 +80,14 @@ Done: the three visits of the rehearsal #396 and the three of #401 (D-154, D-155
 | #426 | done on 2026-12-29: the landing and `shadow`, 14 clicks | none |
 | #389 | done: visit 1 on 2026-12-29, visit 2 on 2026-12-30, 11 clicks each | `shared/owner-steps/389-switch-on.md`, a record; its table "If something goes wrong" still counts |
 | #638 | done on 2026-12-30: approved at 07:29:12Z | none |
-| #639 | an approval, 3 clicks, asked again after its repair (D-198) | the PR |
+| #639, #658 | done on 2026-12-30: approved at 09:11:48Z and 09:33:24Z | none |
 | #427 | let the release go, one visit, 8 clicks: the lane `release` and the approval | `shared/owner-steps/427-release.md` |
-| #397, before stage 6C | a size and an integrity exception on its PR | the PR, with `stage-6d/397/claim-notes.md` |
+| #397, before stage 6C | a size and an integrity exception, as lines in the approving review of its PR | the PR, with `stage-6d/397/claim-notes.md` |
 | #428 to #431 | convert `winzelle-projects`: ten visits, about 278 clicks by a first estimate; the questions in `stage-6c/decisions.md` come first, and are asked only when the stage is next and nothing else is left (D-164) | `stage-6c/visits.md` |
 | #434, before its gate | the small project of #419 once more: a new key of the release App, about 9 clicks, and `GATE_MODE` again, 4; after #434 9 clicks of clean-up | `stage-6d/README.md`; `issue-419/sitting.md`, "Clean up, after #434" |
-| #434, #436 | stage 6D, on each PR: a size and an integrity exception; #436 also names the two test files of the former #437 | the PR, with `stage-6d/tests-gone.md` |
-| #438 | a size exception | the PR |
-| #440 | the last landing: both exceptions and the approval; afterwards delete the Actions policy `protected-labels-events` by hand | the PR; note in #397 |
+| #434, #436 | stage 6D, on each PR: a size and an integrity exception, as lines in the approving review; #436 also names the two test files of the former #437 | the PR, with `stage-6d/tests-gone.md` |
+| #438 | a size exception, as a line in the approving review | the PR |
+| #440 | the last landing: the approval, with both exceptions as lines in that review; afterwards delete the Actions policy `protected-labels-events` by hand | the PR; note in #397 |
 
 The older list `shared/owner-steps.md` is partly out of date.
 
@@ -94,16 +96,15 @@ The older list `shared/owner-steps.md` is partly out of date.
 - Every draft needs, after its claim: a rebuild on the live epic, the full suite, and an outside reading of what changed.
 - The handovers of s4b-6, s4b-11, s5-3, p400-1, p401-1, p405-1, p406-1, p408-1, p416-1, p419-1, p425-1, p426-1, p428-1 and p434-1 are from after the first pause; the other three in `handover/` are from that pause.
 
-**What is left of the drafts:** #599, #636 and #638 have merged. The patches of #639 apply on `main` da239175, with `docs-after-636.diff` in the place of `docs.diff`. Each claim runs the full suite. Trees are in `trees.md`, the patches in order in `order.txt`. What the rebuilds changed: `row-differences.md`.
+**What is left of the drafts:** nothing for `main` but `bug-installer-codeowners/`, for after the release. `427.patch` on c2eb066b, and what #658 changed for #397 and #438: `trees.md`. Each claim runs the full suite. What the rebuilds changed: `row-differences.md`.
 
 Finished drafts, base and what the claim still needs:
 
 | Task | Files | Base | The claim still needs |
 |---|---|---|---|
-| #639 | PR #657, which wins; `issue-639/`: `tests.diff`, then `change.diff` and `docs-after-636.diff` (not `docs.diff`, not `docs-after-427.diff`) | `main` da239175 | the repair and the measurement of D-198, suite, a review of the live head, a new yes of the owner; `issue-639/claim-notes.md` |
 | #389 | closed; PR #649 and the comment of 2026-12-30 on the issue; `issue-426/389/` is history | | nothing |
-| #427 | `issue-426/427/427.patch`, the older form (D-192) | 61f544e7, before #643 | On 924562f8 three files do not apply: `scripts/gw.mjs` and `scripts/groundwork/on.test.mjs` fall away, `docs/setup.md` needs a port without the hunk "Until #426 lands". The other six apply. Then the port after #639, the sentence on the CODEOWNERS lines in the words of D-190, 29 marked gaps; about 225 lines in 7 files; `issue-426/427/claim-notes.md` |
-| #397, #434, #436, #438, #440 | `stage-6d/tools/`, `stage-6d/438/438-guides.diff` | the end of the row | the order in `stage-6d/README.md`, the gaps, the notes per task |
+| #427 | PR #661, which wins; `issue-426/427/427.patch`, the older form (D-192) | 61f544e7, before #643 | On c2eb066b the reviewer skill, `README.md`, `docs/adopt.md` and the log apply; 4 of 6 hunks in `docs/setup.md` and 2 of 20 in `docs/spec.md` need a port; the triage skill (#658), `scripts/gw.mjs` and `scripts/groundwork/on.test.mjs` (#643) fall away. Then the sentence on the CODEOWNERS lines in the words of D-190, the way back of the landing in the log entry, 29 marked gaps; about 220 lines in 6 files; `issue-426/427/claim-notes.md` |
+| #397, #434, #436, #438, #440 | `stage-6d/tools/`, `stage-6d/438/438-guides.diff` | the end of the row | the order in `stage-6d/README.md`, the gaps, the notes per task, and the texts of #658 for #397 and #438 (`trees.md`) |
 - The drafts of #388, #392, #570, #571, #393, #559, #395, #564, #578 and #399 were stacked in this order on ff438840 (`decision-8/report-proposed.md`). With the repair of the test data of #571 the full suite passed after #395, #564, #578 and #399. #572, #575, #576, #552, #415 and #588 were not in that stack, and nobody outside reviewed the merges made by hand. Since then s4b-6 has rebuilt its five drafts on the newer epic with #572 and #588: 3,199 of 3,199, and Kimi passed them.
 
 Conflicts known in that order, for the folders here:
@@ -138,11 +139,12 @@ Conflicts known in that order, for the folders here:
 | `issue-599/` | history: the draft of #599 (D-173), merged with PR #648; the scripts of its runs |
 | `issue-636/` | history: the draft of #636 (D-180, D-183), merged with PR #653. `claim-notes.md` says what #397 takes out again |
 | `issue-638/` | history: the draft of #638 (D-185, D-187), merged with PR #656 |
-| `issue-639/` | the draft of #639 (D-188, D-190): a project's own files are read as its own. Start with `claim-notes.md` |
+| `issue-639/` | history: the draft of #639 (D-188, D-190) from before its repairs, merged with PR #657, which wins |
+| `bug-installer-codeowners/` | a draft for after the release, not reviewed and not filed (D-201): the installer finds `CODEOWNERS` in any letter case |
 | `issue-419/` | history since #419 merged with PR #637: two patches, an owner page for each visit, runbook, the small project and its ruleset, the rehearsal. Of use for #428 and #434: `sitting.md`, `visit-2.md`, `runbook.md` and `tools/` |
 | `issue-609/` | history: the drafts of #609 and #615, merged with PR #633 and #635. Current for the live runs of #428, #431 and #434: `after-merge.md`, `drill-outputs.md`, `on-outputs.md` |
 | `issue-425/` | history: the draft of #425, merged with PR #630 |
-| `issue-426/` | the papers of the landing #426 (`426/result.md`), of #613 and #389, all done, and of #427. Start with `order.md` |
+| `issue-426/` | the papers of the landing #426 (`426/result.md`), of #613 and #389, all done, and of #427, claimed. Start with `order.md` |
 | `stage-6c/` | the papers of the conversion: findings, decisions for the owner, runbook, visits, tools, evidence. Start with `README.md` |
 | `stage-6d/` | the clean-up: scripts, guides, gate record, log entry, sizes, tests that go. Start with `README.md` |
 | `order-6d/` | why #397 goes before stage 6C and nothing else does (D-171), with the issue texts and the proof of the links. Start with `answer.md` |
@@ -152,7 +154,7 @@ Conflicts known in that order, for the folders here:
 ## Also worth knowing
 
 - `shared/how-to-work.md`: how threads work, report, review and merge.
-- `shared/decisions-for-the-owner-2.md`: D-43 to D-198 in plain words, for the summary at the end. New ones continue at D-199.
+- `shared/decisions-for-the-owner-2.md`: D-43 to D-203 in plain words, for the summary at the end. New ones continue at D-204.
 - `shared/blocked-prs.md`: why practice PRs stayed blocked although Gate had passed them, and both halves of the experiment.
 - `shared/open-points.md`: small gaps without a task, and texts that are still owed. Its row about `findCleanUpdates` and `sync/E` is repaired by #588, merged.
 - `README.md`: which folders are live and which are history.

@@ -1,0 +1,83 @@
+diff --git a/scripts/groundwork/bootstrap-repo.mjs b/scripts/groundwork/bootstrap-repo.mjs
+index 74cba912..10518ea3 100644
+--- a/scripts/groundwork/bootstrap-repo.mjs
++++ b/scripts/groundwork/bootstrap-repo.mjs
+@@ -4,7 +4,7 @@ import { GitHubError, apiPath } from '../lib/github.mjs';
+ import { validateIssueSyntax } from '../lib/issue-model.mjs';
+ import { SettingsError, rulesetNameLiteral } from '../lib/settings.mjs';
+ import { normalizeLabel, sameLogin } from '../lib/trust.mjs';
+-import { ADOPT_KEPT_PATHS, ADOPT_UNWRITTEN_PATHS, CODEOWNERS_PATH, SYMLINK_MODE } from './bootstrap-tree.mjs';
++import { ADOPT_KEPT_PATHS, ADOPT_UNWRITTEN_PATHS, CODEOWNERS_PATH, SYMLINK_MODE, codeownersAmong } from './bootstrap-tree.mjs';
+ 
+ // Same value as bootstrap-tree.mjs (#144); the integration task (#149) may share one export.
+ const KIT_VERSION_PATH = '.github/groundwork/kit-version.txt';
+@@ -253,8 +253,6 @@ async function pushCommit({ client, org, repo, tag, head, tree }) {
+   return commit.sha;
+ }
+ 
+-// GitHub reads the first of these after .github/CODEOWNERS, so the kit file would shadow them.
+-const SHADOWED_CODEOWNERS = ['CODEOWNERS', 'docs/CODEOWNERS'];
+ const ROOT_LICENSE = /^(licen[cs]e|copying|unlicense)([.-][^/]*)?$/i;
+ // admin-run cuts a plan fact at 200 characters; this budget leaves room for the row name and the count.
+ const LIST_BUDGET = 120;
+@@ -397,7 +395,7 @@ function collisionsOf(kitEntries, targetByPath) {
+   }
+   // Refused rather than appended in place: check and kit-update read .github/CODEOWNERS, and moving the file keeps its rules.
+   if (kitEntries.some((entry) => entry.path === CODEOWNERS_PATH) && !targetByPath.has(CODEOWNERS_PATH)) {
+-    for (const path of SHADOWED_CODEOWNERS.filter((candidate) => targetByPath.has(candidate))) collisions.add(`${path} would be shadowed by ${CODEOWNERS_PATH}, move it there`);
++    for (const path of codeownersAmong([...targetByPath.keys()])) collisions.add(`${path} would be shadowed by ${CODEOWNERS_PATH}, move it there`);
+   }
+   return [...collisions];
+ }
+diff --git a/scripts/groundwork/bootstrap-tree.mjs b/scripts/groundwork/bootstrap-tree.mjs
+index 9366da22..12ed8b1a 100644
+--- a/scripts/groundwork/bootstrap-tree.mjs
++++ b/scripts/groundwork/bootstrap-tree.mjs
+@@ -36,6 +36,9 @@ const STUB_DOCS_DIR = `${STUBS_DIR}docs/`;
+ const PROJECT_DOCS_DIR = 'docs/';
+ 
+ export const CODEOWNERS_PATH = '.github/CODEOWNERS';
++const CODEOWNERS_KEYS = ['.github/codeowners', 'codeowners', 'docs/codeowners'];
++/** The CODEOWNERS files among these paths. GitHub reads the first, and takes folder and file in any letter case (#639). */
++export const codeownersAmong = (paths) => CODEOWNERS_KEYS.flatMap((key) => paths.filter((each) => each.toLowerCase() === key));
+ const CONFIG_PATH = `${SETTINGS_DIR}config.json`;
+ // A GitHub login: letters, digits, hyphens, and underscores for enterprise managed users (<handle>_<shortcode>).
+ // It must exclude whitespace, "#", "@" and "/", which could add a CODEOWNERS rule or a team.
+diff --git a/scripts/groundwork/install-preview.mjs b/scripts/groundwork/install-preview.mjs
+index 39827958..6bd1875b 100644
+--- a/scripts/groundwork/install-preview.mjs
++++ b/scripts/groundwork/install-preview.mjs
+@@ -10,13 +10,11 @@ import { normalizeLogin } from '../lib/trust.mjs';
+ import { look } from '../look.mjs';
+ import { inOrder, readOnly } from '../look-read.mjs';
+ import { compare, failureText, inline, quote } from '../look-report.mjs';
+-import { CODEOWNERS_PATH, buildBootstrapTree, contentPaths } from './bootstrap-tree.mjs';
++import { CODEOWNERS_PATH, buildBootstrapTree, codeownersAmong, contentPaths } from './bootstrap-tree.mjs';
+ import { MERGEABLE_PATHS, foreignOwners } from './install-merge.mjs';
+ import { installCollisions, planInstall } from './install-tree.mjs';
+ 
+ const DECISION_KEYS = ['schemaVersion', 'target', 'head', 'kitTag', 'adoptedAt', 'issues', 'files', 'leaveOut', 'typeLabels'];
+-// GitHub reads the first of these that exists.
+-const CODEOWNERS_PLACES = [CODEOWNERS_PATH, 'CODEOWNERS', 'docs/CODEOWNERS'];
+ const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
+ const TARGET = /^(?!\.\.?\/)[\w.-]+\/(?!\.\.?$)[\w.-]+$/;
+ // Without one of these the plan would miss a collision or an issue.
+@@ -220,7 +218,8 @@ function foreignLines({ plan, kit, ours, theirs, owner }) {
+     const entry = plan.entries.find((candidate) => candidate.path === place);
+     return entry ? entry.content ?? kit.texts[place] : theirs[place]?.toString();
+   };
+-  const codeowners = CODEOWNERS_PLACES.map(textAt).find((text) => text !== undefined) ?? '';
++  const [place] = codeownersAmong([...plan.entries.map((entry) => entry.path), ...Object.keys(theirs)]);
++  const codeowners = place === undefined ? '' : textAt(place);
+   const isProtected = (name) => foreignOwners({ codeowners: ours, paths: [name], owner }).length === 0;
+   const foreign = foreignOwners({ codeowners, paths: plan.entries.map((entry) => entry.path).filter(isProtected), owner });
+   return [...Map.groupBy(foreign, ({ number }) => number)].map(([number, [{ line, path: name }, ...more]]) =>
+@@ -298,7 +297,7 @@ export async function previewInstall({ target, clone, issue: setupIssue, labels
+   const { head } = live;
+   const entries = await treeEntries(checkout, head).catch(() =>
+     refuse(`the clone does not hold ${head}, the head of the default branch`, 'run git fetch there, then rerun'));
+-  const theirs = await readBlobs(checkout, entries, [...MERGEABLE_PATHS, ...CODEOWNERS_PLACES]);
++  const theirs = await readBlobs(checkout, entries, [...MERGEABLE_PATHS, ...codeownersAmong(entries.map((entry) => entry.path))]);
+   const [, name] = target.split('/');
+   const tree = buildBootstrapTree({ entries: kit.entries, contents: kit.texts, org: config.org, controlRepo: config.controlRepo, repo: name,
+     description: live.repo.description ?? name, tag: kit.tag, tagSha: kit.tagSha });

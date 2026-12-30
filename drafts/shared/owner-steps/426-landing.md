@@ -1,4 +1,6 @@
 > **Done on 2026-12-29, a record.** The owner decided at about 16:22Z that the change goes to `main`; an agent did the clicks on that decision: the four settings (all right, nothing changed), both labels, one approval at 0fcb3c34, and after the merge `GATE_MODE` = `shadow`. The landing merged at 16:30:32Z. Where the page speaks of a step to come, it speaks of the time before that. Next: `389-switch-on.md`.
+>
+> **Corrected on 2026-12-30:** the page said that after the merge one PR takes everything out again. That was true on the day. Since other changes have followed on `main`, the way back has two parts: first the old checks decide again (one run that you approve, then you delete two variables), then one PR takes out everything that came since the landing, the later repairs included. That PR needs the two labels and your approval. It was tried on a copy and gives exactly the old `main`.
 
 # The landing: put the new system on `main`
 
@@ -32,7 +34,7 @@ Undo: untick them.
 **4** [Files changed](https://github.com/wimdotgg/groundwork/pull/642/files) → **Submit review** (top right) → **Approve** → **Submit review**.
 You see: "approved these changes". The agent merges when everything is green, about 30 minutes later.
 **Starts by itself after the merge:** a release PR appears. Leave it alone until the agent writes "release may go".
-Undo before the merge: **Submit review** → **Request changes**. After it: tell the agent "back". It sends you one PR that takes everything out again; it needs the same two labels and your approval.
+Undo before the merge: **Submit review** → **Request changes**. After it: tell the agent "back". What happens then: see "Corrected on 2026-12-30" at the top.
 
 **5** When the agent writes "landed, Gate is off": [Repository variables](https://github.com/wimdotgg/groundwork/settings/variables/actions) → **New repository variable** → name `GATE_MODE` → value `shadow` → **Add variable**.
 You see first: no `GATE_MODE` in the list. If it is there, stop. Afterwards: `GATE_MODE` with `shadow`.

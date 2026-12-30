@@ -2,6 +2,12 @@
 
 **Order: #397 after #427 and before stage 6C. Then, after #431: #434 with the gate of the stage as its first commit, #436, #438, #440.** Why: `drafts/order-6d/answer.md`. The issue texts: `drafts/order-6d/issue-texts.md`.
 
+> **2026-12-30 (D-200): the owner's exceptions for #397, #434, #436, #438 and #440 are lines in the approving review of the current head,** `size-exception: LINES/FILES` and one `integrity-exception: PATH` for each file that Gate refuses; `tools/exceptions.mjs` lists each refused path with the reason behind it (`<- ...`); the owner gets only `integrity-exception: PATH`, because Gate reads everything after the colon as the path, and a line with the reason counts for nothing. A label lifts nothing under Gate, so no page asks for one. A new head needs a new review with the lines.
+>
+> **The way back of a landing is not always one revert.** After #426 later merges on `main` touched the same files, and since then only all squashes together, newest first, revert cleanly. The same will hold for #440, whose own back-out speaks of one revert: right after the merge that is true, later it has to be tried again.
+>
+> **#658 changed sentences that the drafts of #397 and #438 replace:** `../trees.md`.
+
 | Task | Scripts, in order | Texts | Rehearsed: lines, files |
 |---|---|---|---|
 | #397 | `397-a`, `397-b`, `397-plan-lint tests`, `397-plan-lint change`, `397-guides` | `397/claim-notes.md` | 2,461, 38 |
@@ -68,4 +74,4 @@ A step writes nothing when one place no longer fits, and names each place (exit 
 
 ## Before the owner is asked for the last landing (#440)
 
-Added 2026-12-29, from #426. Before the owner is asked, compare GitHub's list of files with `git diff --numstat` and run `test-integrity` on the complete text locally; a green check does not cover the files that GitHub sends without text. Gate refuses such files unless a comparison of the content proves no change, so plan the exceptions. In #642 46 of 222 files came without text, 44 of them with 0 changed lines. What else to take over: the note of that day in #440, and `../issue-426/426/result.md`.
+Added 2026-12-29, from #426. Before the owner is asked, compare GitHub's list of files with `git diff --numstat` and run `test-integrity` on the complete text locally; a green check does not cover the files that GitHub sends without text. Gate refuses such files unless a comparison of the content proves no change, so plan the exceptions, one line per file. In #642 46 of 222 files came without text, 44 of them with 0 changed lines. What else to take over: the note of that day in #440, and `../issue-426/426/result.md`.

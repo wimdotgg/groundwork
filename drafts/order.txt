@@ -1,4 +1,2 @@
-# base: main da239175 (#613, #650, #599, #636, #333 and #638 in it); see trees.md
-639-tests issue-639/tests.diff
-639-change issue-639/change.diff
-639-docs issue-639/docs-after-636.diff
+# No draft for main is left in the row: #639 has merged (PR #657), and so has #658 (PR #659). See trees.md.
+# After the release: bug-installer-codeowners/tests.diff, then bug-installer-codeowners/change.diff (D-201, not reviewed).

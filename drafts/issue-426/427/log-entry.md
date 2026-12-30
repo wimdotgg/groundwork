@@ -60,7 +60,7 @@ Migration: #421 merged 2026-12-25T22:00:41Z, #423 on 2026-12-26T13:53:48Z, so th
 
 ### Landing and switch (AC6)
 
-- **Landing:** one squash on `main`, [[GAP 427-16: SHA, lines, files, second agent's review, owner's approval and labels]]. Its way back is one revert, tried in a scratch clone on 2026-12-28 with the end of the drafts: it gives the old tree of `main` exactly. That revert must never be synced into `epic/334`.
+- **Landing:** one squash on `main`, [[GAP 427-16: SHA, lines, files, second agent's review, owner's approval and labels]]. Its way back, tried in scratch clones on 2026-12-30: first the old checks back, with one approved `apply-settings` with `{"requiredChecks":"old"}`; then the owner deletes `GATE_SWEEP_LANES` and `GATE_MODE`; then one PR that reverts every squash on `main` since the landing, newest first, and the landing last. The landing alone no longer reverts (25 files conflict at da239175, 41 at bba6a6db); all squashes together give the old tree of `main`, fd16577c, exactly. That PR must never be synced into `epic/334`.
 - **Switch:** [live record](cutover-gate.md#live-record). Required now: `Gate` on `main`, `Gate (epic)` on `epic/*`, both from App ID 5796650; no merge queue. [[GAP 427-17: apply run and time]]
 - **`main` on Gate alone:** #613 and [[GAP 427-18: #333 or its replacement: PR, both reviews, merge by the lane `dependency`]].
 - **Lanes:** [[GAP 427-19: for `merge`, `update`, `sync` and `dependency` each: the clean run, or off with the reason]]. `release` is named in the visit in which this stage's release goes out.
@@ -79,4 +79,4 @@ Migration: #421 merged 2026-12-25T22:00:41Z, #423 on 2026-12-26T13:53:48Z, so th
 
 **Settings routes today:** `groundwork` by `apply-settings` until #436; `wianvdm/winzelle-projects` by the owner's import, and nothing has been changed there.
 
-**Release may go.** The release PR has waited since the landing. When this PR has merged, the owner names the lane `release` and approves the release PR; the App merges it. #427 closes with the links of PR, tag and release. **Next task:** [[GAP 427-30: what follows, read from the table in #334]]. **Not proven:** an update of a real project from `v0.11.1` (stage 6C); [[GAP 427-29: what else is left from the live record]].
+**Release may go.** The release PR has waited since the landing. When this PR has merged, the lane `release` is named and the release PR approved, by the owner or on their yes by an agent with their account (D-203: `p426-1`, after the "go" of the coordinating session); the App merges it. #427 closes with the links of PR, tag and release. **Next task:** [[GAP 427-30: what follows, read from the table in #334]]. **Not proven:** an update of a real project from `v0.11.1` (stage 6C); [[GAP 427-29: what else is left from the live record]].

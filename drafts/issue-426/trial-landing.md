@@ -78,8 +78,10 @@ Changed workflows: `issue-format`, `plan-lint`, `reusable-security`. New: `gate`
 
 ## The way back
 
+> **Changed on 2026-12-30 (D-200):** this was true right after the landing. The landing alone no longer reverts: 25 files conflict at da239175, 41 at bba6a6db. All squashes together gave exactly the tree from before the landing, fd16577c, for the seven up to da239175 and for the nine up to bba6a6db, in scratch clones. The steps: `426/runbook.md`.
+
 - `git revert` of the squash gives exactly the old tree of `main` (fd16577c), run again on 2026-12-29.
-- The revert PR is judged by the new scripts and needs both owner labels and an approval.
+- The revert PR comes after the way back of the rules, so the old checks judge it: it needs both owner labels and an approval.
 - **Never sync the revert into `epic/334`:** in the clone of 2026-12-28 that took out every file of the landing.
 - Landing again: a revert of the revert gives the landing tree exactly (2026-12-28). Merging the synced `epic/334` into the reverted `main` changes 0 files, because `main` already knows those commits.
 - The first sync after a normal landing leaves no difference (2026-12-28).

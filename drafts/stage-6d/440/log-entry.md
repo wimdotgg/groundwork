@@ -43,7 +43,7 @@ Only the owner can still remove, none of it needed by any code: the App and envi
 3. **Actionable blocks:** [GAP 440-18: the refusals of this PR before the exceptions, with their next step].
 4. **One merge authority:** [GAP 440-19: live rulesets with time]. Since #397 on `epic/*`, and with this merge on `main`, no old check runs any more.
 5. **Approvals, permissions and rulesets:** [GAP 440-20: owner's approval at the head, rulesets read back].
-6. **Restoration:** a revert of this squash, approved by the owner, brings back the config, the loader, the label, the old jobs and the runner together: [GAP 440-21: tried in a clone, tree]. The old rules can be required again only after it.
+6. **Restoration:** a revert of this squash, approved by the owner, brings back the config, the loader, the label, the old jobs and the runner together: [GAP 440-21: tried in a clone, tree; when other merges have followed on `main`, all of them together, as after #426 (D-200)]. The old rules can be required again only after it.
 7. **Generated projects and PR #333:** `winzelle-projects`: [GAP 440-22]. The repository of #419: [GAP 440-22]. An update to the next release deletes kit files, so each project needs its cutover record and `--allow-deletions`. #333: [GAP 440-23: merged by #389, or its state].
 
 After this merge all [GAP 440-24: 155] leaf tasks are closed: [GAP 440-24: 144] completed and [GAP 440-24: 11] not planned, each of these with its line in `## Decisions`. (AC6 of #440 says 102, the count of 2026-12-25; count again and correct both.) The owner closes the Epic.

@@ -1,6 +1,6 @@
 # Switch Gate on
 
-> **Both visits are done; this page is a record.** Visit 1: 2026-12-29, 19:02Z to 19:18Z. Visit 2: 2026-12-30, 06:52Z to 07:15Z, the page as used. The owner decided each time, an agent did the clicks on that decision, and the identity checks, in 1.1 and in 2.3, were the owner's. #648 merged at 06:54:32Z, #653 at 07:05:05Z, #333 at 07:15:23Z. For 2.6 and 2.7 the owner chose one yes with the condition. It was used for #638 at 07:29:12Z; for #639 it ended unused, and the owner is asked again (D-198). **Still of use:** "All helpers off at once" and "If something goes wrong".
+> **Both visits are done; this page is a record.** Visit 1: 2026-12-29, 19:02Z to 19:18Z. Visit 2: 2026-12-30, 06:52Z to 07:15Z, the page as used. The owner decided each time, an agent did the clicks on that decision, and the identity checks, in 1.1 and in 2.3, were the owner's. #648 merged at 06:54:32Z, #653 at 07:05:05Z, #333 at 07:15:23Z. For 2.6 and 2.7 the owner chose one yes with the condition. It was used for #638 at 07:29:12Z; for #639 it ended unused (D-198); after a new question #639 was approved at 09:11:48Z. **Still of use:** "All helpers off at once" and "If something goes wrong".
 
 Two visits in the browser, not the GitHub app. Phone or computer.
 

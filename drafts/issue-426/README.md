@@ -1,11 +1,11 @@
 # #426, #389, #613, #427: the landing, the switch and the release
 
-State 2026-12-30T07:58Z: **the landing and the switch are done** (#426: `426/result.md`; #389, closed: `docs/overhaul/cutover-gate.md` on `epic/334` and the last comments of the issue). Gate decides alone, and the lanes `merge`, `update`, `sync` and `dependency` are on since 2026-12-30, 07:15Z. Left: #427 with the release, after #639 and D-197. **Start with `order.md`.**
+State 2026-12-30T10:03Z: **the landing and the switch are done** (#426: `426/result.md`; #389, closed: `docs/overhaul/cutover-gate.md` on `epic/334` and the last comments of the issue). Gate decides alone, and the lanes `merge`, `update`, `sync` and `dependency` are on since 2026-12-30, 07:15Z. The Bugs #638, #639 and #658 are merged and synced. Left: #427, claimed (PR #661), with the release. **Start with `order.md`.** The way back of the landing has changed: `426/runbook.md`.
 
 | | Before | Now |
 |---|---|---|
 | Owner's visits | 10 (#426 1, #389 7, #427 2) | **4** (#426 1, #389 2, #427 1); three are done |
-| Clicks, counted from the pages; the release is not tried yet | 84 | **50** (14, 11, 11, 3 each for #638 and #639, 8) |
+| Clicks, counted from the pages; the release is not tried yet | 84 | **53** (14, 11, 11, 3 each for #638, #639 and #658, 8) |
 
 How each click was tested, and what an agent does instead: `order.md`, "Every click, asked again".
 
