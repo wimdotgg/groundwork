@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { isKeptBy } from './kit-update.mjs';
 import { readField, readText } from './look-read.mjs';
 import { notRead, quote } from './look-report.mjs';
@@ -59,11 +59,15 @@ const withoutComment = (line) => line.replace(/^((?:[^'"#]|'[^']*'|"(?:\\.|[^"\\
 
 // A project can keep a workflow of its own at the path of the lane; the install lists it.
 function isLaneKept() {
+  // lstat: a link that leads nowhere is there as well, and must not pass for a project without a list.
+  const [folder, list] = [new URL('../.github/groundwork', import.meta.url), KEPT_FILES].map((place) => lstatSync(place, { throwIfNoEntry: false }));
+  if (folder?.isSymbolicLink()) return true;
+  if (!list) return false;
   try {
-    return isKeptBy(readFileSync(KEPT_FILES), KIT_LANE_PATH);
-  } catch (error) {
-    // Without a list nothing was kept. A list that cannot be read proves nothing, so the file is judged like any other.
-    return error.code !== 'ENOENT';
+    return !list.isFile() || isKeptBy(readFileSync(KEPT_FILES), KIT_LANE_PATH);
+  } catch {
+    // A list that cannot be read proves nothing, so the file is judged like any other.
+    return true;
   }
 }
 
