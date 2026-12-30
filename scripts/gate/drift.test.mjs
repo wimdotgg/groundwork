@@ -46,6 +46,26 @@ async function start(world, extra, at = root) {
   return { log, text, rows: cells.map(([section, key, ...rest]) => `${section} ${key}: ${rest[2] ?? rest[0]}`).filter((row) => !row.endsWith(': match')), all: cells.join('\n') };
 }
 
+// Before the first test: once the tests known so far have ended, the runner calls the after hooks, also under a copy that still runs.
+// An adopted project and, as the control, the same one without adoption.json. Fixed values, because a project may change its own files.
+const [adopted, plain, small] = await Promise.all(['adopted', 'plain', 'small'].map((name) => mkdtemp(path.join(os.tmpdir(), `drift-${name}-`))));
+after(() => Promise.all([adopted, plain, small].map((folder) => rm(folder, { recursive: true, force: true }))));
+const rulesetOf = (name, ref, rules, bypass = []) => ({ name, target: ref.startsWith('refs/tags/') ? 'tag' : 'branch', enforcement: 'active', conditions: { ref_name: { include: [ref], exclude: [] } }, bypass_actors: bypass, rules });
+const PULLS = { type: 'pull_request', parameters: { dismiss_stale_reviews_on_push: true, require_code_owner_review: true } };
+const GATE = { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'Gate', integration_id: 5 }] } };
+const KIT_MAIN = rulesetOf('main', '~DEFAULT_BRANCH', [{ type: 'deletion' }, { type: 'non_fast_forward' }, { type: 'required_linear_history' }, PULLS, GATE, { type: 'code_scanning' }], [{ actor_type: 'OrganizationAdmin', actor_id: 1, bypass_mode: 'pull_request' }]);
+const [EPIC, ISSUE, IMMUTABILITY] = [rulesetOf('epic-branches', 'refs/heads/epic/*', [PULLS, GATE]), rulesetOf('issue-branches', 'refs/heads/issue/*', [{ type: 'non_fast_forward' }]), rulesetOf('release-tag-immutability', 'refs/tags/v*', [{ type: 'deletion' }])];
+const CREATION = rulesetOf('release-tag-creation', 'refs/tags/v*', [{ type: 'creation' }], [{ actor_type: 'Integration', actor_id: '{{app-id:release}}', bypass_mode: 'always' }]);
+const [LOOKS, KEEPER] = [['no-issue', 'priority:p0', 'autorelease: pending'], files.settings.environments.main];
+const labelsIn = (color) => [LABEL, ...LOOKS.map((name) => ({ name, color, description: '' }))];
+const settings = { ...files.settings, repository: { ...files.settings.repository, has_projects: false }, environments: { main: KEEPER, release: { ...KEEPER, secrets: [], variables: [] },
+  production: { repos: 'projects', reviewers: ['owner'], prevent_self_review: false, can_admins_bypass: false, deployment_refs: [{ name: 'v*', type: 'tag' }] } } };
+const DECLARED = { settings, labels: { labels: labelsIn('ffffff') }, ...Object.fromEntries([KIT_MAIN, EPIC, ISSUE, CREATION, IMMUTABILITY].map((ruleset) => [`rulesets/${ruleset.name}`, ruleset])) };
+for (const folder of [adopted, plain, small]) await cp(root, folder, { recursive: true });
+for (const folder of [adopted, plain]) await rm(path.join(folder, '.github/groundwork/rulesets/tags.json'));
+for (const folder of [adopted, plain]) for (const [name, content] of Object.entries(DECLARED)) await writeFile(path.join(folder, `.github/groundwork/${name}.json`), JSON.stringify(content));
+for (const folder of [adopted, small]) await writeFile(path.join(folder, '.github/groundwork/adoption.json'), JSON.stringify({ schemaVersion: 1, adoptedAt: '2026-01-01T00:00:00Z', issues: [] }));
+
 test('#425 AC1: the keeper token only reads, the built-in token only touches the issue, and a missing keeper token ends the run', async () => {
   const [world, unread] = [gitHub({ routes: { labels: [] } }), gitHub()];
   await start(world);
@@ -143,24 +163,6 @@ test('#425 AC4: the guide names page, file and undo, exports before it imports, 
   assert.deepEqual([/^2 .* 1 /.test(summary.what), summary.next.startsWith('Ask the owner to ')], [true, true]);
 });
 
-// An adopted project and, as the control, the same one without adoption.json. Fixed values, because a project may change its own files.
-const [adopted, plain, small] = await Promise.all(['adopted', 'plain', 'small'].map((name) => mkdtemp(path.join(os.tmpdir(), `drift-${name}-`))));
-after(() => Promise.all([adopted, plain, small].map((folder) => rm(folder, { recursive: true, force: true }))));
-const rulesetOf = (name, ref, rules, bypass = []) => ({ name, target: ref.startsWith('refs/tags/') ? 'tag' : 'branch', enforcement: 'active', conditions: { ref_name: { include: [ref], exclude: [] } }, bypass_actors: bypass, rules });
-const PULLS = { type: 'pull_request', parameters: { dismiss_stale_reviews_on_push: true, require_code_owner_review: true } };
-const GATE = { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'Gate', integration_id: 5 }] } };
-const KIT_MAIN = rulesetOf('main', '~DEFAULT_BRANCH', [{ type: 'deletion' }, { type: 'non_fast_forward' }, { type: 'required_linear_history' }, PULLS, GATE, { type: 'code_scanning' }], [{ actor_type: 'OrganizationAdmin', actor_id: 1, bypass_mode: 'pull_request' }]);
-const [EPIC, ISSUE, IMMUTABILITY] = [rulesetOf('epic-branches', 'refs/heads/epic/*', [PULLS, GATE]), rulesetOf('issue-branches', 'refs/heads/issue/*', [{ type: 'non_fast_forward' }]), rulesetOf('release-tag-immutability', 'refs/tags/v*', [{ type: 'deletion' }])];
-const CREATION = rulesetOf('release-tag-creation', 'refs/tags/v*', [{ type: 'creation' }], [{ actor_type: 'Integration', actor_id: '{{app-id:release}}', bypass_mode: 'always' }]);
-const [LOOKS, KEEPER] = [['no-issue', 'priority:p0', 'autorelease: pending'], files.settings.environments.main];
-const labelsIn = (color) => [LABEL, ...LOOKS.map((name) => ({ name, color, description: '' }))];
-const settings = { ...files.settings, repository: { ...files.settings.repository, has_projects: false }, environments: { main: KEEPER, release: { ...KEEPER, secrets: [], variables: [] },
-  production: { repos: 'projects', reviewers: ['owner'], prevent_self_review: false, can_admins_bypass: false, deployment_refs: [{ name: 'v*', type: 'tag' }] } } };
-const DECLARED = { settings, labels: { labels: labelsIn('ffffff') }, ...Object.fromEntries([KIT_MAIN, EPIC, ISSUE, CREATION, IMMUTABILITY].map((ruleset) => [`rulesets/${ruleset.name}`, ruleset])) };
-for (const folder of [adopted, plain, small]) await cp(root, folder, { recursive: true });
-for (const folder of [adopted, plain]) await rm(path.join(folder, '.github/groundwork/rulesets/tags.json'));
-for (const folder of [adopted, plain]) for (const [name, content] of Object.entries(DECLARED)) await writeFile(path.join(folder, `.github/groundwork/${name}.json`), JSON.stringify(content));
-for (const folder of [adopted, small]) await writeFile(path.join(folder, '.github/groundwork/adoption.json'), JSON.stringify({ schemaVersion: 1, adoptedAt: '2026-01-01T00:00:00Z', issues: [] }));
 // As the keeper reads what was imported: no bypass list, no code_scanning, and the empty list that GitHub adds on saving.
 const imported = ({ bypass_actors: _hidden, ...ruleset }, name = `groundwork-${ruleset.name}`) => ({ ...ruleset, name,
   rules: ruleset.rules.filter(({ type }) => type !== 'code_scanning').map((rule) => (rule.type === 'pull_request' ? { ...rule, parameters: { ...rule.parameters, required_reviewers: [] } } : rule)) });
