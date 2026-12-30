@@ -23,7 +23,6 @@ const LIVE_HEADING = /^##[ \t]+Release notes\s*(?:\([^()]*\))?\s*$/;
 const NEXT_HEADING = /^##[ \t]+\S/;
 const isCommentLine = (line) => line.startsWith('<!--') && line.endsWith('-->');
 const MARKER = /^<!-- groundwork:[\w.:-]+ -->$/;
-// Copied, like the issue match in givesReason, from scripts/agent/plan-lint.mjs: Gate and plan-lint --close agree.
 const NOT_PLANNED_REASON = /not planned|dropped|won'?t|superseded|duplicate|obsolete|no longer|cancel/i;
 const REASON_WORDS = '"not planned", "dropped", "won\'t", "superseded", "duplicate", "obsolete", "no longer" or "cancel"';
 
@@ -61,11 +60,15 @@ function readDecisions(epicBody) {
 
 const givesReason = (line, number) => new RegExp(`(?<![\\w/])#${number}(?!\\d)`).test(line) && NOT_PLANNED_REASON.test(line);
 
-function isSettled(task, decisions) {
-  if (task.state !== 'closed') return false;
-  const isReason = ({ text, seen }) => [text, withoutTargets(seen), plainText(seen)].every((line) => givesReason(line, task.number));
-  return task.stateReason === COMPLETED || decisions.some(isReason);
+const isExplained = (number, decisions) => decisions.some(({ text, seen }) => [text, withoutTargets(seen), plainText(seen)].every((line) => givesReason(line, number)));
+
+/** Tells whether `## Decisions` of this Epic gives a reason for a task that a reader sees. `plan-lint --close` asks the same. */
+export function reasonReader(epicBody) {
+  const decisions = readDecisions(epicBody);
+  return (number) => isExplained(number, decisions);
 }
+
+const isSettled = (task, decisions) => task.state === 'closed' && (task.stateReason === COMPLETED || isExplained(task.number, decisions));
 
 function unsettledTaskFailure(task, { epic, decisions }) {
   const reasonLine = `a line in ## Decisions of #${epic} that names #${task.number} and says why with ${REASON_WORDS}`;
