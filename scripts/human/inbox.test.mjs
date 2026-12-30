@@ -405,6 +405,17 @@ test('#405: the issue of a dependency update is no report while an open Dependab
   }
 });
 
+test('#636: the issue of a dependency update is no report after Dependabot has overwritten the closing line', async () => {
+  const [bot, keeper, stranger] = [{ login: 'dependabot[bot]' }, { login: `${config.apps.release}[bot]` }, { login: STRANGER }];
+  for (const [change, count, author = keeper, marked = 9] of [[{}, 0], [{ body: 'Closes #115' }, 1], [{ body: 'Closes #114, closes #115' }, 1],
+    [{ body: 'Closes other/repo#114' }, 1], [{}, 1, keeper, 90], [{ user: stranger }, 1], [{}, 1, stranger]]) {
+    const pulls = [pull(9, { user: bot, body: 'Bumps a from 1 to 2.', draft: true, ...change })];
+    const client = reportsClient([report(114, { user: author, body: `<!-- groundwork:dependency-pr-${marked} -->` })], {}, {});
+    const sections = await collectInbox({ client: { ...client, paginate: (path, ...rest) => (path.endsWith('/pulls') ? pulls : client.paginate(path, ...rest)) }, repoRef, config, root });
+    assert.equal(reportTitles(sections).length, count, JSON.stringify([change, author.login, marked]));
+  }
+});
+
 test('a trusted task with a Reported in line under Context links the report, open or closed', async () => {
   const sections = await collect(reportsClient([report(120), report(121), report(122)], {
     120: [mention({ number: 900, body: taskBody('## Context', 'Reported in #120') })],
@@ -516,6 +527,7 @@ test('#398 AC5: an unlisted Epic is listed with its plan step, a listed one by i
       [`GET ${BASE}/issues?per_page=100&state=open`]: ok([epic(10), epic(11, ['accepted']), epic(70, ['accepted'])]),
       [`GET ${BASE}/issues/10/timeline?per_page=100`]: ok([]),
       [`GET ${BASE}/issues/11/timeline?per_page=100`]: ok([{ event: 'labeled', label: { name: 'accepted' }, actor: { login: OWNER }, created_at: LONG_AGO }]),
+      [`GET ${BASE}/issues/70/timeline?per_page=100`]: ok([{ event: 'labeled', label: { name: 'accepted' }, actor: { login: OWNER }, created_at: LONG_AGO }]),
       [`GET ${BASE}/pulls?head=wimdotgg:plan/70&per_page=100&state=all`]: ok(pulls),
       [`GET ${BASE}/pulls/90/reviews?per_page=100`]: ok([{ state: 'APPROVED', commit_id: shaOf(90), submitted_at: LONG_AGO, user: { login: OWNER } }]),
       // Pushed over a minute before the approval: any closer counts as arriving after it (approval-view).
