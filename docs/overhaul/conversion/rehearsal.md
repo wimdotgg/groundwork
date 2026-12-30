@@ -1,6 +1,8 @@
 # Rehearsal of the conversion on a copy
 
-Record of [#428](https://github.com/wimdotgg/groundwork/issues/428) (S6C-1). groundwork `v0.12.1` was installed into a throwaway copy of `wianvdm/winzelle-projects`, switched on and tried. The way back is still open, see below. Nothing was written to the real project. All times are UTC.
+Record of [#428](https://github.com/wimdotgg/groundwork/issues/428) (S6C-1). groundwork `v0.12.1` was installed into a throwaway copy of `wianvdm/winzelle-projects`, switched on, tried and taken back on 2026-12-30. **Result: passed.** The drill passed at its second start, and after the way back only the practice's own traces were left. Nothing was written to the real project. All times are UTC.
+
+The copy is deleted. So numbers of its pull requests, issues and rulesets are plain text here, and the outputs stand in two comments of #671: [part 1](https://github.com/wimdotgg/groundwork/pull/671#issuecomment-8230187461), the drills, the way back and all pull requests with their Gate results; [part 2](https://github.com/wimdotgg/groundwork/pull/671#issuecomment-8230317701), everything before the drill.
 
 ## Why before `wianvdm/winzelle-projects#129`
 
@@ -26,16 +28,16 @@ The clicks of the owner were made by an agent in the owner's signed-in browser, 
 
 | Step | Time | Result | Evidence |
 |---|---|---|---|
-| Visit 1: copy, two Apps, environment `main`, settings, the project's three rulesets | 15:09 to 15:24 | Read back; ruleset content equal to the live rules of the project | PR text |
-| Import of the 191 files | 15:16 | The only merge without checks; the checks are among those files | [PR 1](https://github.com/wianvdm/gw-copy-428/pull/1) |
-| Look on the copy, twice | 15:30 | Equal. Blocked only by the three ruleset names | PR text |
-| Install | 15:32 to 15:38 | 24 collisions, each decided; 201 files added, 10 changed; two commits | [PR 15](https://github.com/wianvdm/gw-copy-428/pull/15) |
-| Installed tests | 15:37 | 2,678 of 2,678; 63 lines "not checked here" | PR text |
-| Comparison with the export | 15:38 | Old issues, rulesets, settings, releases, deployments equal. New: the setup issue and four labels | PR text |
-| First task through Gate | 15:39 to 15:44 | `next` left the seven old open issues out. Gate refused for a malformed footer and a missing review, then passed | [PR 17](https://github.com/wianvdm/gw-copy-428/pull/17) |
-| `gw on` | 15:45 | Three ruleset files, seven labels, nothing else written | PR text |
-| Visit 2: import, way back tried once, bypass entry, one approval | 16:04 to 16:06 | Six rulesets active | PR text |
-| Release workflow handed to groundwork's release App | 16:08 | Gate lacked only the owner's approval, and passed 74 seconds after it | [PR 19](https://github.com/wianvdm/gw-copy-428/pull/19) |
+| Visit 1: copy, two Apps, environment `main`, settings, the project's three rulesets | 15:09 to 15:24 | Read back; ruleset content equal to the live rules of the project | Part 2 |
+| Import of the 191 files | 15:16 | The only merge without checks; the checks are among those files | PR 1, part 1 |
+| Look on the copy, twice | 15:30 | Equal. Blocked only by the three ruleset names | Part 2 |
+| Install | 15:32 to 15:38 | 24 collisions, each decided; 201 files added, 10 changed; two commits | PR 15, part 1 |
+| Installed tests | 15:37 | 2,678 of 2,678; 63 lines "not checked here" | Part 2 |
+| Comparison with the export | 15:38 | Old issues, rulesets, settings, releases, deployments equal. New: the setup issue and four labels | Part 2 |
+| First task through Gate | 15:39 to 15:44 | `next` left the seven old open issues out. Gate refused for a malformed footer and a missing review, then passed | PR 17, part 1 |
+| `gw on` | 15:45 | Three ruleset files, seven labels, nothing else written | Part 2 |
+| Visit 2: import, way back tried once, bypass entry, one approval | 16:04 to 16:06 | Six rulesets active | Part 2 |
+| Release workflow handed to groundwork's release App | 16:08 | Gate lacked only the owner's approval, and passed 74 seconds after it | PR 19, part 1 |
 
 ## The drill
 
@@ -47,7 +49,7 @@ The clicks of the owner were made by an agent in the owner's signed-in browser, 
 | Epic branches | Created as planned | Created as planned |
 | Forged Gate | Refused | Refused. GitHub: "Required status check "Gate" was not set by the expected GitHub app. 2 of 2 required status checks are expected." |
 | Merge without a signal | Refused; the keeper answered after 30 minutes, in a full sweep started by hand | Refused; the keeper answered again after 30 minutes, in a full sweep started by hand |
-| Two merges through Gate | Merged ([PR 22](https://github.com/wianvdm/gw-copy-428/pull/22), [PR 25](https://github.com/wianvdm/gw-copy-428/pull/25)), **not proven**: no Release notes in the second | Merged ([PR 28](https://github.com/wianvdm/gw-copy-428/pull/28), [PR 30](https://github.com/wianvdm/gw-copy-428/pull/30)). The text of the second one stands in the merge commit, the first has none, and the test file is gone |
+| Two merges through Gate | Merged (PR 22, PR 25), **not proven**: no Release notes in the second | Merged (PR 28, PR 30). The text of the second one stands in the merge commit, the first has none, and the test file is gone |
 
 ## Pick-up of one old issue
 
@@ -58,11 +60,28 @@ Issue 5 of the copy: open since before the install, with a parent that is no Epi
 | Issue 5 | New headings, then the whole original text, last. Label `size:S` added; title, state, parent and its two old labels equal |
 | The eight other old issues | Equal in title, text, state, labels and parent; "unexpected: none" |
 | `next` | Offered issue 5 as a standalone task and left the six other open old issues out |
-| Claim, pull request, Gate | Merged through Gate at 17:52, closed as completed ([PR 31](https://github.com/wianvdm/gw-copy-428/pull/31)). The comparison after it: again only issue 5 differs |
+| Claim, pull request, Gate | Merged through Gate at 17:52, closed as completed (PR 31). The comparison after it: again only issue 5 differs |
 
 ## The way back
 
-Not done yet: it begins with the last visit of the owner, who switches the groundwork rulesets off. Tried so far in a local clone, with nothing pushed: both reverts (PR 19, then PR 15) apply without a conflict on `f5d751ba`, and against the tree before the install only the project's later work is left, `docs/practice-note.md`.
+The last visit of the owner, again made by an agent on a yes for exactly these steps, 17:59 to 18:14.
+
+| Step | Time | Result |
+|---|---|---|
+| The three `groundwork-` rulesets to Disabled, the App out of the bypass list of `release-tag-creation`, the variable `GATE_MODE` deleted | 17:59 to 18:02 | Read back; the project's three rulesets stayed active |
+| Revert of the release change (PR 33, `2cd90b89`), then of the install (PR 35, `997468f8`) | 18:06, 18:08 | No conflict. Merged by the agent with the project's own checks `Verify` and `PR metadata` green |
+| The 11 labels of the run deleted | 18:10 | 35 labels, as before |
+| Comparison with the export from before the install | 18:10 | See below |
+| Copy out of the lists of both Apps, copy deleted, its key of the release App deleted | 18:13 to 18:14 | Read back; the two older keys stayed |
+
+| Compared | Result |
+|---|---|
+| Files on `main` | Equal but for `docs/practice-note.md`, the later work of the practice |
+| Nine old issues | Eight equal. Issue 5 was picked up on purpose: title, labels and parent equal, its old text whole and last, now closed |
+| New issues | 14, 16, 18, 20, 21, 24, 26, 27, 32, 34, all made by the practice |
+| Labels, releases, tags, the exported settings, the content of the project's three rulesets | Equal |
+| Workflows | The project's equal. `gate-signal` and `groundwork drill` were still listed, because branches of the practice held their files; `main` did not |
+| Deployments | 0 before, 84 after. All of environment `main`, written by GitHub for each job of `gate.yml` (28) and `gate-sweep.yml` (56), because these jobs use that environment. Nothing was deployed |
 
 ## What the owner sees differently from the page
 
@@ -79,6 +98,7 @@ Not done yet: it begins with the last visit of the owner, who switches the groun
 | The install alone is red in this project: its format check covers all files. Seen live on the first commit | The second commit, as planned |
 | Gate starts by itself after the project's checks, with the workflow renamed to `ci` | Planned; open until now |
 | **The issue "Settings drift" is wrong in an adopted project.** The first full sweep opened it. It calls the project's own ruleset `main` drifted and describes how to import ours and delete theirs, reads two of ours as missing although they are live under the names that `gw on` gave them, and wants nine kept labels changed. `docs/adopt.md` says that such things read `not ours`. The report changes nothing by itself | A Bug of its own, repaired in [#673](https://github.com/wimdotgg/groundwork/pull/673), released before #430 (D-214). Compared below |
+| **Each Gate job leaves an entry under "Deployments" of the repository,** because it uses the environment `main`. Nobody deploys, but the owner sees a growing list, and a plan that goes back "when a deployment appears that nobody made" would raise a false alarm | A Bug of its own (D-218). Until then only a deployment of another environment counts |
 | Look can miss an issue that was created seconds before, because GitHub's list is late | The setup issue comes after Look |
 
 There is one rehearsal and no second one (D-208, D-213).
@@ -98,6 +118,17 @@ Before: the text of issue 24 of the copy, written by the sweep of `v0.12.1` at 1
 
 Not proven by it, because the agent App may not read them: the bypass lists of the five rulesets that the report compares, the secret and the variable in the environment `main`, the repository variables, team access, the Actions permissions, and under security the vulnerability alerts, security fixes, code scanning and secret scanning. The run used the token of the agent App. The sweep uses the token of the keeper, which could not read eight merge settings that the agent App reads.
 
+## Commands
+
+From a checkout of `v0.12.1`, or of the copy for the last two, each as `node scripts/agent/token.mjs exec -- ...`:
+
+- `node scripts/look.mjs OWNER/REPO`, twice on the real project and on the copy
+- `node scripts/gw.mjs install OWNER/REPO --clone FOLDER --issue 14` with the decision file: preview twice, then with `--write`
+- `node scripts/gw.mjs on OWNER/REPO --name release-tag-creation=release-tag-creation --name release-tag-immutability=release-tag-immutability --create-labels`
+- `node scripts/gw.mjs drill OWNER/REPO` with the same two `--name`, after every step of the drill
+- `node scripts/gw.mjs pick-up --issue 5 --size S --sections FILE`, then again with `--write --seen FINGERPRINT`
+- `gh issue list --repo OWNER/REPO --state all --limit 500 --json number,title,body,state,labels,parent`, before and after
+
 ## Not proven here
 
 - A real release and its deployment: those workflows are off in the copy.
@@ -105,3 +136,4 @@ Not proven by it, because the agent App may not read them: the bypass lists of t
 - The bypass lists and the secrets of the project: the agent App cannot read them.
 - Behaviour with the 81 issues of the project; the copy has nine.
 - That every step works a second time: the way back and the pick-up are shown live once.
+- The way back of the real project: there the owner merges the reverts, and the 11 labels stay until the owner says otherwise.
