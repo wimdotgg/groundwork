@@ -4,6 +4,7 @@ import path from 'node:path';
 import * as prMetadata from '../ci/pr-metadata.mjs';
 import * as prSize from '../ci/pr-size.mjs';
 import * as testIntegrity from '../ci/test-integrity.mjs';
+import { readCodeowners } from '../lib/codeowners.mjs';
 import { resolveActor } from '../lib/trust.mjs';
 import { evaluateApprovals } from './approvals.mjs';
 import { evaluateChecks } from './checks.mjs';
@@ -66,7 +67,7 @@ async function readEpic(context, { facts, openPulls }) {
 async function gatherFacts(context, { live, openPulls }) {
   const { client, repo, root } = context;
   const [codeowners, { value: template }] = await Promise.all([
-    readFile(path.join(root, '.github', 'CODEOWNERS'), 'utf8'),
+    readCodeowners(root),
     // Our copy, since a project may keep its own template at GitHub's path. Without it only the landing rule that needs it refuses.
     attempt(() => readFile(path.join(root, '.github', 'groundwork', 'templates', 'pull-request.md'), 'utf8')),
   ]);

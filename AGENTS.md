@@ -22,7 +22,7 @@ Canonical rules for every agent harness in this repo. Spec: [docs/spec.md](docs/
 - Close epics. The owner does, after the acceptance comment maps every E criterion to evidence (4.1, 4.5).
 - Change secrets, rulesets, environments or repo settings through the API. Settings as code: PR to `.github/groundwork/`, then `scripts/admin/request.mjs apply-settings` (12). Secret values are owner-only.
 - Stack PRs outside the Epic branch pairs in spec 7.1 (D7).
-- Delete or skip tests, lower thresholds or add suppressions without the owner's `integrity-exception` label (8.2).
+- Delete or skip tests, lower thresholds or add suppressions without the owner's integrity exception (7.2, 8.2).
 - Push to `main`. Push forced: no `--force`, no lease variant, no `+` refspec, no `force: true` (6.4).
 - Rebase. Update from the PR's base by merge: `git merge origin/main` or `git merge origin/epic/E` (D17, 7.1).
 - Use `--no-verify` or `gh pr merge --admin`.
@@ -38,8 +38,8 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
 | Merge release PRs or push tags | Tags: `.github/groundwork/rulesets/release-tag-creation.json` lets only the release App create `v*` tags; `release-tag-immutability.json` blocks delete and update. Release PRs: `rulesets/main.json` requires code-owner review, and release PRs edit `version.txt` and `.release-please-manifest.json` (`.github/CODEOWNERS`). Tags outside `v*`, and an agent enqueuing a release PR once the owner has approved it: none, text only. |
 | Close epics | none, text only |
 | Change secrets, rulesets, environments or repo settings through the API | `.claude/settings.json` denies `gh api` writes under `token.mjs exec` whose command contains `rulesets`, `environments` or `secrets`. Server side, the agent App has no Administration, Secrets, Variables or Environments permission (spec 2.2). `gh secret set`, `gh variable set` and `gh repo edit` match no deny rule. `.github/groundwork/` PRs to `main` need owner review (`.github/CODEOWNERS`); a child into `epic/E` receives that review at the landing (7.1). |
-| Stack PRs | `.claude/settings.json` denies `gh stack`. `PR metadata` fails a standalone or hotfix PR whose base is not `main` and validates the Epic branch pairs in spec 7.1; other stacking stays text only. |
-| Delete or skip tests, lower thresholds or add suppressions without `integrity-exception` | `test-integrity` job in `.github/workflows/ci.yml` runs `scripts/ci/test-integrity.mjs`; the required `Check` job needs it. Patterns and globs: `testIntegrity` in `.github/groundwork/config.json`. |
+| Stack PRs | `.claude/settings.json` denies `gh stack`. `PR metadata`, and Gate with the same rule, fails a standalone or hotfix PR whose base is not `main` and validates the Epic branch pairs in spec 7.1; other stacking stays text only. |
+| Delete or skip tests, lower thresholds or add suppressions without the owner's integrity exception | `test-integrity` job in `.github/workflows/ci.yml` runs `scripts/ci/test-integrity.mjs`; the `Check` job needs it, and Gate applies the same rule itself. Patterns and globs: `testIntegrity` in `.github/groundwork/config.json`. |
 | Push to `main`; push forced | `.claude/settings.json` denies an unwrapped `git push` or `git -C * push` outright. Under `token.mjs exec`, also with `git -C <dir>`, it denies a push with `-f`, any `--force` flag or a `+` refspec, and one naming `main` as `origin main` right after `push`, as the last argument, as `:main` or as `refs/heads/main`. Other forms match no rule, such as `git push upstream main --tags` and `git push origin HEAD` on `main`. Server side: `rulesets/main.json` (pull request required, `non_fast_forward`) refuses any push to `main`, and `rulesets/issue-branches.json` (`non_fast_forward`) a forced push to `issue/*`; both also stop `force: true` API calls on those refs. Other branches except `epic/*` on `groundwork` have no server check; its hand-imported `epic-branches` ruleset blocks deletion and non-fast-forward updates (9.6). |
 | Rebase | `.claude/settings.json` denies `git rebase` and `git pull --rebase`, plain or under `token.mjs exec`; `git pull -r` and `git -C <dir> rebase` match no rule. Server side: `rulesets/issue-branches.json` refuses the push of a rebased `issue/*` only when pushed history is rewritten; a rebase of unpushed commits onto the remote `issue/N` pushes as a fast-forward and passes. On `groundwork`, the hand-imported `epic-branches` ruleset also refuses rewritten `epic/*` history (9.6). |
 | Use `--no-verify` or `gh pr merge --admin` | `.claude/settings.json` denies `--no-verify` and a leading `git commit -n`, and, under `token.mjs exec`, `gh pr merge --admin`; bare `gh` is denied outright. Server side: `rulesets/main.json` lists only `OrganizationAdmin` as bypass actor, so `--admin` under the agent App bypasses nothing. A later `-n` (`git commit -am "x" -n`): none, text only. |
@@ -51,7 +51,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
 ## Commands
 
 - Test: `node --test "scripts/**/*.test.mjs"` on Node 24+. A bare directory argument fails on Node 24.
-- Enqueue a PR to `main`: `gh pr merge <n> --auto --squash`. The merge queue refuses `--auto` without `--squash`.
+- Arm a PR to `main` ("enqueue" here and in `review-queue`): `gh pr merge <n> --auto --squash`, only after `ci` on its head has completed and, where Gate decides, Gate has judged after that. It merges at once when nothing is missing, otherwise GitHub merges when the last requirement is met. Where `main` still has a merge queue, the same command enqueues.
 - Merge a child to `epic/E`, then close and hand over; a refused merge stops the chain: `node scripts/agent/token.mjs exec -- gh pr merge <PR> --squash --match-head-commit <sha> && node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs <N> --merged --session <id>`.
 - Commits and PR titles: Conventional Commits (7).
 
@@ -88,7 +88,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
   - Spike: `## Question`, `## Serves`, `## Timebox`, `## Output`.
 - Status is derived from facts, not labels (4.4).
 - Definition of Ready (checked before claim): nearest Epic open with an approved plan (7.1), or with a valid `accepted` when it is in `legacyEpics` (#334); hotfix lane, or parentless standalone task; required sections present, `needs-format` absent, parent and depth rules met, no sub-issues; every AC observable; no open blockers; exactly one of `size:S` or `size:M`, no `size:L`; trusted author.
-- Definition of Done: every AC mapped to evidence in the PR; `Check` green, tests added, failing test first for bugs; docs updated where behavior changed; no changes outside scope; every review finding fixed or answered; `## State` complete and handover comment posted (4.5).
+- Definition of Done: every AC mapped to evidence in the PR; required checks green, tests added, failing test first for bugs; docs updated where behavior changed; no changes outside scope; every review finding fixed or answered; `## State` complete and handover comment posted (4.5).
 - Bugs start with a failing test. A `priority:p0` bug applied by the owner is the hotfix lane (4.6).
 - Spike output is `docs/decisions/<N>-<slug>.md`, title `docs(spike): ...`; after merge append a dated line to the epic's `## Decisions`.
 - Read `GLOSSARY.md` (domain terms, created on first use) and `docs/decisions/` when present; say nothing when absent. A non-spike decision that is hard to reverse, surprising without context and a real trade-off gets a short record `docs/decisions/<N>-<slug>.md` (3, 4.1).
@@ -102,7 +102,7 @@ Enforcers, one row per bullet above, in order. The `.claude/settings.json` deny 
 
 ## Labels (5)
 
-- Owner only: `accepted`, `priority:*`, `size-exception`, `no-issue`, `integrity-exception`. Never apply them; `protected-labels` strips them and the gates ignore them.
+- Owner only: `accepted`, `priority:*`, `size-exception`, `no-issue`, `integrity-exception`. Never apply them; `protected-labels` strips them and the gates ignore them. Where Gate decides, no label is an exception: see Gate (7.2).
 - Agent may apply: `needs-decision`, `size:S|M|L`, `area:*`, `flaky`.
 - Workflows only: `needs-format` (`issue-format`), `dependencies` (Dependabot), `automated` (release App), `autorelease:*` (release-please).
 - `size:L` must be split before claim.
@@ -123,8 +123,8 @@ Run every script as `node scripts/agent/token.mjs exec -- node scripts/agent/<na
 5. `node scripts/agent/token.mjs exec -- node scripts/agent/checkpoint.mjs --session <id>` at the required moments (6.5), from `.artifacts/checkpoint.json`. Exit 1 with an Agent-footer repair command: repair the PR body as directed and rerun; any other exit 1: stop.
 6. Mark ready when Definition of Done is met: `node scripts/agent/token.mjs exec -- gh pr ready N`.
 7. Fix review findings. Resolve each thread: `node scripts/agent/token.mjs exec -- node scripts/agent/resolve-thread.mjs <PR> <thread id> --session <id>`; `--list` prints the unresolved thread ids. It refuses a PR whose footer names another session (exit 3). After 3 rounds comment the question and options on the issue, apply `needs-decision` to the issue, then run `node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --decision --session <id>`.
-8. Enqueue a PR to `main`: `node scripts/agent/token.mjs exec -- gh pr merge N --auto --squash`. For a child to `epic/E`, use the chained merge and handover command under Commands.
-9. If ejected from the queue or new findings arrive, return to that PR before new work.
+8. Arm a PR to `main`, when Commands allows it: `node scripts/agent/token.mjs exec -- gh pr merge N --auto --squash`. For a child to `epic/E`, use the chained merge and handover command under Commands.
+9. If the PR falls behind, conflicts, is ejected from a queue or gets new findings, return to it before new work. Where the lane `update` is on, the sweep brings an approved green PR up to date.
 10. After a merge to `main`: `node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --merged --session <id>` posts the handover comment on the issue. For `epic/E`, the chain in step 8 already closed the task as completed and posted it.
 
 ## Leases and takeover (6.4)
@@ -202,20 +202,23 @@ Comment the question and options on the issue, apply `needs-decision` to the iss
 ## Epic branches (7.1)
 
 - A task whose Epic has no remote `epic/E` stays on `main`; #334 collects on `epic/334`, has no `docs/plans/334.md`, lands through #426 and #440, and syncs through `sync/334`.
-- Use existing `issue/N` lanes. Children into `epic/E` merge on green checks without second-agent review; `release --merged` closes them as completed.
+- Use existing `issue/N` lanes. Children into `epic/E` merge on green required checks without second-agent review; `release --merged` closes them as completed.
 - For a new Epic, the planner creates `epic/E` at `main`'s head, then opens the plan-only `plan/E` PR. The owner approves its current head; the planner squashes it and opens the draft `epic/E`-to-`main` landing PR.
-- Approved plan: the newest merged `plan/E` PR has the owner's approval on its final head, `docs/plans/E.md` on `epic/E` is that version, and no open `plan/E` PR changes more than the order. `accepted` counts for readiness only on an Epic in `legacyEpics` (#334); until #389 `PR metadata` asks for it on every Epic as well.
+- Approved plan: the newest merged `plan/E` PR has the owner's approval on its final head, `docs/plans/E.md` on `epic/E` is that version, and no open `plan/E` PR changes more than the order. `accepted` counts for readiness only on an Epic in `legacyEpics` (#334); where `PR metadata` is still a required check, it asks for it on every Epic as well.
 - The owner reviews every `.github/` change and the other protected paths at each landing.
 - A clean `sync/E` keeps the owner's approval of `epic/E`; a conflict solved by hand, a further commit on `sync/E`, a squashed sync or a sync made from an older epic head needs a new one.
 - Branch pairs, order, commands and release notes: [spec 7.1](docs/spec.md#71-epic-branches).
 
 ## Gate (7.2)
 
-- Being built (#340) and inert unless `GATE_MODE` is `shadow` or `active`; `Check`, `PR metadata` and `pr-size` still decide. Contract: [spec 7.2](docs/spec.md#72-gate).
+- Gate decides where the live rulesets require it: `Gate` for `main`, `Gate (epic)` for `epic/*`. In `groundwork` that is so since 2026-12-29 (#389); `Check`, `PR metadata` and `pr-size` still run there, may be red, and decide nothing.
+- A project made by `bootstrap` starts with Gate off and those three checks required, until its own switch; an adopted repository keeps its own rules until On. `node scripts/agent/token.mjs exec -- gh pr checks <PR> --required` shows which ones decide.
+- Where Gate decides, a size or integrity exception is a line in the owner's approving review of the current head, `size-exception: LINES/FILES` or `integrity-exception: PATH` for each refused file. The labels count only for the three old checks. Gate's comment on the PR names the exact lines. No exception lifts the cap of a sync.
+- Contract: [spec 7.2](docs/spec.md#72-gate).
 
 ## Limits (16)
 
-- PR size: 400 changed lines, 20 files; only the owner's `size-exception` lifts it. A sync counts only its non-`main` changes and a valid `epic/E` landing is exempt (spec 7.1).
+- PR size: 400 changed lines, 20 files; only the owner's size exception lifts it (7.2). A sync counts only its non-`main` changes and a valid `epic/E` landing is exempt (spec 7.1).
 - Review rounds 3. Same failure `failureAttempts` (default 3). CI reruns 1, then open a `flaky` issue.
-- Merge queue: 1 automatic re-enqueue.
+- Merge queue, where `main` still has one: 1 automatic re-enqueue.
 - Active workers 4, each in its own git worktree.

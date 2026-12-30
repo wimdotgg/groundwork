@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { isNotOurs } from '../lib/fixtures/checkout.mjs';
 import { createFixtureClient } from '../lib/github.mjs';
 import { IssueTypeError, deriveStatus, parseFooter } from '../lib/issue-model.mjs';
 import { hasMarker, hasMarkerLine } from '../lib/markdown.mjs';
@@ -444,7 +445,8 @@ for (const [name, pull, issue, pattern] of [
   });
 }
 
-test('release workflow and settings keep child merges inert and permissions narrow', async () => {
+test('release workflow keeps child merges inert and permissions narrow', async (t) => {
+  if (isNotOurs(t, '.github/workflows/release-please.yml')) return;
   const workflow = await readFile(new URL('../../.github/workflows/release-please.yml', import.meta.url), 'utf8');
   assert.match(workflow, /pull_request:\s+types: \[closed\]\s+branches: \[main\]/);
   assert.match(workflow, /github\.event\.pull_request\.merged &&\s+github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
@@ -454,6 +456,9 @@ test('release workflow and settings keep child merges inert and permissions narr
   const release = workflow.split('  release-please:')[1];
   assert.match(release, /permissions:\s+contents: read/); assert.match(release, /github\.event_name == 'workflow_dispatch'/);
   assert.doesNotMatch(workflow.replace('permission-contents: write', ''), /contents: write/);
+});
+
+test('release settings keep child merges inert and permissions narrow', async () => {
   const settings = JSON.parse(await readFile(new URL('../../.github/groundwork/settings.json', import.meta.url), 'utf8'));
   assert.equal(settings.repository.squash_merge_commit_title, 'PR_TITLE'); assert.equal(settings.repository.squash_merge_commit_message, 'BLANK');
   const tags = JSON.parse(await readFile(new URL('../../.github/groundwork/rulesets/release-tag-creation.json', import.meta.url), 'utf8'));

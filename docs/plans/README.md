@@ -11,7 +11,7 @@ A plan states:
 - the children and their order, as list items or table rows that start with `#N`: `next` follows it. The plan names every task, not only the grouping issue above it, because the landing compares them;
 - the risks and the way back.
 
-The owner approves the current head of the `plan/E` PR, then it merges. The children can start when the file on `epic/E` is that approved version. Until #389, `PR metadata` also asks for the owner's `accepted` label on the Epic.
+The owner approves the current head of the `plan/E` PR, then it merges. The children can start when the file on `epic/E` is that approved version. Where `PR metadata` is still a required check, it also asks for the owner's `accepted` label on the Epic.
 
 Every later version goes through a new `plan/E` PR with the owner's approval. While it is open, no child starts, unless it only moves whole items inside the same list. `next` and the inbox name the step that is missing.
 

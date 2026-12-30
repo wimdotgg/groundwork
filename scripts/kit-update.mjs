@@ -81,6 +81,8 @@ const GATE_CHECK = 'Gate';
 const GATE_EPIC_CHECK = 'Gate (epic)';
 const EPIC_RULESET_HELD = `${EPIC_RULESET_PATH}: not written, because it requires ${GATE_EPIC_CHECK} and this project's rulesets/main.json does not require Gate yet. When Gate has passed a pull request here, take rulesets/main.json from the control repository in a PR; the next update to a newer release then writes this file`;
 const CODEOWNERS_PATH = '.github/CODEOWNERS';
+// Mirrors scripts/lib/codeowners.mjs. Not imported: a project's first update can run this script without it.
+const CODEOWNERS_FOLDERS = ['.github', '', 'docs'];
 const REGULAR_MODE = '100644';
 const EXECUTABLE_MODE = '100755';
 const USAGE = `usage: kit-update.mjs <vX.Y.Z> [${DELETIONS_FLAG}] [--json]`;
@@ -268,13 +270,14 @@ async function projectRepository({ root, env }) {
   return currentRepo(env);
 }
 
+const decodeJson = (bytes) => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) ?? {};
+
 function decodeJsonFile(data) {
   if (data?.type !== 'file' || data.encoding !== 'base64') throw new Error('it is not a readable file');
-  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(data.content, 'base64'))) ?? {};
+  return decodeJson(Buffer.from(data.content, 'base64'));
 }
 
-function decodeKeptFiles(data) {
-  const { schemaVersion, kept } = decodeJsonFile(data);
+function requireKeptList({ schemaVersion, kept }) {
   if (schemaVersion !== KEPT_FILES_SCHEMA || !Array.isArray(kept)) throw new Error(`it needs schemaVersion ${KEPT_FILES_SCHEMA} and a kept array`);
   return kept;
 }
@@ -284,6 +287,15 @@ const isPlainPath = (filePath) =>
 
 // Two spellings that differ only in case are one file on Windows and macOS, so either one keeps it.
 const pathKey = (filePath) => filePath.toLowerCase();
+
+const isKeepable = (filePath) => isPlainPath(filePath) && !NEVER_KEPT_PATHS.includes(pathKey(filePath));
+
+/** Whether a checkout's own list keeps this file. Throws on every list that an update refuses, so that Look trusts no other. */
+export function isKeptBy(bytes, filePath) {
+  const kept = requireKeptList(decodeJson(bytes));
+  if (!kept.every(isKeepable)) throw new Error('it names what a project cannot keep');
+  return kept.map(pathKey).includes(pathKey(filePath));
+}
 
 /** GitHub also answers 404 to a token that may not see the repository, and then a list could exist. */
 async function requireNoList({ client, repoRef, root }) {
@@ -307,11 +319,11 @@ async function readKeptPaths({ client, repoRef, root }) {
   }
   let kept;
   try {
-    kept = decodeKeptFiles(data);
+    kept = requireKeptList(decodeJsonFile(data));
   } catch (error) {
     throw new KitUpdateRefusal(`${KEPT_FILES_PATH} on the default branch cannot be used: ${error.message}`, { cause: error });
   }
-  const invalid = kept.filter((filePath) => !isPlainPath(filePath) || NEVER_KEPT_PATHS.includes(pathKey(filePath)));
+  const invalid = kept.filter((filePath) => !isKeepable(filePath));
   if (invalid.length === 0) return new Set(kept.map(pathKey));
   throw new KitUpdateRefusal(`${KEPT_FILES_PATH} on the default branch names what a project cannot keep: ${JSON.stringify(invalid)}`);
 }
@@ -443,13 +455,27 @@ function codeOwnerPatterns(content) {
   return rules.map((rule) => rule.split(/\s+/)[0]);
 }
 
+/** The CODEOWNERS that GitHub reads here, or our path when there is none: a new file there would switch off one in a later place. */
+async function findCodeowners(root) {
+  const spelled = async (folder, name) => (await readdir(path.join(root, folder), { withFileTypes: true })).filter((entry) => pathKey(entry.name) === name);
+  for (const place of CODEOWNERS_FOLDERS) {
+    const folders = place === '' ? [''] : (await spelled('', place)).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+    const found = await Promise.all(folders.map(async (folder) => (await spelled(folder, 'codeowners')).map((entry) => path.posix.join(folder, entry.name))));
+    const places = found.flat().sort();
+    if (places.length > 1) throw new KitUpdateRefusal(`GitHub reads only one of ${places.join(' and ')}, and which one is not known; ask the owner to keep one`);
+    if (places.length === 1) return places[0];
+  }
+  return CODEOWNERS_PATH;
+}
+
 /** The file is the project's own, so the update only names the patterns that are new in the kit. */
 async function listMissingOwnerLines({ client, control, root, oldTree, newTree }) {
   const readTag = async (tree) => codeOwnerPatterns(tree.has(CODEOWNERS_PATH) ? await readBlob(client, control, tree.get(CODEOWNERS_PATH)) : null);
-  const known = [...await readTag(oldTree), ...codeOwnerPatterns(await readLocal(root, CODEOWNERS_PATH))];
+  const ownersPath = await findCodeowners(root);
+  const known = [...await readTag(oldTree), ...codeOwnerPatterns(await readLocal(root, ownersPath))];
   const missing = (await readTag(newTree)).filter((pattern) => !known.includes(pattern));
   if (missing.length === 0) return [];
-  return [`${CODEOWNERS_PATH}: add a line with the owner for ${missing.join(', ')} in this pull request; the kit's tests and Gate expect them`];
+  return [`${ownersPath}: add a line with the owner for ${missing.join(', ')} in this pull request, unless a line there covers it; without one, changes to it do not wait for the owner's approval`];
 }
 
 /** Copies the tag's `ci.yml` with its local reusable-workflow references pinned, as `bootstrap` writes it (13.1). */

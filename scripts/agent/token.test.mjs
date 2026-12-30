@@ -7,6 +7,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isProject } from '../lib/fixtures/checkout.mjs';
 import { createFixtureClient } from '../lib/github.mjs';
 import * as tokenModule from './token.mjs';
 import {
@@ -190,7 +191,9 @@ test('resolveRepository: no origin or no git is one line with the next action', 
   });
 });
 
-test('CODEOWNERS protects the token wrapper', async () => {
+test('CODEOWNERS protects the token wrapper', async (t) => {
+  // A project decides its CODEOWNERS itself.
+  if (isProject(t)) return;
   assert.match(await readFile(path.join(ROOT, '.github/CODEOWNERS'), 'utf8'), /^\/scripts\/agent\/token\* +@\S+\r?$/m);
 });
 
@@ -328,7 +331,7 @@ test('the wrapper takes origin and the setup hint from its own checkout, not the
     for (const file of ['scripts/agent/token.mjs', 'scripts/lib/github.mjs', 'scripts/lib/config.mjs']) {
       await writeFile(path.join(root, file), await readFile(path.join(ROOT, file)));
     }
-    const config = JSON.parse(await readFile(path.join(ROOT, '.github/groundwork/config.json'), 'utf8'));
+    const config = JSON.parse(await readFile(path.join(ROOT, 'scripts/lib/fixtures/config-root/.github/groundwork/config.json'), 'utf8'));
     await writeFile(path.join(root, '.github/groundwork/config.json'), JSON.stringify({ ...config, org: 'fixture-org' }));
     git(root, 'remote', 'add', 'origin', 'git@github.com:fixture-org/fixture-repo.git');
     const script = path.join(root, 'scripts/agent/token.mjs');
