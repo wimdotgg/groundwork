@@ -16,6 +16,8 @@ const DEFAULT_API_URL = 'https://api.github.com';
 const DEFAULT_ACCEPT = 'application/vnd.github+json';
 const API_VERSION = '2022-11-28';
 const PAGE_SIZE = 100;
+// GitHub lists the newest 1000 of a filtered list of workflow runs, however many it counts.
+const MAX_LISTED = { workflow_runs: 1000 };
 const REPOSITORY_PATTERN = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/;
 const MISSING_AGENT_TOKEN_MESSAGE = 'refusing to call GitHub without the agent token: '
   + 'run this through `node scripts/agent/token.mjs exec -- <command>`';
@@ -271,6 +273,7 @@ function buildClient(transport, send, onCall, apiBasePath = '') {
 
   async function paginate(path, { query = {}, itemsKey } = {}) {
     const items = [];
+    let counted = 0;
     let nextPath = withSortedQuery(path, { ...query, per_page: PAGE_SIZE });
     while (nextPath) {
       const response = await request('GET', nextPath);
@@ -282,8 +285,15 @@ function buildClient(transport, send, onCall, apiBasePath = '') {
         });
       }
       items.push(...page);
+      const { total_count: total = 0 } = itemsKey ? response.data : {};
+      if (!Number.isSafeInteger(total) || total < 0) throw new GitHubError(`GET ${nextPath}: unreadable total_count`, { method: 'GET', path: nextPath });
+      counted = Math.max(counted, total);
       nextPath = reduceLink(nextLink(response.headers?.link), apiBasePath);
     }
+    // Unique: an item added between two pages moves another one onto both. Variables and secrets have a name and no id.
+    const listed = new Set(items.map((item) => item?.id ?? item?.name ?? item)).size;
+    const expected = Math.min(counted, MAX_LISTED[itemsKey] ?? Infinity);
+    if (listed < expected) throw new GitHubError(`GET ${path}: GitHub listed ${listed} of ${expected} items; read it again`, { method: 'GET', path });
     return items;
   }
 
