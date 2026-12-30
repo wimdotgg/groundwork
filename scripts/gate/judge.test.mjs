@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import * as claim from '../agent/claim.mjs';
 import { loadConfig } from '../lib/config.mjs';
+import { fixtureCheckout } from '../lib/fixtures/checkout.mjs';
 import { createFixtureClient } from '../lib/github.mjs';
 import { fillTemplate } from '../lib/markdown.mjs';
 import { assertVoice } from './assert-voice.mjs';
@@ -14,7 +14,7 @@ import { issueFor } from './dependency-lane.mjs';
 import { judgePull } from './judge.mjs';
 import { readVerdict, textHash } from './post.mjs';
 
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const ROOT = await fixtureCheckout();
 const config = { ...await loadConfig({ root: ROOT }), checks: { required: ['scripts'] } };
 const [REPO, AGENT] = ['wimdotgg/groundwork', 'wimdotgg-agent[bot]'];
 const [HEAD, OTHER, BASE] = ['a', 'b', 'c'].map((digit) => digit.repeat(40));
@@ -143,7 +143,7 @@ test('every fact that cannot be read is a refusal', async () => {
     assert.equal(after.result, 'fail');
     for (const kind of expected) assert.ok(kinds(after).includes(kind) && !before.includes(kind), `${kind} in ${kinds(after)}, before ${before}`);
   }
-  await assert.rejects(judged(mainRoutes(), { root: os.tmpdir() }), /ENOENT/);
+  await assert.rejects(judged(mainRoutes(), { root: os.tmpdir() }), /no CODEOWNERS/);
 });
 
 test('an evaluator that throws is a refusal', async () => {
@@ -515,6 +515,56 @@ async function ownTemplateRoot(t) {
   await writeFile(path.join(root, '.github', 'pull_request_template.md'), '## What changed\n\n## Our checklist\n');
   return root;
 }
+
+test('#639 Gate reads the CODEOWNERS that GitHub reads, and refuses without one or when that one cannot be read', async (t) => {
+  const routes = { ...mainRoutes(), [FILES]: ok([file({ filename: 'src/a.js' })]) };
+  const places = ['docs/CODEOWNERS', 'CODEOWNERS', '.github/CODEOWNERS'];
+  const root = await ownTemplateRoot(t);
+  await rm(path.join(root, '.github/CODEOWNERS'));
+  const judgedHere = async () => kinds(await judged(routes, { root }));
+  await assert.rejects(judgedHere(), /no CODEOWNERS in \.github\/, the root or docs\/; ask the owner to add/);
+  await mkdir(path.join(root, 'docs'));
+  // Each place comes before the ones written until then: their answer flips every time.
+  for (const [index, place] of places.entries()) {
+    const isCovered = index % 2 === 0;
+    await writeFile(path.join(root, place), isCovered ? '/src/ @wianvdm\n' : '/lib/ @wianvdm\n');
+    assert.deepEqual(await judgedHere(), isCovered ? ['approval-protected'] : [], place);
+  }
+  // An unreadable file never makes Gate read a later one.
+  await rm(path.join(root, places[2]));
+  await mkdir(path.join(root, places[2]));
+  await assert.rejects(judgedHere(), { code: 'EISDIR' });
+});
+
+test('#639 Gate finds CODEOWNERS in any letter case, in the same order, and refuses two spellings in one place', async (t) => {
+  const routes = { ...mainRoutes(), [FILES]: ok([file({ filename: 'src/a.js' })]) };
+  const judgedWith = async (owners) => {
+    const root = await ownTemplateRoot(t);
+    await rm(path.join(root, '.github/CODEOWNERS'));
+    for (const [place, rule] of owners) {
+      await mkdir(path.dirname(path.join(root, place)), { recursive: true });
+      await writeFile(path.join(root, place), `${rule} @wianvdm\n`);
+    }
+    return kinds(await judged(routes, { root }));
+  };
+  // What GitHub answered for each of these trees on 2026-12-30: it read the first file (codeowners/errors, drill repository).
+  for (const [first, later] of [['docs/codeowners'], ['Docs/CODEOWNERS'], ['.github/codeowners', 'CODEOWNERS'], ['.GitHub/CODEOWNERS', 'CODEOWNERS'], ['Codeowners', 'docs/CODEOWNERS']]) {
+    assert.deepEqual(await judgedWith([[first, '/src/'], ...(later ? [[later, '/lib/']] : [])]), ['approval-protected'], first);
+    assert.deepEqual(await judgedWith([[first, '/lib/'], ...(later ? [[later, '/src/']] : [])]), [], first);
+  }
+  // A file system that ignores the letter case holds one of the two only, so there is nothing to refuse.
+  const both = judgedWith([['docs/CODEOWNERS', '/lib/'], ['docs/codeowners', '/src/']]);
+  const ignoresCase = await access(import.meta.filename.toUpperCase()).then(() => true, () => false);
+  if (!ignoresCase) await assert.rejects(both, /only one of docs\/CODEOWNERS and docs\/codeowners, .* ask the owner to keep one/);
+  else assert.deepEqual(await both, ['approval-protected']);
+});
+
+test('#639 Gate refuses a CODEOWNERS folder that is a link instead of reading what it points to', async (t) => {
+  const root = await ownTemplateRoot(t);
+  await rename(path.join(root, '.github'), path.join(root, 'real'));
+  await symlink(path.join(root, 'real'), path.join(root, '.github'), 'junction');
+  await assert.rejects(judged(mainRoutes(), { root }), /\.github is a link, .* ask the owner to put CODEOWNERS there without a link/);
+});
 
 test('in a project with its own PR template the body that claim writes passes, as a draft and filled in', async (t) => {
   const root = await ownTemplateRoot(t);

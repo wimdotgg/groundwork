@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { fixtureCheckout, importFrom, isNotOurs } from './lib/fixtures/checkout.mjs';
 import { createFixtureClient } from './lib/github.mjs';
 import { inspectFiles } from './look-files.mjs';
 import { readOnly } from './look-read.mjs';
@@ -26,7 +29,7 @@ async function inspect(files, options = {}) {
     ...Object.fromEntries(paths.map((path) => [`GET ${BASE}/contents/${path}?ref=main`, typeof files[path] === 'string' ? encoded(files[path]) : files[path]])),
   };
   const client = createFixtureClient(routes, { onCall: (call) => options.calls?.push(`${call.method} ${call.path.split('?')[0]}`) });
-  return inspectFiles({ read: readOnly(client), target: 'octo/demo', repo: { default_branch: 'main', has_pages: false, ...options.repo } });
+  return (options.inspectFiles ?? inspectFiles)({ read: readOnly(client), target: 'octo/demo', repo: { default_branch: 'main', has_pages: false, ...options.repo } });
 }
 
 const one = (text) => inspect({ [CHECK]: text });
@@ -102,11 +105,14 @@ test('tag-only and direct-push releases block; release-please is compatible and 
   assert.deepEqual(lines(await one(workflow('on: push', job('uses: googleapis/release-please-action@v4\n      - run: vercel --prod')))), [deploy()]);
 });
 
-test("the kit's own workflows raise no blocker, and its release-please workflow is compatible", async () => {
-  const files = ['failure-alert', 'release-please', 'deploy', 'admin-run'].map((name) => `.github/workflows/${name}.yml`);
+test("the kit's own workflows raise no blocker, and its release-please workflow is compatible", async (t) => {
+  const paths = ['failure-alert', 'release-please', 'deploy', 'admin-run'].map((name) => `.github/workflows/${name}.yml`);
+  const files = paths.filter((path) => !isNotOurs(t, path));
   const result = await inspect(Object.fromEntries(files.map((path) => [path, readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')])));
-  assert.deepEqual(lines(result), [plain(files[0]), plain(files[1]), `note release-please workflow "${files[1]}" is compatible`]);
-  assert.deepEqual(fields(result), [`deployment by workflow "${files[1]}"`]);
+  const release = paths[1], named = paths.slice(0, 2).filter((path) => files.includes(path)).map((path) => plain(path));
+  if (!files.includes(release)) return assert.deepEqual([lines(result), fields(result)], [named, []]);
+  assert.deepEqual(lines(result), [...named, `note release-please workflow "${release}" is compatible`]);
+  assert.deepEqual(fields(result), [`deployment by workflow "${release}"`]);
   assert.match(result.unreadable[0].next, /does not deploy, and releases only through a checked pull request; Look keeps this line$/);
   assert.ok(result.findings.some(({ next }) => next === 'leave its release and tag steps as they are'));
 });
@@ -250,10 +256,11 @@ test('a deploy word stays a blocker with access, an environment or no top-level 
   }
 });
 
-test("#409: Gate's own jobs are no deploy, and any other job keeps its verdict, whatever the file is called", async () => {
+test("#409: Gate's own jobs are no deploy, and any other job keeps its verdict, whatever the file is called", async (t) => {
   const GATE = '.github/workflows/gate.yml', INSTALLED = '.github/groundwork/config.json';
   const text = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
   const paths = ['gate', 'gate-signal', 'gate-sweep', 'gate-sweep-pr'].map((name) => `.github/workflows/${name}.yml`);
+  if (isNotOurs(t, ...paths)) return;
   const kit = Object.fromEntries(paths.map((path) => [path, text(path)]));
   const gateCode = (path) => `code that workflow "${path}" runs`;
   const usual = await inspect({ ...kit, [INSTALLED]: '{}' });
@@ -276,8 +283,8 @@ test("#409: Gate's own jobs are no deploy, and any other job keeps its verdict, 
     ['a project without groundwork', gate, {}], ['a deploy workflow of the project', workflow('on: push', 'jobs:\n  ship:\n    environment: main\n    steps:\n      - run: ./ship.sh')],
     ['one more step', swap(RUN, `${RUN}\n      - run: ./ship.sh`)], ['a longer command', swap(RUN, `${RUN} && ./ship.sh`)],
     ['a script block', swap(RUN, 'run: |\n          node scripts/gate/post.mjs\n          ./ship.sh')], ['another script beside ours', swap(RUN, 'run: node scripts/gate/ship.mjs')],
-    ['another action', swap('uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1', 'uses: octo/ship@949feb2413d6458794dcd2491c4babbbce0c15c1')],
-    ['an action by tag', swap('uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510', 'uses: actions/create-github-app-token@v3')],
+    ['another action', swap('uses: actions/setup-node@', 'uses: octo/ship@')],
+    ['an action by tag', swap(gate.match(/uses: actions\/create-github-app-token@[0-9a-f]{40}/)[0], 'uses: actions/create-github-app-token@v3')],
     ['a shell of its own', swap(RUN, `${RUN}\n        shell: ./ship.sh {0}`)], ['a container', swap('environment: main', 'environment: main\n    container: octo/ship')],
     ['a step in flow style', swap(RUN, `${RUN}\n      - { run: ./ship.sh }`)], ['a quoted key', swap(RUN, `${RUN}\n      - "run": ./ship.sh`)],
     ['an alias', swap(RUN, `${RUN}\n      - *ship`)], ['a tagged key', swap(RUN, `${RUN}\n      - !!str run: ./ship.sh`)],
@@ -307,7 +314,7 @@ test("#409: Gate's own jobs are no deploy, and any other job keeps its verdict, 
   const beside = await inspect({ [SWEEP]: sweep, [OTHER]: real, [CHECK]: starter, [INSTALLED]: '{}' });
   assert.deepEqual(lines(beside), [deploy(OTHER), plain(), plain(SWEEP)]);
   // The release lane is one long script, so only the kit's own text is ours. A kit without the file has none of these rows.
-  if (!existsSync(new URL(`../${LANE}`, import.meta.url))) return;
+  if (isNotOurs(t, LANE) || !existsSync(new URL(`../${LANE}`, import.meta.url))) return;
   const lane = text(LANE).replaceAll('\r\n', '\n'), MERGE = 'merge_method=squash --silent';
   const laned = (changed, files = { [INSTALLED]: '{}' }) => inspect({ [LANE]: changed, [OTHER]: starter, ...files }).then((result) => [lines(result), fields(result)]);
   for (const copy of [lane, lane.replaceAll('\n', '\r\n')]) assert.deepEqual(await laned(copy), [[plain(OTHER), plain(LANE)], []]);
@@ -317,4 +324,25 @@ test("#409: Gate's own jobs are no deploy, and any other job keeps its verdict, 
     ['another action', swap('uses: actions/create-github-app-token@', 'uses: octo/ship@', lane)], ['a variable for the whole file', `env:\n  BASH_ENV: ./ship.sh\n${lane}`],
   ]) assert.ok((await laned(changed, files))[0].includes(deploy(LANE)), name);
   assert.deepEqual(lines(await inspect({ [LANE]: lane, [OTHER]: real, [CHECK]: starter, [INSTALLED]: '{}' })), [deploy(OTHER), plain(), plain(LANE)]);
+});
+
+test('#639 a release-sweep.yml that the project keeps as its own is not taken for the lane of groundwork', async () => {
+  const LANE = '.github/workflows/release-sweep.yml', KEPT = '.github/groundwork/kept-files.json', INSTALLED = '.github/groundwork/config.json', own = workflow('on: push');
+  const root = await fixtureCheckout();
+  mkdirSync(path.join(root, path.dirname(LANE)));
+  writeFileSync(path.join(root, LANE), own);
+  await importFrom(root, 'scripts/look-files.mjs');
+  // The module reads both files once, when it is loaded, so each list needs a load of its own.
+  const listed = (kept, schemaVersion = 1) => JSON.stringify({ schemaVersion, kept });
+  // kit-update refuses each of these, so nothing they say or leave out proves that the lane is ours.
+  const broken = [listed([], 0), '{"kept":[]}', listed('none'), listed([5]), listed(['../ship.yml']), listed([INSTALLED]), 'null', 'not JSON', Buffer.from([...Buffer.from('{"schemaVersion":1,"kept":["'), 0xff, ...Buffer.from('"]}')])];
+  const cases = [[listed([]), plain(LANE)], ...[listed([LANE]), listed([LANE.toUpperCase()]), ...broken].map((list) => [list, deploy(LANE)])];
+  // A link that leads nowhere reads like a missing file, but something is there.
+  const file = path.join(root, KEPT), folder = path.dirname(file), dangle = (place) => symlinkSync(path.join(root, 'nowhere'), place, 'junction');
+  cases.push([() => rmSync(file), plain(LANE)], [() => dangle(file), deploy(LANE)], [() => { renameSync(folder, `${folder}-moved`); dangle(folder); }, deploy(LANE)]);
+  for (const [index, [list, expected]] of cases.entries()) {
+    if (typeof list === 'function') list(); else writeFileSync(file, list);
+    const { inspectFiles: inspectThere } = await import(`${pathToFileURL(path.join(root, 'scripts/look-files.mjs'))}?${index}`);
+    assert.deepEqual(lines(await inspect({ [LANE]: own, [INSTALLED]: '{}' }, { inspectFiles: inspectThere })), [expected], String(list));
+  }
 });

@@ -78,7 +78,7 @@ function ownerWaitsOf(sections, { shown, createdAt }, now) {
     const step = STEP_IN_DETAIL.includes(key) ? detail : null;
     return { ...item, ageHours: hoursSince(createdAt.get(item.url), now), evidence: step ? null : detail, next: step ?? OWNER_STEPS[key], by: 'owner' };
   };
-  return sections.map((section) => ({ ...section, items: section.items.filter(({ url }) => !shown.has(url)).map(toWait(section.key)) }))
+  return sections.map((section) => ({ ...section, items: section.items.filter(({ url, by }) => !shown.has(url) && by !== 'agent').map(toWait(section.key)) }))
     .filter(({ items, unreadable }) => items.length > 0 || unreadable);
 }
 

@@ -7,12 +7,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { createFixtureClient } from '../lib/github.mjs';
-import { loadConfig, repoRoot } from '../lib/config.mjs';
+import { loadConfig } from '../lib/config.mjs';
+import { fixtureCheckout } from '../lib/fixtures/checkout.mjs';
 import { assertVoice } from '../gate/assert-voice.mjs';
 import { evaluateMetadata } from '../gate/metadata.mjs';
 import { collect, dependabotUpdateType, evaluate, landingSquashMessage, measureSyncMerge, mergeMethod } from './pr-metadata.mjs';
 
-const root = repoRoot(import.meta.url);
+const root = await fixtureCheckout();
 const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
 const cases = JSON.parse(await readFile(new URL('./fixtures/pr-metadata.json', import.meta.url), 'utf8'));
 const config = { ...await loadConfig({ root: configRoot }), legacyEpics: [3] };

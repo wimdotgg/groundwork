@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { evaluateReview } from '../gate/review.mjs';
+import { isNotOurs } from '../lib/fixtures/checkout.mjs';
 import { createFixtureClient } from '../lib/github.mjs';
 import { formatOutput, isMinorOrPatchBump, parseCliArguments, reviewQueue } from './review-queue.mjs';
 
@@ -378,8 +379,10 @@ test('AC5: a reviewed head leaves the queue and a new head returns to it', async
   assert.equal(await listedAt(shaOf(7)), 0);
 });
 
-test('AC4, AC5: the reviewer skill states the rule that the queue applies', async () => {
-  const skill = await readFile(new URL('../../.claude/skills/groundwork-reviewer/SKILL.md', import.meta.url), 'utf8');
+test('AC4, AC5: the reviewer skill states the rule that the queue applies', async (t) => {
+  const SKILL = '.claude/skills/groundwork-reviewer/SKILL.md';
+  if (isNotOurs(t, SKILL)) return;
+  const skill = await readFile(new URL(`../../${SKILL}`, import.meta.url), 'utf8');
   for (const text of ['`Reviewer: MODEL/HARNESS · session SESSION_ID`', 'Release PRs never get a second-agent review', 'Read `headRefOid` again right before posting', 'only `enqueue #N` lines']) {
     assert.ok(skill.includes(text), text);
   }

@@ -1,11 +1,11 @@
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { adoptionStateOf, loadAdoption } from '../lib/adoption.mjs';
+import { readCodeowners } from '../lib/codeowners.mjs';
 import { GitHubError, apiPath, createClient, currentRepo } from '../lib/github.mjs';
 import { loadConfig, repoRoot } from '../lib/config.mjs';
 import { IssueTypeError, countedBody, deriveStatus, epicPlanOf, loadIssueFacts, resolveIssueType } from '../lib/issue-model.mjs';
 import { requireGateFolder } from '../lib/gate-folder.mjs';
-import { findClosingRefs, parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
+import { findClosingRefs, hasMarker, parseSections, stripCommentsAndFences } from '../lib/markdown.mjs';
 import { isTrustedAuthor, normalizeLabel, resolveActor, sameLogin, untrustedBlock, validLabels } from '../lib/trust.mjs';
 import { WRAPPER } from './dead-work.mjs';
 import { hoursSince, readOverview } from './work-facts.mjs';
@@ -15,7 +15,7 @@ requireGateFolder();
 const { readGateResult } = await import('../gate/gate-result.mjs');
 const { TITLES } = await import('../gate/post.mjs');
 
-/** @typedef {{ title: string, url: string, detail?: string }} InboxItem */
+/** @typedef {{ title: string, url: string, detail?: string, by?: 'owner'|'agent' }} InboxItem */
 /** @typedef {{ kind: string, message: string, next: string, by: string }} Notice */
 /** @typedef {{ key: string, heading: string, items: InboxItem[], unreadable?: string }} Section */
 
@@ -23,7 +23,6 @@ const REPO_PATH = '/repos/{owner}/{repo}';
 const UNREADABLE_STATUSES = [403, 404];
 const APPROVED = 'APPROVED';
 const USAGE = 'usage: inbox.mjs [--json]';
-const CODEOWNERS_PATH = '.github/CODEOWNERS';
 const ALERT_AUTHOR = 'github-actions[bot]';
 const RELEASE_LABEL_PREFIX = 'autorelease:';
 const APPROVAL_ENVIRONMENTS = ['production', 'admin'];
@@ -41,6 +40,9 @@ const FULL_SWEEP_EVENTS = ['schedule', 'workflow_dispatch'];
 const SWEEP_LIMIT_HOURS = 24;
 const START_SWEEP = `${WRAPPER} gh workflow run ${SWEEP} --ref main`;
 const NO_RESULT = `No result. A full sweep posts the cause and the repair step. Start one: \`${START_SWEEP}\`.`;
+const ACCEPT_STEP = 'the owner applies the accepted label, because the check PR metadata still asks for it';
+// A step names who takes it at its start; a reason may stand before it.
+const OWNER_STEP = /(?:^|; )the owner /;
 const UNFINISHED = '; an older Gate check is unfinished and may block the PR; if the PR stays blocked, a new commit frees it';
 const MAX_LINE_LENGTH = 200;
 export const UNREACHABLE = 'github-unreachable';
@@ -190,7 +192,18 @@ function epicCandidates(issue, config) {
   }
 }
 
-async function proposedEpics({ openIssues, client, repoRef, config, adoption }) {
+async function isAccepted(epic, { client, repoRef, config }) {
+  const timeline = await client.paginate(apiPath(`${REPO_PATH}/issues/{number}/timeline`, { ...repoRef, number: epic.number }));
+  return hasLabel(validLabels({ labels: labelNames(epic), timeline }, config), 'accepted');
+}
+
+async function planItem(epic, plan, context) {
+  const detail = plan.next ?? plan.reviewStep ?? (await isAccepted(epic, context) ? null : ACCEPT_STEP);
+  return detail && { ...itemFor(epic, { kind: 'issue', config: context.config }), detail, by: OWNER_STEP.test(detail) ? 'owner' : 'agent' };
+}
+
+async function proposedEpics(context) {
+  const { openIssues, client, repoRef, config, adoption } = context;
   const items = [];
   const found = (await openIssues()).flatMap((issue) => epicCandidates(issue, config));
   const baseline = found.length > 0 ? await adoption() : null;
@@ -198,14 +211,12 @@ async function proposedEpics({ openIssues, client, repoRef, config, adoption }) 
   for (const { epic, conflict } of found.filter((candidate) => adoptionStateOf(baseline, candidate.epic) !== 'baselined')) {
     const plan = conflict ? null : await epicPlanOf(client, repoRef, epic.number, { config });
     if (plan) {
-      const detail = plan.next ?? plan.reviewStep;
-      if (detail) items.push({ ...itemFor(epic, { kind: 'issue', config }), detail });
+      items.push(await planItem(epic, plan, context));
       continue;
     }
-    const timeline = await client.paginate(apiPath(`${REPO_PATH}/issues/{number}/timeline`, { ...repoRef, number: epic.number }));
-    if (conflict || !hasLabel(validLabels({ labels: labelNames(epic), timeline }, config), 'accepted')) items.push({ ...itemFor(epic, { kind: 'issue', config }), ...conflict });
+    if (conflict || !await isAccepted(epic, context)) items.push({ ...itemFor(epic, { kind: 'issue', config }), ...conflict });
   }
-  return items;
+  return items.filter(Boolean);
 }
 
 async function needsDecision(context) {
@@ -238,7 +249,7 @@ function targetsDefaultBranch(pull) {
 // GitHub reads CODEOWNERS from the base branch; this reads the working copy.
 async function protectedPulls(context) {
   const { openPulls, repoRef, root } = context;
-  const patterns = parseProtectedPatterns(await readFile(path.join(root, CODEOWNERS_PATH), 'utf8'));
+  const patterns = parseProtectedPatterns(await readCodeowners(root));
   const items = [];
   for (const pull of await openPulls()) {
     if (pull.draft || isReleasePull(pull) || !sameRepository(pull.head?.repo?.full_name, repoRef)) continue;
@@ -323,12 +334,15 @@ async function hasLinkedTask(report, { client, repoRef, config }) {
 
 // The sweep opened it for a dependency update. Once no open PR closes it any more, somebody has to look at it.
 // Like the sweep, it takes only a single reference to an issue of this repository for a link.
-async function isUpdateIssue({ number, user }, { openPulls, repoRef, config }) {
+// Dependabot overwrites the PR text that held the closing line, and the sweep skips drafts: then the issue's marker is the link.
+async function isUpdateIssue({ number, user, body }, { openPulls, repoRef, config }) {
   if (!sameLogin(user?.login, resolveActor('app:release', config))) return false;
   return (await openPulls()).some((pull) => {
+    if (!sameLogin(pull.user?.login, 'dependabot[bot]')) return false;
     const [ref, ...others] = findClosingRefs(pull.body ?? '');
-    const isHere = ref?.owner === null || sameRepository(`${ref?.owner}/${ref?.repo}`, repoRef);
-    return sameLogin(pull.user?.login, 'dependabot[bot]') && ref?.number === number && others.length === 0 && isHere;
+    if (!ref) return hasMarker(body ?? '', `dependency-pr-${pull.number}`);
+    const isHere = ref.owner === null || sameRepository(`${ref.owner}/${ref.repo}`, repoRef);
+    return ref.number === number && others.length === 0 && isHere;
   });
 }
 

@@ -7,11 +7,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot } from '../lib/config.mjs';
+import { fixtureCheckout } from '../lib/fixtures/checkout.mjs';
 import { createFixtureClient } from '../lib/github.mjs';
 import { parseSections, parseStateSection } from '../lib/markdown.mjs';
 import { CheckpointError, resolveSession, runCheckpoint, sessionFromHookInput } from './checkpoint.mjs';
 
 const root = repoRoot(import.meta.url);
+const checkout = await fixtureCheckout();
 const repo = { owner: 'o', repo: 'r' };
 const FOOTER = '---\nAgent: sonnet/claude-code · session w87-a1';
 const PR_BODY = `Closes #87\n\n## Summary\n- Problem: x\n\n## State  (checkpoint 2 · 2026-11-20 10:00 · sonnet/claude-code · session w87-a1)\nDone:        none\nOpen:        none\n\n${FOOTER}\n`;
@@ -59,7 +61,7 @@ async function withInput(content, test_) {
 }
 
 const options = (input, extra = {}) => ({ session: 'w87-a1', input, auto: false, ...extra });
-const run = (env, opts) => runCheckpoint({ options: opts, root, client: env.client, repo, git: env.git, now: NOW });
+const run = (env, opts) => runCheckpoint({ options: opts, root: checkout, client: env.client, repo, git: env.git, now: NOW });
 const valid = { fields: FIELDS, journal: 'Built the push step.\nNo blockers.' };
 
 test('AC3: --auto takes the session from the hook stdin JSON', () => {
