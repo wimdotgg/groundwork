@@ -536,6 +536,28 @@ test('#639 Gate reads the CODEOWNERS that GitHub reads, and refuses without one 
   await assert.rejects(judgedHere(), { code: 'EISDIR' });
 });
 
+test('#639 Gate finds CODEOWNERS in any letter case, in the same order, and refuses two spellings in one place', async (t) => {
+  const routes = { ...mainRoutes(), [FILES]: ok([file({ filename: 'src/a.js' })]) };
+  const judgedWith = async (owners) => {
+    const root = await ownTemplateRoot(t);
+    await rm(path.join(root, '.github/CODEOWNERS'));
+    for (const [place, rule] of owners) {
+      await mkdir(path.dirname(path.join(root, place)), { recursive: true });
+      await writeFile(path.join(root, place), `${rule} @wianvdm\n`);
+    }
+    return kinds(await judged(routes, { root }));
+  };
+  // What GitHub answered for each of these trees on 2026-12-30: it read the first file (codeowners/errors, drill repository).
+  for (const [first, later] of [['docs/codeowners'], ['Docs/CODEOWNERS'], ['.github/codeowners', 'CODEOWNERS'], ['.GitHub/CODEOWNERS', 'CODEOWNERS'], ['Codeowners', 'docs/CODEOWNERS']]) {
+    assert.deepEqual(await judgedWith([[first, '/src/'], ...(later ? [[later, '/lib/']] : [])]), ['approval-protected'], first);
+    assert.deepEqual(await judgedWith([[first, '/lib/'], ...(later ? [[later, '/src/']] : [])]), [], first);
+  }
+  // Windows and macOS hold one of the two only, so there is nothing to refuse there.
+  const both = judgedWith([['docs/CODEOWNERS', '/lib/'], ['docs/codeowners', '/src/']]);
+  if (process.platform === 'linux') await assert.rejects(both, /only one of docs\/CODEOWNERS and docs\/codeowners, .* ask the owner to keep one/);
+  else assert.deepEqual(await both, ['approval-protected']);
+});
+
 test('in a project with its own PR template the body that claim writes passes, as a draft and filled in', async (t) => {
   const root = await ownTemplateRoot(t);
   const { pullRequest } = await claim.loadTemplates(root);

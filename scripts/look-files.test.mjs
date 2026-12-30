@@ -333,9 +333,13 @@ test('#639 a release-sweep.yml that the project keeps as its own is not taken fo
   writeFileSync(path.join(root, LANE), own);
   await importFrom(root, 'scripts/look-files.mjs');
   // The module reads both files once, when it is loaded, so each list needs a load of its own.
-  for (const [list, expected] of [['{"kept":[]}', plain(LANE)], [JSON.stringify({ kept: [LANE] }), deploy(LANE)], [JSON.stringify({ kept: [LANE.toUpperCase()] }), deploy(LANE)], ['{"kept":"none"}', deploy(LANE)], ['not JSON', deploy(LANE)]]) {
+  const listed = (kept, schemaVersion = 1) => JSON.stringify({ schemaVersion, kept });
+  // kit-update refuses each of these, so nothing they say or leave out proves that the lane is ours.
+  const broken = [listed([], 0), '{"kept":[]}', listed('none'), listed([5]), listed(['../ship.yml']), listed([INSTALLED]), 'null', 'not JSON', Buffer.from([...Buffer.from('{"schemaVersion":1,"kept":["'), 0xff, ...Buffer.from('"]}')])];
+  const cases = [[listed([]), plain(LANE)], ...[listed([LANE]), listed([LANE.toUpperCase()]), ...broken].map((list) => [list, deploy(LANE)])];
+  for (const [index, [list, expected]] of cases.entries()) {
     writeFileSync(path.join(root, KEPT), list);
-    const { inspectFiles: inspectThere } = await import(`${pathToFileURL(path.join(root, 'scripts/look-files.mjs'))}?${list}`);
-    assert.deepEqual(lines(await inspect({ [LANE]: own, [INSTALLED]: '{}' }, { inspectFiles: inspectThere })), [expected], list);
+    const { inspectFiles: inspectThere } = await import(`${pathToFileURL(path.join(root, 'scripts/look-files.mjs'))}?${index}`);
+    assert.deepEqual(lines(await inspect({ [LANE]: own, [INSTALLED]: '{}' }, { inspectFiles: inspectThere })), [expected], String(list));
   }
 });

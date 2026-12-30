@@ -1251,7 +1251,7 @@ test('#399 an update names the CODEOWNERS lines that are new in the kit and leav
   const file = '.github/CODEOWNERS';
   const own = '# mine\n/scripts/agent/token* @me\n';
   // #639: ours beside a file in another place would switch that one off, so the notice names the one that GitHub reads.
-  for (const place of [file, 'CODEOWNERS', 'docs/CODEOWNERS']) {
+  for (const place of [file, 'CODEOWNERS', 'docs/CODEOWNERS', '.github/codeowners', 'Docs/Codeowners']) {
     await withProject({ ...PROJECT_FILES, [place]: own }, {}, async (project) => {
       const tags = ['/old/ @owner\n', '/old/ @owner\n# note\n/scripts/gate/  @owner\n/scripts/agent/token* @owner\n'];
       const result = await execute(project, releasesClient({ ...OLD_TREE, [file]: tags[0] }, { ...NEW_TREE, [file]: tags[1] }));
