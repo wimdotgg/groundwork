@@ -64,7 +64,16 @@ Before step 1, all of this holds:
 
 A ruleset imported by hand never replaces one of the same name: GitHub refuses it ("Name must be unique"). Rename the live one, import, read back, then delete the renamed one; no branch is without rules in between. **Drift warning:** while the renamed one stands, both decide, and `W node scripts/admin/request.mjs check --repo groundwork` lists it as `extra`. The way back never deletes it, a normal `apply-settings` does. Delete it by hand, then run that `check` again (the owner approves the run). An auto-merge armed while a rule blocked it does not start when the rule goes: `gh pr merge PR --disable-auto`, then arm it again. A PR that stays blocked although its newest `Gate` passed: seen in the drill only, and it belongs to the stand-in, see "Blocked after a pass" below. If it happens here, where the keeper App posts, that explanation is wrong: take the way back above.
 
-The old jobs run on `epic/*` until #397 and on `main` until #440, so the old rules work again at once. No check enforces the second-agent review then: no session enqueues a PR without one.
+On `main` the old jobs run until #440, so there the old rules work again at once. No check enforces the second-agent review then: no session enqueues a PR without one.
+
+**`epic/*` after #397, until #440.** `epic/334` has no old jobs any more. Step 1 above still writes the old checks into both rulesets, so every PR into `epic/334` waits for checks that nobody posts. When Gate can be repaired, prefer "Broken Gate" below: `epic/334` just waits. Otherwise bring the jobs back:
+1. Agent: `W gh issue reopen 397`, claim it, `W git revert SQUASH_OF_397` on its branch, PR into `epic/334` with the title `revert(ci): bring the old checks back`. The project checks have to be green, and another session reviews it. Its old jobs prove nothing: they take their scripts from the base, where three have no command line any more and pass without judging, and `Check` fails because `check-results.mjs` is gone.
+2. Owner: approve that head, then [Rules](https://github.com/wimdotgg/groundwork/settings/rules), `epic-branches`, **Enforcement status -> Disabled**, save.
+3. Agent: merge that one PR and nothing else.
+4. Owner: the same page, **Active**. That changes no check: the old three stand in it since step 1 above. Agent: read them back on `epic/*`.
+5. Agent: `W gh pr update-branch N` for every open PR into `epic/334`, and link one run of each old job that judged.
+
+No exception is needed while the ruleset is off. When Gate still answers, leave the ruleset on and merge the revert under Gate instead, before step 1 of the way back: that needs the owner's size exception and an integrity exception for each file that Gate names: `docs/spec.md`, `scripts/agent/plan-lint.test.mjs` and `scripts/groundwork/repository-files.test.mjs`. Afterwards #397 is done again, with its exceptions.
 
 ## Broken Gate
 

@@ -47,13 +47,13 @@ A worker session runs these as `node scripts/agent/token.mjs exec -- node script
 
 For chat intake, reuse an issue with `node scripts/gw.mjs start --issue N`, or validate and create a draft from `.github/groundwork/templates/` with `node scripts/gw.mjs start --type <Feature|Bug|Chore|Spike> --size <S|M> --title <title> --body-file <path>`. Both paths print the claim command; run it before editing. A standalone parentless Feature, Bug, Chore or Spike may leave `## Serves` empty and needs exactly one of `size:S` or `size:M`; a child names `E` criteria of its nearest Epic.
 
-`pr-size` treats Epic pair branches differently once `PR metadata` accepts their contract:
+The size rule of Gate treats Epic pair branches differently once their contract holds:
 
 | PR | What counts toward 400 lines and 20 files |
 |---|---|
 | `epic/E` landing | No cap; the summary still reports its non-excluded line and file totals |
 | `sync/E` | Only the non-`main` delta, including conflict resolutions; no exception lifts the cap |
-| Ordinary, child and `plan/E` | The normal non-excluded file list; your size exception can turn overages into warnings: where Gate decides a line in your approving review ([7.2](spec.md#72-gate)), elsewhere the label `size-exception` |
+| Ordinary, child and `plan/E` | The normal non-excluded file list; where Gate decides, a size line in your approving review lets a larger PR pass ([7.2](spec.md#72-gate)) |
 
 A pair with contract errors stays on the ordinary rule, and its summary names those errors.
 
@@ -82,7 +82,7 @@ Sections: planning [6.2](spec.md), worker loop [6.3](spec.md), PR contract [7](s
 
 ## Your touchpoints
 
-- Approve Epic plans: read the open `plan/E` PR and approve it once it reads right. With your approval its merge authorizes the children; standalone tasks need no plan. While `PR metadata` is a required check (in a project until its own switch to Gate; no longer in `groundwork`), also apply the `accepted` label to the Epic, because that check asks for it. An Epic in `legacyEpics` (here #334) has no plan file: its `accepted` label is the approval.
+- Approve Epic plans: read the open `plan/E` PR and approve it once it reads right. With your approval its merge authorizes the children; standalone tasks need no plan. An Epic in `legacyEpics` (here #334) has no plan file: its `accepted` label is the approval.
 - Answer `needs-decision` issues. The agent stops and waits (6.6).
 - Approve PRs to `main` that touch protected paths (CODEOWNERS, 9.4), and review those changes at each Epic landing.
 - Approve admin runs in the browser or the GitHub mobile app (section 12).
@@ -90,11 +90,11 @@ Sections: planning [6.2](spec.md), worker loop [6.3](spec.md), PR contract [7](s
 - Approve each production deploy (the `production` environment, 10.1). A failed smoke rolls back to the previous release and the run still fails; the release notes carry the deploy record.
 - Approve kit updates: `kit-update` PRs touch `.github/`, so they need your approval. An update that would delete kit files is refused until the project has finished its own switch to Gate ("Gate in a project" in [setup](setup.md)); after that, `--allow-deletions` lets it delete the listed files (`kit-update.mjs` in [13.1](spec.md)).
 
-Other PRs to `main` merge on a green Gate where required, on the three old checks in a project made by `bootstrap` before its switch, and under an adopted repository's own rules until On. Children into `epic/E` merge on green required checks alone, with review threads resolved.
+Other PRs to `main` merge on a green Gate where the live rulesets require it. Before its switch a project made by `bootstrap` is judged by the checks its own rulesets require, and an adopted repository by its own rules until On. Children into `epic/E` merge on green required checks alone, with review threads resolved.
 
 **Without a session,** once its lane is named, the sweep brings an approved green PR up to date and merges it, syncs and merges an approved landing, opens the Chore issue of a Dependabot PR and merges it, and publishes an approved release. **Left to a session or to you:** every review and approval, a conflict (one comment says `say: continue #N`), a red or missing check, an open review thread, and a full sweep by hand where no event starts one, for example for a PR in conflict.
 
-Gate is one check in the place of `Check`, `PR metadata` and `pr-size`. In `groundwork` it decides alone since 2026-12-29 ([#389](https://github.com/wimdotgg/groundwork/issues/389), [runbook](overhaul/cutover-gate.md)); the three old jobs still run there and decide nothing until [#397](https://github.com/wimdotgg/groundwork/issues/397) removes them with the protected-label automation. A new organization or project starts with Gate off and switches it on itself ([setup](setup.md)). It judges only when the repository variable `GATE_MODE` is `shadow` or `active`; in `shadow` it reports and can neither allow nor block a merge. No session sets that variable, only you. The project's own checks stay: Gate reads their names from `checks.required` and passes only when each has passed.
+Gate is one check in the place of `Check`, `PR metadata` and `pr-size`. In `groundwork` it decides alone since 2026-12-29 ([#389](https://github.com/wimdotgg/groundwork/issues/389), [runbook](overhaul/cutover-gate.md)). [#397](https://github.com/wimdotgg/groundwork/issues/397) removed the three old jobs and the automation that took labels off. A new organization or project starts with Gate off and switches it on itself ([setup](setup.md)). It judges only when the repository variable `GATE_MODE` is `shadow` or `active`; in `shadow` it reports and can neither allow nor block a merge. No session sets that variable, only you. The project's own checks stay: Gate reads their names from `checks.required` and passes only when each has passed.
 
 When Gate refuses a PR, its comment says what is wrong and the next step. When it refuses PRs that follow the rules and a rerun does not help, use "Broken Gate" in the runbook. Contract: [spec 7.2](spec.md#72-gate).
 

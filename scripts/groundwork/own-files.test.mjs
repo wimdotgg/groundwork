@@ -35,7 +35,7 @@ test('AGENTS.md names the exception lines that Gate reads from the owner\'s revi
   const [size, integrity] = ['size-exception: LINES/FILES', 'integrity-exception: PATH'];
   const agents = await guide('AGENTS.md');
   for (const form of [size, integrity]) assert.ok(agents.includes(`\`${form}\``), form);
-  assert.match(agents, /The labels count only for the three old checks\./);
+  assert.match(agents, /The labels of the same names count for nothing\./);
   const headSha = 'a'.repeat(40);
   const body = `${size.replace('LINES/FILES', '512/21')}\n${integrity.replace('PATH', 'src/a.test.mjs')}`;
   const review = { author: 'boss', state: 'APPROVED', commitId: headSha, givenFor: [headSha], submittedAt: '2026-12-30T10:00:00Z', body, isUnedited: true };
@@ -43,9 +43,15 @@ test('AGENTS.md names the exception lines that Gate reads from the owner\'s revi
   assert.deepEqual(names, ['size', 'integrity']);
 });
 
-test('no guide or skill waits for the switch to Gate, which is made', async () => {
+// What #397 removed, said as if it were still there. Sections 19 to 21 of the spec are dated history.
+const REMOVED = /[Ww](?:hile|here) `PR metadata` is (?:still )?(?:a )?required|`PR metadata` (?:fails|accepts|recomputes|needs)|`pr-size` (?:fails|treats|counts)|`Check` green|three old (?:checks|jobs) (?:still run|in a project)|still run there|jobs keep running|`(?:protected-labels|test-integrity)` (?:workflow|job|strips|removes)|`no-issue`|labels count only|\| `pr-size` \| `pr-metadata\.yml`/;
+const currentText = (text) => text.split('\n## 19. ')[0];
+
+test('no guide or skill waits for the switch to Gate, or says that what #397 removed still runs', async () => {
   const skills = ['planner', 'reviewer', 'triage', 'worker'].map((role) => `.claude/skills/groundwork-${role}/SKILL.md`);
   for (const name of ['AGENTS.md', 'docs/plans/README.md', 'docs/spec.md', 'docs/workflow.md', ...skills]) {
-    assert.doesNotMatch(await guide(name), /until (?:the owner's apply in )?#389|^- Being built \(#340\)|here it is off|is off here/im, name);
+    const text = currentText(await guide(name));
+    assert.doesNotMatch(text, /until (?:the owner's apply in )?#389|^- Being built \(#340\)|here it is off|is off here/im, name);
+    assert.doesNotMatch(text, REMOVED, name);
   }
 });
