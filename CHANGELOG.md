@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.2](https://github.com/wimdotgg/groundwork/compare/v0.12.1...v0.12.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **gate:** the drift report leaves alone what an adoption kept ([#673](https://github.com/wimdotgg/groundwork/issues/673)) ([c031b54](https://github.com/wimdotgg/groundwork/commit/c031b5493aea8c5418b430a219ec17d123e70419))
+
 ## [0.12.1](https://github.com/wimdotgg/groundwork/compare/v0.12.0...v0.12.1) (2026-12-30)
 
 

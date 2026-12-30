@@ -37,10 +37,10 @@ function gitHub({ routes = {}, rulesets = RULESETS, denied, appStatus = 200 } = 
   return { calls, routes: known, fetchImpl, writes: () => calls.filter(({ method }) => method !== 'GET').map(({ method, name, state }) => `${method} ${name} ${state}`) };
 }
 
-async function start(world, extra) {
+async function start(world, extra, at = root) {
   let [log, text] = ['', ''];
   const env = { GITHUB_REPOSITORY: 'wimdotgg/groundwork', GITHUB_SERVER_URL: 'https://github.com', GITHUB_TOKEN: 'built-in', KEEPER_TOKEN: 'keeper', GATE_MODE: 'active', ...extra };
-  assert.equal(await run('drift', { env, root, stdout: (part) => { log += part; }, appendFile: async (_file, part) => { text += part; },
+  assert.equal(await run('drift', { env, root: at, stdout: (part) => { log += part; }, appendFile: async (_file, part) => { text += part; },
     createClient: (options) => createClient({ ...options, fetchImpl: world.fetchImpl }) }), 0);
   const cells = text.split('\n').filter((line) => line.startsWith('| `')).map((line) => line.replaceAll('`', '').slice(2, -2).split(' | '));
   return { log, text, rows: cells.map(([section, key, ...rest]) => `${section} ${key}: ${rest[2] ?? rest[0]}`).filter((row) => !row.endsWith(': match')), all: cells.join('\n') };
@@ -141,4 +141,96 @@ test('#425 AC4: the guide names page, file and undo, exports before it imports, 
   const summary = summarize(['differ', 'missing', 'unreadable', 'not ours'].map((result) => ({ result })));
   assertVoice(summary);
   assert.deepEqual([/^2 .* 1 /.test(summary.what), summary.next.startsWith('Ask the owner to ')], [true, true]);
+});
+
+// An adopted project and, as the control, the same one without adoption.json. Fixed values, because a project may change its own files.
+const [adopted, plain, small] = await Promise.all(['adopted', 'plain', 'small'].map((name) => mkdtemp(path.join(os.tmpdir(), `drift-${name}-`))));
+after(() => Promise.all([adopted, plain, small].map((folder) => rm(folder, { recursive: true, force: true }))));
+const rulesetOf = (name, ref, rules, bypass = []) => ({ name, target: ref.startsWith('refs/tags/') ? 'tag' : 'branch', enforcement: 'active', conditions: { ref_name: { include: [ref], exclude: [] } }, bypass_actors: bypass, rules });
+const PULLS = { type: 'pull_request', parameters: { dismiss_stale_reviews_on_push: true, require_code_owner_review: true } };
+const GATE = { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'Gate', integration_id: 5 }] } };
+const KIT_MAIN = rulesetOf('main', '~DEFAULT_BRANCH', [{ type: 'deletion' }, { type: 'non_fast_forward' }, { type: 'required_linear_history' }, PULLS, GATE, { type: 'code_scanning' }], [{ actor_type: 'OrganizationAdmin', actor_id: 1, bypass_mode: 'pull_request' }]);
+const [EPIC, ISSUE, IMMUTABILITY] = [rulesetOf('epic-branches', 'refs/heads/epic/*', [PULLS, GATE]), rulesetOf('issue-branches', 'refs/heads/issue/*', [{ type: 'non_fast_forward' }]), rulesetOf('release-tag-immutability', 'refs/tags/v*', [{ type: 'deletion' }])];
+const CREATION = rulesetOf('release-tag-creation', 'refs/tags/v*', [{ type: 'creation' }], [{ actor_type: 'Integration', actor_id: '{{app-id:release}}', bypass_mode: 'always' }]);
+const [LOOKS, KEEPER] = [['no-issue', 'priority:p0', 'autorelease: pending'], files.settings.environments.main];
+const labelsIn = (color) => [LABEL, ...LOOKS.map((name) => ({ name, color, description: '' }))];
+const settings = { ...files.settings, repository: { ...files.settings.repository, has_projects: false }, environments: { main: KEEPER, release: { ...KEEPER, secrets: [], variables: [] },
+  production: { repos: 'projects', reviewers: ['owner'], prevent_self_review: false, can_admins_bypass: false, deployment_refs: [{ name: 'v*', type: 'tag' }] } } };
+const DECLARED = { settings, labels: { labels: labelsIn('ffffff') }, ...Object.fromEntries([KIT_MAIN, EPIC, ISSUE, CREATION, IMMUTABILITY].map((ruleset) => [`rulesets/${ruleset.name}`, ruleset])) };
+for (const folder of [adopted, plain, small]) await cp(root, folder, { recursive: true });
+for (const folder of [adopted, plain]) await rm(path.join(folder, '.github/groundwork/rulesets/tags.json'));
+for (const folder of [adopted, plain]) for (const [name, content] of Object.entries(DECLARED)) await writeFile(path.join(folder, `.github/groundwork/${name}.json`), JSON.stringify(content));
+for (const folder of [adopted, small]) await writeFile(path.join(folder, '.github/groundwork/adoption.json'), JSON.stringify({ schemaVersion: 1, adoptedAt: '2026-01-01T00:00:00Z', issues: [] }));
+// As the keeper reads what was imported: no bypass list, no code_scanning, and the empty list that GitHub adds on saving.
+const imported = ({ bypass_actors: _hidden, ...ruleset }, name = `groundwork-${ruleset.name}`) => ({ ...ruleset, name,
+  rules: ruleset.rules.filter(({ type }) => type !== 'code_scanning').map((rule) => (rule.type === 'pull_request' ? { ...rule, parameters: { ...rule.parameters, required_reviewers: [] } } : rule)) });
+const THEIR_MAIN = { name: 'main', target: 'branch', enforcement: 'active', conditions: KIT_MAIN.conditions, rules: [{ type: 'pull_request', parameters: { dismiss_stale_reviews_on_push: false, require_code_owner_review: false } }, { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'Verify' }, { context: 'PR metadata' }] } }] };
+const [OURS_MAIN, OURS_EPIC, OURS_REST] = [imported(KIT_MAIN), imported(EPIC), [imported(ISSUE), imported(CREATION, CREATION.name), imported(IMMUTABILITY, IMMUTABILITY.name)]];
+const [COPY, told] = [[THEIR_MAIN, OURS_MAIN, OURS_EPIC, ...OURS_REST], (rows) => rows.filter((row) => !/: (unreadable|deferred)$/.test(row)).sort()];
+const COPY_ROUTES = { '': { ...LIVE[''], has_projects: true, has_wiki: true }, labels: labelsIn('000000'), 'private-vulnerability-reporting': { enabled: false },
+  'contents/.github/groundwork/kit-version.txt': {}, 'actions/variables': { variables: [...LIVE['actions/variables'].variables, { name: 'GATE_MODE', value: 'active' }] } };
+const copy = (rulesets = COPY, routes = {}) => gitHub({ rulesets, routes: { ...COPY_ROUTES, ...routes } });
+const inProject = (world, at = adopted) => start(world, { GITHUB_REPOSITORY: 'wimdotgg/app' }, at);
+const between = (text, from, to) => text.slice(text.indexOf(from), text.indexOf(to));
+const IMPORTING = /Import a ruleset|Import a drifted|Export ruleset|Download raw file|-old|\bdelete the\b|blob\/main/;
+
+test('#672 AC1, AC2, AC5: in an adopted project the names of On are compared, what was kept is not ours, and what cannot be told is maybe yours, with no import step', async () => {
+  const { rows, text, all } = await inProject(copy());
+  assert.deepEqual(told(rows), ['environments production: missing', 'environments release: missing', ...LOOKS.map((name) => `labels ${name}: not ours`), 'repository has_projects: maybe yours', 'repository has_wiki: maybe yours',
+    'security private_vulnerability_reporting: maybe yours', 'rulesets main: not ours', 'variables GATE_MODE: not ours'].sort());
+  assert.deepEqual(rows.filter((row) => row.startsWith('rulesets ') && row.endsWith(': unreadable')).sort(), ['groundwork-epic-branches', 'groundwork-issue-branches', 'groundwork-main', 'release-tag-creation', 'release-tag-immutability'].map((name) => `rulesets ${name}.bypass_actors: unreadable`));
+  for (const key of ['groundwork-main.rules.pull_request', 'groundwork-epic-branches.rules.pull_request', 'groundwork-issue-branches.enforcement', 'release-tag-creation.rules.creation']) assert.ok(all.includes(`rulesets,${key},match`), key);
+  for (const pattern of [IMPORTING, /\bdelete\b|A drifted ruleset/]) assert.doesNotMatch(text, pattern);
+  assert.match(text, /^WHAT: 2 live settings .* 3 may be the project's own\.$/m);
+  assert.ok(text.includes('only while a workflow of groundwork uses it') && !between(text, '### Maybe yours', '### Nothing to do').includes(']('), text);
+});
+
+test('#672 AC2, AC3: a ruleset of On that was changed or removed still drifts, and the text says how to put it back', async () => {
+  const rules = OURS_MAIN.rules.map((rule) => (rule.type === 'required_status_checks' ? { ...rule, parameters: { ...rule.parameters, required_status_checks: [{ context: 'Verify' }] } } : rule));
+  const { rows, text } = await inProject(copy([THEIR_MAIN, { ...OURS_MAIN, enforcement: 'disabled', rules: [...rules, { type: 'update' }] }, ...OURS_REST], { labels: [LABEL], teams: [] }));
+  for (const row of [`labels ${LOOKS[0]}: missing`, 'teamAccess devs: missing']) assert.ok(rows.includes(row), row);
+  assert.deepEqual(told(rows).filter((row) => row.startsWith('rulesets ')), ['rulesets groundwork-epic-branches: missing', 'rulesets groundwork-main.enforcement: differ',
+    'rulesets groundwork-main.rules.required_status_checks: differ', 'rulesets groundwork-main.rules.update: extra', 'rulesets main: not ours']);
+  for (const part of ['### A drifted ruleset of groundwork', '`node scripts/gw.mjs on OWNER/REPO`', '`--name`', 'writes no file for it', 'Never rename, disable or delete']) assert.ok(text.includes(part), part);
+  assert.doesNotMatch(text, IMPORTING);
+});
+
+test('#672 AC4, AC5: without a live ruleset of On, or with another one, and for a changed environment, the row is maybe yours and has neither page nor step', async () => {
+  const environment = { name: 'production', can_admins_bypass: false, deployment_branch_policy: { custom_branch_policies: true }, protection_rules: [{ type: 'required_reviewers', prevent_self_review: false, reviewers: [{ type: 'User', reviewer: { login: 'theirs' } }] }] };
+  const routes = { environments: { environments: [...LIVE.environments.environments, environment] }, 'environments/production/deployment-branch-policies': { branch_policies: [{ name: 'v*', type: 'tag' }] },
+    'environments/production/secrets': { secrets: [] }, 'environments/production/variables': { variables: [] },
+    teams: [{ slug: 'devs', permission: 'pull' }], 'actions/variables': { variables: [{ name: 'READY', value: 'theirs' }] } };
+  const { rows, text } = await inProject(copy([THEIR_MAIN, OURS_EPIC, ...OURS_REST, { ...OURS_MAIN, name: 'groundwork-main-2' }], routes));
+  assert.deepEqual(told(rows).filter((row) => /^(rulesets|environments) /.test(row)), ['environments production.reviewers: maybe yours', 'environments release: missing', 'rulesets groundwork-main-2: maybe yours',
+    ...['deletion', 'non_fast_forward', 'pull_request', 'required_linear_history', 'required_status_checks'].map((type) => `rulesets main.rules.${type}: maybe yours`)]);
+  for (const row of ['teamAccess devs: maybe yours', 'variables READY: maybe yours']) assert.ok(rows.includes(row), row);
+  const maybe = between(text, '### Maybe yours', '### Nothing to do');
+  assert.ok(maybe.includes('| `groundwork-main-2` |') && maybe.includes('dismiss_stale_reviews_on_push: false') && !maybe.includes(']('), text);
+  assert.ok(text.includes('only while a workflow of groundwork uses it'), text);
+  for (const pattern of [IMPORTING, /A drifted ruleset/]) assert.doesNotMatch(text, pattern);
+});
+
+test('#672 AC6: without adoption.json the same live project gets the report as before', async () => {
+  const { rows, text } = await inProject(copy(), plain);
+  for (const row of ['rulesets main.rules.pull_request: differ', 'rulesets epic-branches: missing', 'rulesets issue-branches: missing', 'rulesets groundwork-main: not ours', 'labels no-issue: differ', 'repository has_wiki: differ']) assert.ok(rows.includes(row), row);
+  for (const part of ['### Import a drifted ruleset', 'Import a ruleset', 'for a drifted ruleset, follow the import steps instead']) assert.ok(text.includes(part), part);
+  assert.doesNotMatch(text, /maybe yours|A drifted ruleset|Maybe yours/);
+});
+
+test('#672 AC4: a maybe yours row alone opens the issue, a new one reopens it, and while one is left it stays open', async () => {
+  const world = gitHub();
+  const [wiki, merge] = [{ ...LIVE[''], has_wiki: true }, { ...LIVE[''], has_wiki: true, allow_merge_commit: false }];
+  const steps = [[LIVE[''], []], [wiki, ['POST issues undefined']], [LIVE[''], ['PATCH issues/5 closed']], [wiki, ['PATCH issues/5 open']], [merge, ['PATCH issues/5 open']], [wiki, ['PATCH issues/5 undefined']]];
+  for (const [repository, expected] of steps) {
+    const before = world.writes().length;
+    world.routes[''] = repository;
+    const { rows } = await inProject(world, small);
+    assert.deepEqual([world.writes().slice(before), rows.includes('repository has_wiki: maybe yours')], [expected, repository.has_wiki]);
+  }
+});
+
+test('#672 AC4: the summary with a maybe yours row speaks with the voice of Gate and says to leave it', () => {
+  const summary = summarize(['differ', 'maybe yours', 'maybe yours'].map((result) => ({ result })));
+  assertVoice(summary);
+  assert.deepEqual([/^1 .* 0 .* 2 may be the project's own\.$/.test(summary.what), summary.next.endsWith('Leave each row that reads `maybe yours` as it is, unless the owner knows that groundwork made it.')], [true, true]);
 });
