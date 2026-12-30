@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { isNotOurs } from '../lib/fixtures/checkout.mjs';
 import { createFixtureClient } from '../lib/github.mjs';
 import { collect, evaluate } from './failure-alert.mjs';
 
@@ -30,6 +31,8 @@ for (const testCase of cases) {
 
 // The pull_request success rule in evaluate holds only while the closed run carries just the notifier job.
 const RELEASE_WORKFLOW_URL = new URL('../../.github/workflows/release-please.yml', import.meta.url);
+// A project with its own releases does not get ours.
+const isLeftOut = (t) => isNotOurs(t, '.github/workflows/release-please.yml');
 const NOTIFIER_JOB = 'dispatch-on-main';
 const RELEASE_JOB = 'release-please';
 const DISPATCH_ONLY_TERM = "github.event_name == 'workflow_dispatch'";
@@ -150,7 +153,8 @@ function assertNotifierRunsOnPullRequest(workflowText) {
   if (!workflowTriggers(workflowText).includes(NOTIFIER_RUN_EVENT)) throw new Error(`release-please.yml on: does not trigger on ${NOTIFIER_RUN_EVENT}`);
 }
 
-test('release-please.yml: the release job runs only on workflow_dispatch and only the notifier can run on pull_request', async () => {
+test('release-please.yml: the release job runs only on workflow_dispatch and only the notifier can run on pull_request', async (t) => {
+  if (isLeftOut(t)) return;
   const conditions = jobConditions(await readFile(RELEASE_WORKFLOW_URL, 'utf8'));
   assert.ok(conditions.has(NOTIFIER_JOB), `no ${NOTIFIER_JOB} job`);
   assert.ok(runsOnlyOnDispatch(conditions.get(RELEASE_JOB) ?? ''), `${RELEASE_JOB} job can run on an event other than workflow_dispatch`);
@@ -158,7 +162,8 @@ test('release-please.yml: the release job runs only on workflow_dispatch and onl
   assert.deepEqual(otherJobs, [], 'jobs besides the notifier that can run on pull_request');
 });
 
-test('release-please.yml: dispatch-on-main runs only on pull_request and the workflow triggers on pull_request', async () => {
+test('release-please.yml: dispatch-on-main runs only on pull_request and the workflow triggers on pull_request', async (t) => {
+  if (isLeftOut(t)) return;
   const workflowText = await readFile(RELEASE_WORKFLOW_URL, 'utf8');
   assert.doesNotThrow(() => assertNotifierRunsOnPullRequest(workflowText));
 });
@@ -231,14 +236,16 @@ function replaceOnce(text, pattern, replacement) {
 }
 
 for (const mutation of NOTIFIER_MUTATIONS) {
-  test(`release-please.yml mutation rejected: ${mutation.name}`, async () => {
+  test(`release-please.yml mutation rejected: ${mutation.name}`, async (t) => {
+    if (isLeftOut(t)) return;
     const workflowText = await readFile(RELEASE_WORKFLOW_URL, 'utf8');
     const mutated = replaceOnce(workflowText, mutation.pattern, mutation.replacement);
     assert.throws(() => assertNotifierRunsOnPullRequest(mutated), mutation.rejection);
   });
 }
 
-test('release-please.yml mutation rejected: an if under a top-level key after jobs cannot stand in for the last job', async () => {
+test('release-please.yml mutation rejected: an if under a top-level key after jobs cannot stand in for the last job', async (t) => {
+  if (isLeftOut(t)) return;
   const workflowText = await readFile(RELEASE_WORKFLOW_URL, 'utf8');
   const releaseOnPush = replaceOnce(workflowText, /github\.event_name == 'workflow_dispatch'/, "github.event_name == 'push'");
   const mutated = `${releaseOnPush}env:\n    if: github.event_name == 'workflow_dispatch'\n`;

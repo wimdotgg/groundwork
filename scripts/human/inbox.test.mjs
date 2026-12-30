@@ -3,14 +3,13 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFixtureClient, GitHubError } from '../lib/github.mjs';
-import { loadConfig, repoRoot } from '../lib/config.mjs';
+import { loadConfig } from '../lib/config.mjs';
 import * as world from './fixtures/status-world.mjs';
 import { collectInbox, collectReport, formatOutput, isProtectedPath, parseArgs, parseProtectedPatterns } from './inbox.mjs';
 import { collectStatus } from './status.mjs';
 
-const root = repoRoot(import.meta.url);
-const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
-const config = { ...await loadConfig({ root: configRoot }), legacyEpics: [10, 11, 12, 13, 50] };
+const root = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
+const config = { ...await loadConfig({ root }), legacyEpics: [10, 11, 12, 13, 50] };
 const repoRef = { owner: 'wimdotgg', repo: 'groundwork' };
 const BASE = '/repos/wimdotgg/groundwork';
 const HTML = 'https://github.com/wimdotgg/groundwork';

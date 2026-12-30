@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { isNotOurs } from './lib/fixtures/checkout.mjs';
 import { createFixtureClient } from './lib/github.mjs';
 import { inspectFiles } from './look-files.mjs';
 import { readOnly } from './look-read.mjs';
@@ -102,11 +103,14 @@ test('tag-only and direct-push releases block; release-please is compatible and 
   assert.deepEqual(lines(await one(workflow('on: push', job('uses: googleapis/release-please-action@v4\n      - run: vercel --prod')))), [deploy()]);
 });
 
-test("the kit's own workflows raise no blocker, and its release-please workflow is compatible", async () => {
-  const files = ['failure-alert', 'release-please', 'deploy', 'admin-run'].map((name) => `.github/workflows/${name}.yml`);
+test("the kit's own workflows raise no blocker, and its release-please workflow is compatible", async (t) => {
+  const paths = ['failure-alert', 'release-please', 'deploy', 'admin-run'].map((name) => `.github/workflows/${name}.yml`);
+  const files = paths.filter((path) => !isNotOurs(t, path));
   const result = await inspect(Object.fromEntries(files.map((path) => [path, readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')])));
-  assert.deepEqual(lines(result), [plain(files[0]), plain(files[1]), `note release-please workflow "${files[1]}" is compatible`]);
-  assert.deepEqual(fields(result), [`deployment by workflow "${files[1]}"`]);
+  const release = paths[1], named = paths.slice(0, 2).filter((path) => files.includes(path)).map((path) => plain(path));
+  if (!files.includes(release)) return assert.deepEqual([lines(result), fields(result)], [named, []]);
+  assert.deepEqual(lines(result), [...named, `note release-please workflow "${release}" is compatible`]);
+  assert.deepEqual(fields(result), [`deployment by workflow "${release}"`]);
   assert.match(result.unreadable[0].next, /does not deploy, and releases only through a checked pull request; Look keeps this line$/);
   assert.ok(result.findings.some(({ next }) => next === 'leave its release and tag steps as they are'));
 });
@@ -250,10 +254,11 @@ test('a deploy word stays a blocker with access, an environment or no top-level 
   }
 });
 
-test("#409: Gate's own jobs are no deploy, and any other job keeps its verdict, whatever the file is called", async () => {
+test("#409: Gate's own jobs are no deploy, and any other job keeps its verdict, whatever the file is called", async (t) => {
   const GATE = '.github/workflows/gate.yml', INSTALLED = '.github/groundwork/config.json';
   const text = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
   const paths = ['gate', 'gate-signal', 'gate-sweep', 'gate-sweep-pr'].map((name) => `.github/workflows/${name}.yml`);
+  if (isNotOurs(t, ...paths)) return;
   const kit = Object.fromEntries(paths.map((path) => [path, text(path)]));
   const gateCode = (path) => `code that workflow "${path}" runs`;
   const usual = await inspect({ ...kit, [INSTALLED]: '{}' });
@@ -307,7 +312,7 @@ test("#409: Gate's own jobs are no deploy, and any other job keeps its verdict, 
   const beside = await inspect({ [SWEEP]: sweep, [OTHER]: real, [CHECK]: starter, [INSTALLED]: '{}' });
   assert.deepEqual(lines(beside), [deploy(OTHER), plain(), plain(SWEEP)]);
   // The release lane is one long script, so only the kit's own text is ours. A kit without the file has none of these rows.
-  if (!existsSync(new URL(`../${LANE}`, import.meta.url))) return;
+  if (isNotOurs(t, LANE) || !existsSync(new URL(`../${LANE}`, import.meta.url))) return;
   const lane = text(LANE).replaceAll('\r\n', '\n'), MERGE = 'merge_method=squash --silent';
   const laned = (changed, files = { [INSTALLED]: '{}' }) => inspect({ [LANE]: changed, [OTHER]: starter, ...files }).then((result) => [lines(result), fields(result)]);
   for (const copy of [lane, lane.replaceAll('\n', '\r\n')]) assert.deepEqual(await laned(copy), [[plain(OTHER), plain(LANE)], []]);

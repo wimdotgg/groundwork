@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../lib/config.mjs';
+import { fixtureCheckout, importFrom } from '../lib/fixtures/checkout.mjs';
 import { createClient } from '../lib/github.mjs';
 import { validateTaskBody } from '../lib/issue-model.mjs';
 import { evaluateApprovals } from './approvals.mjs';
@@ -9,9 +9,10 @@ import { assertVoice } from './assert-voice.mjs';
 import fixtures from '../ci/fixtures/gate.json' with { type: 'json' };
 import { evaluateChecks } from './checks.mjs';
 import { issueFor } from './dependency-lane.mjs';
-import { run } from './lanes.mjs';
 
-const config = await loadConfig({ root: fileURLToPath(new URL('../../', import.meta.url)) });
+const CHECKOUT = await fixtureCheckout();
+const config = await loadConfig({ root: CHECKOUT });
+const { run } = await importFrom(CHECKOUT, 'scripts/gate/lanes.mjs');
 const [OWN, APP, KEEPER] = ['wimdotgg/groundwork', 77, { login: `${config.apps.release}[bot]` }];
 const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: OWN, GITHUB_TOKEN: 'read', GITHUB_OUTPUT: 'output', GATE_MODE: 'active',
   GATE_SWEEP_LANES: 'update, merge' };

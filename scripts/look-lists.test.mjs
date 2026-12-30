@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { createFixtureClient } from './lib/github.mjs';
 import { loadConfig, repoRoot } from './lib/config.mjs';
 import { loadDesiredState } from './lib/settings.mjs';
@@ -7,8 +8,8 @@ import { resolveIssueType } from './lib/issue-model.mjs';
 import { inspectLists } from './look-lists.mjs';
 import { readOnly } from './look-read.mjs';
 
-const root = repoRoot(import.meta.url);
-const [config, desired] = await Promise.all([loadConfig({ root }), loadDesiredState({ root })]);
+const configRoot = fileURLToPath(new URL('./lib/fixtures/config-root/', import.meta.url));
+const [config, desired] = await Promise.all([loadConfig({ root: configRoot }), loadDesiredState({ root: repoRoot(import.meta.url) })]);
 const TARGET = 'octo/demo';
 const BASE = `/repos/${TARGET}`;
 const [WEB, API, OWNER] = [`https://github.com/${TARGET}`, 'https://api.github.com/repos', config.accounts.owner];

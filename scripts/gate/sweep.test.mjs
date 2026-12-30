@@ -4,17 +4,17 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../lib/config.mjs';
+import { fixtureCheckout, importFrom, isKitFile, isNotOurs } from '../lib/fixtures/checkout.mjs';
 import { createClient } from '../lib/github.mjs';
 import { addMarker } from '../lib/markdown.mjs';
 import { compareStates, loadDesiredState } from '../lib/settings.mjs';
 import { NEW_HEAD_STEP } from './guidance.mjs';
-import { run } from './sweep.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const textOf = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-const shipped = await loadConfig({ root: ROOT });
-// A project has no required checks in its config until it switches Gate on.
-const config = shipped.checks.required.length > 0 ? shipped : { ...shipped, checks: { required: ['scripts'] } };
+const CHECKOUT = await fixtureCheckout();
+const config = await loadConfig({ root: CHECKOUT });
+const { run } = await importFrom(CHECKOUT, 'scripts/gate/sweep.mjs');
 const { pulls: PULLS, answers } = JSON.parse(textOf('scripts/ci/fixtures/gate-sweep.json'));
 const REPO = '/repos/wimdotgg/groundwork';
 const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'wimdotgg/groundwork', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '99', GITHUB_RUN_ATTEMPT: '1',
@@ -290,7 +290,9 @@ test('an unset mode ends every command before any read, and an unknown mode or c
   await assert.rejects(run('merge', { env }), /one of plan, judge, post/);
 });
 
-const [GATE, SWEEP, CALLED] = ['gate', 'gate-sweep', 'gate-sweep-pr'].map((name) => textOf(`.github/workflows/${name}.yml`));
+const WORKFLOWS = ['gate', 'gate-sweep', 'gate-sweep-pr'].map((name) => `.github/workflows/${name}.yml`);
+// A project can have a workflow of its own under one of these names.
+const [GATE, SWEEP, CALLED] = WORKFLOWS.every(isKitFile) ? WORKFLOWS.map(textOf) : [];
 /** The lines below a header, down to the first line that is not indented deeper. */
 function below(text, header) {
   const lines = text.split(`\n${header}\n`)[1].split('\n');
@@ -298,7 +300,8 @@ function below(text, header) {
 }
 const entries = (text, header) => below(text, header).split('\n').map((line) => line.trim());
 
-test('the sweep starts hourly, by hand or after a run of Gate, on the default branch with a mode set, and shares the group of a judged event', () => {
+test('the sweep starts hourly, by hand or after a run of Gate, on the default branch with a mode set, and shares the group of a judged event', (t) => {
+  if (isNotOurs(t, ...WORKFLOWS)) return;
   const triggers = entries(SWEEP, 'on:').filter((line) => !line.startsWith('#')).map((line) => line.split(' #')[0]);
   assert.deepEqual(triggers, ['schedule:', "- cron: '17 * * * *'", 'workflow_dispatch:', 'workflow_run:', 'workflows: [gate]', 'types: [completed]']);
   const [plan, sweep] = ['  plan:', '  sweep:'].map((header) => below(SWEEP, header));
@@ -311,7 +314,8 @@ test('the sweep starts hourly, by hand or after a run of Gate, on the default br
   assert.deepEqual(entries(sweep, '    permissions:'), [...new Set(['  judge:', '  post:'].flatMap((job) => entries(below(CALLED, job), '    permissions:')))]);
 });
 
-test('of plan and sweep only post can use the keeper key: the caller passes that one secret by name', () => {
+test('of plan and sweep only post can use the keeper key: the caller passes that one secret by name', (t) => {
+  if (isNotOurs(t, ...WORKFLOWS)) return;
   const passed = 'KEEPER_APP_KEY: ${{ secrets.KEEPER_APP_KEY }}';
   assert.deepEqual(entries(SWEEP, '    secrets:'), [passed]);
   for (const job of ['  plan:', '  sweep:']) assert.doesNotMatch(below(SWEEP, job).replace(passed, ''), /KEEPER|inherit|environment:|secrets\./);
@@ -320,7 +324,8 @@ test('of plan and sweep only post can use the keeper key: the caller passes that
   for (const text of [SWEEP, CALLED]) assert.match(text, /^permissions: \{\}$/m);
 });
 
-test('judge and post are those of gate.yml apart from the listed replacements, and no expression stands in a run', () => {
+test('judge and post are those of gate.yml apart from the listed replacements, and no expression stands in a run', (t) => {
+  if (isNotOurs(t, ...WORKFLOWS)) return;
   const inputs = ['GATE_MODE: ${{ needs.mode.outputs.mode }}', 'GATE_MODE: ${{ inputs.mode }}\n          HEAD_SHA: ${{ inputs.head_sha }}'];
   const replacements = {
     '  judge:': [['actions: read\n', 'actions: read\n      checks: read\n'], [/ {4}needs: mode\n {4}if: .*\n/, ''], inputs, ['gate/main.mjs', 'gate/sweep.mjs judge']],

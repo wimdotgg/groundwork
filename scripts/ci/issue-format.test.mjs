@@ -4,15 +4,15 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { isNotOurs } from '../lib/fixtures/checkout.mjs';
 import { createFixtureClient } from '../lib/github.mjs';
-import { loadConfig, repoRoot } from '../lib/config.mjs';
+import { loadConfig } from '../lib/config.mjs';
 import { REQUIRED_HEADINGS, wrapOriginalBody } from '../lib/issue-model.mjs';
 import { collect, evaluate } from './issue-format.mjs';
 
-const root = repoRoot(import.meta.url);
-const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
+const root = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
 const cases = JSON.parse(await readFile(new URL('./fixtures/issue-format.json', import.meta.url), 'utf8'));
-const config = await loadConfig({ root: configRoot });
+const config = await loadConfig({ root });
 const REPO = { owner: 'wimdotgg', repo: 'groundwork' };
 const INLINE_CONTENT = {
   Outcome: 'o', Scope: 's', Touches: 't', 'Acceptance criteria': '- [ ] AC1 done',
@@ -139,7 +139,8 @@ test('#504 AC4: a native type makes the same call on opened as before', async ()
   assert.deepEqual([actions, calls], [CLEARED, [COMMENTS_ROUTE]]);
 });
 
-test('#504 AC2: issue-format.yml runs on label changes, and ignored label events leave the shared group', async () => {
+test('#504 AC2: issue-format.yml runs on label changes, and ignored label events leave the shared group', async (t) => {
+  if (isNotOurs(t, '.github/workflows/issue-format.yml')) return;
   const workflow = await readFile(new URL('../../.github/workflows/issue-format.yml', import.meta.url), 'utf8');
   assert.match(workflow, /types: \[opened, edited, reopened, typed, untyped, labeled, unlabeled\]/);
   assert.match(workflow, /if: >-\s+!github\.event\.label \|\| \(!github\.event\.issue\.type && github\.event\.label\.name != 'needs-format'\)\r?\n/);
