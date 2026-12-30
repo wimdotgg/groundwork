@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { isKeptBy } from './kit-update.mjs';
 import { readField, readText } from './look-read.mjs';
 import { notRead, quote } from './look-report.mjs';
 
@@ -59,9 +60,7 @@ const withoutComment = (line) => line.replace(/^((?:[^'"#]|'[^']*'|"(?:\\.|[^"\\
 // A project can keep a workflow of its own at the path of the lane; the install lists it.
 function isLaneKept() {
   try {
-    const { kept } = JSON.parse(readFileSync(KEPT_FILES, 'utf8'));
-    // In any letter case, as kit-update reads the list.
-    return !Array.isArray(kept) || kept.some((file) => String(file).toLowerCase() === KIT_LANE_PATH);
+    return isKeptBy(readFileSync(KEPT_FILES), KIT_LANE_PATH);
   } catch (error) {
     // Without a list nothing was kept. A list that cannot be read proves nothing, so the file is judged like any other.
     return error.code !== 'ENOENT';
