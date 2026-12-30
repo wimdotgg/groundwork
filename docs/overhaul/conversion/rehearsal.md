@@ -20,9 +20,11 @@ The owner decided on 2026-12-30: "We try everything on a throwaway copy now. The
 
 Compared with the [first Look](look.md) of 2026-12-26 (10 blockers, 5 unreadable): the three false alarms about deploys, the merge queue and the type `Chore` are no blockers any more. Two fields more are unreadable: for `failure-alert.yml` and `release-please.yml` Look no longer says that they deploy, but that it cannot tell. Both do not (B1 and B2 there).
 
+The seven unreadable fields of the real project: installation of the agent App, installation of the release App, `allow_auto_merge`, `allow_squash_merge`, the secrets, and whether `failure-alert.yml` and `release-please.yml` deploy. The owner answers them in #429 and #430.
+
 ## The run
 
-Copy: `wianvdm/gw-copy-428`, public, personal account, from the project's `main` at `e1606ee7b75f22cd6adb5bd02bbb8b0cf9569829`; the tree is identical (`eabcf179`). Its nine issues have invented texts. Six workflows were switched off before anything else went in: deploy, rollback, smoke test, release, failure alert and the check of the hosting account. The copy has no key of the hosting account.
+Copy: `wianvdm/gw-copy-428`, public, personal account, from the project's `main` at `e1606ee7b75f22cd6adb5bd02bbb8b0cf9569829`; the tree is identical (`eabcf179`). Its nine issues have invented texts. Six workflows were switched off at 15:22, before the install: deploy, rollback, smoke test, release, failure alert and the check of the hosting account. None of them ever ran on the copy, also not in the six minutes between the import and the switch. The copy has no key of the hosting account.
 
 The clicks of the owner were made by an agent in the owner's signed-in browser, on a yes for each visit.
 
@@ -38,6 +40,19 @@ The clicks of the owner were made by an agent in the owner's signed-in browser, 
 | `gw on` | 15:45 | Three ruleset files, seven labels, nothing else written | Part 2 |
 | Visit 2: import, way back tried once, bypass entry, one approval | 16:04 to 16:06 | Six rulesets active | Part 2 |
 | Release workflow handed to groundwork's release App | 16:08 | Gate lacked only the owner's approval, and passed 74 seconds after it | PR 19, part 1 |
+
+### What Look could not read on the copy
+
+Before the install four fields, after it eight. Each check that Look asks for was done:
+
+| Field | Answer | From |
+|---|---|---|
+| Code that `gate.yml`, `gate-sweep.yml` and `gate-sweep-pr.yml` run (3 fields) | The folder `scripts/gate/` of the copy is the kit's: the same Git tree `c1718326` as in `v0.12.1`; the three workflow files are the same Git blobs | Archive of the copy, compared at 18:27 |
+| Does `gate-sweep.yml` deploy? | No. Its steps check out, set up Node, make an App token and run `scripts/gate/` | The file |
+| Does `failure-alert.yml` deploy? | No. It may only write issues. Off, no run | The file and the list of runs |
+| Does `release-please.yml` deploy? | No. It makes an App token and runs release-please; its environment has `deployment: false`. Off, no run | The file and the list of runs |
+| Is the release App installed? | Yes, limited to selected repositories, the copy among them. It posted every Gate result | Visit 1, 15:11; part 1 |
+| Secrets | None at repository level. One in the environment `main`, limited to the branch `main`: the App's key | Visit 1, 15:21 and 15:22 |
 
 ## The drill
 
