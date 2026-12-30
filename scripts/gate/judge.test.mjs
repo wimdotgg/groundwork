@@ -176,12 +176,18 @@ test('#575 AC1: what a re-run would repeat has a repair, and the repair ends the
     [labelled('bug', 'chore'), labelled('chore'), 'metadata-unread', /^Give that issue .*exactly one .* Re-run Gate /],
     [{ [FILES]: ok(Array(3000).fill(file())), [PULL]: ok(livePull({ changed_files: 3001 })) }, {}, 'size-unread', /^Split the PR: .* new head needs/],
     [commits(250), commits(249), 'approval-unread', /^Close this PR and open a new one for a new issue.*fewer than 250/],
-    [closed('2026-01-04T00:00:00Z'), closed(OPENED), 'check-missing', /^Close and reopen the PR/],
+    [closed('2026-01-04T00:00:00Z'), closed(OPENED), 'check-missing', /^Re-run Gate .* Only if the check still has no run then, close and reopen the PR/],
   ]) {
     const refused = await judged({ ...mainRoutes(), ...broken }, { rules });
     assert.match(refused.failures.find((failure) => failure.kind === kind)?.next, next);
     assert.deepEqual(kinds(await judged({ ...mainRoutes(), ...repaired }, { rules })), [], kind);
   }
+});
+
+test('a list of runs that GitHub cuts short refuses, and the same head passes once the list is whole', async () => {
+  const short = { ...mainRoutes(), [list('actions/runs', `event=pull_request&head_sha=${HEAD}&`)]: ok({ workflow_runs: [] }) };
+  assert.deepEqual(kinds(await judged(short)), ['check-missing']);
+  assert.deepEqual(kinds(await judged(mainRoutes())), []);
 });
 
 const mergeBase = { [one(`compare/${BASE}...${HEAD}`)]: ok({ merge_base_commit: { sha: OTHER } }) };
