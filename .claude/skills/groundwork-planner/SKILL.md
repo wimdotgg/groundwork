@@ -47,7 +47,7 @@ Pace: at most 5 issue creations and 10 comments per minute, a pause between bulk
 8. For a new Epic, follow spec 7.1 step 4 in order:
    - Run `git fetch origin` first, then create `epic/E` at `main`'s head: `node scripts/agent/token.mjs exec -- git push origin origin/main:refs/heads/epic/E`.
    - Add only `docs/plans/E.md` on `plan/E` and push it through the wrapper. Open the ready, plan-only PR to `epic/E` with `gh pr create`; its body has one `Epic: #E` line, no closing keyword, and ends with `---` and then `Agent: <model>/<harness> · session <id>`. List the children in their order, each item starting with `#N`.
-   - Stop until the owner has approved its current head; any later push needs a new approval. Then merge it with `node scripts/agent/token.mjs exec -- gh pr merge <PR> --squash`. Until #389 the owner also applies `accepted` to the Epic for `PR metadata`.
+   - Stop until the owner has approved its current head; any later push needs a new approval. Then merge it with `node scripts/agent/token.mjs exec -- gh pr merge <PR> --squash`. Where `PR metadata` is still a required check, the owner also applies `accepted` to the Epic.
    - If a rule changed on `main` after `epic/E` was created, sync before the first child starts; if it changes later, sync before more children merge (spec 7.1 item 10).
    - A later plan version goes through a new `plan/E` PR with the owner's approval. While it is open, no child starts, unless it only moves whole items inside the same list.
    - Open the draft `epic/E`-to-`main` landing PR through the wrapper with `gh pr create --draft`. Its body has one `Epic: #E` line, no closing keyword, and ends with `---` and then `Agent: <model>/<harness> · session <id>`.

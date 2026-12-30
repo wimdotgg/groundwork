@@ -27,15 +27,15 @@ Pace: at most 5 issue creations and 10 comments per minute. No polling loops.
 3. The base is the nearest Epic's existing `epic/E`, otherwise `main`. Build on `issue/N`. Bugs start with a failing test. Push early through the wrapper. Run `git fetch origin`, then merge that base with `git merge origin/epic/E` or `git merge origin/main`.
 4. Checkpoint before ending a session, raising `needs-decision`, marking ready and finishing a takeover: write `.artifacts/checkpoint.json` (`fields` with all eight State fields, plus `journal`, 10 lines max), then `node scripts/agent/token.mjs exec -- node scripts/agent/checkpoint.mjs --session <id>`. A rerun after a failed journal post bumps the number again and keeps the input file. A non-auto checkpoint on a ready PR is allowed. The `Stop` and `PreCompact` hooks run `node scripts/agent/token.mjs exec -- node scripts/agent/checkpoint.mjs --auto`, which push a draft PR and, when `.artifacts/checkpoint.json` exists, also rewrite State and post the journal. Export `GROUNDWORK_SESSION`, else the hook reads `session_id` from stdin.
 5. Mark ready when Definition of Done holds: `node scripts/agent/token.mjs exec -- gh pr ready N`.
-6. Fix review findings, resolve each thread with `node scripts/agent/token.mjs exec -- node scripts/agent/resolve-thread.mjs <PR> <thread id> --session <id>` (`--list` prints the unresolved thread ids) and log it in `## Review log`. A child into `epic/E` needs green checks alone, no second-agent review; every review thread still must be resolved. After 3 rounds raise `needs-decision` (see Escalation).
-7. For a PR to `main`, enqueue: `node scripts/agent/token.mjs exec -- gh pr merge N --auto --squash`. For a child to `epic/E`, squash and hand over: `node scripts/agent/token.mjs exec -- gh pr merge <PR> --squash --match-head-commit <sha> && node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --merged --session <id>`. A refused merge stops the chain. `release --merged` closes the child as completed and posts the handover.
-8. Ejected from the queue or new findings: return to that PR before new work.
+6. Fix review findings, resolve each thread with `node scripts/agent/token.mjs exec -- node scripts/agent/resolve-thread.mjs <PR> <thread id> --session <id>` (`--list` prints the unresolved thread ids) and log it in `## Review log`. A child into `epic/E` needs green required checks alone, no second-agent review; every review thread still must be resolved. After 3 rounds raise `needs-decision` (see Escalation).
+7. For a PR to `main`, wait until `ci` on its head has completed and, where Gate decides (`AGENTS.md`, Gate), Gate has judged after that. Then arm it: `node scripts/agent/token.mjs exec -- gh pr merge N --auto --squash`. For a child to `epic/E`, squash and hand over: `node scripts/agent/token.mjs exec -- gh pr merge <PR> --squash --match-head-commit <sha> && node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --merged --session <id>`. A refused merge stops the chain. `release --merged` closes the child as completed and posts the handover.
+8. Behind, in conflict, ejected from a queue or new findings: return to that PR before new work.
 9. After a merge to `main`: `node scripts/agent/token.mjs exec -- node scripts/agent/release.mjs N --merged --session <id>` posts the handover. Step 7 already did this for a child.
 
 ## Definition of Done
 
 - Every AC mapped to evidence in the PR; no `<...>` placeholders left.
-- `Check` green, tests added.
+- Required checks green, tests added.
 - Docs updated where behavior changed.
 - No changes outside scope; at most 400 changed lines and 20 files.
 - Every review finding fixed or answered.
