@@ -142,7 +142,7 @@ test('AC3: a visible Decisions line with the task number and a reason settles it
 });
 
 test('#600 AC3: Gate and plan-lint --close agree on a reason line with a link in angle brackets', () => {
-  const planLintAccepts = (line) => !lintClose({ epicCriteria: [], decisions: line, nodes: [{ number: 5, state: 'closed', stateReason: 'not_planned', type: 'Bug' }] }, null)
+  const planLintAccepts = (line) => !lintClose({ epicCriteria: [], epicBody: decisions(line), nodes: [{ number: 5, state: 'closed', stateReason: 'not_planned', type: 'Bug' }] }, null)
     .some(({ code }) => code === 'not-planned-without-reason');
   for (const [line, accepted] of [['- #5 not planned, see <https://example.com/a_5_6>', true], ['- **#5** <https://a.b/dropped>', true], ['- #5 dropped <https://a.b/1*2*(3)_4_!@c>', true],
     ['- <https://a.b/#5> dropped', false], ['- #5 see <https://a.b/c>', false]]) {

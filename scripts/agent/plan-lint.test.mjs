@@ -426,7 +426,8 @@ const closeNodes = () => [
   task(4, { state: 'closed', stateReason: 'not_planned' }),
 ];
 const acceptance = (criteria) => ({ body: acceptanceBody(criteria) });
-const closeFailures = (nodes, accepted = acceptance(), decisions = DECISIONS) => lintClose({ nodes, epicCriteria: EPIC_CRITERIA, decisions }, accepted)
+const bodyWith = (decisions) => `## Decisions\n\n${decisions}`;
+const closeFailures = (nodes, accepted = acceptance(), decisions = DECISIONS) => lintClose({ nodes, epicCriteria: EPIC_CRITERIA, epicBody: bodyWith(decisions) }, accepted)
   .map((failure) => [failure.code, failure.task]);
 
 test('close: a fully closed epic with decisions and an acceptance comment passes', () => {
@@ -480,12 +481,30 @@ test('close: a row naming an epic criterion that does not exist fails', () => {
 
 test('close: an epic with no sub-issues or no criteria fails', () => {
   assert.deepEqual(closeFailures([], acceptance()), [['empty-epic', null]]);
-  const noCriteria = lintClose({ nodes: closeNodes(), epicCriteria: [], decisions: DECISIONS }, { body: '| Criterion | Evidence |\n|---|---|\n' });
+  const noCriteria = lintClose({ nodes: closeNodes(), epicCriteria: [], epicBody: bodyWith(DECISIONS) }, { body: '| Criterion | Evidence |\n|---|---|\n' });
   assert.deepEqual(codes(noCriteria), ['empty-epic']);
 });
 
 test('close: no acceptance comment fails once, whatever the criteria', () => {
   assert.deepEqual(closeFailures(closeNodes(), null), [['no-acceptance-comment', null]]);
+});
+
+test('#397: --close counts no reason, spike link or evidence row that a reader does not see', () => {
+  const dropped = [task(4, { state: 'closed', stateReason: 'not_planned' })];
+  const spike = [task(7, { state: 'closed', stateReason: 'completed', type: 'Spike' })];
+  const row = '| E2 b | PR #9 |';
+  for (const hide of [(line) => `[//]: # (${line})`, (line) => `<div hidden>\n\n${line}\n\n</div>`, (line) => `- <!-- x\n${line}`]) {
+    assert.deepEqual(closeFailures(dropped, acceptance(), hide('#4 dropped')), [['not-planned-without-reason', 4]], hide('reason'));
+    assert.deepEqual(closeFailures(spike, acceptance(), hide('see docs/decisions/7-choice.md')), [['spike-without-decision', 7]], hide('spike'));
+    const table = hide(`| Criterion | Evidence |\n|---|---|\n| E1 a | PR #9 |\n${row}`);
+    assert.deepEqual(closeFailures(closeNodes(), { body: table }), [['unmapped-criterion', null], ['unmapped-criterion', null]], table);
+  }
+});
+
+test('#397: --close reads the whole epic body, so a comment left open above ## Decisions hides the reasons', () => {
+  const nodes = [task(4, { state: 'closed', stateReason: 'not_planned' })];
+  const failures = lintClose({ nodes, epicCriteria: EPIC_CRITERIA, epicBody: `## Goal\n- <!-- x\n\n${bodyWith('- #4 dropped')}` }, acceptance());
+  assert.deepEqual(codes(failures), ['not-planned-without-reason']);
 });
 
 const closeIssue = (node) => issueFor(node, { state_reason: node.stateReason });
