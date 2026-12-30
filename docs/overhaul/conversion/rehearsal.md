@@ -78,10 +78,25 @@ Not done yet: it begins with the last visit of the owner, who switches the groun
 | The project's check `Verify` needs the repository variable `VITE_WEB3FORMS_ACCESS_KEY`. Without it nothing can merge in a copy. Seen live on the two pull requests that Dependabot opened before the variable existed | Added to visit 1 with an invented value. The real project has the variable |
 | The install alone is red in this project: its format check covers all files. Seen live on the first commit | The second commit, as planned |
 | Gate starts by itself after the project's checks, with the workflow renamed to `ci` | Planned; open until now |
-| **The issue "Settings drift" is wrong in an adopted project.** The first full sweep opened it. It calls the project's own ruleset `main` drifted and describes how to import ours and delete theirs, reads two of ours as missing although they are live under the names that `gw on` gave them, and wants nine kept labels changed. `docs/adopt.md` says that such things read `not ours`. The report changes nothing by itself | A Bug of its own, released before #430 (D-214). Until then nobody follows that issue in an adopted project |
+| **The issue "Settings drift" is wrong in an adopted project.** The first full sweep opened it. It calls the project's own ruleset `main` drifted and describes how to import ours and delete theirs, reads two of ours as missing although they are live under the names that `gw on` gave them, and wants nine kept labels changed. `docs/adopt.md` says that such things read `not ours`. The report changes nothing by itself | A Bug of its own, repaired in [#673](https://github.com/wimdotgg/groundwork/pull/673), released before #430 (D-214). Compared below |
 | Look can miss an issue that was created seconds before, because GitHub's list is late | The setup issue comes after Look |
 
 There is one rehearsal and no second one (D-208, D-213).
+
+### The drift report before and after its repair
+
+Before: the text of issue 24 of the copy, written by the sweep of `v0.12.1` at 16:47. After: the comparison of `c031b549`, run against the live copy at 17:55 while all six rulesets were active, with 26 reads, no write and no issue saved.
+
+| | `v0.12.1` | `c031b549` |
+|---|---|---|
+| Counts | 18 differ, 29 unreadable | 2 differ, 22 unreadable, 6 `maybe yours` |
+| The project's ruleset `main` | `differ`, with steps to rename it, import ours and delete it | `not ours`, no step |
+| `groundwork-main`, `groundwork-epic-branches`, `groundwork-issue-branches` | `not ours`; two of them `missing` under the plain names | Compared under their own names: every readable part `match` |
+| Nine labels that the project kept | `differ` | `not ours` |
+| Repository settings of the project that differ | `differ` or `unreadable` | `maybe yours`: "Nothing to do here if they are yours" |
+| Environments `release` and `production` | `missing`, set them | Still `missing`, with the note that a project with its own release and deploy workflows leaves them out |
+
+Not proven by it, because the agent App may not read them: the bypass lists of the five rulesets that the report compares, the secret and the variable in the environment `main`, the repository variables, team access, the Actions permissions, and under security the vulnerability alerts, security fixes, code scanning and secret scanning. The run used the token of the agent App. The sweep uses the token of the keeper, which could not read eight merge settings that the agent App reads.
 
 ## Not proven here
 
