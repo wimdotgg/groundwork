@@ -52,8 +52,8 @@ For chat intake, reuse an issue with `node scripts/gw.mjs start --issue N`, or v
 | PR | What counts toward 400 lines and 20 files |
 |---|---|
 | `epic/E` landing | No cap; the summary still reports its non-excluded line and file totals |
-| `sync/E` | Only the non-`main` delta, including conflict resolutions; `size-exception` does not lift the cap |
-| Ordinary, child and `plan/E` | The normal non-excluded file list; an owner `size-exception` can turn overages into warnings |
+| `sync/E` | Only the non-`main` delta, including conflict resolutions; no exception lifts the cap |
+| Ordinary, child and `plan/E` | The normal non-excluded file list; your size exception can turn overages into warnings: where Gate decides a line in your approving review ([7.2](spec.md#72-gate)), elsewhere the label `size-exception` |
 
 A pair with contract errors stays on the ordinary rule, and its summary names those errors.
 
@@ -68,7 +68,7 @@ Claude Code alone has the `PreToolUse` edit guard: it refuses tracked-file edits
 | Hand back | `release N --decision --session <id>` | Comment the question and options on the issue, apply `needs-decision` to the issue, then release: draft again, released marker. The command exits 1 and changes nothing without the issue label; a PR label does not count |
 | Close out | `release N --merged --session <id>` | After a merge to `main`, posts the handover. Chained after a child squash into `epic/E`, closes the task as completed and posts the handover |
 
-Marking ready, enqueueing to `main` (`gh pr ready`, `gh pr merge N --auto --squash`) and merging a child to `epic/E` (the spec 7.1 chain) all run through the wrapper. The session id is the harness session id, so the hooks match the PR footer. Subagents share their parent's id and fire no hooks; parallel workers are separate top-level sessions. Exit 3 from `resume`, `checkpoint` or `release --decision` means the PR footer names another session: stop. When `release --decision` prints an Agent-footer repair command instead, repair the PR body as directed and rerun. Exit 3 from `claim` means held or not ready: run `next` again. Details in [6.3, 6.4](spec.md) and [13](spec.md).
+Marking ready, arming the merge to `main` (`gh pr ready`, `gh pr merge N --auto --squash`) and merging a child to `epic/E` (the spec 7.1 chain) all run through the wrapper. The session id is the harness session id, so the hooks match the PR footer. Subagents share their parent's id and fire no hooks; parallel workers are separate top-level sessions. Exit 3 from `resume`, `checkpoint` or `release --decision` means the PR footer names another session: stop. When `release --decision` prints an Agent-footer repair command instead, repair the PR body as directed and rerun. Exit 3 from `claim` means held or not ready: run `next` again. Details in [6.3, 6.4](spec.md) and [13](spec.md).
 
 Planner and reviewer sessions use two more scripts, driven by the `groundwork-planner` and `groundwork-reviewer` skills:
 
@@ -82,7 +82,7 @@ Sections: planning [6.2](spec.md), worker loop [6.3](spec.md), PR contract [7](s
 
 ## Your touchpoints
 
-- Approve Epic plans: read the open `plan/E` PR and approve it once it reads right. With your approval its merge authorizes the children; standalone tasks need no plan. While `PR metadata` is a required check (here until #389, in a project until its own switch to Gate), also apply the `accepted` label to the Epic, because that check asks for it. An Epic in `legacyEpics` (here #334) has no plan file: its `accepted` label is the approval.
+- Approve Epic plans: read the open `plan/E` PR and approve it once it reads right. With your approval its merge authorizes the children; standalone tasks need no plan. While `PR metadata` is a required check (in a project until its own switch to Gate; no longer in `groundwork`), also apply the `accepted` label to the Epic, because that check asks for it. An Epic in `legacyEpics` (here #334) has no plan file: its `accepted` label is the approval.
 - Answer `needs-decision` issues. The agent stops and waits (6.6).
 - Approve PRs to `main` that touch protected paths (CODEOWNERS, 9.4), and review those changes at each Epic landing.
 - Approve admin runs in the browser or the GitHub mobile app (section 12).
@@ -90,11 +90,11 @@ Sections: planning [6.2](spec.md), worker loop [6.3](spec.md), PR contract [7](s
 - Approve each production deploy (the `production` environment, 10.1). A failed smoke rolls back to the previous release and the run still fails; the release notes carry the deploy record.
 - Approve kit updates: `kit-update` PRs touch `.github/`, so they need your approval. An update that would delete kit files is refused until the project has finished its own switch to Gate ("Gate in a project" in [setup](setup.md)); after that, `--allow-deletions` lets it delete the listed files (`kit-update.mjs` in [13.1](spec.md)).
 
-Other PRs to `main` merge on a green Gate. Children into `epic/E` merge on green checks alone, with review threads resolved.
+Other PRs to `main` merge on a green Gate where required, on the three old checks in a project made by `bootstrap` before its switch, and under an adopted repository's own rules until On. Children into `epic/E` merge on green required checks alone, with review threads resolved.
 
 **Without a session,** once its lane is named, the sweep brings an approved green PR up to date and merges it, syncs and merges an approved landing, opens the Chore issue of a Dependabot PR and merges it, and publishes an approved release. **Left to a session or to you:** every review and approval, a conflict (one comment says `say: continue #N`), a red or missing check, an open review thread, and a full sweep by hand where no event starts one, for example for a PR in conflict.
 
-Gate, one check that will replace `Check`, `PR metadata` and `pr-size`, is built, was drilled in the drill repository ([#396](https://github.com/wimdotgg/groundwork/issues/396)) and is off here. It judges only when the repository variable `GATE_MODE` is `shadow` or `active`; in `shadow` it reports and can neither allow nor block a merge. No session sets that variable: you switch Gate on in [#389](https://github.com/wimdotgg/groundwork/issues/389), after the landing [#426](https://github.com/wimdotgg/groundwork/issues/426), along the [runbook](overhaul/cutover-gate.md). [#397](https://github.com/wimdotgg/groundwork/issues/397) then removes the three old jobs and the protected-label automation. The project's own checks stay: Gate reads their names from `checks.required` and passes only when each has passed.
+Gate is one check in the place of `Check`, `PR metadata` and `pr-size`. In `groundwork` it decides alone since 2026-12-29 ([#389](https://github.com/wimdotgg/groundwork/issues/389), [runbook](overhaul/cutover-gate.md)); the three old jobs still run there and decide nothing until [#397](https://github.com/wimdotgg/groundwork/issues/397) removes them with the protected-label automation. A new organization or project starts with Gate off and switches it on itself ([setup](setup.md)). It judges only when the repository variable `GATE_MODE` is `shadow` or `active`; in `shadow` it reports and can neither allow nor block a merge. No session sets that variable, only you. The project's own checks stay: Gate reads their names from `checks.required` and passes only when each has passed.
 
 When Gate refuses a PR, its comment says what is wrong and the next step. When it refuses PRs that follow the rules and a rerun does not help, use "Broken Gate" in the runbook. Contract: [spec 7.2](spec.md#72-gate).
 
