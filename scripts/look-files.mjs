@@ -37,8 +37,10 @@ const GATE_LINE = new RegExp(`^\\s*(?:- )?(?:${[
 const GATE_TOP = /^(?:\s|$|(?:name|on|permissions|concurrency|jobs):)/;
 const INSTALLED = '.github/groundwork/config.json';
 // The release lane is one long script, so a target's file is ours only when its whole text equals the kit's copy beside this code.
-const KIT_LANE = new URL('../.github/workflows/release-sweep.yml', import.meta.url);
-const KIT_LANE_TEXT = existsSync(KIT_LANE) ? readFileSync(KIT_LANE, 'utf8').replace(/\r\n?/g, '\n') : undefined;
+const KIT_LANE_PATH = '.github/workflows/release-sweep.yml';
+const KIT_LANE = new URL(`../${KIT_LANE_PATH}`, import.meta.url);
+const KEPT_FILES = new URL('../.github/groundwork/kept-files.json', import.meta.url);
+const KIT_LANE_TEXT = existsSync(KIT_LANE) && !isLaneKept() ? readFileSync(KIT_LANE, 'utf8').replace(/\r\n?/g, '\n') : undefined;
 const TAG_ONLY_LINE = /^\s*(?:-\s|(?:tags|tags-ignore|paths|paths-ignore)\s*:)/;
 // Only these end the `on:` block: any other unindented line may continue a quoted or flow value.
 const NEXT_TOP_LEVEL_KEY = /^(?:name|run-name|permissions|env|defaults|concurrency|jobs)\s*:/;
@@ -53,6 +55,18 @@ const indent = (line) => line.length - line.trimStart().length;
 
 // A `#` after a space starts a comment unless a quoted string holds it, so the line is read from its start, string by string.
 const withoutComment = (line) => line.replace(/^((?:[^'"#]|'[^']*'|"(?:\\.|[^"\\])*"|(?<=\S)#)*)(?<!\S)#.*/, '$1');
+
+// A project can keep a workflow of its own at the path of the lane; the install lists it.
+function isLaneKept() {
+  try {
+    const { kept } = JSON.parse(readFileSync(KEPT_FILES, 'utf8'));
+    // In any letter case, as kit-update reads the list.
+    return !Array.isArray(kept) || kept.some((file) => String(file).toLowerCase() === KIT_LANE_PATH);
+  } catch (error) {
+    // Without a list nothing was kept. A list that cannot be read proves nothing, so the file is judged like any other.
+    return error.code !== 'ENOENT';
+  }
+}
 
 function cannotMatch(pattern, branch) {
   // `!` negates or starts a tag such as `!!str`, and no branch has a space: neither proves anything.

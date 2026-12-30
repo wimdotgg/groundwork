@@ -81,6 +81,8 @@ const GATE_CHECK = 'Gate';
 const GATE_EPIC_CHECK = 'Gate (epic)';
 const EPIC_RULESET_HELD = `${EPIC_RULESET_PATH}: not written, because it requires ${GATE_EPIC_CHECK} and this project's rulesets/main.json does not require Gate yet. When Gate has passed a pull request here, take rulesets/main.json from the control repository in a PR; the next update to a newer release then writes this file`;
 const CODEOWNERS_PATH = '.github/CODEOWNERS';
+// Mirrors scripts/lib/codeowners.mjs. Not imported: a project's first update can run this script without it.
+const CODEOWNERS_PLACES = [CODEOWNERS_PATH, 'CODEOWNERS', 'docs/CODEOWNERS'];
 const REGULAR_MODE = '100644';
 const EXECUTABLE_MODE = '100755';
 const USAGE = `usage: kit-update.mjs <vX.Y.Z> [${DELETIONS_FLAG}] [--json]`;
@@ -443,13 +445,22 @@ function codeOwnerPatterns(content) {
   return rules.map((rule) => rule.split(/\s+/)[0]);
 }
 
+/** The CODEOWNERS that GitHub reads here, or our path when there is none: a new file there would switch off one in a later place. */
+async function findCodeowners(root) {
+  for (const place of CODEOWNERS_PLACES) {
+    if ((await inspectLocal(root, place)).state !== 'missing') return place;
+  }
+  return CODEOWNERS_PATH;
+}
+
 /** The file is the project's own, so the update only names the patterns that are new in the kit. */
 async function listMissingOwnerLines({ client, control, root, oldTree, newTree }) {
   const readTag = async (tree) => codeOwnerPatterns(tree.has(CODEOWNERS_PATH) ? await readBlob(client, control, tree.get(CODEOWNERS_PATH)) : null);
-  const known = [...await readTag(oldTree), ...codeOwnerPatterns(await readLocal(root, CODEOWNERS_PATH))];
+  const ownersPath = await findCodeowners(root);
+  const known = [...await readTag(oldTree), ...codeOwnerPatterns(await readLocal(root, ownersPath))];
   const missing = (await readTag(newTree)).filter((pattern) => !known.includes(pattern));
   if (missing.length === 0) return [];
-  return [`${CODEOWNERS_PATH}: add a line with the owner for ${missing.join(', ')} in this pull request; the kit's tests and Gate expect them`];
+  return [`${ownersPath}: add a line with the owner for ${missing.join(', ')} in this pull request, unless a line there covers it; without one, changes to it do not wait for the owner's approval`];
 }
 
 /** Copies the tag's `ci.yml` with its local reusable-workflow references pinned, as `bootstrap` writes it (13.1). */

@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { repoRoot } from '../lib/config.mjs';
+import { isKitFile, isNotOurs } from '../lib/fixtures/checkout.mjs';
 import { createFixtureClient } from '../lib/github.mjs';
 import { previousTag, renderRecord, upsertRecord, validateRecordInput, writeRecord } from './deploy-record.mjs';
 
-const WORKFLOW_FILE = path.join(repoRoot(import.meta.url), '.github', 'workflows', 'deploy.yml');
+const WORKFLOW = '.github/workflows/deploy.yml';
 const REPO = { owner: 'wimdotgg', repo: 'groundwork' };
 const RUN_URL = 'https://github.com/wimdotgg/groundwork/actions/runs/42';
 const release = (tag, flags = {}) => ({ tag_name: tag, draft: false, prerelease: false, ...flags });
@@ -99,34 +100,39 @@ for (const [flag, bad] of [
   });
 }
 
-const workflow = await readFile(WORKFLOW_FILE, 'utf8');
+const workflow = isKitFile(WORKFLOW) ? await readFile(path.join(repoRoot(import.meta.url), WORKFLOW), 'utf8') : '';
 const lineOf = (text) => {
   const index = workflow.split(/\r?\n/).findIndex((line) => line.includes(text));
   assert.notEqual(index, -1, `deploy.yml has no line with ${text}`);
   return index;
 };
 
-test('deploy.yml triggers on published releases and keeps the name deploy', () => {
+test('deploy.yml triggers on published releases and keeps the name deploy', (t) => {
+  if (isNotOurs(t, WORKFLOW)) return;
   assert.match(workflow, /^name: deploy$/m);
   assert.match(workflow, /^on:\n {2}release:\n {4}types: \[published\]$/m);
 });
 
-test('deploy.yml gates the job on DEPLOY_ENABLED, prereleases and the production environment', () => {
+test('deploy.yml gates the job on DEPLOY_ENABLED, prereleases and the production environment', (t) => {
+  if (isNotOurs(t, WORKFLOW)) return;
   assert.match(workflow, /^ {4}if: vars\.DEPLOY_ENABLED == 'true' && !github\.event\.release\.prerelease$/m);
   assert.match(workflow, /^ {4}environment: production$/m);
 });
 
-test('deploy.yml serializes on the production group and never cancels', () => {
+test('deploy.yml serializes on the production group and never cancels', (t) => {
+  if (isNotOurs(t, WORKFLOW)) return;
   assert.match(workflow, /^concurrency:\n {2}group: production\n {2}cancel-in-progress: false$/m);
 });
 
-test('deploy.yml grants contents read by default and write only to the job', () => {
+test('deploy.yml grants contents read by default and write only to the job', (t) => {
+  if (isNotOurs(t, WORKFLOW)) return;
   assert.match(workflow, /^permissions:\n {2}contents: read$/m);
   assert.match(workflow, /^ {4}permissions:\n {6}contents: write$/m);
   assert.equal(workflow.match(/contents: write/g).length, 1);
 });
 
-test('deploy.yml checks out without persisting credentials and pins every action to a SHA', () => {
+test('deploy.yml checks out without persisting credentials and pins every action to a SHA', (t) => {
+  if (isNotOurs(t, WORKFLOW)) return;
   assert.match(workflow, /persist-credentials: false/);
   const uses = workflow.match(/^\s*- uses: .+$/gm);
   for (const line of uses) assert.match(line, /@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
@@ -135,25 +141,29 @@ test('deploy.yml checks out without persisting credentials and pins every action
 const steps = workflow.split(/\r?\n {6}- /).slice(1).map((step) => `- ${step}`);
 const stepNamed = (name) => steps.find((step) => step.includes(`name: ${name}\n`));
 
-test('deploy.yml gives GITHUB_TOKEN only to the previous-tag and record steps', () => {
+test('deploy.yml gives GITHUB_TOKEN only to the previous-tag and record steps', (t) => {
+  if (isNotOurs(t, WORKFLOW)) return;
   const withToken = steps.filter((step) => step.includes('GITHUB_TOKEN')).map((step) => /name: (.+)/.exec(step)[1]);
   assert.deepEqual(withToken, ['Find previous tag', 'Record deploy']);
   assert.equal(workflow.match(/GITHUB_TOKEN/g).length, 2);
 });
 
-test('deploy.yml never expands an expression inside a run block', () => {
+test('deploy.yml never expands an expression inside a run block', (t) => {
+  if (isNotOurs(t, WORKFLOW)) return;
   const runBlocks = steps.filter((step) => step.includes('run:')).map((step) => step.slice(step.indexOf('run:')));
   assert.equal(runBlocks.length, 7);
   for (const block of runBlocks) assert.doesNotMatch(block, /\$\{\{/);
 });
 
-test('deploy.yml runs Smoke only after a successful deploy and stops before deploy when previous-tag fails', () => {
+test('deploy.yml runs Smoke only after a successful deploy and stops before deploy when previous-tag fails', (t) => {
+  if (isNotOurs(t, WORKFLOW)) return;
   assert.match(stepNamed('Smoke'), /if: steps\.deploy\.outcome == 'success'/);
   assert.match(stepNamed('Find previous tag'), /previous=\$\(node scripts\/ci\/deploy-record\.mjs previous-tag "\$TAG"\)\n\s+echo "tag=\$previous"/);
   assert.doesNotMatch(stepNamed('Find previous tag'), /continue-on-error|if:/);
 });
 
-test('deploy.yml runs deploy, smoke, rollback on failure, smoke again, then fails the job', () => {
+test('deploy.yml runs deploy, smoke, rollback on failure, smoke again, then fails the job', (t) => {
+  if (isNotOurs(t, WORKFLOW)) return;
   const order = [
     'run: ./scripts/deploy "$TAG"',
     'run: ./scripts/smoke',
