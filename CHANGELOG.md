@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.12.0](https://github.com/wimdotgg/groundwork/compare/v0.11.1...v0.12.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **gate:** add Gate and its sweep, Epic branches, Look and the additive install ([#642](https://github.com/wimdotgg/groundwork/issues/642))
+
+### Features
+
+* **gate:** add Gate and its sweep, Epic branches, Look and the additive install ([#642](https://github.com/wimdotgg/groundwork/issues/642)) ([9fde843](https://github.com/wimdotgg/groundwork/commit/9fde843e87bbbce49e6fac2cd2c71b89d54f5583))
+
+
+### Bug Fixes
+
+* **hooks:** make the edit guard tests independent of how busy the computer is ([#648](https://github.com/wimdotgg/groundwork/issues/648)) ([4855046](https://github.com/wimdotgg/groundwork/commit/485504675df8566257425ced0e0fd7e725fc1b8c))
+* installed tests pass whatever the project's own settings are ([#656](https://github.com/wimdotgg/groundwork/issues/656)) ([da23917](https://github.com/wimdotgg/groundwork/commit/da2391750196abead3050df41061bff66ca821a8))
+* keep the Look test green when an action is updated ([#651](https://github.com/wimdotgg/groundwork/issues/651)) ([ec2cfdb](https://github.com/wimdotgg/groundwork/commit/ec2cfdb8301dbae39056529cbea9bfa8a3a420db))
+* read the CODEOWNERS that GitHub reads, and a project's own files as its own ([#657](https://github.com/wimdotgg/groundwork/issues/657)) ([6508ae7](https://github.com/wimdotgg/groundwork/commit/6508ae7dca0c737d5259f7f157633c3acffb3ad7))
+* say what decides since the switch to Gate ([#659](https://github.com/wimdotgg/groundwork/issues/659)) ([bba6a6d](https://github.com/wimdotgg/groundwork/commit/bba6a6db18ba7a8454d8fb55035daffdf96283b9))
+* show the owner only the plan steps that are theirs, and a missing accepted label ([#653](https://github.com/wimdotgg/groundwork/issues/653)) ([1af743a](https://github.com/wimdotgg/groundwork/commit/1af743aae2079afa33b49c2c3fd92278f08d6af6))
+
 ## [0.11.1](https://github.com/wimdotgg/groundwork/compare/v0.11.0...v0.11.1) (2026-12-02)
 
 
