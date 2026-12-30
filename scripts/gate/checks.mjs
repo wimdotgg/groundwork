@@ -62,7 +62,8 @@ function checkProblem(name, { runs, headSha, staleUpTo }) {
       kind: 'check-missing',
       what: `Required check ${quote(name)} has no run on the current head`,
       why: `Only a pull_request run on head ${quote(headSha)} counts; a merge_group or push run does not.`,
-      next: thenPushed(`Close and reopen the PR so that its checks run. If none starts, make the workflow with the ${quote(name)} job run on \`pull_request\` and push.`),
+      // GitHub's list of runs can be short for a moment, and a push would cost the review and the approval.
+      next: thenPushed(`${RERUN_STEP} Only if the check still has no run then, close and reopen the PR so that its checks run. If none starts, make the workflow with the ${quote(name)} job run on \`pull_request\` and push.`),
     };
   }
   if (eligible.some(undated)) {
