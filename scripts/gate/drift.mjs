@@ -2,14 +2,16 @@
 import { appendFile as appendFileDefault } from 'node:fs/promises';
 import { comparedRows, differCells, environmentNamesFor } from '../ci/settings-plan.mjs';
 import { isKitPath } from '../kit-update.mjs';
+import { readAdoption } from '../lib/adoption.mjs';
 import { CONFIG_DIR, loadConfig, repoRoot } from '../lib/config.mjs';
 import { apiPath, createClient as createClientDefault, repoFromEnv } from '../lib/github.mjs';
 import { addMarker, hasMarker } from '../lib/markdown.mjs';
-import { SettingsError, loadDesiredState, readLiveState, readSignals, repoKind, resolvePlaceholders } from '../lib/settings.mjs';
+import { ON_PREFIX, SettingsError, asImportedByOn, hasOnPrefix, isSameName, loadDesiredState, readLiveState, readSignals, repoKind, resolvePlaceholders } from '../lib/settings.mjs';
 import { quote } from './guidance.mjs';
 import { inert } from './post.mjs';
 
 const [MARKER, TITLE, BOT_LOGIN, REPO_PATH, REST] = ['settings-drift', 'Settings drift', 'github-actions[bot]', '/repos/{owner}/{repo}', '(anything not declared)'];
+const MAYBE = 'maybe yours';
 const MAX_OTHER_ROWS = 200; // Only foreign names are unbounded, and GitHub takes 65536 characters.
 const [DENIED, DRIFT, LEAF_SECTIONS, CODE_SCANNING] = [[403, 404], ['differ', 'missing', 'extra'], ['repository', 'security', 'actions'], { __proto__: null, configured: true, 'not-configured': false }];
 const isFlag = (value) => typeof value === 'boolean';
@@ -41,6 +43,16 @@ const IMPORT_STEPS = [
   '5. Compare the new ruleset with the table. When every value fits, delete the one you renamed in step 4, if there was one. Until then both apply, so no branch is without rules.',
   '6. Undo: if step 4 renamed nothing, delete the new ruleset. If the renamed one is still there, delete the new one and take the ending off again. If it is gone, repeat steps 4 and 5 with the exported file, and compare with that file instead of the table.',
 ];
+const OWNER_ADVICE = 'Open the page and set the desired value; for a drifted ruleset, follow the import steps instead. To undo a value, set the live one of the row again.';
+// An adopted project holds its own rulesets, and On imports under other names, so it gets no import steps.
+const ADOPTED_ADVICE = 'Open the page and set the desired value of a `differ`, `missing` or `extra` row. Compare an `unreadable` row by eye only: a difference there may be the project\'s own, and then it stays. To undo a value, set the live one of the row again.';
+const ENVIRONMENT_ADVICE = 'An environment is needed only while a workflow of groundwork uses it (`release`: `release-please.yml` and `release-sweep.yml`; `production`: `deploy.yml`). A project with its own release and deploy workflows leaves it out.';
+const OWN_RULESET_STEPS = ['### A drifted ruleset of groundwork', '',
+  `For \`differ\`, \`extra\` or a missing rule: open the ruleset that the row names and set the desired value. The whole text is in the file of that ruleset under \`${CONFIG_DIR}/rulesets/\`. Of the file of \`main\`, On leaves out the bypass list and \`code_scanning\`.`, '',
+  'For a missing ruleset: the agent runs `node scripts/gw.mjs on OWNER/REPO` in a groundwork checkout, with each `--name` of the adoption. It writes a file only for a ruleset that is not live, and the owner imports it. When the command writes no file for it, On knows that ruleset under another name and nothing is missing.', '',
+  'Never rename, disable or delete a ruleset that reads `not ours` or `maybe yours`.', ''];
+const MAYBE_HEAD = ['### Maybe yours', '', 'It is not known who made these: the adoption left existing settings as they were, and nothing records a `--name`. Nothing to do here if they are yours.', '',
+  'A ruleset without the `groundwork-` prefix is listed here only while no `groundwork-` ruleset of that name is live. Either `gw on` took this one over with `--name`, or the one of groundwork is gone. The owner has to know which.', '', '| Section | Key | Desired | Live | Result |', '|---|---|---|---|---|'];
 
 const blankRow = (section, key, result) => ({ section, key, desired: null, live: null, result });
 const cell = (text) => quote(text).replaceAll('|', '¦');
@@ -79,37 +91,70 @@ function markUnreadable(rows, hidden, live) {
   return [...rows.map((row) => (isLeftOut(row) || hidden.some((field) => isBelow(row, field)) ? { ...row, live: null, result: 'unreadable' } : row)), ...added.map(({ section, key }) => blankRow(section, key, 'unreadable'))];
 }
 
+// In an adopted project a kit ruleset is live under the name On gave it, or under the project's own after --name (spec 14.5).
+function adoptedRulesets(rulesets, live) {
+  const names = (live.rulesets.readable ? live.rulesets.value : []).map(({ name }) => name);
+  return rulesets.map((ruleset) => {
+    const wanted = [`${ON_PREFIX}${ruleset.name}`, ruleset.name];
+    const found = wanted.map((each) => names.find((name) => isSameName(name, each))).find(Boolean);
+    return { ...asImportedByOn(ruleset), name: found ?? wanted[0] };
+  });
+}
+
+const isGoneEnvironment = ({ section, key, result }) => section === 'environments' && result === 'missing' && !key.includes('.');
+// What a drifted row of an adopted project must be to count as ours; in a section that is not named here only a missing name does.
+const OURS = { rulesets: ({ key }) => hasOnPrefix(key), environments: (row) => row.key.startsWith('main.') || isGoneEnvironment(row), repository: () => false, security: () => false, actions: () => false };
+
+// The adoption left existing settings as they were and records no --name, so a difference does not prove that a setting is ours.
+function adoptedRow(row) {
+  const { section, key, result } = row;
+  // On creates missing labels and never changes one, so another look is the project's.
+  if (section === 'labels' && result === 'differ') return blankRow(section, key, 'not ours');
+  const isDoubtful = DRIFT.includes(result) ? !(OURS[section]?.(row) ?? result === 'missing') : section === 'rulesets' && result === 'not ours' && hasOnPrefix(key);
+  return isDoubtful ? { ...row, result: MAYBE, was: result } : row;
+}
+
 async function readState({ client, repo, root }) {
-  const [config, desired, hidden] = [await loadConfig({ root }), await loadDesiredState({ root }), []];
+  const [config, desired, { adopted }, hidden, unresolved] = [await loadConfig({ root }), await loadDesiredState({ root }), await readAdoption({ root }), [], []];
   const [kind, reader] = [repoKind(repo.repo, config), fieldReader(client, hidden)];
-  const keepUnresolved = (ruleset) => hidden.push({ section: 'rulesets', key: `${ruleset.name}.bypass_actors` }) && ruleset;
-  const rulesets = await Promise.all(desired.rulesets.map((ruleset) => resolvePlaceholders(ruleset, { client: reader, config }).catch((error) => (error instanceof SettingsError ? keepUnresolved(ruleset) : Promise.reject(error)))));
   const live = await readLiveState(reader, repo, { environmentNames: environmentNamesFor(desired.settings, kind), eventPolicies: true });
-  hidden.push(...desired.rulesets.filter(({ name }) => live.rulesets.value?.some((ruleset) => ruleset.name === name && !hasRules(ruleset))).map(({ name }) => ({ section: 'rulesets', key: `${name}.rules` })));
+  const declared = adopted ? adoptedRulesets(desired.rulesets, live) : desired.rulesets;
+  const keepUnresolved = (ruleset) => unresolved.push({ section: 'rulesets', key: `${ruleset.name}.bypass_actors` }) && ruleset;
+  const rulesets = await Promise.all(declared.map((ruleset) => resolvePlaceholders(ruleset, { client: reader, config }).catch((error) => (error instanceof SettingsError ? keepUnresolved(ruleset) : Promise.reject(error)))));
+  // In front, because unreadable rows are listed in the order of this list.
+  hidden.unshift(...unresolved);
+  hidden.push(...declared.filter(({ name }) => live.rulesets.value?.some((ruleset) => ruleset.name === name && !hasRules(ruleset))).map(({ name }) => ({ section: 'rulesets', key: `${name}.rules` })));
   // This job runs only because the variable is set, so it counts as live even when the list does not name it: the keeper values are due.
   if (live.variables.readable && !live.variables.value.some(({ name }) => name === 'GATE_MODE')) live.variables.value.push({ name: 'GATE_MODE' });
   const workflows = await reader.paginate(apiPath(`${REPO_PATH}/actions/workflows`, repo), { itemsKey: 'workflows' });
   // Only the kit version comes from this read: the other two signals would take a part that is not there for "no". Only a denied kit version throws a 403.
   const { kitInstalled } = await readSignals(client, repo, { repoKind: kind }).catch((error) => (error.status === 403 ? {} : Promise.reject(error)));
-  const main = live.rulesets.value?.find(({ name, target }) => name === 'main' && ['branch', undefined].includes(target)) ?? { rules: live.rulesets.readable ? [] : null };
+  const mainName = declared[desired.rulesets.findIndex(({ name }) => name === 'main')]?.name ?? 'main';
+  const main = live.rulesets.value?.find(({ name, target }) => name === mainName && ['branch', undefined].includes(target)) ?? { rules: live.rulesets.readable ? [] : null };
   const signals = { kitInstalled, codeScanningConfigured: CODE_SCANNING[live.security.value?.code_scanning_default_setup.state] ?? null, pass2Ran: hasRules(main) ? main.rules.some(({ type }) => type === 'code_scanning') : null };
   // An undeclared parameter already makes its rule differ, so its own row would be the second one for one setting.
-  const rows = markUnreadable(comparedRows({ ...desired, rulesets }, live, { repoKind: kind, config, signals }), hidden, live).filter((row) => row.result !== 'extra' || row.desired === null);
+  const compared = markUnreadable(comparedRows({ ...desired, rulesets }, live, { repoKind: kind, config, signals }), hidden, live).filter((row) => row.result !== 'extra' || row.desired === null);
+  const rows = adopted ? compared.map(adoptedRow) : compared;
   const others = [...(live.variables.readable ? [] : [['variables', 'GATE_MODE']]), ...workflows.filter(({ path }) => !(kind === 'control' ? path.startsWith('.github/workflows/') : isKitPath(path))).map(({ path }) => ['workflows', path])];
-  return { rows: [...rows, ...others.map(([section, key]) => blankRow(section, key, 'not ours'))], files: desired.rulesets, rulesets };
+  return { rows: [...rows, ...others.map(([section, key]) => blankRow(section, key, 'not ours'))], files: desired.rulesets, rulesets, adopted };
 }
 
 export function summarize(rows) {
-  const [drift, unreadable] = [DRIFT, ['unreadable']].map((results) => rows.filter(({ result }) => results.includes(result)).length);
-  return { kind: MARKER, what: `${drift} live settings differ from the settings files on main, and ${unreadable} could not be read.`, why: 'Only the settings files on main are reviewed, and this token may not see every setting.',
-    next: 'Ask the owner to correct each drifted setting as described below, to compare each unreadable one by eye, and then to close this issue. It opens again only for something new.' };
+  const [drift, unreadable, maybe] = [DRIFT, ['unreadable'], [MAYBE]].map((results) => rows.filter(({ result }) => results.includes(result)).length);
+  const [what, next] = maybe > 0 ? [` ${maybe} may be the project's own.`, ' Leave each row that reads `maybe yours` as it is, unless the owner knows that groundwork made it.'] : ['', ''];
+  return { kind: MARKER, what: `${drift} live settings differ from the settings files on main, and ${unreadable} could not be read.${what}`, why: 'Only the settings files on main are reviewed, and this token may not see every setting.',
+    next: `Ask the owner to correct each drifted setting as described below, to compare each unreadable one by eye, and then to close this issue. It opens again only for something new.${next}` };
+}
+
+function rowLine(row) {
+  // quote() cuts a long text, so each path of a difference is quoted on its own. A maybe yours row shows the cells of what it was.
+  const values = differCells({ ...row, result: row.was ?? row.result }).map((texts) => texts.filter(Boolean).map(cell).join('; '));
+  return `| ${cell(row.section)} | ${cell(row.key)} | ${values.join(' | ')} | ${cell(row.result)} |`;
 }
 
 function ownerLine(row, repoUrl) {
   const [title, page] = PAGES[`${row.section}.${row.key.split('.')[0]}`] ?? PAGES[row.section];
-  // quote() cuts a long text, so each path of a difference is quoted on its own.
-  const values = differCells(row).map((texts) => texts.filter(Boolean).map(cell).join('; '));
-  return `| ${cell(row.section)} | ${cell(row.key)} | ${values.join(' | ')} | ${cell(row.result)} | [${title}](${repoUrl}/${page}) |`;
+  return `${rowLine(row)} [${title}](${repoUrl}/${page}) |`;
 }
 
 function fileLine(file, resolved, repoUrl) {
@@ -124,17 +169,22 @@ function importLines({ rows, files, rulesets }, repoUrl) {
   return links.length === 0 ? [] : ['### Import a drifted ruleset', '', ...IMPORT_STEPS, '', ...links, ''];
 }
 
+const ownRulesetLines = (rows) => (rows.some(({ section, result }) => section === 'rulesets' && DRIFT.includes(result)) ? OWN_RULESET_STEPS : []);
+
 /** No time and no run link, so that an unchanged state gives the same text. */
 function renderReport(state, repoUrl) {
   const { what, why, next } = summarize(state.rows);
   const select = (...results) => state.rows.filter(({ result }) => results.includes(result));
   const ownerLines = [...select(...DRIFT), ...select('unreadable')].map((row) => ownerLine(row, repoUrl));
-  const table = ['### For the owner', '', 'Open the page and set the desired value; for a drifted ruleset, follow the import steps instead. To undo a value, set the live one of the row again.', '',
+  const maybeLines = select(MAYBE).map(rowLine);
+  const advice = state.adopted ? [ADOPTED_ADVICE, ...(state.rows.some(isGoneEnvironment) ? ['', ENVIRONMENT_ADVICE] : [])] : [OWNER_ADVICE];
+  const table = ['### For the owner', '', ...advice, '',
     '| Section | Key | Desired | Live | Result | Page |', '|---|---|---|---|---|---|', ...ownerLines, ''];
   const rest = select('deferred', 'not ours', 'match').map(({ section, key, result }) => `| ${[section, key, result].map(cell).join(' | ')} |`).sort();
-  const lines = [`## ${TITLE}`, '', `WHAT: ${what}`, '', `WHY: ${why}`, '', `NEXT: ${next}`, '', ...importLines(state, repoUrl), ...(ownerLines.length > 0 ? table : []), '### Nothing to do', '',
+  const lines = [`## ${TITLE}`, '', `WHAT: ${what}`, '', `WHY: ${why}`, '', `NEXT: ${next}`, '', ...(state.adopted ? ownRulesetLines(state.rows) : importLines(state, repoUrl)), ...(ownerLines.length > 0 ? table : []),
+    ...(maybeLines.length > 0 ? [...MAYBE_HEAD, ...maybeLines, ''] : []), '### Nothing to do', '',
     '| Section | Key | Result |', '|---|---|---|', ...rest.slice(0, MAX_OTHER_ROWS), ...(rest.length > MAX_OTHER_ROWS ? ['', `${rest.length - MAX_OTHER_ROWS} more names are not listed.`] : [])];
-  return { text: lines.join('\n'), ownerLines };
+  return { text: lines.join('\n'), ownerLines: [...ownerLines, ...maybeLines] };
 }
 
 async function saveIssue(client, repo, { text, ownerLines }) {

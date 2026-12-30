@@ -3,7 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { loadAdoption } from '../lib/adoption.mjs';
 import { CONFIG_DIR, loadConfig } from '../lib/config.mjs';
-import { createMissingLabels, loadDesiredState, lookupAppId, resolvePlaceholders } from '../lib/settings.mjs';
+import { ON_PREFIX, asImportedByOn, createMissingLabels, hasOnPrefix, isSameName, loadDesiredState, lookupAppId, resolvePlaceholders } from '../lib/settings.mjs';
 import { normalizeLabel, sameLogin } from '../lib/trust.mjs';
 import { look } from '../look.mjs';
 import { readOnly, readText } from '../look-read.mjs';
@@ -16,7 +16,6 @@ import { requireOnRules } from './live-rules.mjs';
 const PROJECT_CONFIG = `${CONFIG_DIR}/config.json`;
 const KEEPER_KEY = 'release';
 const MAIN = 'main';
-const ON_PREFIX = 'groundwork-';
 const NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,99}$/;
 // A blocker about a ruleset is only about its name, and the import has its own. An unread installation can mean the token of another project.
 const BLOCKER = /^ {2}(?:\[blocks: yes\] (?!WHAT ruleset )|WHAT agent App installation )/;
@@ -27,9 +26,6 @@ const MERGE_SETTINGS = ['allow_squash_merge', 'allow_merge_commit', 'squash_merg
   'allow_update_branch', 'allow_rebase_merge', 'delete_branch_on_merge'];
 
 export const refusalText = (error) => installRefusalText(error).replace(/^install refused/, 'on refused');
-
-const isSameName = (a, b) => a.toLowerCase() === b.toLowerCase();
-const hasOnPrefix = (name) => name.toLowerCase().startsWith(ON_PREFIX);
 
 /** The name in the project per kit ruleset. */
 export function chooseNames(kits, pairs) {
@@ -100,10 +96,6 @@ async function requireGatePassed(request) {
     'in this order: the environment with the key of the keeper App, GATE_MODE active, one pull request that Gate passes, then this command and the import');
 }
 
-/** A personal account has no organization administrator to bypass `main`, and code scanning is not set up yet. */
-const forProject = (ruleset) => (ruleset.name !== MAIN ? ruleset
-  : { ...ruleset, bypass_actors: [], rules: ruleset.rules.filter(({ type }) => type !== 'code_scanning') });
-
 /** The rulesets of the kit itself, as a project can use them, with the ids of the Apps. */
 async function deriveRulesets(kits, github) {
   const hasQueue = kits.some(({ rules }) => rules.some(({ type }) => type === 'merge_queue'));
@@ -112,7 +104,7 @@ async function deriveRulesets(kits, github) {
   assertKeeper(kits, await lookupAppId(KEEPER_KEY, github));
   if (hasQueue || !requiresGate({ rules: strictRules })) refuse('too old or altered checkout: a merge queue, or a main that does not strictly require Gate',
     'rerun from a newer, unchanged groundwork checkout');
-  return Promise.all(kits.map((ruleset) => resolvePlaceholders(forProject(ruleset), github)));
+  return Promise.all(kits.map((ruleset) => resolvePlaceholders(asImportedByOn(ruleset), github)));
 }
 
 /** One live ruleset; `kit` is the kit ruleset whose name it has. */
