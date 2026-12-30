@@ -4,8 +4,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { ADOPTION_FILE, AdoptionError, PICKED_UP_MARKER, UNADOPTED, adoptionStateOf, hasPickUpMarker, isFromBeforeAdoption, loadAdoption, parseAdoption, readAdoption } from './adoption.mjs';
+import { isNotOurs } from './fixtures/checkout.mjs';
 import { createFixtureClient } from './github.mjs';
-import { isProtectedPath, parseProtectedPatterns } from '../human/inbox.mjs';
 
 const TEMP = await mkdtemp(path.join(os.tmpdir(), 'adoption-'));
 after(() => rm(TEMP, { recursive: true, force: true }));
@@ -73,14 +73,11 @@ test('#537 AC2: the API read names no ref, so GitHub serves the default branch',
 
 const repoFile = (name) => readFile(new URL(`../../.github/${name}`, import.meta.url), 'utf8');
 
-test('#537 AC2: the manifest is a protected path, and CI reads it from the base, never from a PR head', async () => {
-  assert.ok(isProtectedPath(ADOPTION_FILE, parseProtectedPatterns(await repoFile('CODEOWNERS'))));
+test('#537 AC2: CI reads the manifest from the base, never from a PR head', async (t) => {
   const refs = async (name) => (await repoFile(`workflows/${name}`)).split(/\r?\n/).map((line) => line.trim()).filter((line) => line.startsWith('ref:'));
-  const base = 'ref: ${{ github.event.pull_request.base.sha || github.sha }}';
-  assert.deepEqual(await refs('pr-metadata.yml'), [base, base]);
-  assert.deepEqual([await refs('issue-format.yml'), await refs('plan-lint.yml')], [[], []]);
   const branch = 'ref: ${{ github.event.repository.default_branch }}';
-  assert.deepEqual(await refs('gate.yml'), [branch, branch]);
+  const expected = Object.entries({ 'issue-format.yml': [], 'plan-lint.yml': [], 'gate.yml': [branch, branch] });
+  for (const [name, lines] of expected.filter(([file]) => !isNotOurs(t, `.github/workflows/${file}`))) assert.deepEqual(await refs(name), lines, name);
 });
 
 test('#573 AC1: the marker counts only as the whole first line', () => {

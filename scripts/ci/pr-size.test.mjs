@@ -7,11 +7,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { createFixtureClient } from '../lib/github.mjs';
-import { loadConfig, repoRoot } from '../lib/config.mjs';
+import { loadConfig } from '../lib/config.mjs';
+import { fixtureCheckout } from '../lib/fixtures/checkout.mjs';
 import { collect, evaluate } from './pr-size.mjs';
 import { collect as collectMetadata, evaluate as evaluateMetadata } from './pr-metadata.mjs';
 
-const root = repoRoot(import.meta.url);
+const root = await fixtureCheckout();
 const configRoot = fileURLToPath(new URL('../lib/fixtures/config-root/', import.meta.url));
 const cases = JSON.parse(await readFile(new URL('./fixtures/pr-size.json', import.meta.url), 'utf8'));
 const baseConfig = { ...await loadConfig({ root: configRoot }), legacyEpics: [3] };

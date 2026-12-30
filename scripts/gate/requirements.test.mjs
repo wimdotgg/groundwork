@@ -7,8 +7,8 @@ import { evaluateIntegrity, evaluateSize } from './limits.mjs';
 import { evaluateBase, isReleaseApp, neededApprovals, pullKind, recordedExceptions, requiredEvaluators } from './requirements.mjs';
 import { evaluateReview } from './review.mjs';
 
-const read = (path) => readFileSync(new URL(`../../.github/${path}`, import.meta.url), 'utf8');
-const config = { protected: [], ...JSON.parse(read('groundwork/config.json')) };
+const read = (path) => readFileSync(new URL(`../lib/fixtures/config-root/.github/${path}`, import.meta.url), 'utf8');
+const config = { protected: [], dependency: { majorApproval: 'on' }, ...JSON.parse(read('groundwork/config.json')) };
 const codeowners = read('CODEOWNERS');
 const prUrl = 'https://github.com/wimdotgg/groundwork/pull/7';
 const head = 'a'.repeat(40);
@@ -148,7 +148,7 @@ const needed = (change = {}, settings = config) => neededApprovals({
 const items = (change, settings) => needed(change, settings).map(({ kind, item }) => `${kind} ${item}`);
 const isProtected = (path, change, settings) => items({ files: [file(path)], ...change }, settings).includes(`protected ${path}`);
 
-test('the fixed paths, every CODEOWNERS pattern of this repository and configured paths need the owner', () => {
+test('the fixed paths, every CODEOWNERS pattern and configured paths need the owner', () => {
   assert.deepEqual(needed(), []);
   const fixed = ['.github/workflows/ci.yml', '.groundwork/x', 'docs/plans/3.md', 'AGENTS.md', 'sub/AGENTS.md', 'docs/CODEOWNERS', '.GitHub/x'];
   for (const path of fixed) assert.ok(isProtected(path, { codeowners: '' }), path);
