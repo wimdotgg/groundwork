@@ -11,12 +11,9 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const CONFIG = '.github/groundwork/config.json';
 const SETTINGS = '.github/groundwork/settings.json';
 const CODEOWNERS = '.github/CODEOWNERS';
-const PR_METADATA = '.github/workflows/pr-metadata.yml';
-const RETIRED = [PR_METADATA, '.github/workflows/protected-labels.yml', 'scripts/ci/fixtures/protected-labels.json',
-  'scripts/ci/protected-labels.mjs', 'scripts/ci/protected-labels.test.mjs'];
 const RELEASE = ['.github/workflows/release-please.yml', '.release-please-manifest.json', 'CHANGELOG.md',
   'release-please-config.json', 'version.txt'];
-const ALWAYS_OUT = ['.gitattributes', 'LICENSE', ...RETIRED];
+const ALWAYS_OUT = ['.gitattributes', 'LICENSE'];
 
 // The real kit, so a file that joins or leaves it meets these tests.
 const release = execFileSync('git', ['ls-tree', '-r', '-z', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean)
@@ -147,16 +144,12 @@ test('#558 AC3 installCollisions lists every path to decide with its valid words
   assert.deepEqual(table.map(({ path, state }) => [path, state]), collisions.map(({ path, state }) => [path, state]));
 });
 
-test('AC3 an empty project gets every kit file but the retired ones, LICENSE and .gitattributes, and settings without the event policy', () => {
+test('AC3 an empty project gets every kit file but LICENSE and .gitattributes', () => {
   const result = plan();
   const wanted = kit.map(({ path }) => path).filter((path) => !ALWAYS_OUT.includes(path));
   assert.deepEqual(paths(result), [...wanted, KEPT_FILES_PATH].sort());
   for (const name of ['pr-metadata', 'pr-size', 'test-integrity']) assert.ok(entryOf(result, `scripts/ci/${name}.mjs`));
-  assert.deepEqual(result.leftOut.map(({ path }) => path), [...ALWAYS_OUT, SETTINGS].sort());
-  const expected = JSON.parse(kitTexts[SETTINGS]);
-  delete expected.actions.eventPolicies;
-  assert.deepEqual(JSON.parse(entryOf(result, SETTINGS).content), expected);
-  assert.ok(!result.kept.includes(SETTINGS));
+  assert.deepEqual(result.leftOut.map(({ path }) => path), ALWAYS_OUT);
 });
 
 test('AC3 a readme, a release file or a v tag leaves out only that group, and says what is missed', () => {
@@ -164,7 +157,7 @@ test('AC3 a readme, a release file or a v tag leaves out only that group, and sa
   const missing = (options) => {
     const result = plan(options);
     assert.deepEqual(all.filter((path) => !paths(result).includes(path) && !result.leftOut.some((row) => row.path === path)), []);
-    return result.leftOut.filter(({ path }) => all.includes(path) && path !== SETTINGS);
+    return result.leftOut.filter(({ path }) => all.includes(path));
   };
   const readmes = ['Readme.rst', '.github/readme'].map((name) => missing({ entries: [blob(name)] }).map(({ path }) => path));
   assert.deepEqual(readmes, Array(2).fill(['README.md']));
@@ -181,10 +174,8 @@ test('AC3 a readme, a release file or a v tag leaves out only that group, and sa
   assertProblems({ entries: [blob('version.txt')], files: { 'version.txt': 'add-beside' } }, [/use keep$/]);
 });
 
-test('AC3 a pr-metadata.yml of theirs is kept without a row, and an identical file gets no entry', () => {
-  const result = plan({ entries: [blob(PR_METADATA), { ...kitEntry('SECURITY.md'), type: 'blob' }] });
-  assert.deepEqual(result.table.map(({ path, decision }) => [path, decision]), [[PR_METADATA, 'keep']]);
-  assert.ok(result.kept.includes(PR_METADATA));
+test('AC3 an identical file gets no entry', () => {
+  const result = plan({ entries: [{ ...kitEntry('SECURITY.md'), type: 'blob' }] });
   assert.equal(entryOf(result, 'SECURITY.md'), undefined);
   assert.deepEqual(plan({ entries: [{ ...blob('CHANGELOG.md'), sha: 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391' }] }).table, []);
 });
@@ -214,7 +205,7 @@ test('AC3 a file of theirs that does the job of ours from another place is a col
     const both = plan({ entries: [blob(place), blob(ours)], files: { ...asset, [ours]: 'keep' } });
     assert.equal(both.table.find(({ path }) => path === ours).state, 'differs');
   }
-  const uncontested = [{ ...kitEntry('SECURITY.md'), type: 'blob' }, blob('docs/SECURITY.md'), blob('.github/workflows/protected-labels.yaml')];
+  const uncontested = [{ ...kitEntry('SECURITY.md'), type: 'blob' }, blob('docs/SECURITY.md')];
   assert.deepEqual(plan({ entries: uncontested }).table, []);
   const leftOut = plan({ entries: [blob('docs/SECURITY.md')], files: { 'SECURITY.md': 'keep' }, leaveOut: ['SECURITY.md'] });
   assert.equal(entryOf(leftOut, 'SECURITY.md'), undefined);

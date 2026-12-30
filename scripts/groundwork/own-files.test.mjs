@@ -8,11 +8,17 @@ import { isProtectedPath, parseProtectedPatterns } from '../human/inbox.mjs';
 // groundwork's own CODEOWNERS, and a workflow that no project gets. A project decides its CODEOWNERS itself.
 const repoFile = (name) => readFile(new URL(`../../.github/${name}`, import.meta.url), 'utf8');
 
-test('#537 AC2: the manifest is a protected path, and PR metadata reads it from the base, never from a PR head', async () => {
+test('#537 AC2: the manifest is a protected path, and settings-plan and Gate run from the base, never from a PR head', async () => {
   assert.ok(isProtectedPath(ADOPTION_FILE, parseProtectedPatterns(await repoFile('CODEOWNERS'))));
-  const refs = (await repoFile('workflows/pr-metadata.yml')).split(/\r?\n/).map((line) => line.trim()).filter((line) => line.startsWith('ref:'));
-  const base = 'ref: ${{ github.event.pull_request.base.sha || github.sha }}';
-  assert.deepEqual(refs, [base, base]);
+  const workflow = async (name) => (await repoFile(`workflows/${name}`)).replaceAll('\r\n', '\n');
+  const refs = (text) => text.split('\n').map((line) => line.trim()).filter((line) => line.startsWith('ref:'));
+  const settingsPlan = (await workflow('ci.yml')).split('\n  settings-plan:\n')[1].split(/\n {2}(?=\S)/)[0];
+  const [base, head] = ['ref: ${{ github.event.pull_request.base.sha || github.sha }}', 'ref: ${{ github.event.pull_request.head.sha }}'];
+  // The first checkout is the one that runs; the head lies beside it, in pr-head, and is only read.
+  assert.deepEqual(refs(settingsPlan), [base, head]);
+  assert.ok(settingsPlan.includes(`${head}\n          path: pr-head\n`));
+  const branch = 'ref: ${{ github.event.repository.default_branch }}';
+  assert.deepEqual(refs(await workflow('gate.yml')), [branch, branch]);
 });
 
 test('#638 CODEOWNERS covers every path that the approval tests expect to be protected', async () => {

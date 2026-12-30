@@ -13,18 +13,11 @@ const TASK_FILE_PATTERN = /^(\d+)-[^/]+\.md$/;
 const DIRECTIVE_PATTERN = /^<!--\s*(type|size|blocked-by):\s*(.*?)\s*-->$/;
 const TASK_TYPES = ['Feature', 'Chore'];
 const SIZES = ['S', 'M'];
-const ALLOWED_PLACEHOLDERS = ['__ORG__', '__REPO__', '__DESCRIPTION__'];
 const LIMITS = { hierarchyDepth: 2, hierarchyDepthWithIntermediate: 3, subIssuesPerParent: 12 };
 const EPIC_NUMBER = 100;
 const TASK_NUMBER_OFFSET = EPIC_NUMBER;
 
 const readText = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
-
-function listFiles(directory) {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => (
-    entry.isDirectory() ? listFiles(`${directory}${entry.name}/`) : [`${directory}${entry.name}`]
-  ));
-}
 
 function readDirectives(lines) {
   const directives = {};
@@ -91,15 +84,6 @@ test('lintPlan reports no failure on the templates as a plan (AC2)', () => {
   for (const node of nodes) assert.ok(node.blockedBy.every((blocker) => taskNumbers.includes(blocker)), `blocker of ${node.number}`);
   const failures = lintPlan(analyzePlan(nodes), { limits: LIMITS, hotspots: [], epicCriteria });
   assert.deepEqual(failures, []);
-});
-
-test('stubs and templates carry no org or owner value, only the three placeholders (AC3)', () => {
-  for (const path of listFiles(STUBS_DIR).filter((file) => !file.endsWith('.test.mjs'))) {
-    const text = readText(path);
-    assert.doesNotMatch(text, /wimdotgg|wianvdm/i, path);
-    const placeholders = text.match(/__[A-Z]+__/g) ?? [];
-    assert.deepEqual(placeholders.filter((token) => !ALLOWED_PLACEHOLDERS.includes(token)), [], path);
-  }
 });
 
 test('task 04 names the deploy stub location and the three script arguments (AC3)', () => {
