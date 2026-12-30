@@ -51,6 +51,18 @@ function scratchShop(files = { 'a.txt': 'a\n' }) {
   return commitFiles({ dir, target: `acme/${name}`, base: `/repos/acme/${name}`, decisions }, files);
 }
 
+/** Commits `[path, text, mode]` rows through the index: a Windows disk holds neither two spellings nor, for sure, a link. */
+async function commitIndex(shop, rows) {
+  await git(shop.dir, 'config', 'core.symlinks', 'false');
+  for (const [name, text, mode = '100644'] of rows) {
+    mkdirSync(path.dirname(path.join(shop.dir, name)), { recursive: true });
+    writeFileSync(path.join(shop.dir, name), text);
+    const sha = await git(shop.dir, 'hash-object', '-w', '--no-filters', name);
+    await git(shop.dir, 'update-index', '--add', '--cacheinfo', `${mode},${sha},${name}`);
+  }
+  return commitFiles(shop, {});
+}
+
 const issue = (number, fields = {}) => ({ number, title: 't', state: 'open', body: `body ${number}`, created_at: DAY_1, labels: [],
   user: { login: 'x' }, parent_issue_url: 'https://api.github.com/repos/a/b/issues/1', sub_issues_summary: { total: 0 }, ...fields });
 const SETUP = issue(9);
@@ -273,6 +285,30 @@ describe('install preview', { concurrency: true }, () => {
       rmSync(shop.decisions);
       await refuses(decided(shop, { edit }), new RegExp(`line \\d+ ${rule}.*[^]*keep or add-beside`));
     }));
+  });
+
+  test('#662 the CODEOWNERS that decides is found in any letter case, in the order GitHub reads the places', async () => {
+    const cases = [{ 'Docs/codeowners': '* @read\n' }, { Codeowners: '* @read\n', 'docs/CODEOWNERS': '* @later\n' },
+      { '.github/codeowners': '* @read\n', CODEOWNERS: '* @later\n' }];
+    await Promise.all(cases.map(async (files) => {
+      const { body } = await decided(await scratchShop(files));
+      assert.match(body, /## Code owners\nWarning[^#]*line 1 "\* @read"/);
+    }));
+  });
+
+  test('#662 two spellings in one place and a link are refused, in the first run before the decision file is written', async () => {
+    const [twice, linked, folder] = await Promise.all([
+      scratchShop().then((shop) => commitIndex(shop, [['.github/CODEOWNERS', '* @a\n'], ['.github/codeowners', '* @a\n']])),
+      scratchShop().then((shop) => commitIndex(shop, [['.github/CODEOWNERS', 'elsewhere', '120000']])),
+      scratchShop().then((shop) => commitIndex(shop, [['docs', 'elsewhere', '120000']])),
+    ]);
+    await refuses(install(twice), /reads only one of "\.github\/CODEOWNERS" and "\.github\/codeowners"/);
+    await refuses(install(linked), /"\.github\/CODEOWNERS" is a link/);
+    assert.ok(![twice, linked].some(({ decisions }) => existsSync(decisions)));
+    const { plan } = await decided(folder);
+    assert.ok(plan.entries.some((entry) => entry.path === '.github/CODEOWNERS'));
+    rmSync(folder.decisions);
+    await refuses(decided(folder, { edit: ({ leaveOut }) => leaveOut.push('.github/CODEOWNERS') }), /"docs" is a link/);
   });
 
   test('#552 AC5 labels must exist, with one type and an area where the project has them, and the setup issue is open and has no sub-issues', async () => {
