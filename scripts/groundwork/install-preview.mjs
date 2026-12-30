@@ -10,13 +10,13 @@ import { normalizeLogin } from '../lib/trust.mjs';
 import { look } from '../look.mjs';
 import { inOrder, readOnly } from '../look-read.mjs';
 import { compare, failureText, inline, quote } from '../look-report.mjs';
-import { CODEOWNERS_PATH, buildBootstrapTree, contentPaths } from './bootstrap-tree.mjs';
+import { CODEOWNERS_PATH, SYMLINK_MODE, buildBootstrapTree, contentPaths } from './bootstrap-tree.mjs';
 import { MERGEABLE_PATHS, foreignOwners } from './install-merge.mjs';
 import { installCollisions, planInstall } from './install-tree.mjs';
 
 const DECISION_KEYS = ['schemaVersion', 'target', 'head', 'kitTag', 'adoptedAt', 'issues', 'files', 'leaveOut', 'typeLabels'];
-// GitHub reads the first of these that exists.
-const CODEOWNERS_PLACES = [CODEOWNERS_PATH, 'CODEOWNERS', 'docs/CODEOWNERS'];
+// GitHub reads the first of these that exists, folder and file in any letter case.
+const CODEOWNERS_PLACES = ['.github/codeowners', 'codeowners', 'docs/codeowners'];
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
 const TARGET = /^(?!\.\.?\/)[\w.-]+\/(?!\.\.?$)[\w.-]+$/;
 // Without one of these the plan would miss a collision or an issue.
@@ -214,13 +214,28 @@ function compareIssues({ baseline, live, setupIssue }) {
   return { since, total: baselined.size, closed };
 }
 
+/** The path of the CODEOWNERS that GitHub reads after the install, or undefined. */
+function codeownersAfter(plan, entries) {
+  const written = new Set(plan.entries.map((entry) => entry.path));
+  const present = [...plan.entries, ...entries.filter((entry) => entry.type === 'blob' && !written.has(entry.path))];
+  for (const place of CODEOWNERS_PLACES) {
+    const folder = path.posix.dirname(place);
+    const found = present.filter(({ path: name, mode }) => name.toLowerCase() === place || (mode === SYMLINK_MODE && name.toLowerCase() === folder));
+    const link = found.find(({ mode }) => mode === SYMLINK_MODE);
+    if (link) refuse(`${quote(link.path)} is a link, and what GitHub reads then is not known`, 'put CODEOWNERS there without a link, then rerun');
+    const names = found.map((entry) => quote(entry.path)).join(' and ');
+    if (found.length > 1) refuse(`GitHub reads only one of ${names}, and which one is not known`, 'keep one in the project, then rerun');
+    if (found.length === 1) return found[0].path;
+  }
+}
+
 /** Our protected paths that the CODEOWNERS after the install gives to somebody else, one text per deciding line. */
-function foreignLines({ plan, kit, ours, theirs, owner }) {
+function foreignLines({ plan, kit, ours, theirs, entries, owner }) {
   const textAt = (place) => {
     const entry = plan.entries.find((candidate) => candidate.path === place);
     return entry ? entry.content ?? kit.texts[place] : theirs[place]?.toString();
   };
-  const codeowners = CODEOWNERS_PLACES.map(textAt).find((text) => text !== undefined) ?? '';
+  const codeowners = textAt(codeownersAfter(plan, entries)) ?? '';
   const isProtected = (name) => foreignOwners({ codeowners: ours, paths: [name], owner }).length === 0;
   const foreign = foreignOwners({ codeowners, paths: plan.entries.map((entry) => entry.path).filter(isProtected), owner });
   return [...Map.groupBy(foreign, ({ number }) => number)].map(([number, [{ line, path: name }, ...more]]) =>
@@ -298,23 +313,24 @@ export async function previewInstall({ target, clone, issue: setupIssue, labels 
   const { head } = live;
   const entries = await treeEntries(checkout, head).catch(() =>
     refuse(`the clone does not hold ${head}, the head of the default branch`, 'run git fetch there, then rerun'));
-  const theirs = await readBlobs(checkout, entries, [...MERGEABLE_PATHS, ...CODEOWNERS_PLACES]);
+  const codeownersPaths = entries.map((entry) => entry.path).filter((name) => CODEOWNERS_PLACES.includes(name.toLowerCase()));
+  const theirs = await readBlobs(checkout, entries, [...MERGEABLE_PATHS, ...codeownersPaths]);
   const [, name] = target.split('/');
   const tree = buildBootstrapTree({ entries: kit.entries, contents: kit.texts, org: config.org, controlRepo: config.controlRepo, repo: name,
     description: live.repo.description ?? name, tag: kit.tag, tagSha: kit.tagSha });
   const options = { kit: tree, kitTexts: kit.texts, target: { entries, texts: theirs, tags: live.tags, labels: live.labels }, decisions };
   if (!recorded) {
     const collisions = installCollisions(options);
-    // Refuses an installed project and a path that has to move first, before the file asks for decisions.
+    // Refuses an installed project, a path that has to move first and an unclear CODEOWNERS, before the file asks for decisions.
     decisions.files = Object.fromEntries(collisions.map((collision) => [collision.path, 'keep']));
-    planInstall(options);
+    codeownersAfter(planInstall(options), entries);
     return writeDecisions({ file, decisions, collisions });
   }
 
   const plan = planInstall(options);
   plan.entries = [...plan.entries, { path: ADOPTION_FILE, mode: '100644', content: baseline }].sort((a, b) => compare(a.path, b.path));
   const ours = tree.find((entry) => entry.path === CODEOWNERS_PATH).content ?? kit.texts[CODEOWNERS_PATH];
-  const foreign = foreignLines({ plan, kit, ours, theirs, owner: config.accounts.owner });
+  const foreign = foreignLines({ plan, kit, ours, theirs, entries, owner: config.accounts.owner });
   if (foreign.length > 0 && decisions.files[CODEOWNERS_PATH] === 'merge') {
     refuse(`${CODEOWNERS_PATH} after the merge: ${foreign.join('\n')}`, 'change that line in the project, or decide keep or add-beside for this file');
   }

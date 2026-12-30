@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { assertVoice } from './assert-voice.mjs';
-import { RERUN_STEP } from './guidance.mjs';
+import { NEW_HEAD_STEP, RERUN_STEP } from './guidance.mjs';
 import { readFile } from 'node:fs/promises';
 import { evaluateChecks } from './checks.mjs';
 
@@ -71,6 +71,12 @@ test('a step name from the workflow of the PR never reaches any text of the resu
   const result = checks({ runs: [{ ...run, name: 'lint' }, { ...run, ...hostile, conclusion: 'failure' }] });
   assert.equal(result.conclusion, 'fail');
   assert.ok(!JSON.stringify(result).includes('evil.test'));
+});
+
+test('a check without a run asks for the same head to be judged again before anything that costs the review', () => {
+  const [{ next }] = checks({ runs: [run] }).failures;
+  assert.ok(next.startsWith(`${RERUN_STEP} Only if the check still has no run then, close and reopen the PR`), next);
+  assert.ok(next.endsWith(`and push. ${NEW_HEAD_STEP}`), next);
 });
 
 const required = { config: { checks: { required: ['test'] } } };

@@ -35,7 +35,7 @@ export function readOnly(client) {
     if (status === 403 && isRateLimit(message, headers)) throw new GitHubError(`rate limited: ${message}`, { status, method: 'GET', path });
     return denial(status, message);
   }
-  // paginate drops total_count, so a counted list reads it from a one-item page first.
+  // paginate accepts a list without a total_count. Look does not, so it reads the count from a one-item page first.
   async function total(path, query) {
     const first = await get(path, { query: { ...query, per_page: 1 } });
     if (first.denied) return first;
