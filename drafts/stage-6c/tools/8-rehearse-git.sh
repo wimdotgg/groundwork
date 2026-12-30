@@ -4,7 +4,7 @@ set -eu
 cd "$1/scratch"; rm -rf copy-origin.git copy
 git clone -q --bare target copy-origin.git; git clone -q copy-origin.git copy; cd copy
 git config user.name scratch; git config user.email scratch@invalid; git config core.autocrlf false
-git remote add drafts ../installed; git fetch -q drafts
+git remote add drafts ../installed-012; git fetch -q drafts
 for run in 1 2; do
   before=$(git rev-parse 'HEAD^{tree}'); base=$(git rev-parse HEAD)
   git switch -q -c "issue/90$run"

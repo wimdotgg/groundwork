@@ -1,8 +1,8 @@
 // The release hand-over as one small PR: the project's release workflow uses the keeper App. Look before and after.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { HERE, KIT, TARGET, TYPES, clientOf, git, load, standin } from './standin.mjs';
-const DIR = path.join(HERE, 'scratch/installed'); const FILE = '.github/workflows/release-please.yml';
+import { INSTALLED, KIT, TARGET, TYPES, clientOf, git, load, standin } from './standin.mjs';
+const DIR = INSTALLED; const FILE = '.github/workflows/release-please.yml';
 git(DIR, 'checkout', '-q', '-f', '-B', 'try/release', 'try/final');
 let text = readFileSync(path.join(DIR, FILE), 'utf8');
 for (const [from, to] of [['      name: release\n', '      name: main\n'], [/(client-id: .*?)vars\.\w+/, '$1vars.KEEPER_APP_CLIENT_ID'], [/(private-key: .*?)secrets\.\w+/, '$1secrets.KEEPER_APP_KEY']]) { const next = text.replace(from, to); if (next === text) throw new Error(`missing ${from}`); text = next; }

@@ -1,16 +1,48 @@
 # Stage 6C: converting `winzelle-projects` (#428 to #431)
 
-> Saved 2026-12-28. The texts of `issue-corrections.md` are written into #345 and #428 to #431, and as notes into #419, #604 and #615; the live issues win. Decided since (D-160): #615 was repaired before its claim and has merged, #419 gets a ruleset and a PR template of its own, and `claim` with a project's own PR template is #620, before #419 (D-163, D-166). The papers follow it since 2026-12-28: the project's template stays, its three questions go into groundwork's copy. `tools/project-commit.mjs` was changed for that and has not run since; `evidence/project-commit.diff` shows the older way. The questions in `decisions.md` are asked only when this stage is next and nothing else is left in the epic (D-164). Not saved, because they hold texts of the project's issues: `out/`, `cache/`, `src/`; `tools/corrections.mjs` reads `src/`, so it does not run from here.
+State 2026-12-30, 15:00Z: `v0.12.1` (6bbedf0a) is the version to install. #428 is claimed (PR #671) and waits for visit 1 of the owner. Nothing is written to `winzelle-projects`. Where a live issue says something else, the issue wins. Older history: this folder's log on `drafts/334`.
 
-State 2026-12-27: papers ready, no claim. **Start with `findings.md`.** Added 2026-12-29, seen live in #419: the last part of `findings.md`; the steps stand in `runbook.md` and in the notes of each task. The stage waits for #397 (D-171) and for `wianvdm/winzelle-projects#129`; #426, #389 and #427 are closed, and `v0.12.0` (2021b727) is out since 2026-12-30.
+## Can #428 start?
+
+**Yes, since the owner's answer 1A of 2026-12-30:** the rehearsal on the copy runs now, and the gate on #129 moves to #429. The table is the state before that answer. Read live on 2026-12-30, #129 last at 14:25Z:
+
+| Entry condition | State |
+|---|---|
+| `wianvdm/winzelle-projects#129` closed (AC1) | **Open: 21 of 21 parts open,** last change 2026-11-30, no branch, no pull request |
+| #397, #427, #615, #419, #639, and stage #344 | All closed as completed; #397 was the last, 2026-12-30, 13:14Z |
+| A release with the installer | `v0.12.1`. A newer one at the claim counts instead |
+| Order in #334 | This stage is next. The last thing before it, the sync of `main` into `epic/334`, merged on 2026-12-30 at 13:57Z (PR #670) |
+| Decisions recorded | The owner answered all four on 2026-12-30: 1A, 2A, 3A, 4A (`questions-for-the-owner.md`). The rest is in `decisions.md` |
+
+- **What blocks the claim:** only #129, and only by the owner's own decision of 2026-12-22. No code and no step of the rehearsal needs it.
+- **Who can lift it:** the owner. They finish #129, or they say that the rehearsal may run before it (question 1, answer A). No session of groundwork can.
+- **What can start without the rest:** all of #428, with that word, the other three answers and the changed AC1. It touches the copy only. #429, #430 and #431 wait for #129 in any case, unless the owner converts now (answer C).
+- **Without any word of the owner:** nothing more than these papers. The local trials are repeated.
+
+The epic says what a session does when #129 is open at the claim: `needs-decision` on #428 and a dated line, no claim ("Resume here", step 4). That is the coordinating session's; not done here.
+
+## One rehearsal (D-208)
+
+The coordinating session decided on 2026-12-30: **one rehearsal with its way back, a second one only if the first needed a repair.** Eight visits, about 233 clicks: 142 on the copy (82, 29 and 31), 91 on the real project (12, 30, 8, 29 and 12). A second run adds visits 3 and 4, 47 clicks. Why one is enough: install, import, the whole drill and a merge are proven live in `gw-fresh-419` since 2026-12-29, a project with a ruleset and a PR template of its own. The price: the way back and the pick-up are shown live once, and a step that works only the first time shows up in the real project.
+
+The visits keep their old numbers, because the issues name them. The texts for #428, #429 and #431: `issue-corrections-2026-12-30.md`.
+
+## Stage 6D while #129 is open
+
+**None of #434, #436, #438 and #440 should go first.** p434-1 decided the same in D-171 (`../order-6d/answer.md`): only #397 needed nothing of the conversion, and it has merged. The code would allow #434 and #436: no file that stays imports one that goes. The price would be the owner's own order (the admin runner goes only after the project "has run cleanly without it", E9), three criteria of #434 that cannot be met yet (AC13, AC17, AC18), and the way back of Gate: the run that brings the old checks back is `apply-settings`, which #436 deletes, in just the weeks in which the conversion depends on Gate. #438 describes the verified conversion, so it would be written twice. #440 needs every other task closed; an extra landing in between would cost the owner one more visit with exceptions and gain nothing that a user sees. What can go on: keep the drafts of the four fitting to `epic/334`.
+
+## The files
 
 | File | For |
 |---|---|
 | `findings.md` | what was tried on which code, and what has to be repaired where |
-| `decisions.md` | the owner's list: Q1 to Q9, then one line per file, label and ruleset |
+| `questions-for-the-owner.md` | the four questions for one sitting, what each answer starts, and why the other old questions are struck |
+| `decisions.md` | the settled rows, then one line per file, label and ruleset |
+| `428/visit-1.md` | the page of visit 1, for the owner |
 | `runbook.md` | the rehearsals and the way back; also the live run |
-| `visits.md` | ten visits of the owner, each with undo and what a yes covers |
-| `issue-corrections.md` | exact old and new texts for #345, #428 to #431, notes for #419 and #615 |
+| `visits.md` | eight visits of the owner, each with undo and what a yes covers; two more only for a second run |
+| `issue-corrections-2026-12-30.md` | the texts to change now, and those for answer A |
+| `issue-corrections.md` | history: the texts of 2026-12-27, all on GitHub since 2026-12-28 |
 | `428/` to `431/` | notes per claim, open facts marked `[GAP ...]` |
 | `tools/` | the scripts; `project-commit.mjs` and `compare-issues.mjs` are used live, the others repeat the trials |
 | `evidence/` | outputs |
@@ -19,13 +51,13 @@ State 2026-12-27: papers ready, no claim. **Start with `findings.md`.** Added 20
 
 | Task | Needs | Gives |
 |---|---|---|
-| #428 | #397 closed, release of #427, Apps of #419, drill of #615, #129 closed, provisional decisions | Two proven runs and ways back |
+| #428 | #397 closed, release of #427, Apps of #419, drill of #615, #129 closed, provisional decisions | A proven run and its way back |
 | #429 | #428; the rehearsed decision file | Exports, final decisions, "no deployment on a push" |
 | #430 | #429 | Merged install, key in place, `GATE_MODE` active |
 | #431 | #430; one PR that Gate passed there | On, drill "passed", first issue, stage closed |
 
-**Prepared today:** Look, all previews, the decision file, the project commit, On's three files, the pick-up preview, the git part of the way back. **Not possible before the release and the Apps:** everything that writes to GitHub.
+**Tried on 2026-12-30:** `findings.md`, last part. **Not possible without the owner:** everything that writes to GitHub.
 
-**To repeat the trials** in a folder with `scratch/kit-b` (the kit, tagged `vX.Y.Z` locally), `scratch/target` and `scratch/installed` (clones of the project, the second with `npm ci`): scripts 1, 2, 9, 4, 6, 7, 10, 3, 5, 8. The first run records answers of GitHub and needs the wrapper; it only reads. `out/` and `cache/` then hold texts of the project's issues: do not publish them.
+**To repeat the trials,** put `tools/` beside a folder `scratch/` with `kit-012` (a clean clone at the release tag), `target` (a clone of the project) and `installed-012` (another one with `npm ci`): scripts 1, 9, 4, 6, 7, 10, 3, 5, 8. `TRIAL_KIT`, `TRIAL_OUT` and `TRIAL_INSTALLED` choose other folders. Script 2 and `evidence/trees.txt` are history. The first run records answers of GitHub and needs the wrapper; it only reads. The outputs then hold texts of the project's issues: do not publish them.
 
-**Review:** Kimi, three rounds: 9, 10 and 3 findings, all repaired. The three repairs of the last round were not read again: `runbook.md` 4.4 and 7.7, `431/claim-notes.md` order 2, and the Outcome of #430 with one line of the note for #431 in `issue-corrections.md`.
+**Review:** Kimi, five rounds on 2026-12-30: 10, 7, 2 and 6 findings, all repaired, then a pass without findings. Rounds 4 and 5 read the repairs of round 3, the update after the sync, the single rehearsal (D-208) and the two options of `tools/project-commit.mjs`. **Not run again after its last change of words** (who merges, in the project's `CLAUDE.md`): the installed tests. The format check passed. The page of visit 1 had three rounds of its own: 8 findings, then 1 major and 2 minor ones, then a pass.

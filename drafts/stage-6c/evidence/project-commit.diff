@@ -13,89 +13,42 @@ index 5275530..406c598 100644
 +    ]
    }
  }
-diff --git a/.github/pull_request_template.md b/.github/pull_request_template.md
-index 4cd2d1a..446e149 100644
---- a/.github/pull_request_template.md
-+++ b/.github/pull_request_template.md
-@@ -1,33 +1,32 @@
--<!-- Title: <type>(<scope>): <short imperative summary> -->
--
--Closes #<issue-number>
-+Closes #<issue>
+diff --git a/.github/groundwork/kept-files.json b/.github/groundwork/kept-files.json
+index 92c84f8..f2df04f 100644
+--- a/.github/groundwork/kept-files.json
++++ b/.github/groundwork/kept-files.json
+@@ -10,6 +10,7 @@
+     ".github/ISSUE_TEMPLATE/release.yml",
+     ".github/ISSUE_TEMPLATE/task.yml",
+     ".github/dependabot.yml",
++    ".github/groundwork/templates/pull-request.md",
+     ".github/pull_request_template.md",
+     ".github/workflows/ci.yml",
+     ".github/workflows/deploy.yml",
+diff --git a/.github/groundwork/templates/pull-request.md b/.github/groundwork/templates/pull-request.md
+index 4ed7063..5ac2a08 100644
+--- a/.github/groundwork/templates/pull-request.md
++++ b/.github/groundwork/templates/pull-request.md
+@@ -24,6 +24,19 @@ Closes #<issue>
+ <!-- Only plan/E and epic/E PRs use this section; other PRs leave it empty. An empty section keeps the squash body empty. -->
+ ## Release notes
  
- ## Summary
-+- Problem:
-+- Change:
-+<!-- Only plan/E and epic/E PRs may fill the next line; other PRs leave it empty. -->
-+- Epic plan:
- 
--- Motivation: <problem and why>
--- Changes: <high-level modifications>
--
--## UI Evidence
--
--<screenshots/recording for UI changes, otherwise N/A>
--
--## Executed Checks
-+## Evidence
-+| Criterion | Evidence (test name, command output, run link, screenshot link) |
-+|---|---|
-+| AC1 | |
- 
-+## Executed checks
- - [ ] `<command>`: <observed result>
--- [ ] Manual verification: <steps and observed outcome>
- 
--## Unexecuted Checks
-+## Unexecuted checks
-+- [ ] `<command>`: <why not, and when>  (or: None)
- 
--- [ ] `<command>`: <why it was not executed, and when it will be>
--      <None: every relevant check was executed.>
-+## Risk and rollback
-+- Risk: low | medium | high
-+- Rollback:
- 
--## Metadata Exemption
-+<!-- Only plan/E and epic/E PRs use this section; other PRs leave it empty. An empty section keeps the squash body empty. -->
-+## Release notes
- 
--<None. Otherwise name exactly one class:>
 +## UI Evidence
- 
--- `no-issue`: the maintainer applied this label to the PR, and re-applies it after any new commit or force-push. Maintainer-only ticket exemption; agents and contributors cannot apply it.
--- `dependencies`: Dependabot dependency PR from the approved bot identity.
--- `automated`: Release Please release PR from the approved bot identity.
-+<screenshots/recording for UI changes, otherwise N/A>
- 
- ## Deployment & Privacy Impact
- 
-@@ -38,10 +37,18 @@ Closes #<issue-number>
- 
- <revert/recovery procedure and limitations>
- 
--## Notes
--
--<limitations, known issues, follow-ups, prerequisite/follow-up PR links>
--
--<!--
--Rules: mark a check only when actually executed and observed. `Closes #N` references the child issue, never the parent. The maintainer merges, or an agent with the maintainer's approval for the current session. The `PR metadata` check enforces these rules.
---->
-+## State  (checkpoint <checkpoint> · <time> · <agent> · session <session>)
-+Done:        <done>
-+In progress: <in progress>
-+Next:        <next>
-+Proven:      <proven>
-+Unproven:    <unproven>
-+Rejected:    <rejected>
-+Gotchas:     <gotchas>
-+Open:        <open>
 +
-+## Review log
-+- <finding>: fixed in <sha> | answered: <reason>
++(screenshots/recording for UI changes, otherwise N/A)
 +
-+---
-+Agent: <agent> · session <session>
++## Deployment & Privacy Impact
++
++- Deployment: (migrations/config/env or None)
++- Privacy / Data: (data/PII/security impact or None)
++
++## Rollback Plan
++
++(revert/recovery procedure and limitations)
++
+ ## State  (checkpoint <checkpoint> · <time> · <agent> · session <session>)
+ Done:        <done>
+ In progress: <in progress>
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
 index ed1ae73..49db054 100644
 --- a/.github/workflows/ci.yml
@@ -154,7 +107,7 @@ index c11a419..3ee2ff8 100644
 +  ]
  }
 diff --git a/AGENTS.md b/AGENTS.md
-index 9e7c1cf..d85f6cd 100644
+index 5215e50..c8bf44a 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
 @@ -2,7 +2,7 @@
@@ -167,7 +120,7 @@ index 9e7c1cf..d85f6cd 100644
  # AGENTS.md
  
 diff --git a/CLAUDE.md b/CLAUDE.md
-index a30c993..22d8479 100644
+index a30c993..0119640 100644
 --- a/CLAUDE.md
 +++ b/CLAUDE.md
 @@ -1,6 +1,8 @@
@@ -176,7 +129,7 @@ index a30c993..22d8479 100644
 -Single source of truth for how agents and contributors work in this repository. `AGENTS.md` and `CONTRIBUTING.md` point here. If any file disagrees with this one, this one wins.
 +Single source of truth for how agents and contributors work in this repository. `AGENTS.md` and `CONTRIBUTING.md` point here. If any file disagrees with this one, this one wins, except for groundwork.
 +
-+**groundwork:** the block in `AGENTS.md` between the groundwork markers wins for branch names, issue and pull request texts, labels, reviews and merges, for every change since the adoption. Everything else here stays: the production rules, the secrets, the UI evidence and what agents never do.
++**groundwork:** the block in `AGENTS.md` between the groundwork markers wins for branch names, issue and pull request texts, labels, reviews and merges, for every change since the adoption. Everything else here stays: the production rules, the secrets, the UI evidence and what agents never do, except that they merge what Gate has passed; release pull requests stay with the maintainer.
  
  ## Repository facts
  

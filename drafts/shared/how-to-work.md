@@ -22,7 +22,7 @@ That covers claim, commits, pushes to `issue/N`, the PR and its comments, the me
 
 Work runs in fast mode with at most 4 claimed tasks. One coordinating session grants the claims; read the live claims from GitHub. A session that only reads this file has not been told to start: it waits for its order. A message that starts or restarts a thread is that order: begin at once, without ACK and GO (D-139). A task that only waits for the owner is never cancelled for its maximum time (D-140).
 
-Nobody asks the owner about `winzelle-projects` before stage 6C is next and nothing else is left in the epic (D-164).
+Only the coordinating session asks the owner about `winzelle-projects`. The condition of D-164, stage 6C next and nothing else left, is met since 2026-12-30, and the owner has answered the four questions (D-209). No yes for their account comes with that: each visit is asked for by itself.
 
 ## Reading
 Read your handover file, the live issue, the draft folder, then the spec clauses the issue names. Do not read #334's comments, stage issues, closed tasks or old threads unless a decision needs them.

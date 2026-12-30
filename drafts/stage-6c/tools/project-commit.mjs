@@ -1,6 +1,13 @@
 // The second commit of the install PR: what the project's own files need so that both sets of rules can live together.
 // Run in a checkout of the target that already has the install commit. Stops when a sentence it replaces is not there.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+// Usage: node project-commit.mjs TEMPLATE [--merge gate|ask] [--limits LINES/FILES]. Read first, so that a wrong call writes nothing.
+const { values, positionals } = parseArgs({ options: { merge: { type: 'string', default: 'gate' }, limits: { type: 'string' } }, allowPositionals: true });
+if (positionals.length !== 1) throw new Error(`expected one argument, the pull request template, got ${positionals.length}`);
+if (!['gate', 'ask'].includes(values.merge)) throw new Error(`--merge takes gate or ask, not "${values.merge}"`);
+const limits = values.limits === undefined ? null : /^(\d+)\/(\d+)$/.exec(values.limits)?.slice(1).map(Number);
+if (limits === undefined || limits?.some((number) => !Number.isSafeInteger(number) || number === 0)) throw new Error(`--limits takes LINES/FILES, two whole numbers above 0, not "${values.limits}"`);
 const edit = (file, pairs) => {
   let text = readFileSync(file, 'utf8');
   for (const [from, to] of pairs) { if (text.split(from).length !== 2) throw new Error(`${file}: expected exactly once: ${from.slice(0, 60)}`); text = text.replace(from, () => to); }
@@ -42,18 +49,23 @@ edit('scripts/pr-metadata.test.ts', [["describe('evaluatePrMetadata decision mat
 
 `]]);
 // 4. the copy that claim fills, with the project's three own questions; the project's own template for GitHub's page stays
-const [ours, theirs] = [readFileSync(process.argv[2], 'utf8'), readFileSync('.github/pull_request_template.md', 'utf8')];
+const [ours, theirs] = [readFileSync(positionals[0], 'utf8'), readFileSync('.github/pull_request_template.md', 'utf8')];
 const section = (title) => { const match = new RegExp(`## ${title}\\n[\\s\\S]*?(?=\\n## |\\n<!--\\nRules)`).exec(theirs); if (!match) throw new Error(`no section ${title}`); return match[0].trimEnd(); };
-const own = ['UI Evidence', 'Deployment & Privacy Impact', 'Rollback Plan'].map(section).join('\n\n');
+// Prompts written as <…> read as open HTML to Gate, which then counts everything below them as hidden.
+const PROMPTS = ['screenshots/recording for UI changes, otherwise N/A', 'migrations/config/env or None', 'data/PII/security impact or None', 'revert/recovery procedure and limitations'];
+for (const prompt of PROMPTS) if (theirs.split(`<${prompt}>`).length !== 2) throw new Error(`the project's template changed: <${prompt}>`);
+const own = PROMPTS.reduce((text, prompt) => text.replace(`<${prompt}>`, () => `(${prompt})`), ['UI Evidence', 'Deployment & Privacy Impact', 'Rollback Plan'].map(section).join('\n\n'));
+if (/<(?!!--)/.test(own)) throw new Error('the three questions hold a "<" that this script does not know');
 if (ours.split('\n## State ').length !== 2) throw new Error('no single State in our template');
 const COPY = '.github/groundwork/templates/pull-request.md';
 writeFileSync(COPY, ours.replace('\n## State ', () => `\n${own}\n\n## State `));
 const KEPT = '.github/groundwork/kept-files.json'; const list = JSON.parse(readFileSync(KEPT, 'utf8')); list.kept = [...new Set([...list.kept, COPY])].sort(); writeFileSync(KEPT, `${JSON.stringify(list, null, 2)}\n`);
 // 5. which text wins
-edit('CLAUDE.md', [['If any file disagrees with this one, this one wins.\n', `If any file disagrees with this one, this one wins, except for groundwork.
-
-**groundwork:** the block in \`AGENTS.md\` between the groundwork markers wins for branch names, issue and pull request texts, labels, reviews and merges, for every change since the adoption. Everything else here stays: the production rules, the secrets, the UI evidence and what agents never do.
-`]]);
+const ask = values.merge === 'ask';
+const wins = [`**groundwork:** the block in \`AGENTS.md\` between the groundwork markers wins for branch names, issue and pull request texts, ${ask ? 'labels and reviews' : 'labels, reviews and merges'}, for every change since the adoption. Everything else here stays: the production rules, the secrets, the UI evidence and what agents never do${ask ? '' : ', except that they merge what Gate has passed; release pull requests stay with the maintainer'}.`,
+  ask && 'Merges stay with "Merge authority and agent prohibitions" below: an agent asks the maintainer before each merge, also when Gate has passed.',
+  limits && `The size limit of a pull request here is ${limits.map((number) => number.toLocaleString('en-US')).join(' changed lines and ')} files, as \`limits\` in \`.github/groundwork/config.json\` says; other numbers in the block do not count.`].filter(Boolean).join(' ');
+edit('CLAUDE.md', [['If any file disagrees with this one, this one wins.\n', `If any file disagrees with this one, this one wins, except for groundwork.\n\n${wins}\n`]]);
 edit('AGENTS.md', [['This file adds nothing to `CLAUDE.md`. If the two ever disagree, `CLAUDE.md` wins.', 'If the two ever disagree, `CLAUDE.md` wins, except for the groundwork block below, as `CLAUDE.md` says.']]);
 // 6. what Gate waits for
-const file = '.github/groundwork/config.json'; const config = JSON.parse(readFileSync(file, 'utf8')); config.checks = { required: ['Verify'] }; writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
+const file = '.github/groundwork/config.json'; const config = JSON.parse(readFileSync(file, 'utf8')); config.checks = { required: ['Verify'] }; if (limits) [config.limits.prChangedLines, config.limits.prFiles] = limits; writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);

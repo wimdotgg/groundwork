@@ -1,8 +1,8 @@
 // On's preview on the installed tree: before checks.required, after it, and with the names that leave the project's tag rules alone.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { HERE, KIT, TARGET, clientOf, git, load, standin } from './standin.mjs';
-const DIR = path.join(HERE, 'scratch/installed'); const OUT = path.join(HERE, 'out');
+import { INSTALLED, KIT, OUT, TARGET, clientOf, git, load, standin } from './standin.mjs';
+const DIR = INSTALLED;
 const { planOn, refusalText } = await load('groundwork/on.mjs');
 const CONFIG = '.github/groundwork/config.json';
 const NEW = ['type:epic', 'type:spike'];

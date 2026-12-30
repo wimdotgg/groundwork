@@ -1,6 +1,6 @@
 # The drafts that are left, tried on the synced tree
 
-State 2026-12-30T13:58Z. `main` is `6bbedf0a` and green, the commit of the newest release, `v0.12.1`, out since 2026-12-30, 13:43:56Z. `epic/334` is `2bc68b80`, synced at 13:57:58Z (PR #670), with #397. Paths are from `drafts/`. Tried by applying only, no tests.
+State 2026-12-30T15:00Z. `main` is `6bbedf0a` and green, the commit of the newest release, `v0.12.1`, out since 2026-12-30, 13:43:56Z. `epic/334` is `2bc68b80`, synced at 13:57:58Z (PR #670), with #397. Paths are from `drafts/`. Tried by applying only, no tests.
 
 | Draft | What is known |
 |---|---|

@@ -27,6 +27,6 @@ for (const author of ['winzelle-release[bot]', 'wimdotgg-release[bot]']) console
 const { isTrustedAuthor } = await load('lib/trust.mjs');
 console.log('- winzelle-release[bot] a trusted author of PRs:', isTrustedAuthor({ login: 'winzelle-release[bot]', kind: 'pull-request' }, config));
 
-console.log('\n# What the drill counts as a refusal that names Gate');
-const NAMES_GATE = /required status check "Gate" is/i;
-for (const text of ['Required status check "Gate" is expected.', '3 of 3 required status checks are expected.', '3 of 3 required status checks have not succeeded: 3 expected.', 'Required status check "Verify" is expected.']) console.log(`- ${text} -> ${NAMES_GATE.test(text) ? 'proves' : 'does not prove'}`);
+console.log('\n# What the drill counts as a refusal for want of Gate, in a project whose main requires 3 checks (v0.12.0 code)');
+const { isForWantOfGate } = await load('groundwork/drill.mjs');
+for (const text of ['Required status check "Gate" is expected.', '3 of 3 required status checks are expected.', 'Repository rule violations found\n\n3 of 3 required status checks are expected.\n', '2 of 3 required status checks are expected.', '3 of 3 required status checks have not succeeded: 3 expected.', 'Required status check "Verify" is expected.']) console.log(`- ${JSON.stringify(text)} -> ${isForWantOfGate(text, 3) ? 'proves' : 'does not prove'}`);

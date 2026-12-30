@@ -1,26 +1,28 @@
 # Decisions for `winzelle-projects`
 
-Read the bold word; it is the recommendation. By D-5 the coordinating session records what can be undone. **Only you** marks what needs you. Everything in parts 1 to 3 is one pull request: one revert undoes all of it.
+Read the bold word; it is the recommendation. By D-5 the coordinating session records what can be undone. What only you can answer stands on its own page, `questions-for-the-owner.md`. Everything in parts 1 to 3 is one pull request: one revert undoes all of it.
 
 ## The questions that matter
 
-| | Question | Choices | Why | Undo |
+**The owner answers four questions,** in `questions-for-the-owner.md`: what happens until `wianvdm/winzelle-projects#129` is done (was Q8), who merges (Q1), who makes the releases (Q2), and how large a pull request may be (new). **Answered on 2026-12-30, each as recommended:** practise on the copy now and convert after #129; agents merge what Gate has passed; groundwork's release App; 400 lines and 20 files. The rows below follow these answers.
+
+The rest is settled, or the coordinating session records it (D-5). Checked live on 2026-12-30:
+
+| Was | Row | Choice | Why | Undo |
 |---|---|---|---|---|
-| Q1 | **Only you.** Who merges from now on? Today you merge everything, or allow it per session | **Gate decides**: agents merge what passes Gate; you approve protected files, plans, landings and releases. Or: agents still ask you before every merge | It is what groundwork is for. Your own pull requests also go through Gate, and you cannot approve your own, so for protected files an agent opens them | Revert, and disable three rulesets |
-| Q2 | **Only you.** Who makes the releases? After the switch-on Gate refuses the release PRs of the project's own release App | **groundwork's release App**: 3 lines in one workflow, and you add the App to the bypass list of the tag rule. Your own App stays installed, unused. Or: your own App stays, and groundwork first learns to trust it (a new task). Doing nothing means no more releases | The first way is what groundwork itself uses. It is not proven there until the first real release | Revert the 3 lines, take the App off the list |
-| Q3 | **Only you.** Does a push to `main` deploy, from the hosting side? | Look in the dashboard, visit 6. **Yes means stop** | The files there deploy only when a release is published. A setting in the dashboard nobody but you can see | none needed |
-| Q5 | Settings | **Merge commits allowed; default squash message "Pull request title", which leaves the text empty; auto-merge allowed** | Epic branches take updates by merge commit. Your `main` still takes only squash | Untick |
-| Q6 | #154 and #155 | **Leave both.** After the drill they are ordinary updates. Or: close them, Dependabot brings newer ones | Both hold only small updates, so they need no issue. Gate will write a red check and a comment on each; that is right | Nothing to undo |
-| Q7 | Which old issue is picked up first? When #129 is closed, only #90 and #103 are left, and neither has code | **You write one small issue before the install** that needs a small code change. Or: one small sub-issue of #129 moves to an issue of its own and stays open | The test needs an issue that is older than the install and gets a pull request | The text can be restored; the history of the issue stays |
-| Q8 | **Only you.** #129 has 21 open parts of 21 | **Wait, as you decided on 2026-12-22**, and say roughly when. Or: convert first, and pick the 21 up one by one | The end of the whole overhaul waits for this | Your decision can change any time |
-| Q4 | **Only you.** Secrets at repository level (visit 6) | **None expected.** If there is one: move it to the environment that uses it | An agent cannot see the names | Keep a copy until its workflow has run |
-| Q9 | #90 is still open | **Convert around it.** Or: wait until it is closed | It stays as it is, on the list of old issues | Nothing to undo |
+| Q3 | A push to `main` and the hosting side | **Nothing to change, as last seen in November.** Open until visit 6.2 confirms it | The hosting account uploads a version at each push and moves no traffic: `docs/development.md` of the project, read there by the owner on 2026-11-14 and 15. Its check ran on the merge before the last release too. If the page says `wrangler deploy` instead of `wrangler versions upload`: **stop** | none needed |
+| Q4 | Secrets at repository level | **None needed.** One look in visit 6.3. If there is one, it stays untouched and you are asked about it | Every secret that a workflow names is read in a job with the environment `production` or `release` | Nothing to undo |
+| Q5 | Merge settings | **Allow merge commits.** The rest stays | Epic branches take updates by merge commit. Your `main` still takes only squash. Title from the pull request with empty text, auto-merge, and deleting merged branches are on since 2026-11-14, rebase merging is off | Untick |
+| Q6 | #154 and #155 | **Leave both** | #154 is green. #155 is red: one test of the project fails with the new versions, so it needs a small code change, whoever makes it. Gate will write a red check and a comment on each; that is right | Nothing to undo |
+| Q7 | The first old issue | **An agent proposes a small one** from what #129 leaves over, and the owner puts it in before the install. If #129 stays open (answer 1C): one of its 21 parts | After #129 only #90 and #103 are left, and neither has code. The test needs an issue that is older than the install and gets a pull request | The text can be restored; the history of the issue stays |
+| Q9 | #90 | **Convert around it** | Its only open part, #103, is a checklist by hand and may stay open for long | Nothing to undo |
+| new | Size of a pull request | **400 lines and 20 files,** as in groundwork (the owner, 2026-12-30) | 15 of the last 16 changes there, releases not counted, were larger (median 1,421 lines, lock files and pictures left out) | Two numbers in `config.json`, `limits.prChangedLines` and `limits.prFiles` |
 
 ## 1. Files that exist on both sides
 
 | | File | Choice | What it means |
 |---|---|---|---|
-| 1a | `.gitignore`, `CODEOWNERS` | **merge** | Our lines above yours; yours win. With "keep" nobody guards 31 of our files |
+| 1a | `.gitignore`, `CODEOWNERS` | **merge** | Our lines above yours; yours win. With "keep" nobody guards 32 of our files |
 | 1b | `AGENTS.md`, `CLAUDE.md` | **merge**, and one sentence in each | Our rules stand below yours in a marked block. The sentence says: our block wins for branches, texts of issues and pull requests, labels, reviews and merges. Your rules on production, secrets and proof by screenshot stay. This is Q1 in words |
 | 1c | Pull request template | **keep yours**, for people who open a pull request on GitHub's page; your three questions also go into groundwork's copy, which agents fill | Without the three questions in the copy, agents' pull requests do not ask them |
 | 1d | `ci.yml` | **keep**, change two lines | It also runs for Epic branches, and gets the name that Gate listens to |
@@ -57,12 +59,12 @@ Read the bold word; it is the recommendation. By D-5 the coordinating session re
 | | Item | Choice | What it means |
 |---|---|---|---|
 | 5a | Your `main` | **stays**; ours comes beside it as `groundwork-main` | Both hold: your two checks and Gate |
-| 5b | Your `release-tag-creation` | **stays**; ours is not imported | The only change is Q2: one App more on its bypass list |
+| 5b | Your `release-tag-creation` | **stays**; ours is not imported | The only change follows from who makes the releases: one App more on its bypass list |
 | 5c | Your `release-tag-immutability` | **stays**; ours is not imported | Same rules. You read who may bypass it |
 | 5d | New: `groundwork-epic-branches`, `groundwork-issue-branches` | **import** | They touch only branches named `epic/...` and `issue/...` |
 
 ## What cannot be undone
 - A published release and its deployment. No step here publishes one.
-- A deleted secret. If one is found at repository level (Q4), copy it first and delete the old one last.
+- A deleted secret. None is deleted without your decision on that one. If a workflow uses a secret at repository level, it is moved first, and the old one goes last, after that workflow has run. One that no workflow uses stays.
 - A deleted repository: only the copy, and only when its proof is saved.
 - Comments, closed pull requests and the edit history of the picked-up issue stay visible.

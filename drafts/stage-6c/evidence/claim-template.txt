@@ -1,6 +1,10 @@
-project: closing refs []; has State: false; Evidence: false; Review log: false; footer with session: false
-   sections: Summary | UI Evidence | Executed Checks | Unexecuted Checks | Metadata Exemption | Deployment & Privacy Impact | Rollback Plan | Notes
-groundwork: closing refs [{"keyword":"closes","owner":null,"repo":null,"number":133}]; has State: true; Evidence: true; Review log: true; footer with session: true
-   sections: Summary | Evidence | Executed checks | Unexecuted checks | Risk and rollback | Release notes | State | Review log
-joined: closing refs [{"keyword":"closes","owner":null,"repo":null,"number":133}]; has State: true; Evidence: true; Review log: true; footer with session: true
-   sections: Summary | Evidence | Executed checks | Unexecuted checks | Risk and rollback | Release notes | UI Evidence | Deployment & Privacy Impact | Rollback Plan | State | Review log
+claim body: closing refs [{"keyword":"closes","owner":null,"repo":null,"number":133}]
+  has State: true
+  has Evidence: true
+  has Review log: true
+  has UI Evidence: true
+  has Deployment & Privacy Impact: true
+  has Rollback Plan: true
+  footer with session: true | placeholders of claim left: []
+  sections: Summary | Evidence | Executed checks | Unexecuted checks | Risk and rollback | Release notes | UI Evidence | Deployment & Privacy Impact | Rollback Plan | State | Review log
+project's own template unchanged: true

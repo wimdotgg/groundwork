@@ -1,11 +1,11 @@
  .github/workflows/release-please.yml | 6 +++---
  1 file changed, 3 insertions(+), 3 deletions(-)
 
-try/final | Look wianvdm/winzelle-projects: BLOCKED (3 blockers, 7 unreadable) 
+try/final | Look wianvdm/winzelle-projects: BLOCKED (3 blockers, 10 unreadable) 
  [blocks: no] WHAT push workflow ".github/workflows/release-please.yml" does not look like a deploy WHY a push to the default branch can start it NEXT owner review what it does before the fir
  [blocks: no] WHAT release-please workflow ".github/workflows/release-please.yml" is compatible WHY it uses the checked pull request release flow NEXT owner leave its release and tag steps as
  WHAT deployment by workflow ".github/workflows/release-please.yml" WHY Look cannot tell whether it deploys: it has secrets, write access or its own runner NEXT owner check by hand that ".git
-try/release | Look wianvdm/winzelle-projects: BLOCKED (3 blockers, 7 unreadable) 
+try/release | Look wianvdm/winzelle-projects: BLOCKED (3 blockers, 10 unreadable) 
  [blocks: no] WHAT push workflow ".github/workflows/release-please.yml" does not look like a deploy WHY a push to the default branch can start it NEXT owner review what it does before the fir
  [blocks: no] WHAT release-please workflow ".github/workflows/release-please.yml" is compatible WHY it uses the checked pull request release flow NEXT owner leave its release and tag steps as
  WHAT deployment by workflow ".github/workflows/release-please.yml" WHY Look cannot tell whether it deploys: it has secrets, write access or its own runner NEXT owner check by hand that ".git

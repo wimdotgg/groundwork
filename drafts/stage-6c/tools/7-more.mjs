@@ -1,8 +1,8 @@
 // leaveOut, Look after the install, and Gate on a child PR into an Epic branch of a project whose checks run only for main.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { HERE, KIT, TARGET, TYPES, clientOf, load, setupIssue, standin } from './standin.mjs';
-const OUT = path.join(HERE, 'out'); const NEW = ['type:epic', 'type:spike'];
+import { HERE, INSTALLED, KIT, OUT, TARGET, TYPES, clientOf, load, setupIssue, standin } from './standin.mjs';
+const NEW = ['type:epic', 'type:spike'];
 const { previewInstall, refusalText } = await load('groundwork/install-preview.mjs'); const { look } = await load('look.mjs');
 const { loadConfig } = await load('lib/config.mjs'); const { loadDesiredState } = await load('lib/settings.mjs');
 const [config, desired] = await Promise.all([loadConfig({ root: KIT }), loadDesiredState({ root: KIT })]);
@@ -17,7 +17,7 @@ for (const [what, change] of [['type:docs too as Chore', { typeLabels: { ...TYPE
 writeFileSync(file, kept);
 const noLabels = await previewInstall({ target: TARGET, clone: path.join(HERE, 'scratch/target'), issue: 900, labels: ['type:maintenance', 'area:repo'] }, { client: await clientOf(standin({ issues: [setupIssue] })), root: KIT }).catch((e) => ({ refused: refusalText(e) }));
 console.log('before the labels type:epic and type:spike exist ->', noLabels.refused);
-const installed = () => standin({ labels: NEW, dir: path.join(HERE, 'scratch/installed'), ref: 'try/on' });
+const installed = () => standin({ labels: NEW, dir: INSTALLED, ref: 'try/on' });
 const reports = []; for (const _ of [1, 2]) reports.push(await look({ client: await clientOf(installed()), target: TARGET, config, desired, typeLabels: TYPES }));
 writeFileSync(path.join(OUT, 'look-after-install.txt'), reports[0]);
 console.log('Look after the install, twice equal:', reports[0] === reports[1], '|', reports[0].split('\n')[0]); console.log(reports[0].split('\n').filter((l) => /blocks: yes/.test(l)).map((l) => l.slice(0, 150)).join('\n'));

@@ -6,7 +6,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const HERE = path.resolve(import.meta.dirname, '..');
-export const KIT = path.join(HERE, 'scratch/kit-b');
+export const KIT = path.join(HERE, process.env.TRIAL_KIT ?? 'scratch/kit-012');
+export const OUT = path.join(HERE, process.env.TRIAL_OUT ?? 'out-012');
+export const INSTALLED = path.join(HERE, process.env.TRIAL_INSTALLED ?? 'scratch/installed-012');
 export const TARGET = 'wianvdm/winzelle-projects';
 export const KEEPER_ID = 5796650;
 export const load = (name) => import(pathToFileURL(path.join(KIT, 'scripts', name)).href);

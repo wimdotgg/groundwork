@@ -16,7 +16,7 @@ ruleset files:
   <kit>\.artifacts\on\wianvdm\winzelle-projects\main.json
   <kit>\.artifacts\on\wianvdm\winzelle-projects\release-tag-creation.json
   <kit>\.artifacts\on\wianvdm\winzelle-projects\release-tag-immutability.json
-to import them, the owner opens https://github.com/wianvdm/winzelle-projects/settings/rules, New ruleset, Import a ruleset, one file at a time; then the drill of docs/adopt.md
+to import them, the owner opens https://github.com/wianvdm/winzelle-projects/settings/rules, New ruleset, Import a ruleset, one file at a time; then the drill of docs/adopt.md, with the same --name
 way back: set these names to Disabled at https://github.com/wianvdm/winzelle-projects/settings/rules, repair, then run Look again
 names:
   "groundwork-epic-branches"
@@ -35,6 +35,7 @@ merge settings to change by hand:
   squash_merge_commit_message | wanted: "BLANK" | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
   allow_auto_merge | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
   allow_update_branch | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+  allow_rebase_merge | wanted: false | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
   delete_branch_on_merge | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
 labels the project lacks, --create-labels creates them:
   "accepted"
@@ -49,8 +50,11 @@ labels the project lacks, --create-labels creates them:
 Look could not read, for the owner to check:
   WHAT allow_auto_merge WHY the answer holds no value Look knows NEXT owner open https://github.com/wianvdm/winzelle-projects/settings and verify allow_auto_merge
   WHAT allow_squash_merge WHY the answer holds no value Look knows NEXT owner open https://github.com/wianvdm/winzelle-projects/settings and verify allow_squash_merge
+  WHAT code that workflow ".github/workflows/gate-sweep-pr.yml" runs WHY it runs scripts/gate/, and Look reads no scripts NEXT owner check once that scripts/gate/ is the folder that groundwork installed; Look keeps this line
+  WHAT code that workflow ".github/workflows/gate-sweep.yml" runs WHY it runs scripts/gate/, and Look reads no scripts NEXT owner check once that scripts/gate/ is the folder that groundwork installed; Look keeps this line
   WHAT code that workflow ".github/workflows/gate.yml" runs WHY it runs scripts/gate/, and Look reads no scripts NEXT owner check once that scripts/gate/ is the folder that groundwork installed; Look keeps this line
   WHAT deployment by workflow ".github/workflows/failure-alert.yml" WHY Look cannot tell whether it deploys: a word in it names a deploy, but the file shows no access to make one NEXT owner check by hand that ".github/workflows/failure-alert.yml" neither deploys nor releases; Look keeps this line
+  WHAT deployment by workflow ".github/workflows/gate-sweep.yml" WHY Look cannot tell whether it deploys: it has secrets, write access or its own runner NEXT owner check by hand that ".github/workflows/gate-sweep.yml" neither deploys nor releases; Look keeps this line
   WHAT deployment by workflow ".github/workflows/release-please.yml" WHY Look cannot tell whether it deploys: it has secrets, write access or its own runner NEXT owner check by hand that ".github/workflows/release-please.yml" does not deploy, and releases only through a checked pull request; Look keeps this line
   WHAT release App "wimdotgg-release" installation WHY only its own key can prove installation NEXT owner verify it at https://github.com/apps/wimdotgg-release/installations/new
   WHAT secrets WHY 403 Resource not accessible by integration NEXT owner open https://github.com/wianvdm/winzelle-projects/settings/secrets/actions and move every secret there to an environment restricted to main
@@ -62,14 +66,13 @@ ruleset files:
   <kit>\.artifacts\on\wianvdm\winzelle-projects\epic-branches.json
   <kit>\.artifacts\on\wianvdm\winzelle-projects\issue-branches.json
   <kit>\.artifacts\on\wianvdm\winzelle-projects\main.json
-to import them, the owner opens https://github.com/wianvdm/winzelle-projects/settings/rules, New ruleset, Import a ruleset, one file at a time; then the drill of docs/adopt.md
+to import them, the owner opens https://github.com/wianvdm/winzelle-projects/settings/rules, New ruleset, Import a ruleset, one file at a time; then the drill of docs/adopt.md, with the same --name
 way back: set these names to Disabled at https://github.com/wianvdm/winzelle-projects/settings/rules, repair, then run Look again
 names:
   "groundwork-epic-branches"
   "groundwork-issue-branches"
   "groundwork-main"
-  "release-tag-creation"
-  "release-tag-immutability"
+left out of the names, because these are the project's own and stay on: "release-tag-creation", "release-tag-immutability"
 live rulesets, untouched:
   "main" | target: "branch" | enforcement: "active"
   "release-tag-creation" | target: "tag" | enforcement: "active" | live, not compared: only the drill proves its rules. If no earlier import made it, pass --name release-tag-creation=NAME
@@ -81,6 +84,7 @@ merge settings to change by hand:
   squash_merge_commit_message | wanted: "BLANK" | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
   allow_auto_merge | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
   allow_update_branch | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
+  allow_rebase_merge | wanted: false | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
   delete_branch_on_merge | wanted: true | live: unreadable | https://github.com/wianvdm/winzelle-projects/settings
 labels the project lacks, --create-labels creates them:
   "accepted"
@@ -95,8 +99,11 @@ labels the project lacks, --create-labels creates them:
 Look could not read, for the owner to check:
   WHAT allow_auto_merge WHY the answer holds no value Look knows NEXT owner open https://github.com/wianvdm/winzelle-projects/settings and verify allow_auto_merge
   WHAT allow_squash_merge WHY the answer holds no value Look knows NEXT owner open https://github.com/wianvdm/winzelle-projects/settings and verify allow_squash_merge
+  WHAT code that workflow ".github/workflows/gate-sweep-pr.yml" runs WHY it runs scripts/gate/, and Look reads no scripts NEXT owner check once that scripts/gate/ is the folder that groundwork installed; Look keeps this line
+  WHAT code that workflow ".github/workflows/gate-sweep.yml" runs WHY it runs scripts/gate/, and Look reads no scripts NEXT owner check once that scripts/gate/ is the folder that groundwork installed; Look keeps this line
   WHAT code that workflow ".github/workflows/gate.yml" runs WHY it runs scripts/gate/, and Look reads no scripts NEXT owner check once that scripts/gate/ is the folder that groundwork installed; Look keeps this line
   WHAT deployment by workflow ".github/workflows/failure-alert.yml" WHY Look cannot tell whether it deploys: a word in it names a deploy, but the file shows no access to make one NEXT owner check by hand that ".github/workflows/failure-alert.yml" neither deploys nor releases; Look keeps this line
+  WHAT deployment by workflow ".github/workflows/gate-sweep.yml" WHY Look cannot tell whether it deploys: it has secrets, write access or its own runner NEXT owner check by hand that ".github/workflows/gate-sweep.yml" neither deploys nor releases; Look keeps this line
   WHAT deployment by workflow ".github/workflows/release-please.yml" WHY Look cannot tell whether it deploys: it has secrets, write access or its own runner NEXT owner check by hand that ".github/workflows/release-please.yml" does not deploy, and releases only through a checked pull request; Look keeps this line
   WHAT release App "wimdotgg-release" installation WHY only its own key can prove installation NEXT owner verify it at https://github.com/apps/wimdotgg-release/installations/new
   WHAT secrets WHY 403 Resource not accessible by integration NEXT owner open https://github.com/wianvdm/winzelle-projects/settings/secrets/actions and move every secret there to an environment restricted to main

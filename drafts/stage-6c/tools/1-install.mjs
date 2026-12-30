@@ -1,9 +1,9 @@
 // Look twice and the install preview with several decision sets. Writes trees below scratch/, nothing to GitHub.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { HERE, KIT, TARGET, TYPES, clientOf, load, setupIssue, standin } from './standin.mjs';
+import { HERE, KIT, OUT, TARGET, TYPES, clientOf, load, setupIssue, standin } from './standin.mjs';
 const CLONE = path.join(HERE, 'scratch/target');
-const OUT = path.join(HERE, 'out'); mkdirSync(OUT, { recursive: true });
+mkdirSync(OUT, { recursive: true });
 const { look } = await load('look.mjs');
 const { loadConfig } = await load('lib/config.mjs'); const { loadDesiredState } = await load('lib/settings.mjs');
 const { previewInstall, refusalText } = await load('groundwork/install-preview.mjs');

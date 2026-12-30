@@ -1,6 +1,6 @@
 # Handoff of epic #334, 2026-12-30
 
-For the next coordinating session, on this computer or another. It replaces nothing on GitHub: live GitHub and the code win, then #334, then this file, then `RESUME.md`, then handovers and READMEs. Times are UTC. State read at 2026-12-30T13:58Z.
+For the next coordinating session, on this computer or another. It replaces nothing on GitHub: live GitHub and the code win, then #334, then this file, then `RESUME.md`, then handovers and READMEs. Times are UTC. State read at 2026-12-30T15:00Z.
 
 ## 1. In one minute
 
@@ -10,7 +10,7 @@ For the next coordinating session, on this computer or another. It replaces noth
 - **The owner stopped new work on 2026-12-27 at about 20:52Z and resumed it on 2026-12-28 at about 08:57Z (D-162).** Their login needs a new yes each time. **No yes is open: the last ones, five on 2026-12-30, are used; they ended with the approval of the release 0.12.1 at 13:41:53Z.**
 - **#419 merged on 2026-12-29 at 14:36Z** (PR #637, 61f544e7; 397 lines, 19 files, passed by Kimi) and closed stage 6A. `gw drill` said "passed" at 14:10Z in `wianvdm/gw-fresh-419`, run from 157cc011. The key made for it and `GATE_MODE` there are deleted, on the owner's yes.
 - #408 merged on 2026-12-29 at 10:01Z (PR #634) and closed stage 5: all five lanes are proven live in the drill repository and off again. The merges of 2026-12-28 stand in section 4.
-- **The way from here:** #397 is merged (PR #664), so `epic/334` has no old checks any more. The three small Bugs on `main` (D-204, D-206) are out in `v0.12.1`, and `epic/334` is synced since 13:57:58Z (PR #670). Then stage 6C. Before the landing came two Bugs that are not counted: #640, the CodeQL alerts (D-191), and #643, what the first release must not lack (D-192). On `main` after the landing, each a task of its own beside the 144 and all merged: #613 (D-193), #650 (D-194), #599, #636 (D-180, D-183), #638 (D-185, D-187), #639 (D-188, D-190, D-199) and #658 (D-200). From here the work is the claims named above, then those of stages 6C and 6D one after another, and sittings of the owner.
+- **The way from here:** #397 is merged (PR #664), so `epic/334` has no old checks any more. The three small Bugs on `main` (D-204, D-206) are out in `v0.12.1`, and `epic/334` is synced since 13:57:58Z (PR #670). Next is stage 6C, and it begins with #428. The owner answered the four questions about `winzelle-projects` on 2026-12-30, each time as recommended (D-209): practise on the copy now and convert after `wianvdm/winzelle-projects#129`; agents merge what passes; groundwork's release App makes the releases; 400 lines and 20 files. Before the landing came two Bugs that are not counted: #640, the CodeQL alerts (D-191), and #643, what the first release must not lack (D-192). On `main` after the landing, each a task of its own beside the 144 and all merged: #613 (D-193), #650 (D-194), #599, #636 (D-180, D-183), #638 (D-185, D-187), #639 (D-188, D-190, D-199) and #658 (D-200). From here the work is the claims named above, then those of stages 6C and 6D one after another, and sittings of the owner.
 - **An exception is a line in the owner's approving review now, not a label** (D-200). **The way back of the landing is no longer one revert** (`issue-426/426/runbook.md`, "The way back").
 
 ## 2. How to resume
@@ -27,15 +27,15 @@ For the next coordinating session, on this computer or another. It replaces noth
 
 ## 3. First steps after "resume", in this order
 
-Every decision up to D-207 stands in #334 and in `shared/decisions-for-the-owner-2.md`; the next free number is D-208.
+Every decision up to D-209 stands in #334 and in `shared/decisions-for-the-owner-2.md`; the next free number is D-210.
 
 Done since the owner resumed: the answer on the late sweep (a finished run of Gate starts it, D-167); the place and the issue of the task on `claim` (#620, D-163, with #437 moved into #436); the drafts of `s5-3`, `p405-1`, `p406-1`, `p409-1`, `p416-1` and `p425-1` rebuilt as one row, with their issue texts on GitHub; the papers of `p408-1` and `p419-1`, with theirs; the answer of `p416-1` on #615 (D-170), in the drafts of #609 and #615; visit 3 and the merge of #401; the merges of #404, #598, #601, #416, #590, #604, #405, #406, #605, #425, #409, #620, #609, #615, #408, #419, #640, #643, the landing #426, #613, #650, #599, #636, #333, #638, #639 and #658 with the sync after them, #389 with both visits, #427 with the release, #397, and the small Bugs #662, #665 and #667; the draft of #599 (D-173); the new place of #409 before #408, with links and texts (D-174); the papers of `p426-1` (landing to release, D-172) and `p434-1` (stage 6D, D-171), with their issue texts and links.
 
-1. **Nothing is claimed.** The three small Bugs on `main` (#662, #665, #667; D-204, D-206) are merged and out in `v0.12.1`, #397 is merged (PR #664), and the sync after them is in (PR #670).
-2. **The papers of stage 6C** are being renewed by `p428-1` for `v0.12.1`. Leave `stage-6c/` to it.
+1. **Only #428 is claimed, by `p428-1` (PR #671, draft).** The three small Bugs on `main` (#662, #665, #667; D-204, D-206) are merged and out in `v0.12.1`, #397 is merged (PR #664), and the sync after them is in (PR #670).
+2. **#428, the rehearsal on the copy (`p428-1`).** Claimed on 2026-12-30, PR #671, draft. The owner answered the four questions about `winzelle-projects` on 2026-12-30, each time as recommended (D-209): practise on the copy now and convert after `wianvdm/winzelle-projects#129`; agents merge what passes; groundwork's release App makes the releases; 400 lines and 20 files. No yes for their account comes with it: each visit is asked for by itself.
 3. **Every later merge to `main` needs a sync** before the next claim on `epic/334`, by a session that the coordinating session names. A `fix` or `feat` on `main` opens a new release PR: nobody approves it without the owner's word for that version.
-4. **Then stage 6C,** #428 first. `p428-1` renews its papers now. It waits for `wianvdm/winzelle-projects#129`.
-5. **Do not ask the owner about `winzelle-projects`** (Open question 5 in #334) before stage 6C is next and nothing else is left (D-164). The rest of stage 6D comes after it (D-171, `order-6d/answer.md`).
+4. **Then stage 6C,** #429 to #431, after `wianvdm/winzelle-projects#129` (21 of 21 parts open on 2026-12-30). When that work goes on, the coordinating session asks apart.
+5. **Only the coordinating session asks the owner about `winzelle-projects`,** and the four questions are answered (Open question 5 in #334, D-209). The rest of stage 6D comes after stage 6C (D-171, `order-6d/answer.md`).
 
 ## 4. What was done, 2026-12-26 to 2026-12-30
 
@@ -58,7 +58,7 @@ What came out of it:
 - **Fault 2, cause found and shown on purpose (D-156):** a check made with the workflow token sits in the run of another workflow and stops counting when that workflow runs again on the commit. The release App has one place per head, and its result keeps counting: 5 of 5 on an Epic branch, 1 of 1 on `main`. `shared/blocked-prs.md`.
 - **#401 with the release App as keeper:** it updates and merges approved PRs with the old approval and review, also when they change a workflow, and needs no Workflows permission. It cannot update a landing directly; after a clean `sync/E` it merges one the same way. An approved release PR that is behind reads `BEHIND`; the App updates and merges it, and the real `release-please.yml` published and tagged `v0.12.0`. Tags cannot be moved or forged. A reusable workflow pinned by SHA runs on three systems. A token that only reads cannot see 33 settings fields.
 - **The sweep:** a scheduled run does happen, but only 3 in 17 planned hours (D-161). A PR beside a red check that does not decide reads `unstable`; #404 merges it (D-157). All five parts for PRs, landings and dependency updates (#404, #598, #601, #590, #405) are merged and on in `groundwork` since 2026-12-30; the lane for releases (#406) is on there since 10:31Z that day.
-- **Papers:** the landing, the switch and the release (`issue-426/`, read again on 2026-12-29 with a new trial landing, and patches for #389, #427 and #613), stage 6D rehearsed with its guides (`stage-6d/`, order in `order-6d/`), stage 6C tried against the public project (`stage-6c/`), and the drafts of #408 and #419, rebuilt on 2026-12-28, #419 once more on the merged On.
+- **Papers:** the landing, the switch and the release (`issue-426/`, read again on 2026-12-29 with a new trial landing, and patches for #389, #427 and #613), stage 6D rehearsed with its guides (`stage-6d/`, order in `order-6d/`), stage 6C tried against the public project (`stage-6c/`, renewed on 2026-12-30 with `v0.12.1`), and the drafts of #408 and #419, rebuilt on 2026-12-28, #419 once more on the merged On.
 - **Live in the drill repository on 2026-12-28 and 2026-12-29 (#408):** all five lanes, started by events: `merge` and `update` for standalone PRs, `sync` with a landing, `dependency` up to a major update in a workflow file, `release` with `v0.12.1` and `v0.13.0`. The owner decided that stage 6A may close although the clicks do not fall (D-182). On 2026-12-28 the release App updated the approved release PR 173, the approval still counted, merged it, and published `v0.12.1` at 17:48Z. A full sweep refused three PRs, each for its own reason, and wrote the issue "Settings drift" (179). CodeQL read the refresh PR 177, 107 files: one alert, in a test, repaired in #408 (D-177).
 - **The lane `sync`, live there by events only:** the App opened PR 189 from `sync/110` at 21:51Z on 2026-12-28 and merged it at 21:55Z; the landing kept the owner's approval and its review. On 2026-12-29 a conflict made it stop with one comment on the landing and no PR, as planned. A sync that changed no file (PR 192) was refused by Gate and closed; since #419 Gate lets such a PR pass (D-181).
 - **`gw status` read a passed Gate as failed** for a check of a private App, because GraphQL does not name that App; repaired in #408 (D-179).
@@ -66,7 +66,7 @@ What came out of it:
 
 ## 5. Sessions
 
-T3 threads are titled `overseer:epic-334:<name>`; their ids stand in the local board. At 2026-12-30T13:58Z `p428-1` renews the papers of stage 6C, and `rec-1` writes this batch; the others are idle. A settled thread wakes when it gets a message. **Delete no thread and no worktree.** Restart a session clean before each new task, never while it holds a claim.
+T3 threads are titled `overseer:epic-334:<name>`; their ids stand in the local board. At 2026-12-30T15:00Z `p428-1` works on #428 (PR #671), and `rec-1` writes this batch; the others are idle. A settled thread wakes when it gets a message. **Delete no thread and no worktree.** Restart a session clean before each new task, never while it holds a claim.
 
 | Name | Line | State | Its next task |
 |---|---|---|---|
@@ -80,9 +80,9 @@ T3 threads are titled `overseer:epic-334:<name>`; their ids stand in the local b
 | `p419-1` | #419 | finished, merged, cleaned up | none; it knows `gw drill` and the small project, for #434 |
 | `p425-1` | #425, #599, #658 | finished, all three merged; its answer on a pass that is out of date is D-196 | none; it knows which later drafts #658 touches |
 | `p426-1` | #426, #389, #427, #665, #667 | finished: the landing, the switch, both releases, the two Bugs and the sync (PR #670) | none |
-| `p428-1` | stage 6C | papers ready, being renewed for the newest release | #428 |
+| `p428-1` | stage 6C | papers renewed for `v0.12.1`, passed by Kimi; the owner's answers are in (D-209) | #428, now |
 | `p434-1` | stage 6D | #397 is merged (PR #664); the scripts and texts of the others are reviewed | #434, after stage 6C |
-| `rec-1` | writes #334, issue notes and this branch | wrote nine batches on 2026-12-29, and four on 2026-12-30 | when an order comes |
+| `rec-1` | writes #334, issue notes and this branch | wrote nine batches on 2026-12-29, and five on 2026-12-30 | when an order comes |
 | `p396-1`, `s4b-11`, `p400-1`, `p-blocked` | #396, #399, #400, the blocked PRs | finished, nothing left | none |
 
 If a thread with a claim dies: its lease ends 4 hours after the last comment of the agent account on its PR. A new session, named by the coordinating session, then takes the task over with its own id (`claim N`, then `resume N`). It reads the `## State` of the PR and the draft folder.
@@ -110,7 +110,7 @@ No PR is open. Open issues: Epics 2, 35, 109 and 110; 147, which the owner has a
 - **GitHub's exact words for a merge with a missing signal** where the project requires a check of its own: the drill of #419 was refused there, but it does not print the answer. #428 saves it, with "N of N required status checks".
 - What GitHub reads when `CODEOWNERS` or its folder is a link, or when one place holds two spellings: not measured, Gate refuses both (D-199). A new real install into a project with #638 and #639 comes in stage 6C.
 - The way back of the landing on GitHub itself: tried in scratch clones only. The import of the old rulesets by hand, which it needs after #436: not tried (D-207).
-- No second vendor has read the results of phase 2, the last repairs in the papers of stage 6C (named in `stage-6c/README.md`), the last changes in `stage-6d/tools/440-tests.mjs`, the change of `stage-6c/tools/project-commit.mjs` for D-166, which has not run either, and changed numbers in the older papers of stage 6D. The claims read them. The repairs after round 3 in the guides of #438 and the conflict in `docs/adopt.md` were read by Kimi on 2026-12-28: pass, no findings.
+- No second vendor has read the results of phase 2, the last changes in `stage-6d/tools/440-tests.mjs`, and changed numbers in the older papers of stage 6D. The claims read them. The repairs after round 3 in the guides of #438 and the conflict in `docs/adopt.md` were read by Kimi on 2026-12-28: pass, no findings.
 
 ## 8. Where everything is
 
