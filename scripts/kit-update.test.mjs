@@ -1259,4 +1259,9 @@ test('#399 an update names the CODEOWNERS lines that are new in the kit and leav
       assert.equal(await readProject(project, place), own);
     });
   }
+  // As Gate does, where the file system holds both.
+  await withProject({ ...PROJECT_FILES, 'docs/CODEOWNERS': own, 'docs/codeowners': own }, {}, async (project) => {
+    if (!(await readdir(path.join(project.root, 'docs'))).includes('codeowners')) return;
+    await assert.rejects(execute(project, releasesClient(OLD_TREE, NEW_TREE)), /only one of docs\/CODEOWNERS and docs\/codeowners, .* ask the owner to keep one/);
+  });
 });

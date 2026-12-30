@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -552,10 +552,18 @@ test('#639 Gate finds CODEOWNERS in any letter case, in the same order, and refu
     assert.deepEqual(await judgedWith([[first, '/src/'], ...(later ? [[later, '/lib/']] : [])]), ['approval-protected'], first);
     assert.deepEqual(await judgedWith([[first, '/lib/'], ...(later ? [[later, '/src/']] : [])]), [], first);
   }
-  // Windows and macOS hold one of the two only, so there is nothing to refuse there.
+  // A file system that ignores the letter case holds one of the two only, so there is nothing to refuse.
   const both = judgedWith([['docs/CODEOWNERS', '/lib/'], ['docs/codeowners', '/src/']]);
-  if (process.platform === 'linux') await assert.rejects(both, /only one of docs\/CODEOWNERS and docs\/codeowners, .* ask the owner to keep one/);
+  const ignoresCase = await access(import.meta.filename.toUpperCase()).then(() => true, () => false);
+  if (!ignoresCase) await assert.rejects(both, /only one of docs\/CODEOWNERS and docs\/codeowners, .* ask the owner to keep one/);
   else assert.deepEqual(await both, ['approval-protected']);
+});
+
+test('#639 Gate refuses a CODEOWNERS folder that is a link instead of reading what it points to', async (t) => {
+  const root = await ownTemplateRoot(t);
+  await rename(path.join(root, '.github'), path.join(root, 'real'));
+  await symlink(path.join(root, 'real'), path.join(root, '.github'), 'junction');
+  await assert.rejects(judged(mainRoutes(), { root }), /\.github is a link, .* ask the owner to put CODEOWNERS there without a link/);
 });
 
 test('in a project with its own PR template the body that claim writes passes, as a draft and filled in', async (t) => {
