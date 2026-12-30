@@ -53,6 +53,7 @@ const CODE_SCANNING_RULE = 'code_scanning';
 const CODE_SCANNING_SETUP_KEY = 'code_scanning_default_setup';
 const ORGANIZATION_ADMIN = 'OrganizationAdmin';
 const MAIN_RULESET = 'main';
+export const ON_PREFIX = 'groundwork-';
 // GitHub sets these on a rule and no write accepts them, so their presence is not drift.
 const READ_ONLY_RULE_KEYS = ['ruleset_id', 'ruleset_source', 'ruleset_source_type'];
 // Objects GitHub leaves out of a response when the token lacks the permission, by path.
@@ -273,6 +274,13 @@ export async function resolvePlaceholders(ruleset, { client, config }) {
 export function repoKind(repoName, config) {
   return String(repoName).toLowerCase() === config.controlRepo.toLowerCase() ? 'control' : 'project';
 }
+
+export const isSameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+export const hasOnPrefix = (name) => name.toLowerCase().startsWith(ON_PREFIX);
+
+/** A kit ruleset as On imports it: a personal account has no organization administrator to bypass `main`, and code scanning is not set up yet. */
+export const asImportedByOn = (ruleset) => (ruleset.name !== MAIN_RULESET ? ruleset
+  : { ...ruleset, bypass_actors: [], rules: ruleset.rules.filter(({ type }) => type !== CODE_SCANNING_RULE) });
 
 /** Which environments (`repos` filter) apply to a repo kind. */
 export const appliesToKind = (repos, kind) => repos === 'all' || (repos === 'projects' && kind === 'project') || (repos === 'control' && kind === 'control');
