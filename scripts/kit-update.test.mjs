@@ -1250,10 +1250,13 @@ test('#399 AC8 after an update with the updater of v0.11.1 each script that need
 test('#399 an update names the CODEOWNERS lines that are new in the kit and leaves the file alone', async () => {
   const file = '.github/CODEOWNERS';
   const own = '# mine\n/scripts/agent/token* @me\n';
-  await withProject({ ...PROJECT_FILES, [file]: own }, {}, async (project) => {
-    const tags = ['/old/ @owner\n', '/old/ @owner\n# note\n/scripts/gate/  @owner\n/scripts/agent/token* @owner\n'];
-    const result = await execute(project, releasesClient({ ...OLD_TREE, [file]: tags[0] }, { ...NEW_TREE, [file]: tags[1] }));
-    assert.match(result.notices.join('\n'), /^\.github\/CODEOWNERS: add a line with the owner for \/scripts\/gate\/ in this pull request/);
-    assert.equal(await readProject(project, file), own);
-  });
+  // #639: ours beside a file in another place would switch that one off, so the notice names the one that GitHub reads.
+  for (const place of [file, 'CODEOWNERS', 'docs/CODEOWNERS']) {
+    await withProject({ ...PROJECT_FILES, [place]: own }, {}, async (project) => {
+      const tags = ['/old/ @owner\n', '/old/ @owner\n# note\n/scripts/gate/  @owner\n/scripts/agent/token* @owner\n'];
+      const result = await execute(project, releasesClient({ ...OLD_TREE, [file]: tags[0] }, { ...NEW_TREE, [file]: tags[1] }));
+      assert.equal(result.notices.at(0), `${place}: add a line with the owner for /scripts/gate/ in this pull request, unless a line there covers it; without one, changes to it do not wait for the owner's approval`);
+      assert.equal(await readProject(project, place), own);
+    });
+  }
 });

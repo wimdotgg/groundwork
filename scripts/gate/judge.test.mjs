@@ -143,7 +143,7 @@ test('every fact that cannot be read is a refusal', async () => {
     assert.equal(after.result, 'fail');
     for (const kind of expected) assert.ok(kinds(after).includes(kind) && !before.includes(kind), `${kind} in ${kinds(after)}, before ${before}`);
   }
-  await assert.rejects(judged(mainRoutes(), { root: os.tmpdir() }), /ENOENT/);
+  await assert.rejects(judged(mainRoutes(), { root: os.tmpdir() }), /no CODEOWNERS/);
 });
 
 test('an evaluator that throws is a refusal', async () => {
@@ -515,6 +515,26 @@ async function ownTemplateRoot(t) {
   await writeFile(path.join(root, '.github', 'pull_request_template.md'), '## What changed\n\n## Our checklist\n');
   return root;
 }
+
+test('#639 Gate reads the CODEOWNERS that GitHub reads, and refuses without one or when that one cannot be read', async (t) => {
+  const routes = { ...mainRoutes(), [FILES]: ok([file({ filename: 'src/a.js' })]) };
+  const places = ['docs/CODEOWNERS', 'CODEOWNERS', '.github/CODEOWNERS'];
+  const root = await ownTemplateRoot(t);
+  await rm(path.join(root, '.github/CODEOWNERS'));
+  const judgedHere = async () => kinds(await judged(routes, { root }));
+  await assert.rejects(judgedHere(), /no CODEOWNERS in \.github\/, the root or docs\/; ask the owner to add/);
+  await mkdir(path.join(root, 'docs'));
+  // Each place comes before the ones written until then: their answer flips every time.
+  for (const [index, place] of places.entries()) {
+    const isCovered = index % 2 === 0;
+    await writeFile(path.join(root, place), isCovered ? '/src/ @wianvdm\n' : '/lib/ @wianvdm\n');
+    assert.deepEqual(await judgedHere(), isCovered ? ['approval-protected'] : [], place);
+  }
+  // An unreadable file never makes Gate read a later one.
+  await rm(path.join(root, places[2]));
+  await mkdir(path.join(root, places[2]));
+  await assert.rejects(judgedHere(), { code: 'EISDIR' });
+});
 
 test('in a project with its own PR template the body that claim writes passes, as a draft and filled in', async (t) => {
   const root = await ownTemplateRoot(t);

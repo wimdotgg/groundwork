@@ -1,4 +1,7 @@
 import { execFile } from 'node:child_process';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -93,6 +96,20 @@ test('lists ready pull requests on protected paths and skips drafts, unprotected
     [`GET ${BASE}/pulls/30/reviews?per_page=100`]: { status: 200, data: [] },
     [`GET ${BASE}/pulls/31/files?per_page=100`]: { status: 200, data: [{ filename: 'scripts/agent/next.mjs' }] },
   }));
+  assert.deepEqual(sectionOf(sections, 'protected-pulls').items.map((item) => item.title), ['#30 pull 30']);
+});
+
+test('#639 a project that keeps docs/CODEOWNERS gets its protected pull requests listed', async (t) => {
+  const project = await mkdtemp(path.join(os.tmpdir(), 'gw-inbox-'));
+  t.after(() => rm(project, { recursive: true, force: true }));
+  await mkdir(path.join(project, 'docs'));
+  await writeFile(path.join(project, 'docs/CODEOWNERS'), '/src/ @mona\n');
+  const client = inboxClient({
+    [`GET ${BASE}/pulls?per_page=100&state=open`]: { status: 200, data: [pull(30)] },
+    [`GET ${BASE}/pulls/30/files?per_page=100`]: { status: 200, data: [{ filename: 'src/a.js' }] },
+    [`GET ${BASE}/pulls/30/reviews?per_page=100`]: { status: 200, data: [] },
+  });
+  const sections = await collectInbox({ client, repoRef, config, root: project });
   assert.deepEqual(sectionOf(sections, 'protected-pulls').items.map((item) => item.title), ['#30 pull 30']);
 });
 

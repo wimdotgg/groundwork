@@ -9,7 +9,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { ADOPTION_FILE } from '../lib/adoption.mjs';
 import { loadConfig } from '../lib/config.mjs';
 import { buildBootstrapTree, contentPaths } from './bootstrap-tree.mjs';
-import { planInstall } from './install-tree.mjs';
+import { KEPT_FILES_PATH, planInstall } from './install-tree.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const PROJECT = mkdtempSync(path.join(os.tmpdir(), 'gw-foreign-'));
@@ -32,10 +32,17 @@ const MOST_ISSUES = 999;
 const FOREIGN_ADOPTION = { schemaVersion: 1, adoptedAt: '2099-01-01T00:00:00Z',
   issues: Array.from({ length: MOST_ISSUES }, (_, index) => ({ number: index + 1, bodySha256: 'a'.repeat(64) })) };
 const OWN_WORKFLOW = 'name: own\non: push\njobs:\n  own:\n    runs-on: ubuntu-latest\n    steps:\n      - run: ./release.sh\n';
+const OWN_WORKFLOWS = ['ci', 'deploy', 'gate', 'gate-signal', 'gate-sweep', 'issue-format', 'plan-lint', 'release-please', 'release-sweep'];
+const OWN_FORMS = ['epic', 'feature', 'bug', 'chore', 'spike'];
 // Its own release workflow is what keeps all our release files out.
-const KEPT_FILES = { '.github/CODEOWNERS': '* @mona\n', '.github/pull_request_template.md': '## What changed\n', '.github/workflows/release-please.yml': OWN_WORKFLOW };
-// We have an admin-run.yml that no project gets, so theirs collides with nothing.
-const PROJECT_FILES = { ...KEPT_FILES, '.github/workflows/admin-run.yml': OWN_WORKFLOW, '.github/groundwork/config.json': JSON.stringify(FOREIGN_CONFIG), [ADOPTION_FILE]: JSON.stringify(FOREIGN_ADOPTION) };
+const KEPT_FILES = { '.github/pull_request_template.md': '## What changed\n', '.claude/skills/groundwork-reviewer/SKILL.md': '# Our reviewer\n',
+  ...Object.fromEntries(OWN_WORKFLOWS.map((name) => [`.github/workflows/${name}.yml`, OWN_WORKFLOW])),
+  ...Object.fromEntries(OWN_FORMS.map((name) => [`.github/ISSUE_TEMPLATE/${name}.yml`, `name: ${name}\nbody: []\n`])) };
+// Kept beside our path, so that the project has no .github/CODEOWNERS.
+const OWN_CODEOWNERS = 'docs/CODEOWNERS';
+const OWN_QUESTIONS = '.github/groundwork/templates/pull-request.md';
+// None of these collides: no project gets our admin-run.yml or scripts/groundwork/.
+const PROJECT_FILES = { ...KEPT_FILES, [OWN_CODEOWNERS]: '* @mona\n', 'scripts/groundwork/notes.md': 'ours\n', '.github/workflows/admin-run.yml': OWN_WORKFLOW, '.github/groundwork/config.json': JSON.stringify(FOREIGN_CONFIG), [ADOPTION_FILE]: JSON.stringify(FOREIGN_ADOPTION) };
 // Its many Git processes take minutes on Windows, so only CI, where a merge is decided, runs it here.
 const SLOW = 'scripts/kit-update.test.mjs';
 const LEFT_OUT = process.env.CI ? [] : [SLOW];
@@ -59,20 +66,25 @@ function writeInto(file, write) {
   write(target);
 }
 
-/** The install of this checkout into a project with its own release workflow, CODEOWNERS and PR template. Returns its test files. */
+/** The install of this checkout into a project with its own workflows, forms, reviewer skill, CODEOWNERS and PR template. Returns its test files. */
 function installProject() {
   const kit = git(ROOT, 'ls-files', '-s', '-z').split('\0').filter(Boolean)
     .map((line) => /^(?<mode>\d+) (?<sha>\w+) \d\t(?<path>.*)$/s.exec(line).groups);
   const kitTexts = Object.fromEntries(contentPaths(kit).map((file) => [file, readFileSync(path.join(ROOT, file), 'utf8').replaceAll('\r\n', '\n')]));
   const tree = buildBootstrapTree({ entries: kit, contents: kitTexts, org: OURS.org, controlRepo: OURS.controlRepo, repo: 'shop', description: 'shop',
     tag: 'v9.9.9', tagSha: 'a'.repeat(40) });
-  const kept = Object.keys(KEPT_FILES);
+  const kept = [...Object.keys(KEPT_FILES), OWN_CODEOWNERS];
+  const decided = [...kept, '.github/CODEOWNERS'];
   const { entries } = planInstall({ kit: tree, kitTexts,
     target: { entries: kept.map((file) => ({ path: file, type: 'blob', mode: '100644', sha: 'f'.repeat(40) })), texts: {}, tags: [], labels: [] },
-    decisions: { files: Object.fromEntries(kept.map((file) => [file, 'keep'])), leaveOut: [], typeLabels: {} } });
+    decisions: { files: Object.fromEntries(decided.map((file) => [file, 'keep'])), leaveOut: [], typeLabels: {} } });
   const sources = new Map(kit.map(({ sha, path: file }) => [sha, path.join(ROOT, file)]));
   for (const { path: file, sha, content } of entries) writeInto(file, (target) => (content === undefined ? copyFileSync(sources.get(sha), target) : writeFileSync(target, content)));
   for (const [file, text] of Object.entries(PROJECT_FILES)) writeInto(file, (target) => writeFileSync(target, text));
+  // docs/adopt.md: a project adds its own questions to our template and lists the file as kept.
+  const { kept: listed, ...list } = JSON.parse(readFileSync(path.join(PROJECT, KEPT_FILES_PATH), 'utf8'));
+  writeInto(KEPT_FILES_PATH, (target) => writeFileSync(target, JSON.stringify({ ...list, kept: [...listed, OWN_QUESTIONS] })));
+  writeInto(OWN_QUESTIONS, (target) => writeFileSync(target, readFileSync(target, 'utf8').replace(/^(?=## Risk)/m, '## Our question\n\n<our answer>\n\n')));
   git(PROJECT, 'init', '-q', '-b', 'main');
   git(PROJECT, 'add', '-A');
   git(PROJECT, 'commit', '-qm', 'install');

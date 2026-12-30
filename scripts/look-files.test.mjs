@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
-import { isNotOurs } from './lib/fixtures/checkout.mjs';
+import { pathToFileURL } from 'node:url';
+import { fixtureCheckout, importFrom, isNotOurs } from './lib/fixtures/checkout.mjs';
 import { createFixtureClient } from './lib/github.mjs';
 import { inspectFiles } from './look-files.mjs';
 import { readOnly } from './look-read.mjs';
@@ -27,7 +29,7 @@ async function inspect(files, options = {}) {
     ...Object.fromEntries(paths.map((path) => [`GET ${BASE}/contents/${path}?ref=main`, typeof files[path] === 'string' ? encoded(files[path]) : files[path]])),
   };
   const client = createFixtureClient(routes, { onCall: (call) => options.calls?.push(`${call.method} ${call.path.split('?')[0]}`) });
-  return inspectFiles({ read: readOnly(client), target: 'octo/demo', repo: { default_branch: 'main', has_pages: false, ...options.repo } });
+  return (options.inspectFiles ?? inspectFiles)({ read: readOnly(client), target: 'octo/demo', repo: { default_branch: 'main', has_pages: false, ...options.repo } });
 }
 
 const one = (text) => inspect({ [CHECK]: text });
@@ -322,4 +324,18 @@ test("#409: Gate's own jobs are no deploy, and any other job keeps its verdict, 
     ['another action', swap('uses: actions/create-github-app-token@', 'uses: octo/ship@', lane)], ['a variable for the whole file', `env:\n  BASH_ENV: ./ship.sh\n${lane}`],
   ]) assert.ok((await laned(changed, files))[0].includes(deploy(LANE)), name);
   assert.deepEqual(lines(await inspect({ [LANE]: lane, [OTHER]: real, [CHECK]: starter, [INSTALLED]: '{}' })), [deploy(OTHER), plain(), plain(LANE)]);
+});
+
+test('#639 a release-sweep.yml that the project keeps as its own is not taken for the lane of groundwork', async () => {
+  const LANE = '.github/workflows/release-sweep.yml', KEPT = '.github/groundwork/kept-files.json', INSTALLED = '.github/groundwork/config.json', own = workflow('on: push');
+  const root = await fixtureCheckout();
+  mkdirSync(path.join(root, path.dirname(LANE)));
+  writeFileSync(path.join(root, LANE), own);
+  await importFrom(root, 'scripts/look-files.mjs');
+  // The module reads both files once, when it is loaded, so each list needs a load of its own.
+  for (const [list, expected] of [['{"kept":[]}', plain(LANE)], [JSON.stringify({ kept: [LANE] }), deploy(LANE)], [JSON.stringify({ kept: [LANE.toUpperCase()] }), deploy(LANE)], ['{"kept":"none"}', deploy(LANE)], ['not JSON', deploy(LANE)]]) {
+    writeFileSync(path.join(root, KEPT), list);
+    const { inspectFiles: inspectThere } = await import(`${pathToFileURL(path.join(root, 'scripts/look-files.mjs'))}?${list}`);
+    assert.deepEqual(lines(await inspect({ [LANE]: own, [INSTALLED]: '{}' }, { inspectFiles: inspectThere })), [expected], list);
+  }
 });
