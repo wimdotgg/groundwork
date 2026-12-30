@@ -1,5 +1,7 @@
 # #427: at the claim
 
+> **2026-12-30, 11:17Z: history.** #427 merged with PR #661 (887fd457, 10:20:24Z), and `v0.12.0` is out. The PR, the comments of #427 and the entry of stage 6B in `docs/overhaul/log.md` win over this file. The yes of D-203 is used.
+
 > **2026-12-30, 10:03Z: claimed by `p426-1` since 09:43Z, PR #661: the PR wins over this file.** #639 and #658 are merged and synced (PR #660, c2eb066b, 09:41:35Z), and the base stays `epic/334` (D-200). What that changes, from the session of #658 and tried on c2eb066b:
 > - **`docs/spec.md`:** the hunk at 624 (Owner approval, second-agent review) fails since #658, because one sentence before it changed; the hunk at 1056 (script table) fails since #639. The other 18 apply.
 > - **`docs/setup.md`:** 4 of 6 hunks fail, at 195, 211, 232 and 275. The one at 211 ("On `groundwork`, where the old checks are live") fails since #658, whose one line says "items 1 to 3 are done": take the text of this task. In "Gate in a project" the first sentence must not say that an update switches Gate off in a project that has switched: "A new project, and an updated one that has not switched yet, holds Gate switched off."

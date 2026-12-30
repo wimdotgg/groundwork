@@ -1,3 +1,5 @@
+> **2026-12-30: history.** The entry of stage 6B stands in `docs/overhaul/log.md` on `epic/334` since PR #661. It still says that `release` is to be named and that the release may go; both happened after its merge (2026-12-30, 10:31Z to 10:39Z), and it points to #427 for the links.
+
 ## [[GAP 427-2: UTC time of this entry, ending in Z]]: stage 6B closing
 
 The landing is on `main`, Gate decides here, and drift and migrations are proven. This entry belongs to S6B-C [#427](https://github.com/wimdotgg/groundwork/issues/427), PR [[GAP 427-3: number and link]]. [#344](https://github.com/wimdotgg/groundwork/issues/344) closes after it merges; #427 stays open until the release is out.

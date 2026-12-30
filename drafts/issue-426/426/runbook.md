@@ -86,7 +86,7 @@
 
 Before the merge: `W gh pr merge P --disable-auto` if armed, close the PR, leave `epic/334` as it is. The environment may stay.
 
-> **Changed on 2026-12-30 (D-200): the landing alone no longer reverts.** The landing alone no longer reverts: 25 files conflict at da239175, 41 at bba6a6db. All squashes together gave exactly the tree from before the landing, fd16577c, for the seven up to da239175 and for the nine up to bba6a6db, in scratch clones. The steps below are corrected.
+> **Changed on 2026-12-30 (D-200): the landing alone no longer reverts.** The landing alone no longer reverts: 25 files conflict at da239175, 41 at bba6a6db. All squashes together gave exactly the tree from before the landing, fd16577c, for the seven up to da239175 and for the nine up to bba6a6db, in scratch clones. The steps below are corrected. After the release, measured again at 2021b727: all ten squashes, the one of the release included, give fd16577c; without the one of the release the same tree, but for its three version files. Whether the squash of the release goes out too is decided on the day: `v0.12.0` stays published either way.
 
 After the merge, tried in a scratch clone:
 

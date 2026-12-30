@@ -139,6 +139,6 @@ Only the records of #428 to #431 and syncs go into `epic/334` during this stage.
 | 4 | Owner | Ruleset `epic-branches` to **Active**. That changes no check: the old three stand in it since step 0 | Agent reads `active` and the old three checks |
 | 5 | Agent | Update every open PR into `epic/334` from its base | One run of each old job that judged |
 
-No exception is needed while the ruleset is off. While Gate still answers, do step 1 under Gate and before step 0: the owner's size exception and one integrity exception, for `scripts/groundwork/repository-files.test.mjs`, and no ruleset goes off.
+No exception is needed while the ruleset is off. While Gate still answers, do step 1 under Gate and before step 0: the owner's size exception and three integrity exceptions, for `docs/spec.md`, `scripts/agent/plan-lint.test.mjs` and `scripts/groundwork/repository-files.test.mjs`, and no ruleset goes off.
 
 Stage 6C stops while this lasts: a release or a drill of the project does not start before Gate of groundwork decides again. Tried on 2026-12-28 in a scratch clone (`drafts/stage-6d/tools/way-back.sh`): no conflict after five commits of this stage, and the tree of before #397 plus those commits. [GAP: claim of a reopened #397 was not tried.]

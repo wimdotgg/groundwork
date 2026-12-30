@@ -1,5 +1,7 @@
 # Text for the published release
 
+> **2026-12-30: published in a newer form,** with six steps, at the end of the text of [`v0.12.0`](https://github.com/wimdotgg/groundwork/releases/tag/v0.12.0). That text wins over the one below.
+
 By an agent, after the publication: `W gh release view TAG --json body --jq .body` into a file, append the part below, `W gh release edit TAG --notes-file FILE`. That command replaces the whole text, so the old one has to be in the file. Read back: old text and new part are there; tag, commit and author are unchanged. The App has the permission and no rule forbids it; not tried. If GitHub refuses, stop: the owner pastes the part on the release page (**Edit** → **Update release**).
 
 The words are those of `docs/setup.md`, "Before you update from `v0.11.1` or older" (`427.patch`). Change both or none; the sentence on CODEOWNERS is corrected here since 2026-12-29 and goes into the patch when it is rebuilt (D-190): the patch has other words.

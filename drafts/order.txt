@@ -1,2 +1,2 @@
-# No draft for main is left in the row: #639 has merged (PR #657), and so has #658 (PR #659). See trees.md.
-# After the release: bug-installer-codeowners/tests.diff, then bug-installer-codeowners/change.diff (D-201, not reviewed).
+# No draft for main waits in the row. See trees.md.
+# Being built now as #662 (D-204): bug-installer-codeowners/tests.diff, then bug-installer-codeowners/change.diff (not reviewed).

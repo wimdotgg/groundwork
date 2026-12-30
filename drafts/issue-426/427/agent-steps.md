@@ -1,0 +1,21 @@
+# The release visit: the agent's side
+
+> **As used on 2026-12-30, a record; the model for the next release visit.** Results: `release` read back 10:31:32Z; "Confirm access" came when the variable was saved, none at the approval; #645 was up to date and its head did not move, so Gate judged it again only after a full sweep by hand (`W gh workflow run gate-sweep.yml --ref main`, 10:33:25Z); approval 10:37:23Z, Gate 10:38:32Z, merge 10:39:09Z, publication 10:39:56Z. Step 3 falls away from now on, because `release` stays in the lanes: **the approval alone publishes.** Every release needs a yes of the owner of its own.
+
+`W` = `node scripts/agent/token.mjs exec --`. All on one UTC day, not after 21:00Z. The owner's page: `427-release.md`.
+
+| # | Do | Go on when |
+|---|---|---|
+| 1 | The PR of #427 has merged, stage 6B is closed. `W gh pr list --base main --state open`: only the release PR is no draft; turn any other ready PR to `main` to draft (`W gh pr ready PR --undo`) and write down which. Tell every session: no ready PR to `main`, no start of `release-please`. A new PR of Dependabot stays without a review until the release is out, so no lane takes it | Read back |
+| 2 | `main` has no merge queue and strict updates; the last dispatched `release-please` run succeeded on the head of `main`, none is running; `W gh workflow run release-please.yml --ref main` only when that is not so, before step 3 | Read back |
+| 3 | Write "release may go". The owner names `release` in `GATE_SWEEP_LANES` | Value read from a fresh load |
+| 4 | `W gh workflow run release-sweep.yml --ref main`: naming a lane starts nothing by itself. PR `BEHIND`: the lane updates it with the release App. We push nothing to it: this visit keeps only commits of the release App in the PR. Gate would not stop one of ours, because it knows a release PR by its author, so the rule "Stop" below has to. `BLOCKED` and up to date: it waits | `ci` complete, `Gate` judged after it, refused only for the owner's approval; head written down |
+| 5 | Right before the message, on the head of step 4: `W gh api repos/wimdotgg/groundwork/pulls/645/commits --jq '.[]|[.sha,.author.login,.committer.login]'`. Every author is `wimdotgg-release[bot]`; the committer reads `web-flow`, also after an update by the lane; the files are the three under "Stop". Another author ends the visit. Then write "approve now" with version, head and link. The owner approves that head | Approval read back on that head |
+| 6 | `gate` finishes and starts `release-sweep`, which merges when the PR is `CLEAN` and no `release-please` run is unfinished. A red old check beside it gives `UNSTABLE`, and this lane does not take it then (D-158): the lane stays off for this release. Stop, report the check and its reason to the coordinating session; the owner then decides on the merge by hand, which no yes for the steps here covers. Nothing after 15 minutes: start `release-sweep` by hand and read the line "waits" | PR merged by the release App |
+| 7 | `release-please` makes tag and release. `W gh release view TAG --json tagName,isDraft,isPrerelease,publishedAt`; `W git fetch origin tag TAG`; `git merge-base --is-ancestor 9fde843e87bbbce49e6fac2cd2c71b89d54f5583 TAG` | Both right |
+| 8 | Add `release-text.md` to the published text, read back. Comment the links on #427, `release 427 --merged`. Mark the PRs of step 1 ready again and tell the sessions that `main` is free | Done |
+
+**Stop:** another author or more than the release App's commits in the PR, another version than announced, a file besides `CHANGELOG.md`, `version.txt` and `.release-please-manifest.json`, a refusal of `Gate` for anything but the approval, a new head after the approval that is no clean update. Then turn the PR to draft (`W gh pr ready PR --undo`) and report.
+**`Gate` says that checks "have no run on the current head", and they are green there:** do not follow its NEXT (reopen, push), which would cost the approval. `W gh run rerun RUN` for the `gate` run it names, once. Seen on #657 on 2026-12-30: refused at 09:12Z, passed at 09:18Z on the same head.
+**After the visit** `release` stays in the lanes: from then on each approval of a release PR is a release.
+**Seen on 2026-12-30:** after #656, a `fix`, release-please rebuilt #645 on the head of `main` as one commit; after #333, a `build`, it left the PR behind.

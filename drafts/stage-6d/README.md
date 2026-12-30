@@ -4,7 +4,7 @@
 
 > **2026-12-30 (D-200): the owner's exceptions for #397, #434, #436, #438 and #440 are lines in the approving review of the current head,** `size-exception: LINES/FILES` and one `integrity-exception: PATH` for each file that Gate refuses; `tools/exceptions.mjs` lists each refused path with the reason behind it (`<- ...`); the owner gets only `integrity-exception: PATH`, because Gate reads everything after the colon as the path, and a line with the reason counts for nothing. A label lifts nothing under Gate, so no page asks for one. A new head needs a new review with the lines.
 >
-> **The way back of a landing is not always one revert.** After #426 later merges on `main` touched the same files, and since then only all squashes together, newest first, revert cleanly. The same will hold for #440, whose own back-out speaks of one revert: right after the merge that is true, later it has to be tried again.
+> **The way back of a landing is not always one revert.** After #426 later merges on `main` touched the same files, and since then only all squashes together, newest first, revert cleanly. The same can happen to #440: its Risk says so since 2026-12-30, and its last note asks for the way behind #426 without `apply-settings`, which #436 deletes.
 >
 > **#658 changed sentences that the drafts of #397 and #438 replace:** `../trees.md`.
 

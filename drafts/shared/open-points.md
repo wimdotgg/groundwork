@@ -11,7 +11,8 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 | The wrapper reads `origin` of its own checkout (`GITHUB_REPOSITORY` overrides it), so an old worktree runs an old wrapper; a 403 for a rate limit also prints the install advice | none, accepted |
 | Settings comparison reads undeclared keys nested in a declared value, or under `conditions`, as a match | none |
 | A new public repository has Dependency graph off, so `dependency-review` and `Check` are red until the owner enables it; Look and setup do not say so | #410, #415, #419 |
-| A project's first update runs its old `kit-update.mjs`; replacement text for `docs/setup.md:225` is in `../issue-424/setup-225.md` | #427 |
+| A project's first update runs its old `kit-update.mjs`; #427 wrote the steps into `docs/setup.md` on `epic/334` and into the text of `v0.12.0` | done |
+| What is left of D-59: `pr-metadata.mjs` does not judge only the text that a reader sees. A change there changes what Gate refuses | a standalone task after #440 (D-205) |
 | `review-queue` lists only PRs to the default branch, so hand a PR into `epic/E` to a reviewer by number | none, by design |
 | A trusted session could detach a child from an unaccepted epic and run it as a standalone task; name it in the landing review | #426 |
 | `resolve-thread` compares repository names case-sensitively | accepted (AC6 of #390) |
@@ -28,7 +29,7 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 | `readGateResult` in `scripts/gate/gate-result.mjs` checks the title and summary of a check run, but not whether its `status` and `conclusion` are well-formed, and it skips an empty list that stands in place of a check run. The drill of On (#605, #609, #615, all merged) refuses such answers in its own reads | whoever next changes the sweep or the inbox |
 | The briefing of `scripts/agent/resume.mjs` does not name the stop comment of the sweep on a PR, so a session that takes over has to read the comments itself. Found in the drills of #408 (D-179, D-183) | none |
 | The sweep writes `Closes #N` back into the text of a Dependabot PR only when the PR is ready. On a draft whose text Dependabot has rewritten the line stays away until the PR is ready again; the inbox no longer trips over it since #636 (D-183) | none, harmless |
-| GitHub starts no workflow for a PR in conflict, so the lane's comment on it waits for the next full sweep (D-183) | a session starts one by hand, #427 writes it into `docs/setup.md` |
+| GitHub starts no workflow for a PR in conflict, so the lane's comment on it waits for the next full sweep (D-183) | a session starts one by hand; #427 wrote it into `docs/setup.md` on `epic/334` |
 | 18 of groundwork's installed tests fail in a project, 16 because they read its own list of issues or settings and 2 because they expect workflows that no project gets, so `Check` is red in every project that installs it. Found by #419 in `gw-fresh-419`, where `Check` is not required | repaired by #638, merged on 2026-12-30 (D-185, D-187) |
 | What did not fit into #638: Gate, `inbox` and `gw status` stop in a project that has its `CODEOWNERS` in the root or in `docs/`; `kit-update` names the wrong file there; Look takes a project's own `release-sweep.yml` for ours; seven more test files take a project's own file for ours. All shown by tests that failed first | repaired by #639, merged on 2026-12-30 (D-188, D-190, D-199) |
 | A project with no `CODEOWNERS` in any of the three places: Gate refuses every PR there with a text that says what to add, and the installed tests of `gate/main`, `gw` and `human/status` fail. `gw on` does not look for the file | none; named as out of scope in #639 |
@@ -42,10 +43,13 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 | The way back of the switch has not been run live. Its reads were compared with the live rules, writes held back: two rulesets, the three old checks | none, only if it is needed |
 | Not proven in `groundwork`: the lane `sync` with a real landing, and the lane `dependency` opening an issue itself; both ran in the drill | the last landing #440; the next update by Dependabot |
 | Runs of the sweep by schedule come far less often than every hour (22:43Z and 03:32Z since the landing). A changed issue or Epic, a crashed judgement and the report on settings wait for one | none; a session starts a full sweep by hand |
-| GitHub reads `CODEOWNERS` in any letter case (D-199). The installer knows only the exact names: the preview does not warn about the file that GitHub reads, and an adoption would put ours in front of it unnoticed (`install-preview.mjs`, `bootstrap-repo.mjs`) | a Bug after the release; draft in `../bug-installer-codeowners/` (D-201) |
+| GitHub reads `CODEOWNERS` in any letter case (D-199). The installer knows only the exact names: the preview does not warn about the file that GitHub reads, and an adoption would put ours in front of it unnoticed (`install-preview.mjs`, `bootstrap-repo.mjs`) | #662 on `main`, being built by `p409-1` (D-201, D-204) |
 | Not measured: what GitHub reads when `CODEOWNERS` or its folder is a link, or when one place holds two spellings. Gate refuses both; `kit-update` refuses the two spellings and passes over a linked `docs` | none, fails closed |
-| Gate refused PR #657 once because checks that were green "have no run on the current head", and advised to close, reopen and push, which would cost the review and the approval. Likely a list from GitHub that was short for a moment; not proven | a Bug after the release, no draft (D-202); until then judge again once |
+| Gate refused PR #657 once because checks that were green "have no run on the current head", and advised to close, reopen and push, which would cost the review and the approval. Likely a list from GitHub that was short for a moment; not proven | #665 on `main`, being built by `p426-1` (D-202, D-204); until then judge again once |
 | `inbox` asks for `accepted` on a new Epic with an approved plan (`ACCEPT_STEP`), although nothing that decides in `groundwork` needs it since the switch | #397 |
+| The entry of stage 6B in `docs/overhaul/log.md` says that `release` is still to be named and that the release may go. Both are done since 2026-12-30, 10:31Z to 10:39Z; it points to #427, which has the links | whoever writes the next entry of the log, #431 |
+| The way back of the landing after a release: with the squash of the release `version.txt` and the manifest go back to 0.11.1 although `v0.12.0` is published; what `release-please` does then is not tried | decided on the day, only if it is needed |
+| After #436 there is no `apply-settings`, so the way back behind the landing #426 has no written path for the rules | #440 writes it down, or says that this way ends there |
 | A pass of Gate can be out of date: about a minute after an event of the PR, until the next full sweep after a change of the issue, of its Epic or of a required check outside `ci` (D-196). Seen on #648, run 52569246388: GitHub's list of runs was some seconds behind. In theory a list that also leaves out a red run after its end lets a wrong pass stand until the next full sweep | #636 wrote it into the spec; an `issues` trigger for Gate would close the longest window, not designed |
 
 ## Texts and steps that are still owed
@@ -54,7 +58,7 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 
 - #408 has merged with its spec sentences; what it had no room for is in #427, #389 and #419 (D-180).
 - #390: the two notes for known limits in `../issue-390/README.md`; #572: deleted runs.
-- #427 and its release notes: copy the new update script first (D-83), the new CODEOWNERS lines (#399), and the ruleset hold-back (#564, #578).
+- Done, in the text of `v0.12.0`: #427 and its release notes: copy the new update script first (D-83), the new CODEOWNERS lines (#399), and the ruleset hold-back (#564, #578).
 - #428 AC6: a pick-up also sets type and size when they are missing. Check.
 - #334: decisions from D-89 on, D-85 corrected by D-95. Check: #334 was being updated at the same time as this file.
 - `apply-settings` runs on `groundwork` only in visit 1 of #389, as the switch, done on 2026-12-29; another run is the way back and needs the owner. The older reason, that `main` did not declare `epic-branches`, is gone since the landing.

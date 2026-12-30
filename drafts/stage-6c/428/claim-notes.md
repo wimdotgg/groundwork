@@ -25,7 +25,7 @@
 | 8 | The record |
 
 ## Gaps
-- `[GAP 428-1: release tag and commit of #427]`
+- `[GAP 428-1: release tag and commit of #427]`: `v0.12.0`, 2021b7272c905d992cb4203bd56ec6f8ce296c0a, or the newest release at the claim
 - `[GAP 428-2: how the Apps reach a personal account, result of #419]`
 - `[GAP 428-3: exact answer of GitHub to the refused merges in a project with three required checks]`
 - `[GAP 428-4: does GitHub start gate.yml after a workflow named "CI"; only if the rename in 1d is not wanted]`
