@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -337,8 +337,11 @@ test('#639 a release-sweep.yml that the project keeps as its own is not taken fo
   // kit-update refuses each of these, so nothing they say or leave out proves that the lane is ours.
   const broken = [listed([], 0), '{"kept":[]}', listed('none'), listed([5]), listed(['../ship.yml']), listed([INSTALLED]), 'null', 'not JSON', Buffer.from([...Buffer.from('{"schemaVersion":1,"kept":["'), 0xff, ...Buffer.from('"]}')])];
   const cases = [[listed([]), plain(LANE)], ...[listed([LANE]), listed([LANE.toUpperCase()]), ...broken].map((list) => [list, deploy(LANE)])];
+  // A link that leads nowhere reads like a missing file, but something is there.
+  const file = path.join(root, KEPT), folder = path.dirname(file), dangle = (place) => symlinkSync(path.join(root, 'nowhere'), place, 'junction');
+  cases.push([() => rmSync(file), plain(LANE)], [() => dangle(file), deploy(LANE)], [() => { renameSync(folder, `${folder}-moved`); dangle(folder); }, deploy(LANE)]);
   for (const [index, [list, expected]] of cases.entries()) {
-    writeFileSync(path.join(root, KEPT), list);
+    if (typeof list === 'function') list(); else writeFileSync(file, list);
     const { inspectFiles: inspectThere } = await import(`${pathToFileURL(path.join(root, 'scripts/look-files.mjs'))}?${index}`);
     assert.deepEqual(lines(await inspect({ [LANE]: own, [INSTALLED]: '{}' }, { inspectFiles: inspectThere })), [expected], String(list));
   }

@@ -1247,7 +1247,7 @@ test('#399 AC8 after an update with the updater of v0.11.1 each script that need
   });
 });
 
-test('#399 an update names the CODEOWNERS lines that are new in the kit and leaves the file alone', async () => {
+test('#399 an update names the CODEOWNERS lines that are new in the kit and leaves the file alone', async (t) => {
   const file = '.github/CODEOWNERS';
   const own = '# mine\n/scripts/agent/token* @me\n';
   // #639: ours beside a file in another place would switch that one off, so the notice names the one that GitHub reads.
@@ -1261,7 +1261,7 @@ test('#399 an update names the CODEOWNERS lines that are new in the kit and leav
   }
   // As Gate does, where the file system holds both.
   await withProject({ ...PROJECT_FILES, 'docs/CODEOWNERS': own, 'docs/codeowners': own }, {}, async (project) => {
-    if (!(await readdir(path.join(project.root, 'docs'))).includes('codeowners')) return;
+    if (!(await readdir(path.join(project.root, 'docs'))).includes('codeowners')) return t.diagnostic('two spellings not checked: this file system ignores the letter case');
     await assert.rejects(execute(project, releasesClient(OLD_TREE, NEW_TREE)), /only one of docs\/CODEOWNERS and docs\/codeowners, .* ask the owner to keep one/);
   });
 });
