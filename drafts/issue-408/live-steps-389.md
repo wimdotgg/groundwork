@@ -1,3 +1,5 @@
+> 2026-12-30: #389 is closed, all four lanes are on. This list is history.
+
 > 2026-12-29: claimed, PR #649, merged into `epic/334`. Visit 1 is done. The armed PR was #651 (#650), no docs PR (D-195); it did not start by itself. The live runbook, `docs/overhaul/cutover-gate.md` on `epic/334`, wins over these notes.
 
 > 2026-12-28: rebuilt for the visits of `drafts/issue-426/order.md`; #613 comes after the switch.

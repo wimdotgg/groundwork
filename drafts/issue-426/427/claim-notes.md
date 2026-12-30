@@ -1,5 +1,9 @@
 # #427: at the claim
 
+> **2026-12-30: #389 is closed and four lanes are on.** `GATE_SWEEP_LANES` is `merge,update,sync,dependency`; in the release visit the owner only adds `,release`. Any other PR to `main` that is ready would merge during that visit: every one is a draft first. The base of this task can still change (D-197): the release is cut from `main`, and `p425-1` lists what the texts there say wrongly since the switch. The rebuild of `427.patch` waits for that decision and for the sync that brings #639.
+>
+> **The order in the release visit, which wins over the steps below:** the owner first adds `,release` to the lanes; then the agent waits until `#645` is up to date with `main` and `Gate` on that head lacks only the owner; then the owner approves exactly that head, all on one UTC day. When no `fix` or `feat` has reached `main` since its last build, only the lane `release` may update that PR. The owner merges by hand only when the agent writes that the lane stays off. We push nothing to `#645`: a commit there that is not the release App's stops the visit. That is a rule of ours; Gate does not enforce it, because it knows a release PR by who opened it, its branch and its base.
+
 > **`427.patch` is the older form** (2026-12-29, built on 61f544e7, before #643). Tried on the landed tree 924562f8: six files apply, three do not.
 > - **Falls away, done in #643 before the landing (D-192):** the hint of `gw` in `scripts/gw.mjs` and `scripts/groundwork/on.test.mjs`; the permission Actions read for the release App (LEAD-1), which was to join this task and stands in `docs/setup.md` already; the hunk in `docs/setup.md` that takes out "Until #426 lands". Without these it has about 225 lines in 7 files.
 > - **To do, once, after the sync that brings #639:** port `docs/setup.md` and `docs/spec.md`, and put in the sentence on the CODEOWNERS lines in the words of D-190; the patch has other words, `release-text.md` the right ones.

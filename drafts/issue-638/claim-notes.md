@@ -1,5 +1,7 @@
 # #638, installed tests on fixtures: at the claim
 
+> **Merged on 2026-12-30 at 07:31:31Z, PR #656, da239175, by the lane `merge`: the PR counts, and this folder is history.** It is the change of the two patches here, patch id unchanged. On Linux the guard takes 26 s and the job `scripts` 39 to 41 s, so its 10 minutes are no risk. An agent gave the owner's approval at 07:29:12Z on their condition of that day.
+
 By `p409-1`, 2026-12-29 (D-185, D-187). A standalone Bug on `main`, `size:M`, before #427. Title: `fix(tests): installed tests pass whatever the project's own settings are`. Protected paths, so the owner approves the PR.
 
 **Ready to claim:** built, tested and reviewed in advance on `main` 9fde843e with the changes of #599 (2905a7b9), #613 (79ee14b8) and #650 (ca2a7a15). The merged squashes give the same tree; compare it with `../trees.md` before you apply. #636, and perhaps #333, merge first and move the tree: the suite runs again then.

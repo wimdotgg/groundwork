@@ -1,6 +1,6 @@
 # #636, three inbox repairs: at the claim
 
-> **Claimed since 2026-12-29, 19:22Z by `s5-3`, PR #653: the PR wins over this file.** #613 has merged and Gate is switched on, so nothing blocks it any more. It is the PR for the lane `update` in visit 2 of #389. Where the text below says "after the switch", that is now.
+> **Merged on 2026-12-30 at 07:05:05Z, PR #653, 1af743aa, by the lanes `update` and `merge`: the PR counts, and this folder is history.** One word differs from `edits-spec.txt`: the merged spec says "closes only it". Still of use: the paragraph on what **#397** takes out again.
 
 > 2026-12-29: the landing #426 is on `main` (9fde843e), so it blocks this no longer; #613 still does. The patches apply on 924562f8. **New: AC5 (D-196)**, the third edit in `edits-spec.txt`, a paragraph for section 7.2; the study behind it is `stale-pass.md`. To stop a PR at once, turn it back to draft. Closing it is not enough (tried in the drill repository on 2026-12-29 with PR 215: as a draft a merge was refused at once, but 13 seconds after closing it a merge went through). The study in `stale-pass.md` says "draft or closes it": wrong there. **New: AC6**, the three edits of the README in `edits-readme.txt`, word for word those of the PR of #389.
 

@@ -1,3 +1,5 @@
+# History: merged with PR #653, which counts. In the second edit the merged spec says "closes only it" where this file says "closes it".
+
 @@ docs/spec.md [13, row of human/inbox.mjs]
 items[{ title, url, detail? }]
 ====

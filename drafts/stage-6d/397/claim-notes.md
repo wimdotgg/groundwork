@@ -20,7 +20,7 @@ Integrity lines: `check-results.test.mjs`, `fixtures/check-results.json`, `fixtu
 
 ## Watch
 - Touches gains `scripts/gate/landing.mjs` and `landing.test.mjs`: Gate and `plan-lint --close` use one copy of the reason rule now. In `issue-texts.md`.
-- `inbox.mjs` holds `ACCEPT_STEP` only once #636 has merged and is synced (D-180: it left #408); it is not in the rehearsed tree. `inbox.mjs`, `status.test.mjs` and, since 2026-12-29, `inbox.test.mjs` are in Touches for it.
+- `inbox.mjs` holds `ACCEPT_STEP` since #636, on `main` since 2026-12-30 (1af743aa), and on `epic/334` after the next sync; it is not in the rehearsed tree. `inbox.mjs`, `status.test.mjs` and, since 2026-12-29, `inbox.test.mjs` are in Touches for it.
 - `plan-lint` loads Gate late, behind `requireGateFolder`, as `review-queue` does.
 - `plan-lint --close` is stricter now. On the live #334 all twelve not planned tasks still pass.
 - The setup skill still names the old checks (line 255); it goes whole with #434.
@@ -28,5 +28,5 @@ Integrity lines: `check-results.test.mjs`, `fixtures/check-results.json`, `fixtu
 ## Gaps
 - [GAP 397-1: D-59 also wanted `pr-metadata.mjs` to read only what a reader sees. Not written: it changes what Gate refuses, so it needs its own failing tests. Do it here or name it in the PR as left out.]
 - [GAP 397-2: AC8, every fact.]
-- [GAP 397-4: `ACCEPT_STEP` of #636 goes, with its cases in `status.test.mjs` and `inbox.test.mjs` (`../../issue-636/claim-notes.md`): no script does it yet, because that draft rests on another tree.]
+- [GAP 397-4: `ACCEPT_STEP` of #636 goes, with its use in `planItem`, the last two cases of the test "#636: a plan step of an agent ..." in `status.test.mjs`, and the line for `issues/70/timeline` in `inbox.test.mjs`. `isAccepted` stays. No script does it yet.]
 - [GAP 397-3: the way back with a reopened #397: `claim` on it was not tried.]

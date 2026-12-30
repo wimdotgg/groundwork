@@ -1,5 +1,7 @@
 # Let the release go
 
+> **2026-12-30, not ready to use: `p426-1` is revising this page.** Between step 1 and step 2 comes a wait: after `release` is added, the lane may first have to bring the release PR up to date, and that gives it a new head. Approve only when the agent has written that Gate on that head lacks only you. The page that comes with the question counts.
+
 One visit in the browser, phone or computer, about 5 minutes, 8 clicks. Start when the agent writes "release may go", and do both steps in one go. The agent has read then that Gate misses only your approval on this release PR.
 Before that message, leave the release PR alone. Finish both steps before the next 02:00 at night (South African time): after that the release PR can change, and then it needs a new approval.
 GitHub may ask you to confirm who you are. If an agent does the clicks for you, do that in the browser inside T3 Code: a confirmation in your own Chrome or Edge does not count there.

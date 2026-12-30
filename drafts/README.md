@@ -8,21 +8,21 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 
 ## Live folders
 
-| Folder | Task | State on 2026-12-29 |
+| Folder | Task | State on 2026-12-30 |
 |---|---|---|
-| `HANDOFF.md` | a file: the state of 2026-12-29 and the next steps | current |
+| `HANDOFF.md` | a file: the state of 2026-12-30 and the next steps | current |
 | `handover/` | one file per line of work | current |
 | `shared/` | rules, decisions, open points, owner steps | current, except the files its README calls history |
 | `trees.md`, `order.txt`, `row-differences.md`, `issue-texts.md`, `0-repair-gate-3.diff` | files, not folders | the row of the drafts that are left: order and trees, what the rebuilds of 2026-12-27 and 2026-12-28 changed, the issue texts that went with it, and the repair of Gate, merged with #396 |
 | `issue-401` | keeper probes | merged on 2026-12-28 (PR #616), history; raw results of the first two visits in `evidence/` |
-| `issue-599` | timing tests of the edit guard | claimed, PR #648, ready; the lane `merge` takes it in visit 2 of #389 |
-| `issue-636` | three repairs of the inbox, a Bug on `main` (D-180, D-183) | claimed, PR #653, which wins; for the lane `update` in visit 2 of #389 |
-| `issue-638` | the installed tests pass in every project, a Bug on `main` (D-185, D-187) | patches of 2026-12-29, built and reviewed on #613, #650 and #599; claimed when #599 has merged, before #427 |
-| `issue-639` | a project's own files are read as its own, the second Bug on `main` (D-188, D-190) | patches of 2026-12-29, built and reviewed on #638; claimed when #638 has merged, before #427 |
-| `issue-408` | lane drills, closed stage 5 | merged on 2026-12-29 (PR #634), history; `live-steps-389.md` is of use for visit 2 of #389 |
+| `issue-599` | timing tests of the edit guard | merged on 2026-12-30 (PR #648), history |
+| `issue-636` | three repairs of the inbox, a Bug on `main` (D-180, D-183) | merged on 2026-12-30 (PR #653), history; `claim-notes.md` says what #397 takes out |
+| `issue-638` | the installed tests pass in every project, a Bug on `main` (D-185, D-187) | merged on 2026-12-30 (PR #656), history |
+| `issue-639` | a project's own files are read as its own, the second Bug on `main` (D-188, D-190) | claimed, PR #657, draft, which wins; the patches here are the change before the repair of D-198 |
+| `issue-408` | lane drills, closed stage 5 | merged on 2026-12-29 (PR #634), history; `live-steps-389.md` too, since #389 is closed |
 | `issue-609` | the drill of On: #609 and #615 | merged on 2026-12-28 (PR #633, #635), so its patches are history; `after-merge.md`, `drill-outputs.md` and `on-outputs.md` are current for the live runs of #428, #431 and #434 |
 | `issue-419` | evidence of On, closed stage 6A | merged on 2026-12-29 (PR #637), history; `sitting.md`, `visit-2.md` and `tools/` are still of use for #428 and #434 |
-| `issue-426` | landing, switch and release: #426, #389, #613, #427 | #426 landed on 2026-12-29 (`426/result.md`), and visit 1 of #389 with #613 is done; visit 2 is left; the patch of #427 is an older form (D-192) |
+| `issue-426` | landing, switch and release: #426, #389, #613, #427 | #426 landed on 2026-12-29 (`426/result.md`), #613 and both visits of #389 are done; #427 is left; the patch of #427 is an older form (D-192) |
 | `stage-6c` | conversion of `winzelle-projects`: #428 to #431 | papers ready; the owner answers when the stage is next (D-164) |
 | `stage-6d` | clean-up: #397, #434, #436, #438, #440 | rehearsed up to #440, reviewed; scripts and texts are drafts with marked gaps; #397 goes before stage 6C (D-171) |
 | `order-6d` | why #397 goes first, and the issue texts for it | written to GitHub on 2026-12-28 |

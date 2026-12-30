@@ -1,6 +1,6 @@
 # #613: at the claim
 
-> **Merged on 2026-12-29 at 19:18:00Z, PR #647, 58698055: the first merge to `main` on Gate alone.** Everything below is history. Not proven live: the closing itself, until the lane `dependency` is on.
+> **Merged on 2026-12-29 at 19:18:00Z, PR #647, 58698055: the first merge to `main` on Gate alone.** Everything below is history. The lane `dependency` is on since 2026-12-30; such a closing has not come up live yet.
 
 > **Claimed since 2026-12-29 by `p405-1`, PR #647: the PR wins over this file and the patches here.** A fifth round, by Kimi on the live PR, failed on a read-back after the last write. It is repaired since, and Gemini passed the whole closing step on 79ee14b8 (D-193).
 
