@@ -229,6 +229,39 @@ test('paginate throws when a page is not an array, with and without itemsKey', a
   await assert.rejects(client.paginate('/x', { itemsKey: 'items' }), (e) => e instanceof GitHubError && /at items/.test(e.message));
 });
 
+const runs = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => ({ id: from + index }));
+// Each page is [total_count, items]; GitHub lists the newest first.
+const listed = (...pages) => listedAs('workflow_runs', ...pages);
+function listedAs(itemsKey, ...pages) {
+  const path = (page) => `/runs?${page > 1 ? `page=${page}&` : ''}per_page=100`;
+  const routes = pages.map(([total, items], index) => [`GET ${path(index + 1)}`, ok({ total_count: total, [itemsKey]: items },
+    index + 1 < pages.length ? { Link: `<https://api.github.com${path(index + 2)}>; rel="next"` } : {})]);
+  return createFixtureClient(Object.fromEntries(routes)).paginate('/runs', { itemsKey });
+}
+
+test('paginate throws when GitHub counts more items than it lists, also when the list moved between two pages', async () => {
+  for (const [name, pages, message] of [
+    ['only the newest is left out', [[2, runs(1, 1)]], /^GET \/runs: GitHub listed 1 of 2 items/],
+    ['nothing is listed', [[1, []]], /listed 0 of 1 /],
+    ['one was added before page 2, which repeats an item', [[150, runs(1, 100)], [151, runs(100, 150)]], /listed 150 of 151 /],
+    ['one was deleted before page 2, which skips an item', [[150, runs(1, 100)], [149, runs(102, 150)]], /listed 149 of 150 /],
+    ['an item without an id comes twice, changed meanwhile', [[2, [{ name: 'A', value: '1' }]], [3, [{ value: '2', name: 'A' }, { name: 'B', value: '1' }]]], /listed 2 of 3 /],
+  ]) await assert.rejects(listed(...pages), (error) => error instanceof GitHubError && error.status === 0 && message.test(error.message), name);
+});
+
+test('paginate takes a whole list, one without a count, and one that ends at the 1000 results GitHub gives at most', async () => {
+  assert.equal((await listed([150, runs(1, 100)], [150, runs(101, 150)])).length, 150);
+  assert.equal((await listed([undefined, runs(1, 1)])).length, 1);
+  const full = Array.from({ length: 10 }, (_, page) => [1200, runs(page * 100 + 1, page * 100 + 100)]);
+  assert.equal((await listed(...full)).length, 1000);
+  await assert.rejects(listed(...full.slice(1)), /listed 900 of 1000 /);
+  await assert.rejects(listedAs('check_runs', ...full), /listed 1000 of 1200 /);
+});
+
+test('paginate throws when a count is there and is no count', async () => {
+  for (const total of [{ value: 2 }, '2', true, null, -1, 1.5]) await assert.rejects(listed([total, runs(1, 1)]), /unreadable total_count/, JSON.stringify(total));
+});
+
 test('query values that are undefined or null are skipped', async () => {
   const client = createFixtureClient({ 'GET /x?a=1': ok('k') });
   assert.equal((await client.request('GET', '/x', { query: { a: 1, b: undefined, c: null } })).data, 'k');

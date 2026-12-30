@@ -11,6 +11,7 @@ import { createFixtureClient } from '../lib/github.mjs';
 import { fillTemplate } from '../lib/markdown.mjs';
 import { assertVoice } from './assert-voice.mjs';
 import { issueFor } from './dependency-lane.mjs';
+import { RERUN_STEP } from './guidance.mjs';
 import { judgePull } from './judge.mjs';
 import { readVerdict, textHash } from './post.mjs';
 
@@ -188,6 +189,16 @@ test('a list of runs that GitHub cuts short refuses, and the same head passes on
   const short = { ...mainRoutes(), [list('actions/runs', `event=pull_request&head_sha=${HEAD}&`)]: ok({ workflow_runs: [] }) };
   assert.deepEqual(kinds(await judged(short)), ['check-missing']);
   assert.deepEqual(kinds(await judged(mainRoutes())), []);
+});
+
+test('an older pass never counts when GitHub counts a newer run that it does not list', async () => {
+  const route = list('actions/runs', `event=pull_request&head_sha=${HEAD}&`);
+  const { workflow_runs: older } = mainRoutes()[route].data;
+  const short = await judged({ ...mainRoutes(), [route]: ok({ total_count: 2, workflow_runs: older }) });
+  assert.equal(short.result, 'fail');
+  assert.ok(short.failures.some(({ what }) => what.includes('GitHub listed 1 of 2 items')), JSON.stringify(short.failures));
+  assert.ok(short.failures.every(({ next }) => next === RERUN_STEP));
+  assert.deepEqual(kinds(await judged({ ...mainRoutes(), [route]: ok({ total_count: 1, workflow_runs: older }) })), []);
 });
 
 const mergeBase = { [one(`compare/${BASE}...${HEAD}`)]: ok({ merge_base_commit: { sha: OTHER } }) };
