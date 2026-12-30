@@ -11,6 +11,16 @@
 4. The way back per row: runbook 7. Every approved change needs its line there.
 5. Release PR of the chosen App against Gate's own test (as in F3).
 6. `allow_update_branch`: a row only if `gw on` lists it on the copy; leave it as it is. The other two settings from #419, and Dependabot under `PR metadata`, are settled (`../findings.md`, last part).
+7. AC10, the first step of the sync (below): a commit of its own.
+
+## The first step of the sync (AC10, D-223)
+
+`epic/334` lacks `main` since 0.12.2: #676, #678 and 0.12.3. This task is claimed before that sync, the one exception.
+
+- `step1-epic.patch`, against `epic/334` 89598fbd: `gate-sweep.yml` as on `main`, and two pins in `scripts/groundwork/repository-files.test.mjs`. 2 files, 5 lines added, 5 removed, patch id c3168a17849ed045a117d4d0c6d68de93ecf624a. Apply it with `git apply --index`.
+- **Not done yet:** a review by another vendor, and the full suite. Only the seven affected test files ran: 213 of 213, with the sync on top 214 of 214.
+- Failing first: the workflow change without the pins makes `#404` and `#425 AC1` red.
+- After the merge of this task and before #430: the sync, `sync-note.md`. If `main` or `epic/334` has moved, try the merge again first.
 
 ## What is ready
 All 24 collisions with the possible words, two left-out files, 3 settings files, labels, rulesets: `decisions.md`. The preview for exactly this set: 205 files, twice the same, on `v0.12.0` and `v0.12.1`.

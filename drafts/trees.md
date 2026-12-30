@@ -1,6 +1,6 @@
 # The drafts that are left, tried on the synced tree
 
-State 2026-12-30T19:13Z. `main` is `0e5aa966` and green: the newest release `v0.12.2` (71b248b7, out since 2026-12-30, 17:55:24Z) and #678 after it. `epic/334` is `89598fbd`, synced at 18:07:50Z (PR #675), with #397 and #428. The drafts were not tried again on it. Paths are from `drafts/`. Tried by applying only, no tests.
+State 2026-12-30T21:24Z. `main` is `72caea81`, the commit of the newest release, `v0.12.3`, out since 2026-12-30, 21:05:14Z. `epic/334` is `89598fbd`, synced at 18:07:50Z (PR #675), with #397 and #428, without #676, #678 and 0.12.3: that sync waits for #429 (D-223). The drafts were not tried again on it. Paths are from `drafts/`. Tried by applying only, no tests.
 
 | Draft | What is known |
 |---|---|

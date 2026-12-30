@@ -42,6 +42,7 @@ Known gaps that no draft repairs. "Task" is where the point belongs; a point wit
 | A full sweep can end as `cancelled` when a PR changes while it runs (seen on 2026-12-29) | none, no fault |
 | The way back of the switch has not been run live. Its reads were compared with the live rules, writes held back: two rulesets, the three old checks | none, only if it is needed |
 | Not proven in `groundwork`: the lane `sync` with a real landing, and the lane `dependency` opening an issue itself; both ran in the drill | the last landing #440; the next update by Dependabot |
+| Not seen yet: the job `act` of `gate-sweep.yml` with `deployment: false` (#676, in `v0.12.3`) | the next merge or update by a lane shows it |
 | Runs of the sweep by schedule come far less often than every hour (22:43Z and 03:32Z since the landing). A changed issue or Epic, a crashed judgement and the report on settings wait for one | none; a session starts a full sweep by hand |
 | GitHub reads `CODEOWNERS` in any letter case (D-199). The installer knows only the exact names: the preview does not warn about the file that GitHub reads, and an adoption would put ours in front of it unnoticed (`install-preview.mjs`, `bootstrap-repo.mjs`) | repaired by #662, merged on 2026-12-30 (D-201, D-204) |
 | Not measured: what GitHub reads when `CODEOWNERS` or its folder is a link, or when one place holds two spellings. Gate refuses both; `kit-update` refuses the two spellings and passes over a linked `docs` | none, fails closed |

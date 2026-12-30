@@ -1,0 +1,53 @@
+diff --git a/.github/workflows/gate-sweep.yml b/.github/workflows/gate-sweep.yml
+index 305644c4..e10eeaad 100644
+--- a/.github/workflows/gate-sweep.yml
++++ b/.github/workflows/gate-sweep.yml
+@@ -51,7 +51,7 @@ jobs:
+     if: needs.plan.outputs.mode != '' && github.event_name != 'workflow_run'
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+-    environment: main
++    environment: {name: main, deployment: false}
+     permissions:
+       contents: read
+       issues: write
+@@ -113,7 +113,7 @@ jobs:
+     if: always() && needs.plan.outputs.mode != ''
+     runs-on: ubuntu-latest
+     timeout-minutes: 20
+-    environment: main
++    environment: {name: main, deployment: false}
+     permissions:
+       actions: read
+       checks: read
+@@ -144,7 +144,7 @@ jobs:
+     if: needs.plan.outputs.mode == 'active' && needs.choose.outputs.steps != '' && !cancelled()
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+-    environment: main
++    environment: {name: main, deployment: false}
+     # Each of the two groups runs one sweep at a time, so at most one act waits here and none is pushed out.
+     concurrency:
+       group: gate-sweep-act
+diff --git a/scripts/groundwork/repository-files.test.mjs b/scripts/groundwork/repository-files.test.mjs
+index 13982818..0daa362f 100644
+--- a/scripts/groundwork/repository-files.test.mjs
++++ b/scripts/groundwork/repository-files.test.mjs
+@@ -74,7 +74,7 @@ test('#404: the sweep that replaces the merge queue writes only from act, with t
+   assert.equal(text.match(/ref: \$\{\{ github\.event\.repository\.default_branch \}\}/g).length, text.match(/uses: actions\/checkout@/g).length);
+   const reads = /\n {4}permissions:\n {6}actions: read\n {6}checks: read\n {6}contents: read\n {6}issues: read\n {6}pull-requests: read\n {4}\w/;
+   for (const [job, condition, timeout] of [[choose, "always() && needs.plan.outputs.mode != ''", 20], [act, "needs.plan.outputs.mode == 'active' && needs.choose.outputs.steps != '' && !cancelled()", 10]]) {
+-    for (const line of [`if: ${condition}`, `timeout-minutes: ${timeout}`, 'environment: main']) assert.ok(job.includes(`\n    ${line}\n`), line);
++    for (const line of [`if: ${condition}`, `timeout-minutes: ${timeout}`, 'environment: {name: main, deployment: false}']) assert.ok(job.includes(`\n    ${line}\n`), line);
+     assert.match(job, reads);
+     assert.deepEqual([job.match(/persist-credentials: false/g).length, job.match(/uses: (?!\S+@[0-9a-f]{40} # v)/)], [1, null]);
+     assert.ok(job.includes('GATE_SWEEP_LANES: ${{ vars.GATE_SWEEP_LANES }}'));
+@@ -93,7 +93,7 @@ test('#404: the sweep that replaces the merge queue writes only from act, with t
+ 
+ test('#425 AC1: the drift job mints a keeper token that only reads, and only its built-in token may write issues', () => {
+   const drift = readFileSync(path.join(REAL_ROOT, '.github', 'workflows', 'gate-sweep.yml'), 'utf8').replaceAll('\r\n', '\n').split('\n  drift:\n')[1].split(/\n {2}(?=\S)/)[0];
+-  assert.match(drift, /\n {4}if: needs\.plan\.outputs\.mode != '' && github\.event_name != 'workflow_run'\n[^]*\n {4}environment: main\n {4}permissions:\n {6}contents: read\n {6}issues: write\n {4}\w/);
++  assert.match(drift, /\n {4}if: needs\.plan\.outputs\.mode != '' && github\.event_name != 'workflow_run'\n[^]*\n {4}environment: \{name: main, deployment: false\}\n {4}permissions:\n {6}contents: read\n {6}issues: write\n {4}\w/);
+   assert.match(drift, /GITHUB_TOKEN: \$\{\{ github\.token \}\}\n +KEEPER_TOKEN: \$\{\{ steps\.keeper\.outputs\.token \}\}\n.*\n +run: node scripts\/gate\/sweep\.mjs drift\n/);
+   assert.deepEqual([drift.match(/persist-credentials: false/g).length, drift.match(/uses: (?!\S+@[0-9a-f]{40} # v)/), ...drift.match(/(?:ref|permission-\w+): .*/g)], [1, null, 'ref: ${{ github.event.repository.default_branch }}', 'permission-actions: read', 'permission-contents: read', 'permission-issues: read']);
+ });

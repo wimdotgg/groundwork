@@ -1,6 +1,6 @@
 # Stage 6C: converting `winzelle-projects` (#428 to #431)
 
-State 2026-12-30, 18:20Z: the rehearsal of #428 passed with `v0.12.1`, the way back included, and the copy and its key are deleted (last visit, 17:59Z to 18:14Z); the record is `docs/overhaul/conversion/rehearsal.md`, PR #671. For #430 use the newest release that has the repairs of "Settings drift" (#673, in `v0.12.2`) and of the "deployments" (D-218). Visits 1, 2 and 5 are over. Nothing is written to `winzelle-projects`. Where a live issue says something else, the issue wins. Older history: this folder's log on `drafts/334`.
+State 2026-12-30T21:24Z: the rehearsal of #428 passed with `v0.12.1`, the way back included, and the copy and its key are deleted (last visit, 17:59Z to 18:14Z); the record is `docs/overhaul/conversion/rehearsal.md`, PR #671. For #430 use `v0.12.3` or a newer release: it has the repairs of "Settings drift" (#673) and of the "deployments" (#677, D-218). #429 also carries the first step of a sync, and the sync comes before #430 (D-223): `429/claim-notes.md`. Visits 1, 2 and 5 are over. Nothing is written to `winzelle-projects`. Where a live issue says something else, the issue wins. Older history: this folder's log on `drafts/334`.
 
 ## Can #428 start?
 

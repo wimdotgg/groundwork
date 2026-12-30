@@ -1,0 +1,13 @@
+diff --git a/docs/adopt.md b/docs/adopt.md
+index 0b729768..a1d8262d 100644
+--- a/docs/adopt.md
++++ b/docs/adopt.md
+@@ -105,7 +105,7 @@ Every run prints which of the six steps are proven and what comes next. Rerun it
+ ## After On: settings, drift and updates
+ 
+ - **Settings:** you apply them yourself, by import or on the page; no admin App is involved. That is the way for `wianvdm/winzelle-projects` too. `groundwork` itself still uses `apply-settings` ([setup.md](setup.md#settings-who-applies-them-and-drift)). Never run `apply-settings`, `bootstrap` or the sync of the older way on an adopted repository: they delete every label and ruleset that the kit does not declare.
+-- **Drift:** the issue "Settings drift" names page, desired and live value of each difference. Compare the `unreadable` rows yourself. Your own rulesets, labels and workflows read `not ours` and stay.
++- **Drift:** the issue "Settings drift" names page, desired and live value of each difference. Compare the `unreadable` rows yourself. Your own rulesets, labels and workflows read `not ours` and stay. `maybe yours` means that the report cannot tell who made a setting, such as the wiki or a ruleset that `gw on` took over with `--name`: leave it as it is, unless you know that groundwork made it.
+ - **An import over a live ruleset:** GitHub refuses a file whose name exists. Rename the live one, which stays active, import the file, compare, delete the renamed one.
+ - **Updates:** `kit-update.mjs` leaves alone what `kept-files.json` lists, prints new CODEOWNERS lines instead of writing them, and deletes kit files only with `--allow-deletions`, after the cutover is recorded ([setup.md](setup.md#gate-in-a-project), step 7).
+ 

@@ -25,3 +25,7 @@ Rehearsed on 2026-12-28: 226 lines added and 755 deleted in 6 files, so it needs
 - `docs/spec.md` 9 still says that rulesets are applied with `Check`, `PR metadata` and `pr-size` until Gate has passed a PR. That is what `apply-settings` does until #436 deletes it; then the sentence goes.
 - `scripts/groundwork/own-files.test.mjs`, last test, refuses a guide that says one of the old jobs still runs. It reads `docs/setup.md` and `docs/adopt.md` not yet: add them.
 - `AGENTS.md`, Definition of Done: "in the PR; The checks" has a capital letter in the middle of the sentence. Left in #397, because a push would have ended its review: correct it here.
+
+## One sentence for `docs/adopt.md` (D-217)
+
+`adopt-maybe-yours.patch` explains the words `maybe yours` in the report "Settings drift", in the point **Drift** of "After On: settings, drift and updates", line 108 on `epic/334` 89598fbd. The issue has the same patch. Apply it with `git apply --index`; if its place has moved, put in the sentence by hand.
