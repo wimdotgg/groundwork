@@ -1,3 +1,5 @@
+> **Done on 2026-12-30, 15:09Z to 15:24Z,** by an agent on the yes of the owner, the key included as a one-time exception. Nobody does these steps again. GitHub asked once more at each workflow in 1.8, so it was 88 clicks.
+
 # Visit 1: make the copy
 
 You decided on 30 December: we practise on a throwaway copy first. This visit makes that copy, `wianvdm/gw-copy-428`. **Your real project `winzelle-projects` is not touched, by nobody and in no step.**

@@ -338,3 +338,16 @@ New:
 ```
 `E8` stays as it is: #129 is still finished before the conversion.
 **1C** needs more: `E8`, AC1 of #428 and AC9 of #431 lose the condition, and #431 AC5 picks one of the 21 parts. Those texts are not written; they follow the owner's words.
+
+## After the rehearsal on the copy (2026-12-30)
+
+### #430, note at the end
+```markdown
+**Added 2026-12-30, the release with the repair of "Settings drift"** (from the rehearsal in #428, D-214)
+- This task needs the release that holds the Bug on the issue "Settings drift": in an adopted project the report calls the project's own rulesets and labels drifted and describes how to replace them. Install that version or a newer one, and name it in `install.md`.
+- If the issue exists before that release, nobody follows it.
+```
+
+**Added 2026-12-30, "deployments" of Gate jobs** (from the rehearsal in #428, D-218), for #430 and #431
+- Each job of `gate.yml` and `gate-sweep.yml` uses the environment `main`, and GitHub writes a "deployment" for it: 84 on the copy, no real deploy among them. A proof "no new deployment" counts only deployments of other environments, until the release that stops them is installed.
+- #430 installs a release that has this repair and that of "Settings drift" (#673, in `v0.12.2`).

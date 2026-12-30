@@ -24,7 +24,7 @@ This branch keeps drafts, handovers and records of [epic #334](https://github.co
 | `issue-609` | the drill of On: #609 and #615 | merged on 2026-12-28 (PR #633, #635), so its patches are history; `after-merge.md`, `drill-outputs.md` and `on-outputs.md` are current for the live runs of #428, #431 and #434 |
 | `issue-419` | evidence of On, closed stage 6A | merged on 2026-12-29 (PR #637), history; `sitting.md`, `visit-2.md` and `tools/` are still of use for #428 and #434 |
 | `issue-426` | landing, switch and release: #426, #389, #613, #427 | #426 landed on 2026-12-29 (`426/result.md`), #613 and both visits of #389 are done; #427 merged on 2026-12-30 (PR #661) and 0.12.0 is out: history; its patch here is an older form (D-192). `426/` is of use for #440 |
-| `stage-6c` | conversion of `winzelle-projects`: #428 to #431 | papers renewed on 2026-12-30 for `v0.12.1`; the owner answered the four questions that day (D-209); #428 comes first |
+| `stage-6c` | conversion of `winzelle-projects`: #428 to #431 | #428, the rehearsal, passed on 2026-12-30; papers renewed after it; the owner answered the four questions that day (D-209); #429 comes next, after `wianvdm/winzelle-projects#129` |
 | `stage-6d` | clean-up: #397, #434, #436, #438, #440 | rehearsed up to #440, reviewed; scripts and texts are drafts with marked gaps; #397 is merged (PR #664), so `397/` and its scripts are history; the others come after stage 6C (D-171) |
 | `order-6d` | why #397 goes first, and the issue texts for it | written to GitHub on 2026-12-28 |
 

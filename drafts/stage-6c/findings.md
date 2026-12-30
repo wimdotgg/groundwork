@@ -110,3 +110,14 @@ Project at e1606ee7, still its live `main`. Kit: the released tags `v0.12.0` (20
 **Commands:** every command and option of `runbook.md`, `visits.md` and the claim notes was compared with the usage text or the code of `v0.12.0`. The wrong ones are repaired here. `gw start --type Chore` still does not work there (F15).
 **Size limit:** a project can set its own. Gate reads `limits` from the project's default branch, also for pull requests into an Epic branch, and an update of the kit keeps a changed value (read in the code, not run).
 **Not tried, because it writes to GitHub or needs the owner:** `--write`, both Apps on the project, the import, Gate live, the drill, the pick-up itself, a release, and every page in `visits.md`.
+
+## Found live on the copy, 2026-12-30
+
+| | Finding | Where it goes |
+|---|---|---|
+| D1 | The sweep's issue "Settings drift" is wrong in an adopted project. It calls the project's own ruleset `main` drifted and describes how to import ours and delete theirs, reads `groundwork-epic-branches` and `groundwork-issue-branches` as missing although they are live, and wants nine kept labels changed. `docs/adopt.md` says "`not ours` and stay". `scripts/gate/drift.mjs` compares by the names in our files. It changes nothing by itself | A standalone Bug on `main` before #430 (D-214); `visits.md` visit 10; `430/claim-notes.md` |
+| D2 | The first drill did not pass: the second merge had no Release notes. A slip in the runbook and of the session, no fault of a rule or of Gate | `runbook.md` 5; the drill ran anew (D-213) |
+| D3 | GitHub starts `gate.yml` by itself after the workflow `ci` (open since F6b) | Settled |
+| D5 | Every job of `gate.yml` and `gate-sweep.yml` leaves an entry under "Deployments" of the repository, because it uses the environment `main`: 84 on the copy, 28 and 56. Nothing is deployed. The project's release job has `deployment: false` and left none | A Bug on `main` (D-218). Until its release only a deployment of another environment counts as an alarm: `runbook.md` 3 and 7, `430/claim-notes.md` |
+| D4 | N1 and F1 showed live: without the variable, and without the second commit, `Verify` is red | Settled, as planned |
+

@@ -1,14 +1,14 @@
 # Your visits for stage 6C
 
-Eight short visits: three on a copy that you delete afterwards, five on the real `winzelle-projects`. About 233 clicks, 142 of them on the copy. Visits 3 and 4 come only if the practice has to run a second time; they stand at the end. Use the browser, not the GitHub app. The agent says when each one can start and fills in every `<...>`. Between visits everything can wait, also for days.
+Five short visits are left, all on the real `winzelle-projects`, about 91 clicks. The three on the copy are done (2026-12-30, 148 clicks), and the copy is deleted. Visits 3 and 4 have fallen away, because the practice needed no second run (D-213); they stand at the end as a record. Use the browser, not the GitHub app. The agent says when each one can start and fills in every `<...>`. Between visits everything can wait, also for days.
 
 Before each visit the coordinating session asks you: may an agent do it in the browser you are signed in to, or do you want to be walked through it? The line **"A yes covers"** is then the whole list. Passwords, codes and the text of a key are always yours.
 
 | Visit | For | Where | About |
 |---|---|---|---|
-| 1 Make the copy | #428 | Computer | 82 clicks, 45 minutes with one wait of about 20 |
-| 2 Switch on | #428 | Computer | 29 |
-| 5 Take back and delete | #428 | Any | 31 |
+| 1 Make the copy, done on 2026-12-30 | #428 | Computer | 88 clicks, 45 minutes with one wait of about 20 |
+| 2 Switch on, done on 2026-12-30 | #428 | Computer | 29 |
+| 5 Take back and delete, done on 2026-12-30 | #428 | Computer | 31, in two parts with a wait of about an hour |
 | 6 Look and decide | #429 | Computer | 12, and the answers |
 | 7 Apps and key | #430 | Computer | 30 |
 | 8 Merge the install | #430 | Phone | 8 |
@@ -21,40 +21,19 @@ And one page for the way back on the real project, after visit 10; with luck you
 
 ## Visit 1 (computer): make the copy
 
-It has a page of its own, `428/visit-1.md`: nine steps, 82 clicks, each with its way back, and what a yes covers. Step 1.6, the key, is yours in any case.
+It has a page of its own, `428/visit-1.md`: nine steps, 88 clicks as it ran, each with its way back, and what a yes covers. Step 1.6, the key, is yours; on 2026-12-30 an agent did it, on your exception for that one key (D-211).
 
 ---
 
 ## Visit 2 (computer): switch on
 
-On the copy only. The agent has put three files into `Downloads/gw-copy-428`.
-
-**2.1** [Rules](https://github.com/wianvdm/gw-copy-428/settings/rules) → **New ruleset** → **Import a ruleset** → the file → look at the bypass list: **empty** → **Create**. Three times: `main.json`, `epic-branches.json`, `issue-branches.json`.
-You see: six rulesets, all Active; three names begin with `groundwork-`. **Starts by itself:** the rules hold at once.
-
-**2.2** Try the switch: **groundwork-main** → Enforcement status **Disabled** → **Save changes**. Tell the agent "off", wait for "read". Then **Active** → **Save changes**.
-
-**2.3** [release-tag-creation](https://github.com/wianvdm/gw-copy-428/settings/rules) → Bypass list → **Add bypass** → `wimdotgg-release` → **Add selected** → **Save changes**.
-
-**2.4** `<LINK release PR/files>` → **Submit review** → **Approve** → **Submit review**.
-You see: "approved these changes". The agent merges it when Gate has passed.
-
-Tell the agent "visit 2 done". **Starts by itself:** the agent runs the drill, about three hours.
-If it writes "not passed": set to **Disabled** only names that begin with `groundwork-`, even if the message names others.
-**Undo:** visit 5.
-**A yes covers:** on `gw-copy-428`: three imports, `groundwork-main` off and on once, one bypass entry, one approval of the named PR at the named head; and only if the agent writes "not passed", the three `groundwork-` rulesets to Disabled.
+It has a page of its own, `428/visit-2.md`: four steps, about 29 clicks, each with its way back, and what a yes covers. No key in it.
 
 ---
 
-## Visit 5: take back and delete
+## Visit 5 (computer): take back and delete
 
-**5.1** [Rules](https://github.com/wianvdm/gw-copy-428/settings/rules) → **groundwork-main**, **groundwork-epic-branches** and **groundwork-issue-branches**: each to **Disabled** → **Save changes**. `release-tag-creation` → Bypass list → remove `wimdotgg-release`, if you added it in 2.3 or 4.2 → **Save changes**. [Variables](https://github.com/wianvdm/gw-copy-428/settings/variables/actions) → `GATE_MODE` → bin → confirm. Tell the agent "off" and wait until it writes **"proof saved"**, about an hour.
-**5.2** Read `<LINK evidence comment>`: it says "passed" and "unexpected: none". After a second run it says so for that one too.
-**5.3** [Installations](https://github.com/settings/installations) → each of the two Apps → **Configure** → remove `gw-copy-428`, nothing else → **Save**.
-**5.4** [Settings](https://github.com/wianvdm/gw-copy-428/settings) → Danger Zone → **Delete this repository** → follow the questions → type the name → **Delete**. The address must say **gw-copy-428**.
-**This cannot be undone.** Its secret goes with it.
-**5.5** [Release App](https://github.com/organizations/wimdotgg/settings/apps/wimdotgg-release) → **Credentials** → **Key pairs** → **Delete** the key from 1.6, by its fingerprint. The others stay: `groundwork` works with them.
-**A yes covers:** on `gw-copy-428`: three rulesets to Disabled, one bypass entry, the variable `GATE_MODE` deleted; the two App lists, the key from 1.6 by its fingerprint, and the deletion of `wianvdm/gw-copy-428`, only after "proof saved".
+It has a page of its own, `428/last-visit.md`: six steps in two parts, about 31 clicks, with a wait of about an hour between the parts, and what a yes covers. The second part comes only after "proof saved"; its steps 5.5 and 5.6 cannot be undone.
 
 ---
 
@@ -122,7 +101,7 @@ Start when the agent writes "Gate has passed a pull request" and has put three f
 **9.1** [Rules](https://github.com/wianvdm/winzelle-projects/settings/rules) → **New ruleset** → **Import a ruleset** → the file → bypass list **empty** → **Create**. Three times: `main.json`, `epic-branches.json`, `issue-branches.json`.
 You see: six rulesets. The three old ones are unchanged. "Name must be unique": cancel, tell the agent.
 **Starts by itself:** from now on nothing gets into `main` without Gate.
-**9.2** Only if you chose groundwork's App for the releases: `release-tag-creation` → Bypass list → **Add bypass** → `wimdotgg-release` → **Add selected** → **Save changes**. Leave your own App in the list.
+**9.2** Only if you chose groundwork's App for the releases: `release-tag-creation` → Bypass list → **Add bypass** → `wimdotgg-release`; the list takes it at once → **Save changes**. Leave your own App in the list.
 **9.3** Same condition: `<LINK release PR/files>` → **Submit review** → **Approve** → **Submit review**.
 You see: "approved these changes".
 
@@ -143,6 +122,8 @@ You see: `epic/<N>` is gone, the ruleset is Active.
 
 **Undo:** the merged pull request can be reverted. The branch held nothing.
 **A yes covers:** `groundwork-epic-branches` off and on, the named branch, one approval of the named PR.
+
+**Leave the issue "Settings drift" alone,** if groundwork has opened one. In a project like yours its advice is wrong until a repair is released: it would replace rules and labels that you decided to keep.
 
 After this the helpers of the hourly run may go on, one at a time, whenever you like. Nothing in stage 6C needs them.
 
@@ -193,7 +174,7 @@ On the copy only. The agent has put three new files into `Downloads/gw-copy-428`
 
 **4.1** [Rules](https://github.com/wianvdm/gw-copy-428/settings/rules) → **New ruleset** → **Import a ruleset** → the file → bypass list **empty** → **Create**. Three times: `main.json`, `epic-branches.json`, `issue-branches.json`.
 You see: six rulesets, all Active.
-**4.2** `release-tag-creation` → Bypass list → **Add bypass** → `wimdotgg-release` → **Add selected** → **Save changes**.
+**4.2** `release-tag-creation` → Bypass list → **Add bypass** → `wimdotgg-release`; the list takes it at once → **Save changes**.
 **4.3** `<LINK second release PR/files>` → **Submit review** → **Approve** → **Submit review**.
 
 Tell the agent "visit 4 done". **Starts by itself:** the second drill, about three hours. If the agent writes "not passed": set only the names that begin with `groundwork-` to **Disabled**.

@@ -61,7 +61,7 @@ Not in these exports, because the agent App cannot read it: comments, bypass lis
 7. In the same clone the shipped tests, once per run: `node --test --test-reporter=tap "scripts/**/*.test.mjs" > OUTPUT` (`npm run verify` leaves them out). The option is needed: without it the next script prints nothing, even when a test failed. `node D/tools/failed-files.mjs OUTPUT` lists the failing files. Compare with `428/claim-notes.md`: another file is a finding.
 8. `Verify` and `PR metadata` are green. On the copy the agent merges (after answer 2B: with the owner's yes); on the real project only the owner does.
 
-**Proof:** `git diff --name-status BASE MERGE` shows only added files and the 10 changed ones of `evidence/rehearse-git.txt`; issues equal except the setup issue; rulesets, settings, releases and deployments equal; labels: four more. After it Look twice again, the same way: 10 unreadable lines instead of 7. The three new ones are about `gate-sweep`; answer them from the code.
+**Proof:** `git diff --name-status BASE MERGE` shows only added files and the 10 changed ones of `evidence/rehearse-git.txt`; issues equal except the setup issue; rulesets, settings, releases and deployments equal (deployments of `main` by Gate jobs left out, section 7); labels: four more. After it Look twice again, the same way: 10 unreadable lines instead of 7. The three new ones are about `gate-sweep`; answer them from the code.
 
 ## 4. Gate, then the rules
 
@@ -79,6 +79,8 @@ Not in these exports, because the agent App cannot read it: comments, bypass lis
 2. **A second run only:** it has to make two new issues. If it takes those of run 1, their markers were not removed (section 8): stop, because it would pass without testing.
 3. In `X`: `node scripts/gw.mjs drill T --name release-tag-creation=release-tag-creation --name release-tag-immutability=release-tag-immutability`, the same names as `gw on` got, again and again as its output says; up to 90 minutes for the missing signal. The two pull requests that merge go through the worker loop with a second session, which reviews. **Plan one more session for the second of them:** `claim` refuses it to a session that holds another draft, and the session of #428 or #431 holds its own (seen in #419).
 4. The repair F2 is in the draft of #615 since 2026-12-28: "3 of 3 required status checks are expected." counts when `main` requires three checks. In both refused merges `Verify` and `PR metadata` are missing, because both drill commits have `[skip actions]`. Save each answer word for word.
+   **The second of the two merges, the one that removes the file, needs text under `## Release notes` in its body** (`docs/adopt.md`, "The drill"). **It is merged with `--squash` and with those notes, word for word, as `--body`,** because the project writes only the title into a squash by itself. The first merge gets no text. Without the notes step 6 stays "not proven", with a different text it says FAILED; the merge cannot be undone, and the drill starts anew with new issues (seen on the copy, 2026-12-30). Run the drill after each merge, also between the two: it names what the next one needs.
+   The missing signal: 30 minutes after "ready" a full sweep by hand, `W gh workflow run gate-sweep.yml --ref main --repo T`, because the schedule may take hours. Nobody touches the pull request in between.
 5. "passed", then compare: issues equal except the setup issue; the drill issues are listed as new.
 
 ## 6. Pick up one old issue
@@ -90,7 +92,7 @@ Not in these exports, because the agent App cannot read it: comments, bypass lis
 
 ## 7. The way back
 
-**When:** a drill step says FAILED and is not repaired the same day; an old issue differs; a release or deployment appears that nobody made; Gate blocks work and cannot be repaired. On the copy: always, at the end of the run. Steps 1 and 2 are visit 5.1; before a second run they are visit 3.
+**When:** a drill step says FAILED and is not repaired the same day; an old issue differs; a release, or a deployment of another environment than `main`, appears that nobody made; Gate blocks work and cannot be repaired. On the copy: always, at the end of the run. A "deployment" of the environment `main` written by `gate.yml` or `gate-sweep.yml` is not one: until the release with the repair (D-218) GitHub writes one for every Gate job (84 on the copy). Steps 1 and 2 are visit 5.1; before a second run they are visit 3.
 
 Order matters: as long as `groundwork-main` holds, the revert itself needs Gate.
 
@@ -98,7 +100,7 @@ Order matters: as long as `groundwork-main` holds, the revert itself needs Gate.
 |---|---|---|---|
 | 1 | Owner | `groundwork-main`, `groundwork-epic-branches`, `groundwork-issue-branches` to **Disabled**. No other ruleset | Agent reads: three disabled, the project's three active |
 | 2 | Owner | Delete the repository variable `GATE_MODE`. **Not before a second run on the copy:** there it stays, because that run needs it, and without the files nothing reads it | The next hour starts no `gate-sweep` job |
-| 3 | Agent | If the release pull request has merged: revert it first. Owner takes the App off the bypass list | `release-please.yml` equals the export |
+| 3 | Agent | If the release pull request has merged: revert it first. Owner takes the App off the bypass list. On the copy the owner does that together with steps 1 and 2, before the revert: its release workflow is switched off, so nothing can release in between, and one stop is enough | `release-please.yml` equals the export |
 | 4 | Agent | Close open groundwork pull requests that are not merged; take nothing else back | List |
 | 5 | Agent | Revert the install merge: branch, pull request with one `Closes #N` for an issue made for it, `type:maintenance`, `area:repo` | `Verify` and `PR metadata` green, because the check runs from `main`, where it still passes over the agent App |
 | 6 | Owner (copy: agent) | Merge it | `git diff --name-status BASE HEAD` shows only later work of the project |

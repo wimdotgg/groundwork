@@ -1,8 +1,10 @@
 # Stage 6C: converting `winzelle-projects` (#428 to #431)
 
-State 2026-12-30, 15:00Z: `v0.12.1` (6bbedf0a) is the version to install. #428 is claimed (PR #671) and waits for visit 1 of the owner. Nothing is written to `winzelle-projects`. Where a live issue says something else, the issue wins. Older history: this folder's log on `drafts/334`.
+State 2026-12-30, 18:20Z: the rehearsal of #428 passed with `v0.12.1`, the way back included, and the copy and its key are deleted (last visit, 17:59Z to 18:14Z); the record is `docs/overhaul/conversion/rehearsal.md`, PR #671. For #430 use the newest release that has the repairs of "Settings drift" (#673, in `v0.12.2`) and of the "deployments" (D-218). Visits 1, 2 and 5 are over. Nothing is written to `winzelle-projects`. Where a live issue says something else, the issue wins. Older history: this folder's log on `drafts/334`.
 
 ## Can #428 start?
+
+> **History:** #428 is merged (PR #671), and one rehearsal was enough (D-213). The gate on `wianvdm/winzelle-projects#129` stands at #429 now: if it is open at that claim, `needs-decision` goes on #429, without a claim.
 
 **Yes, since the owner's answer 1A of 2026-12-30:** the rehearsal on the copy runs now, and the gate on #129 moves to #429. The table is the state before that answer. Read live on 2026-12-30, #129 last at 14:25Z:
 
@@ -19,7 +21,7 @@ State 2026-12-30, 15:00Z: `v0.12.1` (6bbedf0a) is the version to install. #428 i
 - **What can start without the rest:** all of #428, with that word, the other three answers and the changed AC1. It touches the copy only. #429, #430 and #431 wait for #129 in any case, unless the owner converts now (answer C).
 - **Without any word of the owner:** nothing more than these papers. The local trials are repeated.
 
-The epic says what a session does when #129 is open at the claim: `needs-decision` on #428 and a dated line, no claim ("Resume here", step 4). That is the coordinating session's; not done here.
+The epic says what a session does when #129 is open at the claim of #429: `needs-decision` on #429 and a dated line, no claim ("Resume here", step 4). That is the coordinating session's; not done here.
 
 ## One rehearsal (D-208)
 
@@ -38,7 +40,7 @@ The visits keep their old numbers, because the issues name them. The texts for #
 | `findings.md` | what was tried on which code, and what has to be repaired where |
 | `questions-for-the-owner.md` | the four questions for one sitting, what each answer starts, and why the other old questions are struck |
 | `decisions.md` | the settled rows, then one line per file, label and ruleset |
-| `428/visit-1.md` | the page of visit 1, for the owner |
+| `428/visit-1.md`, `428/visit-2.md` | the pages of visit 1 (done on 2026-12-30) and visit 2, for the owner |
 | `runbook.md` | the rehearsals and the way back; also the live run |
 | `visits.md` | eight visits of the owner, each with undo and what a yes covers; two more only for a second run |
 | `issue-corrections-2026-12-30.md` | the texts to change now, and those for answer A |
