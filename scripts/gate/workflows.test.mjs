@@ -90,11 +90,27 @@ test('the three jobs hold only the rights and the time they need', () => {
   assert.deepEqual(timeouts, ['5', '20', '10']);
 });
 
+// GitHub otherwise lists every run as a deployment of `main`, which buries a project's real ones.
+// release-please.yml takes the block form: the line reader of failure-alert.test.mjs reads no inline mapping there.
+nodeTest('every job that only borrows an environment for its key or variable leaves no deployment', () => {
+  const borrowed = {
+    gate: ['main'], 'gate-sweep': ['main', 'main', 'main'], 'gate-sweep-pr': ['main'],
+    'release-sweep': ['main', 'release'], 'release-please': ['release'],
+  };
+  for (const [name, environments] of Object.entries(borrowed)) {
+    if (!isKitFile(`.github/workflows/${name}.yml`)) continue;
+    const expected = environments.map((environment) => (name === 'release-please'
+      ? `    environment:\n      name: ${environment}\n      deployment: false`
+      : `    environment: {name: ${environment}, deployment: false}`));
+    assert.deepEqual(read(name).match(/^ {4}environment:.*(?:\n {6}.*)*/gm), expected, name);
+  }
+});
+
 test('only post names the keeper key or an environment, and its token writes only checks and pull requests', () => {
   for (const name of ['mode', 'judge']) assert.doesNotMatch(job(name), /KEEPER_APP_KEY|secrets|environment:/);
   assert.equal(count(GATE, 'secrets'), 1);
   assert.equal(count(GATE, 'environment:'), 1);
-  assert.match(job('post'), /^ {4}environment: main$/m);
+  assert.match(job('post'), /^ {4}environment: \{name: main, deployment: false\}$/m);
   assert.deepEqual(entries(stepsOf('post').find((step) => step.includes(APP_TOKEN)), '        with:'), [
     'client-id: ${{ vars.KEEPER_APP_CLIENT_ID }}', 'private-key: ${{ secrets.KEEPER_APP_KEY }}',
     'permission-checks: write', 'permission-pull-requests: write',
