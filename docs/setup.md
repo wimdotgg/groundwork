@@ -209,12 +209,7 @@ In a new organization, keep this order:
 
 A project keeps the old checks until Gate has passed a PR there, on every route: `bootstrap`, `bootstrap-pass2`, `apply-settings` and `kit-update`.
 
-On `groundwork` items 1 to 3 are done: Gate decides alone since 2026-12-29. The switch had this order:
-
-1. #396: both files were imported and drilled in the drill repository. The [runbook](overhaul/cutover-gate.md) holds the result, every step of item 3 with its way back, and the repair of a broken Gate.
-2. #426: the files land on `main`. The live rules stay as they are; a run of `apply-settings` or `check` before step 3 keeps the old checks and says so.
-3. #389: the owner does "Gate sweep: owner only" below and one sweep in `shadow` runs clean. Then `GATE_MODE` becomes `active` while the old checks still decide; the PR of #389 gets a passing `Gate (epic)` and a PR to `main` a posted `Gate` verdict. Only then you approve one `apply-settings` at #426's commit, and both rulesets are read back. Way back: before the apply, delete `GATE_MODE`; after it, approve one `apply-settings` run that requires the old checks again (#564). The old jobs still run, and neither needs a result of Gate.
-4. #397: the old jobs `Check`, `PR metadata` and `pr-size` are removed.
+On `groundwork` the switch is made: #426 brought the files to `main`, and since 2026-12-29 #389 requires Gate alone ([apply](https://github.com/wimdotgg/groundwork/actions/runs/52592640278)). The [runbook](overhaul/cutover-gate.md) holds the order, every way back and the repair of a broken Gate. The old jobs `Check`, `PR metadata` and `pr-size` still run until #397, and decide nothing.
 
 - Verify: the run is green, https://github.com/<org>/groundwork/settings/rules lists the rulesets, and the probe prints `push probe rejected: main is protected`. A probe saying `main` is NOT protected means the rulesets did not apply: stop.
 
@@ -230,7 +225,7 @@ The agent runs `node scripts/agent/token.mjs exec -- gh workflow run release-ple
 
 ## Gate sweep: owner only
 
-`gate-sweep` judges every open PR to `main` and `epic/*` by schedule or by hand (spec 7.2) and does nothing until step 4. Keep this order: GitHub creates a missing environment without protection as soon as a job names it. Agents have no route to write any of these values. On this repository you do this in #389.
+`gate-sweep` judges every open PR to `main` and `epic/*` by schedule or by hand (spec 7.2) and does nothing until step 4. Keep this order: GitHub creates a missing environment without protection as soon as a job names it. Agents have no route to write any of these values. On `groundwork` all four steps are done: 1 to 3 in #401, step 4 with #426 and #389.
 
 1. Keeper permission, on `<release-app>`: https://github.com/organizations/<org>/settings/apps/<release-app>/permissions
    - Field: Repository permissions. Value: Checks: Read and write. Actions: Read-only. Leave the others. Save. Then: https://github.com/organizations/<org>/settings/installations, `<release-app>`, Configure: accept the new permissions.
@@ -247,15 +242,16 @@ To switch off: delete `GATE_MODE`, or open Actions, `gate-sweep`, "Disable workf
 
 ### Sweep lanes, one at a time
 
-A lane lets the keeper finish approved work without a session. The environment variable `GATE_SWEEP_LANES` names the lanes; unset, empty or unknown values turn nothing on. The order here, for #389:
+A lane lets the keeper finish approved work without a session. The environment variable `GATE_SWEEP_LANES` names the lanes; unset, empty or unknown values turn nothing on. On `groundwork` #389 kept this order:
 
-1. One clean full sweep in `shadow`, started by hand, then `GATE_MODE` = `active`, exports, `check`, the apply and its read-back, as in "On `groundwork`" above. You approve two runs in the environment `admin`: `check`, which changes nothing, then `apply-settings`.
+1. One clean full sweep in `shadow`, started by hand, then `GATE_MODE` = `active`, exports, `check`, the apply and its read-back, as in the [runbook](overhaul/cutover-gate.md#live-runbook). You approve two runs in the environment `admin`: `check`, which changes nothing, then `apply-settings`.
 2. The PRs of #389 and #613 have merged on Gate alone. The live `main` ruleset has no merge queue, requires an up-to-date branch and requires `Gate` from `<release-app>`: without all three no lane works, and the run says which one is missing.
 3. You open https://github.com/<org>/groundwork/settings/environments, `main`, and add the environment variable `GATE_SWEEP_LANES` with the first lane. The next finished `gate`, for example after an approval, starts `gate-sweep`; when none comes, the agent starts it: `node scripts/agent/token.mjs exec -- gh workflow run gate-sweep.yml --ref main`. It reads the log: every open PR has one line, and only the named lane wrote.
-4. After that clean run you add the next lane, separated by a comma. All five passed their drill (log entry of stage 5). The order here: `merge` ([run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52469927144)), `update` ([run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52356379803)), `sync` ([run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52392968236)), `dependency` ([run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52470169234)), `release` ([run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52350592541)). The lane `release` stays out until #427 has merged.
+4. After that clean run you add the next lane, separated by a comma. All five passed their drill (log entry of stage 5). The order: `merge` ([run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52469927144)), `update` ([run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52356379803)), `sync` ([run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52392968236)), `dependency` ([run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52470169234)), `release` ([run](https://github.com/wimdotgg/groundwork-drill/actions/runs/52350592541)). The lane `release` is named last, when the release that carries the lanes may go: from then on your approval of a release PR is the release (spec 11).
 
 - To stop one lane: take its name out of the variable; the next run no longer uses it. To stop all: delete the variable.
 - A lane that stopped at a PR says so in one comment with the cause and `say: continue #N`. It leaves that PR alone until its head changes.
+- GitHub starts no workflow for a PR in conflict, so no finished `gate` of that PR starts a sweep. Start a full sweep by hand; without one the comment waits for the schedule or for a sweep that another PR starts.
 - Do not take the merge queue back while `merge` or `update` is on: empty the variable first.
 
 ## Part 2: each project
@@ -269,19 +265,28 @@ Pass 1, the probe and pass 2 run through `request.mjs`; every `admin` run waits 
 
 Available now for existing repos: `apply-settings --repo <name> [--ref <sha>]` (after a settings PR merges; you also approve the PR as CODEOWNER), `check --repo <name>` (read-only drift check), `script --repo <name> --script <admin-ops file> [--ref <sha>] [--args <json>]` (one reviewed script from `admin-ops/`; the delegated approval needs `ref` equal to the `main` head) and `selftest` (bootstraps a throwaway `selftest-<run id>` repository, runs `check` and four probes, archives it; deleting it stays yours).
 
-To move a project to a newer release, an agent claims a Chore issue and runs `node scripts/agent/token.mjs exec -- node scripts/kit-update.mjs <vX.Y.Z>` on its `issue/N` branch. A project older than `v0.7.0` has no script yet: copy `scripts/kit-update.mjs` from the tag by hand first. The first update is large and may need your size exception: the label `size-exception`, or once the project requires Gate a line in your approving review ([spec 7.2](spec.md#72-gate)). `kit-update` adds `.github/workflows/deploy.yml` when the project has none, so a project that deploys from a differently named workflow renames it to `deploy.yml` first, or it deploys twice.
+To move a project to a newer release, an agent claims a Chore issue and runs `node scripts/agent/token.mjs exec -- node scripts/kit-update.mjs <vX.Y.Z>` on its `issue/N` branch. A project older than `v0.7.0` has no script yet: copy `scripts/kit-update.mjs` from the tag by hand first.
 
-If `.github/groundwork/hotspots.json` holds a path with `*`, `?`, `{` or `}`, `next` and `plan-lint` fail with `ConfigError` after the update and the PR goes red. Replace each glob with a directory prefix or exact paths on the same issue branch. Brackets such as `[id]` stay valid.
+### Before you update from `v0.11.1` or older
 
-A project's first update to a release that ships `rulesets/epic-branches.json` runs its old `kit-update.mjs`, which skips that file. Copy `scripts/kit-update.mjs` from the tag and commit it on the issue branch first; otherwise the ruleset arrives only with the next release.
+A project's first update runs its old `kit-update.mjs`. Up to `v0.11.1` that version can delete or overwrite a project's ignored files at kit paths, adds groundwork's own `legacyEpics` and `checks` to `config.json`, and skips `rulesets/epic-branches.json` and `scripts/gate/`, without which `review-queue` does not start.
+
+1. A project that deploys from a workflow with another name renames it to `.github/workflows/deploy.yml` first. Otherwise the update adds a second one, and the project deploys twice.
+2. Copy `scripts/kit-update.mjs` from the new tag and commit it on the issue branch first. Then run the update.
+3. An update never changes `CODEOWNERS`. Add the lines it prints on the same branch, unless a line there covers those paths; without one, changes to them do not wait for your approval.
+4. Replace every path with `*`, `?`, `{` or `}` in `.github/groundwork/hotspots.json` by a directory prefix or exact paths, on the same branch. Otherwise `next`, `plan-lint` and the checks stop with `ConfigError`. Brackets such as `[id]` stay valid.
+5. The pull request of this update is far over the size limit, and the check on tests can object too. Only the owner can lift that, and how depends on the project:
+   - Gate is not required there yet, as in every project before its own switch: the owner sets the label `size-exception`, and `integrity-exception` when `test-integrity` fails.
+   - Gate is required there: the labels do nothing. The owner puts one line for each item that Gate refuses into the approving review of the last commit, such as `size-exception: 4210/120` (lines/files). Gate names the items. A later commit needs a new review.
+6. In a project that has not switched to Gate yet, Gate arrives switched off, and rulesets that require it stay back until Gate has passed a pull request there: "Gate in a project" below.
 
 While the project's `rulesets/main.json` does not require `Gate`, `kit-update` does not write an `epic-branches.json` that requires `Gate (epic)`; it lists the file as skipped. When Gate has passed a PR in the project, take `rulesets/main.json` from the control repository in a PR. The next update to a newer release then writes `epic-branches.json`.
 
-`kit-update` never writes `CODEOWNERS`. When it names lines that are new in the kit, the agent adds them on the same issue branch, unless a line there covers those paths; without one, changes to them do not wait for your approval. It refuses to delete kit files until the project has finished "Gate in a project" below.
+`kit-update` refuses to delete kit files until the project has finished "Gate in a project" below. Then `--allow-deletions` removes the files it lists and nothing else.
 
 ## Gate in a project
 
-A new project and an updated one hold Gate switched off. A Chore issue in the project switches it on. First do item 1 of "Gate sweep: owner only" once for the organization, and keep this order:
+A new project, and an updated one that has not switched yet, holds Gate switched off. A Chore issue in the project switches it on. First do item 1 of "Gate sweep: owner only" once for the organization, and keep this order:
 
 1. Agent: a PR that adds two things. In `.github/groundwork/settings.json`, the environment `main` as the control repository has it (a project made before this release lacks it, and `kit-update` never writes that file). In `.github/groundwork/config.json`, `checks.required`: the names of the project checks that run on every PR. Gate refuses every PR without that list.
 2. You: approve that PR. After the merge the agent requests `apply-settings --repo <name>`; approve the run. It creates the environment, so do not skip it: GitHub would create it without protection.
@@ -290,6 +295,25 @@ A new project and an updated one hold Gate switched off. A Chore issue in the pr
 5. You: set `GATE_MODE` to `active`. The old checks still decide. Wait until the check `Gate` of one PR shows `passed`.
 6. Agent: a PR that takes `.github/groundwork/rulesets/main.json` from the control repository and adds `.github/groundwork/gate-cutover.json` with `{ "schemaVersion": 1, "issue": <number of the Chore> }`. You approve it, then `apply-settings --repo <name>` once more: `main` now requires Gate.
 7. Close the Chore as completed only after that run. From then on `kit-update.mjs <vX.Y.Z> --allow-deletions` may delete the kit files that a release drops.
+
+## Settings: who applies them, and drift
+
+| Repository | How settings reach it |
+|---|---|
+| `groundwork` | `apply-settings` with your approval, until #436 removes the admin App; the last run is the one of #389. After that you import or set what the report below names |
+| A project made by `bootstrap` or converted with `adopt` | The same, until #436 |
+| `wianvdm/winzelle-projects`, and every repository adopted by Look, install and On | You import the rulesets and set the values by hand. The admin App is not installed there, and `apply-settings` must never run on it |
+
+Every full run of `gate-sweep` compares the settings files on `main` with the live repository, with a token of the release App that can only read. The result is in the job summary of `drift` and, while `GATE_MODE` is `active`, in one issue, "Settings drift", which opens again only for something new. It changes no setting and blocks no merge.
+
+| Result | What to do |
+|---|---|
+| `differ`, `missing`, `extra` | You open the page named in the row and set the value. For a ruleset follow the import steps in the issue: GitHub refuses a file whose name exists, so rename the live one, import, compare, then delete the renamed one |
+| `unreadable` | You compare that field on its page once. GitHub shows the App no merge settings, secret scanning, team access, Actions permissions, variables, names of secrets, or bypass lists. On `groundwork` a green `check` run has read them all: then nothing is left to compare |
+| `deferred` | Nothing: due only once Gate is on |
+| `not ours` | Nothing: groundwork does not declare it and never proposes to delete it |
+
+Close the issue when only `unreadable` rows are left and compared. No agent uses your login for any of this.
 
 ## Existing repositories
 

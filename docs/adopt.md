@@ -102,6 +102,13 @@ Every run prints which of the six steps are proven and what comes next. Rerun it
 3. Once step 5 is proven, the worker pushes an ordinary empty commit. The review comes from a second top-level session on the same machine with its own session ID, started with `Review the open groundwork PRs`. Merge with the command that the drill prints.
 4. The second issue removes the file again, with Release notes and the same kind of review. Rerun the drill.
 
+## After On: settings, drift and updates
+
+- **Settings:** you apply them yourself, by import or on the page; no admin App is involved. That is the way for `wianvdm/winzelle-projects` too. `groundwork` itself still uses `apply-settings` ([setup.md](setup.md#settings-who-applies-them-and-drift)). Never run `apply-settings`, `bootstrap` or the sync of the older way on an adopted repository: they delete every label and ruleset that the kit does not declare.
+- **Drift:** the issue "Settings drift" names page, desired and live value of each difference. Compare the `unreadable` rows yourself. Your own rulesets, labels and workflows read `not ours` and stay.
+- **An import over a live ruleset:** GitHub refuses a file whose name exists. Rename the live one, which stays active, import the file, compare, delete the renamed one.
+- **Updates:** `kit-update.mjs` leaves alone what `kept-files.json` lists, prints new CODEOWNERS lines instead of writing them, and deletes kit files only with `--allow-deletions`, after the cutover is recorded ([setup.md](setup.md#gate-in-a-project), step 7).
+
 ## The older way: bootstrap with `adopt`
 
 Bootstrap can turn a repository that already holds code and history into a groundwork project in place, instead of creating a new one (owner decision Q4 C in the onboarding epic). It never does so by default: you opt in per run. The contract is spec 14.4; the pass 1 steps around it are spec 14.2. This guide assumes `<org>` is set up and has a release tag ([setup.md](setup.md) Part 1). Placeholders follow setup.md: `<org>`, `<owner>` (your login, `accounts.owner` in `config.json`), `<repo>` the repository to adopt.
